@@ -21,6 +21,12 @@
             android:title="@string/keyboard__inline_preedit_title"
             app:iconSpaceReserved="false"
             app:useSimpleSummaryProvider="true" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="keyboard__record_sentences"
+            android:title="@string/keyboard__record_sentences_title"
+            android:summary="@string/keyboard__record_sentences_summary"
+            app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
     <PreferenceCategory

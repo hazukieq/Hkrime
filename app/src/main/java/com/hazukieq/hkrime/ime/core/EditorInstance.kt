@@ -47,6 +47,9 @@ class EditorInstance(private val ims: InputMethodService) {
         if (!textInputManager.commitEditorText(text.toString(),
                 com.hazukieq.hkrime.core.twelvekey.CompositionSession.EditorIdentity(editorInfo, ic)) { ic.commitText(text, 1) }) return false
         lastCommittedText = text
+        com.hazukieq.hkrime.util.SentenceCorpusRecorder.onCommitText(
+            text, editorInfo, Rime.getSchemaId(),
+        )
         runCatching { ic.clearMetaKeyStates(KeyEvent.getModifierMetaStateMask()) }
         return true
     }
@@ -264,6 +267,13 @@ class EditorInstance(private val ims: InputMethodService) {
         }
 
         ic.endBatchEdit()
+        if (metaState == 0) {
+            if (keyEventCode == KeyEvent.KEYCODE_DEL) {
+                repeat(count) { com.hazukieq.hkrime.util.SentenceCorpusRecorder.onBackspace() }
+            } else if (keyEventCode == KeyEvent.KEYCODE_ENTER) {
+                com.hazukieq.hkrime.util.SentenceCorpusRecorder.onEditorBoundary()
+            }
+        }
         return true
     }
 }

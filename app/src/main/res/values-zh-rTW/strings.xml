@@ -240,6 +240,8 @@
     <string name="pref_keyboard__candidate">候選欄</string>
     <string name="keyboard__candidate_algorithm_title">候選演算法排序</string>
     <string name="keyboard__candidate_algorithm_summary">關閉後僅顯示引擎候選，保持引擎原始順序；引擎本身的學習不受影響。</string>
+    <string name="keyboard__record_sentences_title">記錄個人語句資料集</string>
+    <string name="keyboard__record_sentences_summary">將日常輸入的中文句子本地記錄至 corpus/sentences.tsv，供後續重訓語法模型（自動跳過密碼與數字框）。</string>
     <string name="keyboard__candidate_page_size">每頁顯示候選詞數量</string>
     <string name="copy_done">已複製</string>
     <string-array name="keyboard__candidate_page_size_entries" >

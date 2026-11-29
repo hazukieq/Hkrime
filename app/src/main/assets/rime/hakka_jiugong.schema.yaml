@@ -95,7 +95,7 @@ translator:
 
 grammar:
   language: hakka-zh-hans
-  collocation_max_length: 4
+  collocation_max_length: 5
   collocation_min_length: 2
   collocation_penalty: -12
   non_collocation_penalty: -12

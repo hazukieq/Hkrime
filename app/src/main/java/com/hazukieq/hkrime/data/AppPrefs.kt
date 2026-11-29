@@ -172,6 +172,7 @@ class AppPrefs(
             const val FLOATING_WINDOW_ENABLED = "keyboard__show_window"
             const val FULLSCREEN_MODE = "keyboard__fullscreen_mode"
             const val CANDIDATE_ALGORITHM_ENABLED = "keyboard__candidate_algorithm"
+            const val RECORD_SENTENCES_ENABLED = "keyboard__record_sentences"
             const val HW_KEYBOARD_MODE = "keyboard__hw_keyboard_mode"
             const val HW_CANDIDATE_ORIENTATION = "keyboard__hw_candidate_orientation"
             const val HW_CANDIDATE_COUNT = "keyboard__hw_candidate_count"
@@ -202,6 +203,8 @@ class AppPrefs(
             set(v) = prefs.setPref(INLINE_PREEDIT_MODE, v)
         val candidateAlgorithmEnabled: Boolean
             get() = prefs.getPref(CANDIDATE_ALGORITHM_ENABLED, true)
+        val recordSentencesEnabled: Boolean
+            get() = prefs.getPref(RECORD_SENTENCES_ENABLED, true)
         val hwKeyboardMode: Boolean
             get() = prefs.getPref(HW_KEYBOARD_MODE, true)
         val hwCandidateOrientation: String

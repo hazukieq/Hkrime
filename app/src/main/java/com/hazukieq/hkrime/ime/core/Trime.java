@@ -838,6 +838,7 @@ public class Trime extends LifecycleInputMethodService {
   @Override
   public void onStartInput(EditorInfo info, boolean restarting) {
     super.onStartInput(info, restarting);
+    com.hazukieq.hkrime.util.SentenceCorpusRecorder.onEditorBoundary();
     if (textInputManager != null) textInputManager.onEditorSessionChanged();
     if (isHardwareKeyboardModeActive()) {
       getHardwareController().onStartInput(info, getCurrentInputConnection());
@@ -846,6 +847,7 @@ public class Trime extends LifecycleInputMethodService {
 
   @Override
   public void onFinishInput() {
+    com.hazukieq.hkrime.util.SentenceCorpusRecorder.onEditorBoundary();
     if (hardwareKeyboardController != null) hardwareKeyboardController.onFinishInput();
     if (textInputManager != null) textInputManager.cancelTwelveKeyComposition();
     super.onFinishInput();
@@ -854,7 +856,8 @@ public class Trime extends LifecycleInputMethodService {
   @Override
   public void onFinishInputView(boolean finishingInput) {
     codeLimitNoticeGate.reset();
-    // 鍵盤收起時把內存裡的日誌刷到 /sdcard/hkrime/logs/，用戶回傳的文件才不會缺尾巴。
+    // 鍵盤收起時把內存裡的日誌與個人語句緩衝刷盤。
+    com.hazukieq.hkrime.util.SentenceCorpusRecorder.onEditorBoundary();
     com.hazukieq.hkrime.util.LogFileTree.flushNow();
     textInputManager.cancelTwelveKeyComposition();
     super.onFinishInputView(finishingInput);
@@ -1009,6 +1012,13 @@ public class Trime extends LifecycleInputMethodService {
           || keyCode == KeyEvent.KEYCODE_ENTER
           || keyCode == KeyEvent.KEYCODE_ESCAPE
           || keyCode == KeyEvent.KEYCODE_BACK) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+          if (keyCode == KeyEvent.KEYCODE_DEL) {
+            com.hazukieq.hkrime.util.SentenceCorpusRecorder.onBackspace();
+          } else if (keyCode == KeyEvent.KEYCODE_ENTER) {
+            com.hazukieq.hkrime.util.SentenceCorpusRecorder.onEditorBoundary();
+          }
+        }
         return false;
       }
     } else if (keyCode == KeyEvent.KEYCODE_BACK) {
@@ -1348,6 +1358,7 @@ public class Trime extends LifecycleInputMethodService {
    */
   private boolean performEnter(int keyCode) { // 回車
     if (keyCode == KeyEvent.KEYCODE_ENTER) {
+      com.hazukieq.hkrime.util.SentenceCorpusRecorder.onEditorBoundary();
       if (textInputManager.getPerformEnterAsLineBreak()) {
         commitText("\n");
       } else {
