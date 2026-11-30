@@ -365,4 +365,33 @@ class InitialDisambiguationTest {
         assertTrue("ia9 應包含原生音節 gat: $ia9Syllables", "gat" in ia9Syllables)
         assertFalse("移除 derive/ap$/at/ 後 ia9 不應包含 gap: $ia9Syllables", "gap" in ia9Syllables)
     }
+
+    @Test fun confirmedMultipleSyllablesProduceCombinableRecommendations() {
+        // 模擬用戶在展開面板左列依序確認 4 個確切音節：jiu -> gi -> bot -> den（後面還留有未確認尾碼 83）
+        val code = "8i3iia49ee483"
+        val phonetics = listOf(
+            PhoneticSelection("jiu", "8i3", false),
+            PhoneticSelection("gi", "ii", false),
+            PhoneticSelection("bot", "a49", false),
+            PhoneticSelection("den", "ee4", false),
+        )
+        val combos = TwelveKeySnapshotBuilder.confirmedComboRecommendations(
+            phonetics = phonetics,
+            code = code,
+            existingTexts = emptySet(),
+        )
+        assertTrue("推進 >=2 個確切音節應產出可組合推薦，實際為空", combos.isNotEmpty())
+        assertTrue("推薦數量應封頂在 4 以內，實際 ${combos.size}", combos.size <= 4)
+        for (item in combos) {
+            assertEquals("jiu gi bot den", item.comment)
+            assertEquals("83", item.restCode)
+            assertEquals(11, item.engineSpan?.end)
+            assertEquals(4, item.text.length)
+        }
+        // 應包含由詞典多字詞組合出的「发癫」結尾詞句（如「有机发癫」「有几发癫」等）
+        assertTrue(
+            "應優先組出含多字詞『发癫』的推薦，實際: ${combos.map { it.text }}",
+            combos.any { it.text.endsWith("发癫") },
+        )
+    }
 }

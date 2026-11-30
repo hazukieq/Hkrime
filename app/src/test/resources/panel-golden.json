@@ -711,12 +711,6 @@
       ],
       "assoc": [
         {
-          "reading": "ga bau",
-          "items": [
-            "假宝盖"
-          ]
-        },
-        {
           "reading": "ga gon",
           "items": [
             "家官婆",
@@ -748,6 +742,15 @@
           "items": [
             "告状",
             "校长"
+          ]
+        },
+        {
+          "reading": "gong bun",
+          "items": [
+            "讲分其听",
+            "讲分其知",
+            "讲分吾知",
+            "讲分尔听"
           ]
         },
         {
@@ -1607,6 +1610,16 @@
         "items": [
           "告状",
           "校长"
+        ]
+      },
+      {
+        "reading": "gong bun",
+        "segment": 1,
+        "items": [
+          "讲分其听",
+          "讲分其知",
+          "讲分吾知",
+          "讲分尔听"
         ]
       },
       {
@@ -8026,6 +8039,12 @@
       ],
       "assoc": [
         {
+          "reading": "va jim",
+          "items": [
+            "话音"
+          ]
+        },
+        {
           "reading": "vai cuk",
           "items": [
             "y轴"
@@ -8065,12 +8084,6 @@
           "reading": "vang thiau",
           "items": [
             "横箫"
-          ]
-        },
-        {
-          "reading": "vat je",
-          "items": [
-            "滑嘢虫"
           ]
         },
         {
@@ -8428,6 +8441,13 @@
         ]
       },
       {
+        "reading": "va jim",
+        "segment": 1,
+        "items": [
+          "话音"
+        ]
+      },
+      {
         "reading": "vai cuk",
         "segment": 1,
         "items": [
@@ -8474,13 +8494,6 @@
         "segment": 1,
         "items": [
           "横箫"
-        ]
-      },
-      {
-        "reading": "vat je",
-        "segment": 1,
-        "items": [
-          "滑嘢虫"
         ]
       },
       {
@@ -13449,7 +13462,6 @@
           "items": [
             "无",
             "么",
-            "没",
             "魔",
             "模",
             "磨",
@@ -13831,7 +13843,8 @@
         {
           "reading": "mau ki",
           "items": [
-            "冇去"
+            "冇去",
+            "冇气力"
           ]
         },
         {
@@ -13867,6 +13880,12 @@
         }
       ],
       "combo": [
+        {
+          "reading": "mau ki lit",
+          "items": [
+            "冇气力"
+          ]
+        },
         {
           "reading": "ma long kong",
           "items": [
@@ -14299,7 +14318,6 @@
         "items": [
           "无",
           "么",
-          "没",
           "魔",
           "模",
           "磨",
@@ -14702,7 +14720,8 @@
         "reading": "mau ki",
         "segment": 1,
         "items": [
-          "冇去"
+          "冇去",
+          "冇气力"
         ]
       },
       {
@@ -19604,6 +19623,12 @@
       "split": [],
       "assoc": [
         {
+          "reading": "va jim",
+          "items": [
+            "话音"
+          ]
+        },
+        {
           "reading": "vai cuk",
           "items": [
             "y轴"
@@ -19625,12 +19650,6 @@
           "reading": "van ngh",
           "items": [
             "弯鱼"
-          ]
-        },
-        {
-          "reading": "vat je",
-          "items": [
-            "滑嘢虫"
           ]
         },
         {
@@ -19691,6 +19710,13 @@
         ]
       },
       {
+        "reading": "va jim",
+        "segment": 1,
+        "items": [
+          "话音"
+        ]
+      },
+      {
         "reading": "vai cuk",
         "segment": 1,
         "items": [
@@ -19716,13 +19742,6 @@
         "segment": 1,
         "items": [
           "弯鱼"
-        ]
-      },
-      {
-        "reading": "vat je",
-        "segment": 1,
-        "items": [
-          "滑嘢虫"
         ]
       },
       {
@@ -25818,12 +25837,6 @@
       ],
       "assoc": [
         {
-          "reading": "ga bau",
-          "items": [
-            "假宝盖"
-          ]
-        },
-        {
           "reading": "gau cong",
           "items": [
             "告状",
@@ -25853,6 +25866,15 @@
           "reading": "giau fu",
           "items": [
             "轿夫佬"
+          ]
+        },
+        {
+          "reading": "gong bun",
+          "items": [
+            "讲分其听",
+            "讲分其知",
+            "讲分吾知",
+            "讲分尔听"
           ]
         },
         {
@@ -26081,13 +26103,6 @@
         ]
       },
       {
-        "reading": "ga bau",
-        "segment": 1,
-        "items": [
-          "假宝盖"
-        ]
-      },
-      {
         "reading": "gai gung ca",
         "segment": 1,
         "items": [
@@ -26173,6 +26188,16 @@
         "segment": 1,
         "items": [
           "今下"
+        ]
+      },
+      {
+        "reading": "gong bun",
+        "segment": 1,
+        "items": [
+          "讲分其听",
+          "讲分其知",
+          "讲分吾知",
+          "讲分尔听"
         ]
       },
       {

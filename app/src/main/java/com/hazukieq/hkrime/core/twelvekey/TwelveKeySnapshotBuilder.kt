@@ -378,12 +378,34 @@ object TwelveKeySnapshotBuilder {
         }
         val words = matched.distinctBy { it.text }
         val first = phonetics.firstOrNull()
+        // 用戶主動推進 >=2 個確切音節時，基於已確認音節序列給出可組合的多音節推薦（覆蓋全確認跨度），
+        // 排在引擎全跨度詞之後、短詞與首段單字之前，方便一鍵選中剛鎖定的多個音節。
+        val comboRecs = if (appRankingEnabled) {
+            confirmedComboRecommendations(
+                phonetics = phonetics,
+                code = code,
+                existingTexts = words.mapTo(HashSet(words.size)) { it.text },
+            ).map(binder::bind)
+        } else emptyList()
+        val confirmedExactEnd = phonetics
+            .takeWhile { !it.initialOnly && it.reading.isNotBlank() }
+            .sumOf { it.code.length }
+        val (fullConfirmedWords, shorterWords) = if (comboRecs.isNotEmpty() && confirmedExactEnd > 0) {
+            words.partition { (it.inputSpan?.end ?: 0) >= confirmedExactEnd }
+        } else {
+            words to emptyList()
+        }
+        val mergedWords = if (comboRecs.isNotEmpty()) {
+            (fullConfirmedWords + comboRecs + shorterWords).distinctBy { it.text }
+        } else {
+            words
+        }
         // 候選條與面板都需要首段漢字（引擎菜單沒有只覆蓋首段的單字）。
         val firstChars = if (appRankingEnabled && first != null) {
             firstSegmentChars(first, code).map(binder::bind)
         } else emptyList()
         val recommend = if (wantGroups) {
-            val rankedWords = words.take(maxCandidates)
+            val rankedWords = mergedWords.take(maxCandidates)
             val split = TwelveKeyTuning.CONFIRM_CHARS_AFTER_WORDS.coerceIn(0, rankedWords.size)
             (rankedWords.take(split) + firstChars + rankedWords.drop(split)).distinctBy { it.text }
         } else emptyList()
@@ -391,7 +413,14 @@ object TwelveKeySnapshotBuilder {
             hasEngineMore &&
             recommend.size >= TwelveKeyTuning.CONFIRM_RECOMMEND_LIMIT &&
             maxCandidates < TwelveKeyTuning.CONFIRM_ALL_LIMIT
-        val bar = (barMatched.distinctBy { it.text } + firstChars).distinctBy { it.text }
+        val barBase = if (comboRecs.isNotEmpty() && confirmedExactEnd > 0) {
+            val (barFull, barShort) = barMatched.distinctBy { it.text }
+                .partition { (it.inputSpan?.end ?: 0) >= confirmedExactEnd }
+            barFull + comboRecs + barShort
+        } else {
+            barMatched.distinctBy { it.text }
+        }
+        val bar = (barBase + firstChars).distinctBy { it.text }
             .take(TwelveKeyTuning.BAR_ITEMS)
         val letters = letterChoices(code, phonetics)
         val groups = if (wantGroups) {
@@ -597,6 +626,133 @@ object TwelveKeySnapshotBuilder {
                 index = -1,
                 segment = INITIAL_CHAR_SEGMENT,
                 restCode = rest,
+            )
+        }
+    }
+
+    /**
+     * 展開面板確認態的可組合多音節推薦：
+     * 當用戶在左列主動推進 >=2 個確切音節（由模糊→確切）後，利用這幾個確切音節在詞典中做輕量
+     * Beam DP 組合（優先 2~4 字完整詞，輔以單音節高頻字），產出最多 4 條覆蓋整個已確認跨度的可組合詞句。
+     */
+    internal fun confirmedComboRecommendations(
+        phonetics: List<PhoneticSelection>,
+        code: String,
+        existingTexts: Set<String> = emptySet(),
+        limit: Int = 4,
+    ): List<CandidateItem> {
+        val exactRun = phonetics.takeWhile { !it.initialOnly && it.reading.isNotBlank() }
+        if (exactRun.size < 2 || exactRun.size > 8) return emptyList()
+        val confirmedCode = exactRun.joinToString("") { it.code }
+        if (confirmedCode.isEmpty() || !code.startsWith(confirmedCode)) return emptyList()
+        val confirmedEnd = confirmedCode.length
+        val rest = code.substring(confirmedEnd)
+        val fullReading = exactRun.joinToString(" ") { it.reading }
+        val k = exactRun.size
+
+        // 構建每個子區間 [i, j) 的候選片段：(text, score, isMultiChar)
+        data class Chunk(val text: String, val score: Double, val multiChar: Boolean)
+        val edges = Array(k) { HashMap<Int, List<Chunk>>() }
+
+        for (i in 0 until k) {
+            val s0 = exactRun[i].reading
+            // 1. 單音節高頻字（最多取 2 個）
+            val singles = TwelveKeyPreedit.charsForSyllable(s0, 4)
+                .sortedByDescending { TwelveKeyPreedit.generalScore(it) }
+                .take(2)
+                .mapIndexed { idx, ch ->
+                    val freqBoost = (TwelveKeyPreedit.generalScore(ch).coerceIn(0, 100_000)) / 100_000.0
+                    Chunk(ch, 0.6 - idx * 0.25 + freqBoost * 0.4, multiChar = false)
+                }
+            if (singles.isNotEmpty()) {
+                edges[i][i + 1] = singles
+            }
+
+            // 2. 雙音節詞（O(1) 聯想索引）
+            if (i + 2 <= k) {
+                val s1 = exactRun[i + 1].reading
+                val twoWords = TwelveKeyPreedit.assocSecondMap(s0)[s1].orEmpty()
+                    .filter { it.length == 2 }
+                    .take(3)
+                    .mapIndexed { idx, w -> Chunk(w, 6.0 - idx * 0.35, multiChar = true) }
+                if (twoWords.isNotEmpty()) {
+                    edges[i][i + 2] = twoWords
+                }
+            }
+
+            // 3. 3~4 音節整詞（按確切碼串查全詞索引並校驗讀音）
+            for (len in 3..minOf(4, k - i)) {
+                val subCode = (i until i + len).joinToString("") { exactRun[it].code }
+                val subReading = (i until i + len).joinToString(" ") { exactRun[it].reading }
+                val matchedLong = TwelveKeyPreedit.wordsByCodePrefix(subCode, maxReadings = 8, perReading = 4)
+                    .asSequence()
+                    .filter { it.first == subReading }
+                    .flatMap { it.second.asSequence() }
+                    .filter { it.length == len }
+                    .distinct()
+                    .take(2)
+                    .mapIndexed { idx, w -> Chunk(w, 3.2 * len - idx * 0.3, multiChar = true) }
+                    .toList()
+                if (matchedLong.isNotEmpty()) {
+                    edges[i][i + len] = matchedLong
+                }
+            }
+        }
+
+        // 輕量 Beam DP（beam=8）：覆蓋 0..k
+        data class Path(val text: String, val score: Double, val multiCount: Int)
+        val dp = Array(k + 1) { ArrayList<Path>() }
+        dp[0].add(Path("", 0.0, 0))
+        val beamWidth = 8
+
+        for (pos in 0 until k) {
+            val curPaths = dp[pos]
+            if (curPaths.isEmpty()) continue
+            for ((nextPos, chunks) in edges[pos]) {
+                val target = dp[nextPos]
+                for (p in curPaths) {
+                    for (c in chunks) {
+                        val combined = p.text + c.text
+                        val nextScore = p.score + c.score
+                        val nextMulti = p.multiCount + if (c.multiChar) 1 else 0
+                        target.add(Path(combined, nextScore, nextMulti))
+                    }
+                }
+                if (target.size > beamWidth * 2) {
+                    target.sortByDescending { it.score }
+                    val dedup = ArrayList<Path>(beamWidth)
+                    val seen = HashSet<String>(beamWidth)
+                    for (item in target) {
+                        if (seen.add(item.text)) {
+                            dedup.add(item)
+                            if (dedup.size >= beamWidth) break
+                        }
+                    }
+                    target.clear()
+                    target.addAll(dedup)
+                }
+            }
+        }
+
+        val finals = dp[k]
+            .asSequence()
+            .filter { it.text.isNotEmpty() && it.text !in existingTexts }
+            .sortedWith(
+                compareByDescending<Path> { it.multiCount > 0 }
+                    .thenByDescending { it.score },
+            )
+            .distinctBy { it.text }
+            .take(limit)
+            .toList()
+
+        return finals.map { path ->
+            CandidateItem(
+                text = path.text,
+                comment = fullReading,
+                index = -1,
+                segment = 0,
+                restCode = rest,
+                engineSpan = EngineCandidateSpan(0, confirmedEnd, fullReading),
             )
         }
     }

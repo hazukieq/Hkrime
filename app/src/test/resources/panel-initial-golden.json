@@ -7086,6 +7086,12 @@
             ]
           },
           {
+            "reading": "lai cok",
+            "items": [
+              "来著得矣"
+            ]
+          },
+          {
             "reading": "lak cak",
             "items": [
               "肋拆",
@@ -7117,12 +7123,6 @@
               "䏠𢶍",
               "擸杂",
               "腊杂"
-            ]
-          },
-          {
-            "reading": "lap ciu",
-            "items": [
-              "立秋"
             ]
           },
           {
@@ -7362,6 +7362,13 @@
           ]
         },
         {
+          "reading": "lai cok",
+          "segment": 1,
+          "items": [
+            "来著得矣"
+          ]
+        },
+        {
           "reading": "lak cak",
           "segment": 1,
           "items": [
@@ -7398,13 +7405,6 @@
             "䏠𢶍",
             "擸杂",
             "腊杂"
-          ]
-        },
-        {
-          "reading": "lap ciu",
-          "segment": 1,
-          "items": [
-            "立秋"
           ]
         },
         {
@@ -8153,12 +8153,6 @@
         ],
         "assoc": [
           {
-            "reading": "ga bau",
-            "items": [
-              "假宝盖"
-            ]
-          },
-          {
             "reading": "ga gon",
             "items": [
               "家官婆",
@@ -8229,6 +8223,15 @@
             "items": [
               "告状",
               "校长"
+            ]
+          },
+          {
+            "reading": "gong bun",
+            "items": [
+              "讲分其听",
+              "讲分其知",
+              "讲分吾知",
+              "讲分尔听"
             ]
           }
         ],
@@ -9059,6 +9062,16 @@
           "items": [
             "告状",
             "校长"
+          ]
+        },
+        {
+          "reading": "gong bun",
+          "segment": 1,
+          "items": [
+            "讲分其听",
+            "讲分其知",
+            "讲分吾知",
+            "讲分尔听"
           ]
         }
       ]
