@@ -5,6 +5,7 @@ import android.content.Intent
 import android.view.inputmethod.InputMethodManager
 import com.hazukieq.hkrime.R
 import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.ime.core.Trime
 import com.hazukieq.hkrime.settings.PrefMainActivity
 import com.hazukieq.hkrime.settings.components.SchemaPickerDialog
@@ -18,22 +19,51 @@ import com.hazukieq.hkrime.settings.components.SchemaPickerDialog
  */
 object ImePickerDialogs {
 
-    /** 候選條左側 ☰：當前方案的開關（简/繁、情、联…），點一行即切換。 */
+    @JvmStatic
+    fun getGlobalEnhancementLabels(): List<String> {
+        val kb = AppPrefs.defaultInstance().keyboard
+        return listOf(
+            if (kb.globalTraditionalOutput) "✓ 繁体输出（当前繁体）" else "○ 繁体输出（当前简体）",
+            if (kb.globalEmojiEnabled) "✓ Emoji 联想" else "○ Emoji 联想",
+            if (kb.globalYwzEnabled) "✓ 颜文字联想" else "○ 颜文字联想",
+            if (kb.globalCustomPhraseEnabled) "✓ 自定义短语" else "○ 自定义短语",
+        )
+    }
+
+    @JvmStatic
+    fun toggleGlobalEnhancement(index: Int) {
+        val kb = AppPrefs.defaultInstance().keyboard
+        when (index) {
+            0 -> kb.globalTraditionalOutput = !kb.globalTraditionalOutput
+            1 -> kb.globalEmojiEnabled = !kb.globalEmojiEnabled
+            2 -> kb.globalYwzEnabled = !kb.globalYwzEnabled
+            3 -> kb.globalCustomPhraseEnabled = !kb.globalCustomPhraseEnabled
+            else -> return
+        }
+        Rime.syncGlobalSwitches()
+        Trime.getServiceOrNull()?.let {
+            it.resetCandidate()
+            it.updateComposing()
+        }
+    }
+
+    /** 候選條左側 ☰：全局「候選增強/轉換」開關（與設置頁實時同步），點一行即切換。 */
     @JvmStatic
     fun showSchemaSwitch(context: Context, onDone: () -> Unit) {
-        val labels = Rime.getSchemaSwitchDialogLabels()
-        if (labels.isEmpty()) {
-            showOptions(context, onDone)
-            return
+        val items = ArrayList<String>(5).apply {
+            addAll(getGlobalEnhancementLabels())
+            add(context.getString(R.string.set_ime))
         }
         val dialog = ModernListDialog.actionList(
             context,
-            "方案开关",
-            labels.toList(),
-            "✓ 已开启　○ 已关闭，点按一行即可切换",
+            "候选增强/转换",
+            items,
+            "✓ 已开启　○ 已关闭，与设置页实时同步",
         ) { index ->
-            Rime.toggleOption(index)
-            Trime.getServiceOrNull()?.updateComposing()
+            when (index) {
+                in 0..3 -> toggleGlobalEnhancement(index)
+                4 -> context.startActivity(Intent(context, PrefMainActivity::class.java))
+            }
         }
         dialog.setOnDismissListener { onDone() }
         dialog.show()

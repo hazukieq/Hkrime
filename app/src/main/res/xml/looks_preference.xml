@@ -5,10 +5,6 @@
         app:iconSpaceReserved="false"
         android:title="@string/looks__selected_color_title"
         android:summary="@string/looks__selected_color_summary" />
-    <Preference android:key="looks__selected_keyboard_layout"
-        app:iconSpaceReserved="false"
-        android:title="@string/looks__selected_keyboard_layout_title"
-        android:summary="@string/looks__selected_keyboard_layout_summary" />
     <Preference android:key="looks__symbol_tabs"
         app:iconSpaceReserved="false"
         android:title="@string/looks__symbol_tabs_title"

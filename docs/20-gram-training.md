@@ -12,7 +12,15 @@
 
 - **为什么需要句子语料**：仅靠孤立词典或 `userdb` 缺少真实句子中的跨词边界搭配（如 `冬天的`、`的裤子`、`去线下`、`冷呀$`），导致长句退化为单词贪心拼接。
 - **权重上限约束**：训练脚本将最终权重归一化并封顶在 `55,000` 以内（`ln(55000) - 12 ≈ -1.08 < 0`），确保语法奖励不会反向诱导引擎把完整双字词拆碎成单字。
-- **方案参数**：`hakka_jiugong.schema.yaml` 与 `hakka_qwerty.schema.yaml` 配置 `collocation_max_length: 5`、`collocation_min_length: 2`。
+- **方案参数**：声明式 `lexicon/grammar` 由编译器补入 `collocation_max_length: 5`、`collocation_min_length: 3`、`require_full_word: true` 与 `require_sentence_connections: true`。前者要求匹配左右词的查询窗口，且不再放行两个单字的最短长度特例；后者要求每条造句边都有非句尾支持。缺少支持时保留词典候选和有支持的前缀，不输出无证据的整句兜底。
+- **低频搭配**：真实语料出现一次的 3..5 字跨词搭配允许进入合并；两字片段与句尾标记仍需累计至少 2 次权重。归一化使用 `2 + (cap - 2) × (weight / max_weight)^0.85`，保留低频排序差异，随后按容量截断。不能用已学习目标句的用户库单独证明模型改进。
+
+当前随包模型使用纯公开 LCCC/CLUE/维基切片及随包客语词典，未传入个人训练参数。
+包含 2,000,000 条搭配、13,193,260 字节，SHA-256 为
+`516d3d355352f451a3401049ef793c24c2c5ddf2a273b24c2a9d306b4fddd974`。
+本次来源共 2,589,688 个分句、22,302,779 个汉字。该统计不代表独立测试集准确率。
+`--inspect-gram` 可查看搭配的分数和全局频率名次；例如真实语料中的“我敢肯定”约排第 136 万，
+原先 65 万至 90 万条的容量会将它截掉。扩大容量会增加文件体积；不会凭空补足客语句法覆盖。
 
 ---
 
@@ -40,7 +48,7 @@ python3 hkrime/tools/build_hakka_gram.py \
   --lccc-gz /tmp/corpora/lccc_slice.jsonl.gz \
   --clue-txt /tmp/corpora/clue_slice.txt \
   --wiki-json /tmp/corpora/wiki_slice.json \
-  --max-grams 680000 \
+  --max-grams 2000000 \
   --out-dir /tmp/gram-out
 
 # 2) 本地个性化重训（额外叠加个人 userdb / bigram / 句子集，仅推送个人设备）
@@ -53,11 +61,11 @@ python3 hkrime/tools/build_hakka_gram.py \
   --userdb-txt /tmp/personal/hakka_userdb.txt \
   --bigram-tsv /tmp/personal/hakka.bigram.tsv \
   --personal-sentences /tmp/personal/sentences.tsv \
-  --max-grams 680000 \
+  --max-grams 2000000 \
   --out-dir /tmp/gram-out
 ```
 
-- `--max-grams 680000` 产出约 **4.5 MB** 轻量模型；需要更高覆盖面可调至 `1500000~2000000`（约 10~15 MB）。
+- 默认容量为 2,000,000，本轮产物为 12.58 MiB。减小容量会截掉低频真实搭配，需重新检查关注的句子。
 
 推送到手机并生效：
 
@@ -76,14 +84,25 @@ adb -s <serial> shell ime set com.hazukieq.hkrime/.TrimeImeService
 
 ```bash
 rime-jni/host-test/build-host/coverage_test \
-  --shared <dir> --user <dir> --probe <hakka_pinyin_string>
+  --shared <dir> --user <dir> --probe <12key_compact_code>
 ```
+
+本轮在手机 `5f08bc20` 的实际用户库副本及独立未学习副本上重现旧噪音，再用当前公开模型对照：
+`1aia45e49i4iiie` 首位为“我敢肯定”，end=11，保留四键；词图内生成此前缀，
+重喂与退格后仍可恢复。真机候选条/面板、选前缀及 DEL 已确认，宿主搜索框没有提前上屏。
+未学习时尚不能可靠地给出“我敢肯定其系”整句首选；已学整词仍保留，不能将后者算作冷启动准确率。
+
+当前 librime 在固化真机词典基线上，全码单字/2字/3字/4字以上/ASCII 共 12,503/12,503 命中。
+简拼为 707/849，完整音节遮蔽简拼类为 503/567，不能称为全部候选覆盖 100%。
+受控造句/Octagram 测试共 6 项、ONCT 11 项通过，RealCorpusTest 5 项通过且无跳过；
+面板脚本 selftest 为 0 失败。真机本轮 adb 触屏样本性能门禁通过，按键延迟 p90=32.0 ms，
+最大 182.4 ms；这些检查不代表独立语料集的整句质量达标。
 
 ---
 
 ## 5. App 端个人语句数据集收集
 
-`SentenceCorpusRecorder` 在「设置 → 键盘设置 → 记录个人语句数据集」（`keyboard__record_sentences`，默认开启）启用时，将日常提交的中文/客语句子异步写入 `<userDataDir>/corpus/sentences.tsv`：
+`SentenceCorpusRecorder` 在「设置 → 数据与同步 → 记录个人语句数据集」（`keyboard__record_sentences`，默认开启）启用时，将日常提交的中文/客语句子异步写入 `<userDataDir>/corpus/sentences.tsv`：
 
 - **格式**：`<ISO时间戳>\t<方案ID>\t<完整句子>`，单文件满 10 MB 自动轮转为 `sentences.1.tsv`。
 - **成句与纠错**：同输入框 20 秒内多次分段提交自动拼成整句；非组字态退格同步删去缓冲末尾字元；遇句末标点、回车/发送、换框或键盘收起时刷盘。

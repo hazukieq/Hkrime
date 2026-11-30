@@ -68,10 +68,17 @@ info "legacy pkg: $LEGACY_PKG"
 command -v "$NM_BIN" >/dev/null 2>&1 || die "找不到 nm: $NM_BIN（可 --nm /path/to/llvm-nm）"
 command -v python3  >/dev/null 2>&1 || die "找不到 python3（解析源码用）"
 
-# 基本合法性：必须是 aarch64 的 ELF 共享库
+# 基本合法性：ELF 架構必須與指定 ABI 一致（模擬器使用 x86_64）。
 if command -v file >/dev/null 2>&1; then
-  file "$SO" | grep -q 'ELF 64-bit LSB shared object, ARM aarch64' \
-    || die "$SO 不是 aarch64 ELF 共享库：$(file -b "$SO")"
+  case "$ABI" in
+    arm64-v8a) ELF_PATTERN='ELF 64-bit LSB shared object, ARM aarch64' ;;
+    armeabi-v7a) ELF_PATTERN='ELF 32-bit LSB shared object, ARM' ;;
+    x86_64) ELF_PATTERN='ELF 64-bit LSB shared object, x86-64' ;;
+    x86) ELF_PATTERN='ELF 32-bit LSB shared object, Intel 80386' ;;
+    *) die "不支持的 ABI：$ABI" ;;
+  esac
+  file "$SO" | grep -q "$ELF_PATTERN" \
+    || die "$SO 不是 $ABI ELF 共享库：$(file -b "$SO")"
 fi
 
 TMP_DIR="$(mktemp -d)"

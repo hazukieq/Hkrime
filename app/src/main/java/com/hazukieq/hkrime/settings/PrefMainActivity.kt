@@ -179,6 +179,7 @@ class PrefMainActivity :
         // Replace the existing Fragment with the new Fragment
         if (fragment != null) {
             supportFragmentManager.beginTransaction()
+                .setReorderingAllowed(true)
                 .replace(R.id.preference, fragment)
                 .addToBackStack(null)
                 .commit()

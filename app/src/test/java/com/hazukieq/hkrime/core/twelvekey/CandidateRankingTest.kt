@@ -169,7 +169,17 @@ class CandidateRankingTest {
 
     private fun weights(name: String): Map<String, Int> {
         val out = HashMap<String, Int>()
-        File(assetDir, name).forEachLine { raw ->
+        val file = File(assetDir, name)
+        if (!file.isFile) {
+            File(assetDir, "hakka.dict.yaml").forEachLine { line ->
+                val columns = line.split('\t')
+                if (columns.size >= 3 && columns[0].length == 1) {
+                    columns[2].toIntOrNull()?.let { out[columns[0]] = maxOf(out[columns[0]] ?: 0, it) }
+                }
+            }
+            return out
+        }
+        file.forEachLine { raw ->
             if (raw.isEmpty() || raw.startsWith("#")) return@forEachLine
             val tab = raw.indexOf('\t')
             if (tab <= 0) return@forEachLine
@@ -227,14 +237,15 @@ class CandidateRankingTest {
     }
 
     @Test
-    fun `real data - bar puts word list entries before single chars`() {
+    fun `real data - bar preserves mixed engine order`() {
         val words = ArrayList<String>()
-        File(assetDir, "hakka_mobilewords.dict.yaml").forEachLine { raw ->
+        File(assetDir, "cn_dicts/rime_ice_words.dict.yaml").forEachLine { raw ->
             if (words.size >= 5) return@forEachLine
             if (raw.isBlank() || raw.startsWith("#") || raw.contains(':')) return@forEachLine
-            val word = raw.trim()
+            val word = raw.substringBefore('\t').trim()
             if (word.length >= 2 && CandidateRanking.isCjkWord(word)) words.add(word)
         }
+        assertTrue("必須使用當前進口詞表", words.size >= 5)
         val singles = listOf("以", "而", "如", "意")
         val engine = singles.mapIndexed { i, ch -> item(ch, comment = "ji", index = i) } +
             words.mapIndexed { i, w -> item(w, comment = "ji ji", index = 100 + i) }

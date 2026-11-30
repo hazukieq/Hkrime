@@ -42,8 +42,9 @@ data class TouchPreeditDisplayState(
 }
 
 /**
- * 觸屏軟鍵盤模式專用的懸浮編碼條（Android `PopupWindow`）：
- * - 集中管理觸屏編碼條的生命週期、固定位置、系統鎖定幾何約束與數據渲染；
+ * 觸屏軟鍵盤模式專用的懸浮窗容器（Android `PopupWindow`）：
+ * - **術語邊界**：本類是承載顯示的 **PopupWindow（UI 懸浮窗容器）**，不是 **Preedit（編碼預覽文本模型）**；
+ *   Preedit 文本的計算與對齊歸屬 `PreeditPresentation` / `TwelveKeyPreedit`，本類僅負責窗口生命週期、幾何定位與繪製。
  * - 與外設鍵盤模式（`ime/hardware` 的 `Hardware*Overlay`）徹底隔離，不承載物理鍵盤懸浮窗；
  * - 所有佈局/尺寸/位置/觸摸滾動策略均由系統鎖定，不再對主題開放自定義參數；
  * - 主題僅提供配色（`text_back_color`、`text_color`、`hilited_text_color`、`hilited_back_color`）與字體。
@@ -57,6 +58,8 @@ class TouchPreeditPopupWindow(private val appContext: Context) {
 
     var isEnabled: Boolean = false
         private set
+
+    private var prefEnabled: Boolean = false
 
     private var edgeMarginPx: Int = 0
     private var bottomGapPx: Int = 0
@@ -144,10 +147,22 @@ class TouchPreeditPopupWindow(private val appContext: Context) {
     }
 
     fun reset(config: Config, prefEnabled: Boolean) {
+        this.prefEnabled = prefEnabled
         isEnabled = prefEnabled && canShowFloatingWindow(appContext)
         binding?.compositions?.visibility = if (isEnabled) View.VISIBLE else View.GONE
         applyTheme(config)
         hide()
+    }
+
+    /** 用戶在輸入法運行期間授予或撤銷懸浮窗權限後，於下次喚起鍵盤/更新編碼時即時同步狀態。 */
+    fun refreshPermissionState(): Boolean {
+        val allowed = prefEnabled && canShowFloatingWindow(appContext)
+        if (allowed != isEnabled) {
+            isEnabled = allowed
+            binding?.compositions?.visibility = if (allowed) View.VISIBLE else View.GONE
+            if (!allowed) hide()
+        }
+        return isEnabled
     }
 
     fun applyTheme(config: Config) {

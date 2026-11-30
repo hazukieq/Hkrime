@@ -49,6 +49,14 @@ class RimeDictSourceTest {
         val lines = listOf("---", "import_tables:", "  - a", "  - a", "...")
         assertEquals(listOf("a"), RimeDictSource.parseImports(lines))
     }
+
+    @Test fun `parseImports preserves relative dictionary directories`() {
+        assertEquals(listOf("cn_dicts/rime_ice_words"), RimeDictSource.parseImports(listOf(
+            "---", "import_tables: [cn_dicts/rime_ice_words.dict.yaml]", "...")))
+        assertEquals("cn_dicts/rime_ice_words", RimeDictSource.normalizeName("./cn_dicts/rime_ice_words.dict.yaml"))
+        assertEquals("", RimeDictSource.normalizeName("../outside"))
+        assertEquals("", RimeDictSource.normalizeName("/outside"))
+    }
 }
 
 /** 驗證帶讀音詞條可從主詞典 import 表解析。 */

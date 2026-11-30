@@ -419,16 +419,13 @@ class HardwareMenuOverlay(
             }
             hintView?.text = "←→ / [ ] 切页 · Enter/1-9 切 · Space 启停 · Esc 关"
         } else if (activeTab == TAB_SWITCH) {
-            val labels = synchronized(Rime.ENGINE_LOCK) {
-                Rime.getContexts()
-                Rime.getSchemaSwitchDialogLabels()
-            }
+            val labels = com.hazukieq.hkrime.ime.dialog.ImePickerDialogs.getGlobalEnhancementLabels()
             for (i in labels.indices) {
                 built.add(
                     MenuRow(
                         index = i,
                         schemaId = null,
-                        title = labels[i].orEmpty(),
+                        title = labels[i],
                         badge = "切换",
                         isCurrent = false,
                         isEnabled = true,

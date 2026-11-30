@@ -19,8 +19,11 @@ import shutil
 import subprocess
 import sys
 from collections import OrderedDict, defaultdict
+from fixture_paths import DATA_DIR
 
-DEFAULT_DATA = "/tmp/hkrime-real-data"
+DEFAULT_DATA = DATA_DIR
+MAX_IMPORT_DICT_BYTES = 1024 * 1024
+MAX_APP_WORD_LINES = 30_000
 
 # 12 键：键码 → 该键覆盖的字母（与 TwelveKeyPreedit.keyLetters 一致）
 KEY_LETTERS = {
@@ -125,16 +128,17 @@ class Data:
         # （`li xing` 就是这么混进来的），12 键方案不该用它们。
         imports = [os.path.join(data_dir, name + ".dict.yaml") for name in self._import_names(main)]
         for path in imports:
-            if os.path.isfile(path):
+            if os.path.isfile(path) and os.path.getsize(path) <= MAX_IMPORT_DICT_BYTES:
                 # 進口詞典的單字讀音也要並入（`渠 gia` 只在 zon），與 App load() 同口徑；
                 # 只並入標準音集收錄的音節（排除 bon/hop 這類方案外拼寫）。
-                self._load_dict(path, allowed=self.standard_syllables)
+                self._load_dict(path, allowed=self.standard_syllables, max_lines=MAX_APP_WORD_LINES)
         self.syllables = set(self.syllable_freq)
         self.complete_codes = {code_of(s) for s in self.standard_syllables | self.syllables}
         self.non_suffix_codes = {code_of(s) for s in self.standard_syllables | self.syllables if s != "r"}
+        remaining_budget = MAX_APP_WORD_LINES
         for path in imports:
-            if os.path.isfile(path):
-                self._load_words(path)
+            if os.path.isfile(path) and os.path.getsize(path) <= MAX_IMPORT_DICT_BYTES and remaining_budget > 0:
+                remaining_budget -= self._load_words(path, max_lines=remaining_budget)
         self._sort_assoc()
         self._build_initials_index()
         print(
@@ -145,8 +149,8 @@ class Data:
 
     # -- 载入 ------------------------------------------------------------
 
-    def _load_dict(self, path: str, allowed: set[str] | None = None) -> None:
-        for line in _iter_body(path):
+    def _load_dict(self, path: str, allowed: set[str] | None = None, max_lines: int | None = None) -> None:
+        for line in itertools.islice(_iter_body(path), max_lines):
             if "\t" not in line:
                 continue
             ch, rest = line.split("\t", 1)
@@ -237,8 +241,10 @@ class Data:
                 out.extend(self._import_names(sub, depth + 1, seen))
         return out
 
-    def _load_words(self, path: str) -> None:
-        for line in _iter_body(path):
+    def _load_words(self, path: str, max_lines: int = MAX_APP_WORD_LINES) -> int:
+        consumed = 0
+        for line in itertools.islice(_iter_body(path), max_lines):
+            consumed += 1
             parts = line.split("\t")
             if len(parts) == 1 or not parts[1].strip():
                 # 纯词表（无读音列，含 `word` 或 `word\t\tweight`）：镜像 App
@@ -302,6 +308,8 @@ class Data:
             code = "".join(code_of(t) for t in tokens)
             if code:
                 self.word_codes.append((tokens, word, code))
+
+        return consumed
 
     def _sort_assoc(self) -> None:
         """桶内排序镜像 App `finishWordIndex`：出现次数降序、同次数按词面字典序。

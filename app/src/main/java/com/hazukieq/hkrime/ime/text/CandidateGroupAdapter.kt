@@ -184,7 +184,11 @@ class CandidateGroupAdapter(
         )
         holder.ripple.setColor(ColorStateList.valueOf(rippleColor))
         // 僅選中項有 Material 3 tonal active indicator，其餘項一律乾淨無框無底色。
+        // 立刻結束殘留 ripple 動畫並主動 invalidate，避免退格取消選中時膠囊底色滯後一拍才消失。
         holder.bgShape.setColor(if (item.selected) selectedBg else Color.TRANSPARENT)
+        holder.bgShape.invalidateSelf()
+        holder.ripple.jumpToCurrentState()
+        holder.pill.invalidate()
 
         val label = if (item.reading.isBlank()) "推荐" else item.reading
         holder.text.text = label

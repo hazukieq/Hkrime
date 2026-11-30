@@ -26,29 +26,9 @@ class TwelveKeyCoverageTest {
         @JvmStatic
         fun load() {
             preedit = TwelveKeyPreedit
-            val dict = File("src/main/assets/rime/hakka.dict.yaml").readLines()
-            val counts = HashMap<String, Int>()
-            dict.forEach { line ->
-                val parts = line.split('\t')
-                if (parts.size >= 2 && parts[1].isNotBlank()) {
-                    counts[parts[1]] = (counts[parts[1]] ?: 0) + 1
-                }
-            }
-            val lines = dict.asSequence().filter { it.contains('\t') }
-            preedit.loadDictLines(lines)
-            preedit.finishLoading(counts)
-            // 聯想詞也要一起覆蓋：詞表只有詞條沒有讀音，索引靠 charTable 反推。
-            listOf(
-                "hakka_sougou_words", "hakka_mobilewords", "hakka_oftenwords",
-                "hakka_places", "hakka_poems", "hakka_website", "hakka_zon", "hakka_cn_en",
-            ).forEach { name ->
-                preedit.loadWordLines(
-                    File("src/main/assets/rime/$name.dict.yaml").readLines().asSequence()
-                )
-            }
-            preedit.finishWordIndex()
+            com.hazukieq.hkrime.core.twelvekey.OfflineDictionary.load()
             val byCode = HashMap<Char, MutableSet<Char>>()
-            counts.keys.forEach { syllable ->
+            com.hazukieq.hkrime.core.twelvekey.OfflineDictionary.runtimeSyllables.forEach { syllable ->
                 val code = preedit.codeOf(syllable)
                 if (code.isEmpty()) return@forEach
                 byCode.getOrPut(code[0]) { HashSet() }.add(syllable.first())
@@ -248,7 +228,7 @@ class TwelveKeyCoverageTest {
     @Test
     fun associationRowAndRecommendKeepFullWordsBelowLimit() {
         // 聯想配額保留符合條件的多音節目標詞。
-        val code = "8e4ai4534i8"
+        val code = "5i4a57"
         val local = TwelveKeySnapshotBuilder.Local(code, 0, code, "")
         val snapshot = TwelveKeySnapshotBuilder.build(
             local = local,
@@ -257,14 +237,14 @@ class TwelveKeyCoverageTest {
             candidatesOverride = emptyList(),
         )
         assertTrue(
-            "推薦應含遠程控制：${snapshot.recommend.map { it.text }}",
-            snapshot.recommend.any { it.text == "远程控制" },
+            "推薦應含Linux：${snapshot.recommend.map { it.text }}",
+            snapshot.recommend.any { it.text == "Linux" },
         )
-        val row = TwelveKeySnapshotBuilder.debugPanelSources(code).merged.firstOrNull { it.reading == "jen cin" }
-        assertTrue("jen cin 聯想行應存在", row != null)
+        val row = TwelveKeySnapshotBuilder.debugPanelSources(code).merged.firstOrNull { it.reading == "li nak" }
+        assertTrue("li nak 聯想行應存在", row != null)
         assertTrue(
-            "jen cin 行內應含遠程控制：${row!!.items.map { it.text }}",
-            row.items.any { it.text == "远程控制" },
+            "li nak 行內應含Linux：${row!!.items.map { it.text }}",
+            row.items.any { it.text == "Linux" },
         )
     }
 

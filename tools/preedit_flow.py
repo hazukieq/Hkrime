@@ -18,6 +18,7 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field, replace
+from fixture_paths import DATA_DIR
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -25,7 +26,7 @@ WORKSPACE = os.path.dirname(REPO)
 HOST_RUNNER = os.path.join(WORKSPACE, "rime-jni", "host-test", "run-host-test.sh")
 
 _DATA = None
-_DATA_DIR = os.environ.get("HKRIME_REAL_DATA", "/tmp/hkrime-real-data")
+_DATA_DIR = DATA_DIR
 if not os.path.isdir(_DATA_DIR):
     _DATA_DIR = os.path.join(REPO, "app", "src", "main", "assets", "rime")
 DEFAULT_PREFS = os.path.join(HERE, "flow-data")

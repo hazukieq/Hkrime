@@ -1267,7 +1267,7 @@ public class Trime extends LifecycleInputMethodService {
     }
     int startNum = 0;
     if (mCandidateRoot != null) {
-      if (touchPreeditPopupWindow != null && touchPreeditPopupWindow.isEnabled()) {
+      if (touchPreeditPopupWindow != null && touchPreeditPopupWindow.refreshPermissionState()) {
         touchPreeditPopupWindow.update(mCandidateRoot);
       }
       if (!isTwelveKeySchema()) {

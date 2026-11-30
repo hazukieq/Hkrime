@@ -35,3 +35,18 @@ App 实现在 `core/twelvekey/PerfGate.kt`。微基准只读，不喂键、不�
 `twelvekey:build`、`twelvekey:latency`、枚举和 emit 慢日志；Native 再用 simpleperf。
 adb 连点会影响 latency，报告必须注明设备、版本、输入方式、缓存与样本范围。
 首次开面板须单独验证等待后台完整快照后的实际呈现，不能仅凭后台构建指标推断 UI 无阻塞。
+
+模拟器验证使用独立 Release 引擎，不能沿用过期的 x86_64 库：
+
+```bash
+cd ../rime-jni
+./script/build.sh --abi x86_64 --build-type Release
+cd ../hkrime
+./script/verify-jni-symbols.sh --so app/libs/x86_64/librime_jni.so --abi x86_64
+```
+
+长码回归可运行 `rime-jni/host-test/build-host/long_input_bench DATA_DIR MENU_OUTPUT`。
+它逐键覆盖客语长串、完整长句与普通话九键，分别枚举 64/600 项；输出每键耗时和可逐项比较的
+原生候选窗口。App 侧另测真实触屏事件、展开面板、退格和最终提交；主机耗时不能代替 Android 延迟。
+日誌时间戳在 `LogTimestampFormatter` 中按秒缓存，毫秒仍来自每条事件的发生时间，
+避免 DEBUG 日志在按键线程反复执行 ICU 日期格式化。同一帧候选的音节前缀匹配由 InputPlan 复用。

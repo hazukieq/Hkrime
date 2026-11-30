@@ -165,8 +165,12 @@ object RimeDictSource {
     }
 
     /** `hakka_zon` / `hakka_zon.dict.yaml` 都歸一到 `hakka_zon`（import_tables 兩種寫法都有）。 */
-    internal fun normalizeName(name: String): String =
-        File(name.trim().trim('"', '\'')).name.removeSuffix(DICT_SUFFIX)
+    internal fun normalizeName(name: String): String {
+        val relative = name.trim().trim('"', '\'').removeSuffix(DICT_SUFFIX)
+        // import_tables 可引用 cn_dicts/...；必須保留相對子目錄。
+        if (relative.startsWith('/') || relative.split('/').any { it == ".." }) return ""
+        return relative.split('/').filter { it.isNotEmpty() && it != "." }.joinToString("/")
+    }
 
     /** 字典本體的起始行號：YAML 頭以單獨一行 `...` 結束；沒有 `...` 時視為整份都是本體。 */
     internal fun bodyStart(lines: List<String>): Int {

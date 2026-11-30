@@ -986,6 +986,44 @@ class TextInputManager private constructor() :
             return true
         }
         if (keyCode == KeyEvent.KEYCODE_DEL) {
+            // 快路徑：僅撤銷左列拼音確認時，不需先在主線程 flush 上一次後台重放（即將被新約束覆蓋），
+            // 避免剛點完左列緊接著退格時主線程被上一次 80~100ms 後台枚舉阻塞。
+            if (composition.phonetics.isNotEmpty() && composition.shouldUndoOnBackspace) {
+                val prevRemaining = composition.remaining
+                val restored = composition.undo()
+                val rem = restored ?: composition.remaining
+                if (rem == prevRemaining) {
+                    val confirmed = composition.phonetics
+                    val full = panelWanted || isCandidatePanelShown()
+                    twelveKeyController?.scheduleRestore(rem, confirmed)
+                    PreeditPresentation.invalidate(composition.selectedText, confirmed)
+                    preservePanelReading = true
+                    val instant = twelveKeyController?.lookupCached(rem, confirmed, full)
+                        ?: TwelveKeySnapshotBuilder.optimisticPhonetic(
+                            previous = currentSnapshot,
+                            remaining = rem,
+                            phonetics = confirmed,
+                            appRankingEnabled = prefs.keyboard.candidateAlgorithmEnabled,
+                        )
+                    if (instant != null) {
+                        onTwelveKeySnapshot(instant)
+                    } else {
+                        trime.updateComposing()
+                    }
+                    refreshTwelveKey()
+                    return true
+                }
+                // 意外走到原碼變化分支（防禦性兜底）：同步還原引擎原碼
+                withEngineLock {
+                    restoreTwelveKeyCode(rem)
+                    twelveKeyController?.invalidateForEngine()
+                    PreeditPresentation.invalidate(composition.selectedText, composition.phonetics)
+                    preservePanelReading = true
+                }
+                trime.updateComposing()
+                refreshTwelveKey()
+                return true
+            }
             var prevRemaining = ""
             var restoredCode: String? = null
             var shouldUndo = false

@@ -112,7 +112,14 @@ colors:
 # 2. 允许覆盖已有类型布局（如 english / jiugong_simp / letter / pinyin_9key），
 #    或新建自定义 type 并与对应 *.schema.yaml 的 keyboard/type 保持一致。
 #
-# 二、多键位书写规范（Token-Set 原生规范，拒绝旧版写法）：
+# 二、多键位书写规范（Token-Set 原生规范，术语严格分层）：
+# 0. 术语边界（严禁混用模糊的 "key"）：
+#    - 主题层（本文件）只管 UI 按钮与输出符号：
+#      * label：按钮上绘制给用户看的显示文本（如 "ng"、"阴平"）；
+#      * atoms：按下后发送给引擎的输入符号列表（如 [ng]、[a, b, c]，与 schema 的音素或 tones.symbols[].input 对接）；
+#      * click：仅用于引用 preset_keys 功能键名（如 BackSpace/space）或直接上屏标点。
+#    - 方案层（*.schema.yaml 的 phonology）只管语言学事实（id / mark / input），不涉及任何按钮标签。
+#    - 悬浮窗（PopupWindow）≠ 编码预览文本（Preedit）：悬浮窗只是承载编码预览文本的 UI 容器。
 # 1. 多键按键必须用 atoms 声明语义音素集合，如 atoms: [a, b, c] 或 atoms: "a,b,c"；
 #    多字母组合声母作为整体单元写入，如 atoms: [th]、atoms: [ng]、atoms: [zh, ch, sh]。
 # 2. 支持两种等价写法（下方示例 A 为全内联写法，示例 B 为 preset_keys 引用写法）：

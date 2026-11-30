@@ -102,7 +102,44 @@ class CandidatePanelController(
             itemAnimator = null
         }
         gridAdapter.onLoadAll = { triggerLoadAll() }
-        backspaceView?.setOnClickListener { onBackspace?.invoke() }
+        // 退格鍵改為 ACTION_DOWN 即時觸發（並支援長按連刪），消除 OnClickListener 等抬手才響應的 80~150ms 延遲感。
+        backspaceView?.setOnTouchListener(object : View.OnTouchListener {
+            private var repeating = false
+            private val repeatRunnable = object : Runnable {
+                override fun run() {
+                    if (!repeating) return
+                    onBackspace?.invoke()
+                    backspaceView.postDelayed(this, 80L)
+                }
+            }
+
+            override fun onTouch(v: View, event: android.view.MotionEvent): Boolean {
+                when (event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        v.isPressed = true
+                        repeating = true
+                        onBackspace?.invoke()
+                        v.removeCallbacks(repeatRunnable)
+                        v.postDelayed(repeatRunnable, 380L)
+                        return true
+                    }
+                    android.view.MotionEvent.ACTION_UP -> {
+                        repeating = false
+                        v.removeCallbacks(repeatRunnable)
+                        v.isPressed = false
+                        v.performClick()
+                        return true
+                    }
+                    android.view.MotionEvent.ACTION_CANCEL -> {
+                        repeating = false
+                        v.removeCallbacks(repeatRunnable)
+                        v.isPressed = false
+                        return true
+                    }
+                }
+                return false
+            }
+        })
         applyTheme()
     }
 

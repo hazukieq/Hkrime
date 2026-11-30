@@ -27,7 +27,8 @@
         android:order="4"
         android:title="@string/pref_schemas"
         app:icon="@drawable/ic_pref_schema"
-        android:summary="@string/pref_schemas_summary"/>
+        android:summary="@string/pref_schemas_summary"
+        android:fragment="com.hazukieq.hkrime.settings.fragments.SchemasFragment"/>
 
     <Preference android:key="pref_keyboard"
         android:order="5"

@@ -324,7 +324,7 @@ def load_rime_dict(
                 continue
             parts = line.rstrip("\n").split("\t")
             word = parts[0].strip()
-            if not is_pure_cjk(word) or len(word) < 2 or len(word) > 6:
+            if not is_pure_cjk(word) or len(word) < 2 or len(word) > 8:
                 continue
             freq = 1
             for p in parts[1:]:
@@ -352,12 +352,15 @@ def main() -> int:
     ap.add_argument("--clue-txt", default="", help="Written corpus: CLUE plain text slice")
     ap.add_argument("--wiki-json", default="", help="Written corpus: zhwiki JSON slice")
     ap.add_argument("--max-chars-per-side", type=int, default=18_000_000, help="Char cap per side (spoken / written)")
+    ap.add_argument("--corpus-cap", type=float, default=12000.0, help="Max weight cap for open corpus layer (lower = personal-first)")
     ap.add_argument("--userdb-txt", action="append", default=[], help="Exported userdb .txt files")
     ap.add_argument("--bigram-tsv", action="append", default=[], help="User bigram .tsv files")
     ap.add_argument("--personal-sentences", action="append", default=[], help="Personal corpus/sentences.tsv files")
+    ap.add_argument("--extra-dict", action="append", default=[], help="Extra Rime .dict.yaml files (optional :weight suffix)")
     ap.add_argument("--lang", default="hakka-zh-hans", help="Output language name")
     ap.add_argument("--out-dir", required=True, help="Directory to write <lang>.gram")
-    ap.add_argument("--max-grams", type=int, default=650000, help="Max collocations (~3.5-4.5 MB)")
+    ap.add_argument("--max-grams", type=int, default=2000000, help="Max collocations (2 million is about 13 MB)")
+    ap.add_argument("--inspect-gram", action="append", default=[], help="Report a collocation's score and frequency rank")
     args = ap.parse_args()
 
     assets = Path(args.assets_dir)
@@ -382,9 +385,13 @@ def main() -> int:
             print(f"[written/WIKI] {w2_sent:,} clauses, {w2_chars:,} CJK chars")
         print(f"[written/total] {len(written_counts):,} raw grams")
 
-    # Prune singletons on each corpus side before merging to keep memory lean
-    spoken_pruned = {k: v for k, v in spoken_counts.items() if v >= 2.0}
-    written_pruned = {k: v for k, v in written_counts.items() if v >= 2.0}
+    # A witnessed 3..5-character collocation is useful even when it occurs once.
+    # Short fragments still require repetition; rear markers are not transitions.
+    def keep_collocation(k: str, v: float) -> bool:
+        return v >= 2.0 or (not k.endswith("$") and len(k) >= 3 and v >= 1.0)
+
+    spoken_pruned = {k: v for k, v in spoken_counts.items() if keep_collocation(k, v)}
+    written_pruned = {k: v for k, v in written_counts.items() if keep_collocation(k, v)}
     spoken_sum = sum(spoken_pruned.values()) or 1.0
     written_sum = sum(written_pruned.values()) or 1.0
 
@@ -399,18 +406,16 @@ def main() -> int:
     for k, v in written_pruned.items():
         corpus_scores[k] += v * w_scale
 
-    # Compress extreme top frequencies smoothly into [2.0, 40000.0]
+    # Compress extreme top frequencies smoothly into [1.5, corpus_cap]
     if corpus_scores:
         max_raw = max(corpus_scores.values())
-        cap = 40000.0
+        cap = args.corpus_cap
         for k in list(corpus_scores.keys()):
             v = corpus_scores[k]
-            # Power 0.85 preserves relative frequency ranking while keeping tail above 2.0
-            norm_v = cap * ((v / max_raw) ** 0.85)
-            if norm_v >= 1.5:
-                corpus_scores[k] = norm_v
-            else:
-                del corpus_scores[k]
+            # Power 0.85 preserves relative frequency ranking while keeping tail above 1.5
+            norm_v = 2.0 + (cap - 2.0) * ((v / max_raw) ** 0.85)
+            # Do not erase observed rare contexts during frequency normalization.
+            corpus_scores[k] = norm_v
     print(f"[corpus merged 50/50] {len(corpus_scores):,} grams")
 
     # Layer 2: Hakka + Personal Data (protected & boosted so Hakka grammar isn't drowned)
@@ -427,12 +432,24 @@ def main() -> int:
 
     n_hakka = load_rime_dict(assets / "hakka.dict.yaml", hakka_scores, min_freq=1, base_scale=10.0)
     n_zon = load_rime_dict(assets / "hakka_zon.dict.yaml", hakka_scores, min_freq=1, base_scale=14.0)
+    for spec in args.extra_dict:
+        if ":" in spec and not Path(spec).is_file():
+            p_str, w_str = spec.rsplit(":", 1)
+            extra_w = float(w_str)
+        else:
+            p_str, extra_w = spec, 6.0
+        n_ex = load_rime_dict(Path(p_str), hakka_scores, min_freq=1, base_scale=extra_w)
+        print(f"[extra-dict] {p_str} (w={extra_w}): {n_ex:,} phrases")
     print(f"[dicts] hakka={n_hakka:,}, hakka_zon={n_zon:,}, hakka_grams={len(hakka_scores):,}")
 
     # Merge corpus + Hakka (cap final weight at 55,000 so ln(55000)-12 = -1.08 < 0)
     merged: dict[str, float] = dict(corpus_scores)
     for k, hv in hakka_scores.items():
-        merged[k] = min(55000.0, merged.get(k, 0.0) + min(15000.0, hv))
+        merged[k] = min(55000.0, merged.get(k, 0.0) + min(30000.0, hv))
+    for key in args.inspect_gram:
+        value = merged.get(key)
+        rank = 1 + sum(v > value for v in merged.values()) if value is not None else None
+        print(f"[inspect] {key}: score={value}, rank={rank}")
 
     # Guarantee all strong Hakka/personal grams survive truncation, then fill remaining budget with top corpus grams
     hakka_keep = {k for k, hv in hakka_scores.items() if hv >= 12.0}

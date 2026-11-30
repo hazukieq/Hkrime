@@ -914,8 +914,8 @@ class HardwareKeyboardController(
     }
 
     private fun toggleHardwareSwitch(switchIndex: Int) {
+        com.hazukieq.hkrime.ime.dialog.ImePickerDialogs.toggleGlobalEnhancement(switchIndex)
         synchronized(Rime.ENGINE_LOCK) {
-            Rime.toggleOption(switchIndex)
             Rime.getContexts()
         }
         service.updateComposing()

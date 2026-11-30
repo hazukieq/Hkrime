@@ -40,24 +40,22 @@ object CandidateSelection {
                     val tokens = TwelveKeyPreedit.parseComment(reading)
                     val knownReading = reading.takeIf { !tokens.isNullOrEmpty() &&
                         tokens.all { token -> MultiKeyProfile.active.isKnownSyllable(token) } }.orEmpty()
-                    val parsedEnd = if (knownReading.isNotEmpty()) {
-                        CandidateInputBoundary.selectedInputEnd(knownReading, inputPlan)
-                    } else null
-                    val end = if (parsedEnd != null && parsedEnd < rawEnd) parsedEnd else rawEnd
-                    if (end in 1..code.length) InputCodeSpan(code, end, knownReading) else null
+                    // 原生跨度是實際按鍵邊界；讀音只能用於學習，不能重新編碼後縮短跨度。
+                    if (rawEnd in 1..code.length) InputCodeSpan(code, rawEnd, knownReading) else null
                 }
                 return item.copy(inputSpan = span)
             }
             val key = Key(item.comment, item.segment, item.restCode)
             if (key !in spans) {
                 val splits = if (item.index < 0 && item.segment == 0) dictionarySplits else emptyList()
-                spans[key] = resolveEnd(item, code, splits)?.let { InputCodeSpan(code, it, item.comment) }
+                spans[key] = resolveEnd(item, code, splits, inputPlan)?.let { InputCodeSpan(code, it, item.comment) }
             }
             return item.copy(inputSpan = spans[key])
         }
     }
 
-    private fun resolveEnd(item: CandidateItem, code: String, splits: List<TwelveKeySnapshotBuilder.SplitPart>): Int? {
+    private fun resolveEnd(item: CandidateItem, code: String, splits: List<TwelveKeySnapshotBuilder.SplitPart>,
+        inputPlan: CandidateInputBoundary.InputPlan): Int? {
         if (code.isEmpty() || item.text.isEmpty()) return null
         if (item.segment == ISOLATED_CHAR_SEGMENT) {
             return code.indexOfFirst { it != '\'' && !it.isWhitespace() }.takeIf { it >= 0 }?.plus(1)
@@ -77,6 +75,6 @@ object CandidateSelection {
                     }
             }
         }
-        return CandidateInputBoundary.selectedInputEnd(item.comment, code)
+        return CandidateInputBoundary.selectedInputEnd(item.comment, inputPlan)
     }
 }

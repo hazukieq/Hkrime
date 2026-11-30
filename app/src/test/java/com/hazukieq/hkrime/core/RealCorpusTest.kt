@@ -13,6 +13,9 @@ import com.hazukieq.hkrime.core.twelvekey.RowSource
 import com.hazukieq.hkrime.core.twelvekey.SyllableGroup
 import com.hazukieq.hkrime.core.twelvekey.TwelveKeySnapshotBuilder
 import com.hazukieq.hkrime.core.twelvekey.mergeRows
+import com.hazukieq.hkrime.core.twelvekey.RealDataFixture
+import com.google.gson.JsonParser
+import org.junit.After
 import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -27,66 +30,38 @@ class RealCorpusTest {
 
     private data class Cand(val text: String, val comment: String, val native: EngineCandidateSpan?)
 
-    private data class Record(val code: String, val preedit: String, val cands: List<Cand>)
+    private data class Record(val code: String, val input: String, val bindings: Map<Char, List<String>>, val preedit: String, val cands: List<Cand>)
 
     companion object {
         private val preedit: TwelveKeyPreedit by lazy { TwelveKeyPreedit }
 
         private val realDataDir: File by lazy {
-            File(System.getenv("HKRIME_REAL_DATA") ?: "/tmp/hkrime-real-data")
+            RealDataFixture.data
         }
 
         private val corpusFile: File by lazy {
-            File(System.getenv("HKRIME_CORPUS") ?: "/tmp/hkrime-corpus.jsonl")
+            RealDataFixture.corpus
         }
 
         /** 用戶詞庫導出生成的逐鍵語料。 */
         private val userDbCorpusFile: File by lazy {
-            File(System.getenv("HKRIME_CORPUS_USERDB") ?: "/tmp/hkrime-corpus-userdb.jsonl")
+            RealDataFixture.userCorpus
         }
 
-        private fun parse(file: File): List<Record> = file.readLines().mapNotNull { line ->
-                if (line.isBlank()) return@mapNotNull null
-                val code = field(line, "code") ?: return@mapNotNull null
-                val pre = field(line, "preedit") ?: ""
-                val cands = Regex("""\{"t":"((?:[^"\\]|\\.)*)","c":"((?:[^"\\]|\\.)*)"(?:,"s":(-?\d+),"e":(-?\d+),"r":"((?:[^"\\]|\\.)*)")?\}""")
-                    .findAll(line)
-                    .map { Cand(unescape(it.groupValues[1]), unescape(it.groupValues[2]),
-                        if (it.groupValues[3].isEmpty()) null else EngineCandidateSpan(
-                            it.groupValues[3].toInt(), it.groupValues[4].toInt(), unescape(it.groupValues[5]))) }
-                    .toList()
-            Record(code, pre, cands)
-        }
+        private fun parse(file: File): List<Record> = file.useLines { lines -> lines.filter { it.isNotBlank() }.map { line ->
+            val frame = JsonParser.parseString(line).asJsonObject
+            val bindings = frame.getAsJsonObject("bindings") ?: error("需重新生成含 token 綁定的語料")
+            Record(frame.get("code").asString, frame.get("input").asString,
+                bindings.entrySet().associate { (key, value) -> key.single() to value.asJsonArray.map { it.asString } },
+                frame.get("preedit").asString, frame.getAsJsonArray("cands").map { element ->
+                    val c = element.asJsonObject
+                    Cand(c.get("t").asString, c.get("c").asString,
+                        EngineCandidateSpan(c.get("s").asInt, c.get("e").asInt, c.get("r").asString))
+                })
+        }.toList() }
 
         private val records: List<Record> by lazy {
             parse(corpusFile) + parse(userDbCorpusFile)
-        }
-
-        private fun field(line: String, name: String): String? =
-            Regex("\"$name\":\"((?:[^\"\\\\]|\\\\.)*)\"").find(line)?.let { unescape(it.groupValues[1]) }
-
-        private fun unescape(s: String): String {
-            if ('\\' !in s) return s
-            val sb = StringBuilder(s.length)
-            var i = 0
-            while (i < s.length) {
-                val ch = s[i]
-                if (ch == '\\' && i + 1 < s.length) {
-                    when (val n = s[i + 1]) {
-                        '"' -> sb.append('"')
-                        '\\' -> sb.append('\\')
-                        'n' -> sb.append('\n')
-                        't' -> sb.append('\t')
-                        'r' -> sb.append('\r')
-                        else -> sb.append(n)
-                    }
-                    i += 2
-                } else {
-                    sb.append(ch)
-                    i++
-                }
-            }
-            return sb.toString()
         }
 
         @BeforeClass
@@ -103,12 +78,15 @@ class RealCorpusTest {
         }
     }
 
+    @After fun clearTokenBindings() { preedit.updateTokenBindings(emptyMap()) }
+
     @Test fun nativeCandidateRangesRemainReversibleAcrossRealDictionaryAndUserdb() {
         var checked = 0
         var partial = 0
         for (record in records) {
-            if (!CompositionInput.isCodeString(record.code)) continue
-            val binder = CandidateSelection.InputBinder(record.code)
+            preedit.updateTokenBindings(record.bindings)
+            if (!CompositionInput.isCodeString(record.input)) continue
+            val binder = CandidateSelection.InputBinder(record.input)
             for ((index, candidate) in record.cands.withIndex()) {
                 val native = candidate.native ?: error("需重新生成含原生跨度的真實語料")
                 val item = binder.bind(CandidateItem(candidate.text, candidate.comment, index, engineSpan = native))
@@ -116,13 +94,13 @@ class RealCorpusTest {
                 val span = requireNotNull(item.inputSpan)
                 org.junit.Assert.assertEquals(native.end, span.end)
                 val session = CompositionSession()
-                session.input(record.code)
+                session.input(record.input)
                 assertTrue(session.pick(item.text, span.reading, span.end, CompositionSession.Origin.PANEL))
-                if (native.end < record.code.length) {
+                if (native.end < record.input.length) {
                     org.junit.Assert.assertNull(session.completed())
                     partial++
                 }
-                org.junit.Assert.assertEquals(record.code, session.undo())
+                org.junit.Assert.assertEquals(record.input, session.undo())
                 checked++
             }
         }
@@ -134,6 +112,7 @@ class RealCorpusTest {
     /** 真實候選可精確對應的前綴逐一走生產狀態機：部分不得提交，撤回必須還原原碼。 */
     @Test
     fun realCandidateSelectionBoundariesAreReversibleAndNeverCommitTails() {
+        preedit.updateTokenBindings(emptyMap())
         var checked = 0
         var partial = 0
         var invalidSuffix = 0
@@ -183,26 +162,35 @@ class RealCorpusTest {
         assertTrue("必須實際覆蓋部分選擇", partial > 100)
     }
 
-    private fun consumedCodeLength(comment: List<String>, cleanCode: String): Int =
-        TwelveKeyPreedit.coveredCodeLengthForTest(cleanCode, comment.joinToString(" ")) ?: 0
-
     private fun cleanCode(code: String) = code.replace(Regex("[\\s']"), "")
 
-    /** 顯示內容重新編碼後必須等於全部已輸入碼位：既不漏鍵，也不補輸入。 */
-    @Test
-    fun preeditConservesEveryTypedCodePosition() {
+    /** 獨立按原生 token 集逐鍵消費顯示文字；不把多字母聲母重新壓成首選碼。 */
+    private fun matchesTypedTokens(input: String, bindings: Map<Char, List<String>>, shown: String): Boolean {
+        val text = shown.filterNot { it.isWhitespace() || it == '\'' }
+        var positions = setOf(0)
+        for (key in cleanCode(input)) {
+            positions = positions.flatMap { start ->
+                (bindings[key] ?: listOf(key.toString())).mapNotNull { token ->
+                    (start + token.length).takeIf { text.startsWith(token, start) }
+                }
+            }.toSet()
+            if (positions.isEmpty()) return false
+        }
+        return text.length in positions
+    }
+
+    @Test fun preeditConservesEveryTypedCodePosition() {
         val failures = ArrayList<String>()
         var checked = 0
         for (rec in records) {
-            val clean = cleanCode(rec.code)
-            if (clean.isEmpty()) continue
+            if (rec.input.isEmpty()) continue
             val first = rec.cands.firstOrNull() ?: continue
             if (preedit.parseComment(first.comment) == null) continue
-            val rendered = preedit.rewrite(rec.preedit, first.text, first.comment) ?: rec.preedit
-            val encoded = rendered.split(' ').joinToString("") { TwelveKeyPreedit.codeOf(it) }
+            preedit.updateTokenBindings(rec.bindings)
+            val rendered = preedit.rewrite(rec.preedit, first.text, first.comment, rawInput = rec.input) ?: rec.preedit
             checked++
-            if (encoded != clean && failures.size < 25) {
-                failures.add("code=$clean reading=${first.comment} shown=$rendered reencoded=$encoded")
+            if (!matchesTypedTokens(rec.input, rec.bindings, rendered) && failures.size < 25) {
+                failures.add("code=${rec.code} input=${rec.input} reading=${first.comment} shown=$rendered")
             }
         }
         println("REAL_PREEDIT_TYPED_POSITIONS=$checked")
@@ -210,32 +198,26 @@ class RealCorpusTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
-    /** 不變量 2：有尾碼的 case，尾碼必須是輸入碼的**原樣後綴**（不能改寫、不能少、不能多）。 */
-    @Test
-    fun rawTailIsVerbatimSuffixOfTypedCode() {
-        val failures = ArrayList<String>()
+    /** 首候選只覆蓋前段時，完整顯示仍須消費全部尾鍵，不得只顯示候選讀音。 */
+    @Test fun uncoveredTokenTailsKeepEveryTypedPosition() {
         var checked = 0
         for (rec in records) {
-            val clean = cleanCode(rec.code)
             val first = rec.cands.firstOrNull() ?: continue
-            if (first.comment.isBlank()) continue
-            val comment = preedit.parseComment(first.comment) ?: continue
-            val consumed = consumedCodeLength(comment, clean)
-            if (consumed !in 0 until clean.length) continue
+            val end = first.native?.end ?: continue
+            if (end !in 1 until rec.input.length || first.comment.isBlank()) continue
+            preedit.updateTokenBindings(rec.bindings)
+            val rendered = preedit.rewrite(rec.preedit, first.text, first.comment, rawInput = rec.input) ?: rec.preedit
+            assertTrue("尾鍵遺失: ${rec.code}/$end -> $rendered", matchesTypedTokens(rec.input, rec.bindings, rendered))
             checked++
-            val rendered = preedit.rewrite(rec.preedit, first.text, first.comment) ?: rec.preedit
-            val tail = clean.substring(consumed)
-            if (!(if (consumed == 0) rendered == tail else rendered.endsWith(" $tail")) && failures.size < 25) {
-                failures.add("code=$clean first=[${first.text}/${first.comment}] rendered=[$rendered] tail=[$tail]")
-            }
         }
-        assertTrue("檢查 $checked 條帶尾碼用例，${failures.size}+ 條尾碼不對：\n" + failures.joinToString("\n"),
-            failures.isEmpty())
+        println("REAL_PREEDIT_PARTIAL_TAILS=$checked")
+        assertTrue("必須實際檢查未選尾碼", checked > 100)
     }
 
     /** 引擎組通過同一合併規則，保留多音節與非漢字候選。 */
     @Test
     fun engineRowsFollowMergeAndDropRules() {
+        preedit.updateTokenBindings(emptyMap())
         val failures = ArrayList<String>()
         var checked = 0
         val seen = HashSet<String>()

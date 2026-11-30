@@ -1,5 +1,10 @@
 # preedit、剩余码与部分选词
 
+## 术语边界（严禁混淆）
+
+- **Preedit（编码预览文本模型）**：指“已选文字 + 当前待选码位具象化后的读音字符串”，由 `PreeditPresentation` / `TwelveKeyPreedit` 负责计算与对齐；它是一段纯文本与高亮区间，不是 UI 窗口。
+- **PopupWindow（悬浮窗容器）**：指 Android 侧承载并绘制这段 Preedit 文本的悬浮 UI 窗口（触屏模式为 `TouchPreeditPopupWindow`，外设模式为 `ime/hardware/` 下的 `Hardware*Overlay`）。两者职责彻底隔离，文档与代码中不得把悬浮窗容器混称为 Preedit。
+
 ## 读音渲染
 
 统一入口为 `PreeditPresentation`：`publish` 绑定当前快照，`render`/`preview` 以实际输入码、

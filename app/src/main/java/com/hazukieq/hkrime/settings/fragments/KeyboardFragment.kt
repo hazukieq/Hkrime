@@ -10,7 +10,6 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.Menu
 import androidx.core.view.forEach
-import androidx.appcompat.app.AlertDialog
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import android.view.View
@@ -18,6 +17,9 @@ import com.hazukieq.hkrime.R
 import com.hazukieq.hkrime.core.Rime
 import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.ime.core.Trime
+import com.hazukieq.hkrime.ime.dialog.ModernListDialog
+import com.hazukieq.hkrime.settings.components.OnctCustomRule
+import com.hazukieq.hkrime.settings.components.OnctCustomRulesDialog
 import com.hazukieq.hkrime.settings.components.SoundPickerDialog
 
 class KeyboardFragment :
@@ -56,40 +58,69 @@ class KeyboardFragment :
             "keyboard__inline_preedit" -> {
                 trime?.loadConfig()
             }
+            AppPrefs.Keyboard.GLOBAL_TRADITIONAL,
+            AppPrefs.Keyboard.GLOBAL_EMOJI,
+            AppPrefs.Keyboard.GLOBAL_YWZ,
+            AppPrefs.Keyboard.GLOBAL_CUSTOM_PHRASE,
+            AppPrefs.Keyboard.ONCT_FUZZY_M_N,
+            AppPrefs.Keyboard.ONCT_FUZZY_P_T,
+            AppPrefs.Keyboard.ONCT_FUZZY_N_NG,
+            AppPrefs.Keyboard.ONCT_CORRECTIONS,
+            AppPrefs.Keyboard.ONCT_CUSTOM_RULES -> {
+                Rime.syncGlobalSwitches()
+                trime?.resetCandidate()
+                refreshOnctCustomRulesSummary()
+            }
         }
     }
-    /** 用戶開啟「顯示懸浮窗」但缺少懸浮窗權限時，就地說明並引導到系統設置頁。 */
+    /** 用戶開啟「顯示懸浮窗」但缺少懸浮窗權限時，就地說明並引導到系統設置頁（統一 Apple 卡片彈窗）。 */
     private fun askOverlayPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
         val ctx = context ?: return
         if (Settings.canDrawOverlays(ctx)) return
-        AlertDialog.Builder(ctx)
-            .setTitle(R.string.keyboard__show_window_title)
-            .setMessage(R.string.alert_window_access_required)
-            .setPositiveButton(R.string.permission_go_settings) { _, _ ->
-                runCatching {
-                    startActivity(
-                        Intent(
-                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            Uri.parse("package:${ctx.packageName}"),
-                        ),
-                    )
-                }
+        var accepted = false
+        val dialog = ModernListDialog.confirm(
+            ctx,
+            getString(R.string.keyboard__show_window_title),
+            getString(R.string.alert_window_access_required),
+        ) {
+            accepted = true
+            runCatching {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:${ctx.packageName}"),
+                    ),
+                )
             }
-            .setNegativeButton(android.R.string.cancel) { _, _ ->
-                // 沒有懸浮窗權限就顯示不了：把開關退回關閉，避免「開關開着卻沒效果」的困惑。
+        }
+        dialog.setOnDismissListener {
+            if (!accepted && !Settings.canDrawOverlays(ctx)) {
                 preferenceManager.sharedPreferences
                     ?.edit()
                     ?.putBoolean(AppPrefs.Keyboard.FLOATING_WINDOW_ENABLED, false)
                     ?.apply()
             }
-            .show()
+        }
+        dialog.show()
+    }
+
+    private fun refreshOnctCustomRulesSummary() {
+        val pref = findPreference<Preference>(AppPrefs.Keyboard.ONCT_CUSTOM_RULES) ?: return
+        val next = OnctCustomRule.summarize(AppPrefs.defaultInstance().keyboard.onctCustomRules)
+        if (pref.summary != next) pref.summary = next
     }
 
     override fun onPreferenceTreeClick(preference: Preference): Boolean {
-        return when (preference?.key) {
+        return when (preference.key) {
             "keyboard__key_sound_package" -> {
                 SoundPickerDialog(requireContext()).show()
+                true
+            }
+            AppPrefs.Keyboard.ONCT_CUSTOM_RULES -> {
+                OnctCustomRulesDialog(requireContext()) {
+                    refreshOnctCustomRulesSummary()
+                }.show()
                 true
             }
             else -> super.onPreferenceTreeClick(preference)
@@ -97,6 +128,7 @@ class KeyboardFragment :
     }
     override fun onResume() {
         super.onResume()
+        refreshOnctCustomRulesSummary()
         preferenceScreen.sharedPreferences!!.registerOnSharedPreferenceChangeListener(this)
     }
 

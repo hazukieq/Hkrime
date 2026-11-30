@@ -20,19 +20,7 @@ class AssociatedWordsTest {
         @BeforeClass
         @JvmStatic
         fun load() {
-            val counts = TwelveKeyPreedit.loadDictLines(
-                File("src/main/assets/rime/hakka.dict.yaml").readLines().asSequence()
-            )
-            TwelveKeyPreedit.finishLoading(counts)
-            listOf(
-                "hakka_sougou_words", "hakka_mobilewords", "hakka_oftenwords",
-                "hakka_places", "hakka_poems", "hakka_website", "hakka_zon", "hakka_cn_en",
-            ).forEach { name ->
-                TwelveKeyPreedit.loadWordLines(
-                    File("src/main/assets/rime/$name.dict.yaml").readLines().asSequence()
-                )
-            }
-            TwelveKeyPreedit.finishWordIndex()
+            com.hazukieq.hkrime.core.twelvekey.OfflineDictionary.load()
         }
     }
 
@@ -144,7 +132,7 @@ class AssociatedWordsTest {
     @Test
     fun associatedBySegmentCodeUsesExactSyllables() {
         // 聯想選行遵守分桶和字典序規則。
-        val rows = preedit.associatedBySegmentCode("than", "e", perRow = 6, maxRows = 2)
+        val rows = preedit.associatedBySegmentCode("kiung", "w", perRow = 6, maxRows = 2)
         assertTrue("應有行，實際 $rows", rows.isNotEmpty())
         for ((reading, words) in rows) {
             val second = reading.substringAfter(' ')
@@ -277,10 +265,10 @@ class AssociatedWordsTest {
     /** 合法拼寫別名按本地完整音節消耗碼位。 */
 
     @Test
-    fun rewriteConsumesWholeEncodedSyllableForDerivedSpellingAlias() {
+    fun rewriteConsumesWholeEncodedSyllableForMergedUReading() {
         // 顯示仍用 comment（所見即所讀），但整個 a3 都被吃掉，不能再補一個 `3`。
-        assertEquals("cu", preedit.rewrite("a3", "次", "cw"))
-        assertEquals("ha cu", preedit.rewrite("iaa3", "下次", "ha cw"))
+        assertEquals("cu", preedit.rewrite("a3", "次", "cu"))
+        assertEquals("ha cu", preedit.rewrite("iaa3", "下次", "ha cu"))
     }
 
     /** 簡拼引申（一個鍵代表一個音節）仍然只吃一個碼位，不能誤吃後面。 */

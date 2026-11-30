@@ -1,0 +1,567 @@
+package com.hazukieq.hkrime.settings.fragments
+
+import android.content.Context
+import android.content.res.ColorStateList
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.os.Bundle
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.appcompat.widget.SwitchCompat
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.Fragment
+import com.blankj.utilcode.util.ToastUtils
+import com.hazukieq.hkrime.R
+import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.data.AppPrefs
+import com.hazukieq.hkrime.data.Config
+import com.hazukieq.hkrime.ime.core.Trime
+import com.hazukieq.hkrime.settings.components.KeyboardLayoutPickerDialog
+import com.hazukieq.hkrime.util.RimeUtils
+import com.hazukieq.hkrime.util.SchemaSpecValidator
+import com.hazukieq.hkrime.util.createLoadingDialog
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import timber.log.Timber
+
+/**
+ * 三级页「方案详情」：采用与设置页统一的 Apple / iOS 整体分组卡片呈现：
+ * - 卡片 1「操作与布局」：激活切换、启停开关、该方案专属键盘布局选择
+ * - 卡片 2「方案设计信息」：标识与版本、作者、解码架构、词库模型、方案简介（整张卡片内清晰排版）
+ * - 卡片 3「使用说明」：按方案类型与音系自动生成的可读说明卡片
+ *
+ * 视图在 onCreateView 一次构建完毕，仅在用户主动操作时局部更新，避免页面跳转闪烁。
+ */
+class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
+
+    private var schemaId: String = ""
+    private var schemaName: String = ""
+    private var kbType: String = "qwerty"
+    private var kbDefault: String = ""
+
+    private var activateRow: View? = null
+    private var activateTitle: TextView? = null
+    private var activateSub: TextView? = null
+    private var activateBadge: TextView? = null
+    private var enableSwitch: SwitchCompat? = null
+    private var enableSub: TextView? = null
+    private var layoutSub: TextView? = null
+
+    private var cachedSelectedIds: List<String> = emptyList()
+    private var suppressSwitchCallback = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        schemaId = arguments?.getString(ARG_SCHEMA_ID).orEmpty()
+        schemaName = arguments?.getString(ARG_SCHEMA_NAME).orEmpty().ifEmpty { schemaId }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        activity?.title = schemaName.ifEmpty { schemaId }
+    }
+
+    override fun onDestroy() {
+        cancel()
+        super.onDestroy()
+    }
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
+        val ctx = requireContext()
+        runCatching { Rime.get(ctx, false) }
+
+        kbType = runCatching { Rime.getSchemaKeyboardType(schemaId) }.getOrDefault("qwerty")
+        kbDefault = readSchemaString("keyboard/default").orEmpty()
+        val version = readSchemaString("schema/version").orEmpty()
+        val description = readSchemaString("schema/description").orEmpty()
+        val authors = readSchemaStringList("schema/author")
+        val dictName = readSchemaString("lexicon/dictionary").orEmpty()
+        val script = readSchemaString("lexicon/script").orEmpty().ifEmpty { "hans" }
+        val grammar = readSchemaString("lexicon/grammar").orEmpty()
+        val hasPhonology = runCatching { Rime.getSchemaValueCached(schemaId, "phonology") != null }.getOrDefault(false)
+        val hasTable = runCatching { Rime.getSchemaValueCached(schemaId, "table") != null }.getOrDefault(false)
+        val multigraphs = readSchemaStringList("phonology/initials/multigraphs")
+        val codas = readSchemaStringList("phonology/finals/codas")
+        val suffixOnly = readSchemaStringList("phonology/finals/suffix_only")
+
+        val ink = ContextCompat.getColor(ctx, R.color.modern_ink)
+        val ink2 = ContextCompat.getColor(ctx, R.color.modern_ink2)
+        val hairline = ContextCompat.getColor(ctx, R.color.modern_hairline)
+        val accent = ContextCompat.getColor(ctx, R.color.modern_accent)
+        val night = (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        val accentSoft = if (night) 0x260A84FF else 0x1A007AFF
+        val rippleTint = if (night) 0x22FFFFFF else 0x12000000
+
+        val content = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(ctx, 4), 0, dp(ctx, 28))
+        }
+
+        // ── Card 1: 操作与布局 ──
+        content.addView(makeSectionHeader(ctx, "操作与布局", ink2))
+        val actionCard = makeCard(ctx)
+
+        // Row 1: Activate schema
+        val actTitle = TextView(ctx).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
+            setTextColor(ink)
+        }
+        val actSub = TextView(ctx).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(ink2)
+            setPadding(0, dp(ctx, 2), 0, 0)
+        }
+        val actBadge = TextView(ctx).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setPadding(dp(ctx, 11), dp(ctx, 5), dp(ctx, 11), dp(ctx, 5))
+        }
+        val actRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(ctx, 60)
+            setPadding(dp(ctx, 16), dp(ctx, 12), dp(ctx, 16), dp(ctx, 12))
+            background = makeRipple(rippleTint)
+            isClickable = true
+            isFocusable = true
+            addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(actTitle)
+                addView(actSub)
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(actBadge)
+            setOnClickListener {
+                if (switchToSchema(schemaId)) {
+                    ToastUtils.showShort("已切换到：$schemaName")
+                    refreshActionCard(ctx, accent, accentSoft, ink2)
+                }
+            }
+        }
+        activateRow = actRow
+        activateTitle = actTitle
+        activateSub = actSub
+        activateBadge = actBadge
+        actionCard.addView(actRow)
+        actionCard.addView(makeInsetDivider(ctx, hairline))
+
+        // Row 2: Enable switch
+        val enSub = TextView(ctx).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(ink2)
+            setPadding(0, dp(ctx, 2), 0, 0)
+        }
+        val sw = SwitchCompat(ctx).apply {
+            setOnCheckedChangeListener { _, isChecked ->
+                if (suppressSwitchCallback) return@setOnCheckedChangeListener
+                toggleSchemaEnabled(ctx, isChecked, accent, accentSoft, ink2)
+            }
+        }
+        enableSub = enSub
+        enableSwitch = sw
+        actionCard.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(ctx, 60)
+            setPadding(dp(ctx, 16), dp(ctx, 12), dp(ctx, 14), dp(ctx, 12))
+            addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(TextView(ctx).apply {
+                    text = "启用此方案"
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
+                    setTextColor(ink)
+                })
+                addView(enSub)
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(sw)
+        })
+        actionCard.addView(makeInsetDivider(ctx, hairline))
+
+        // Row 3: Keyboard layout picker
+        val laySub = TextView(ctx).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(ink2)
+            setPadding(0, dp(ctx, 2), 0, 0)
+        }
+        layoutSub = laySub
+        actionCard.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(ctx, 60)
+            setPadding(dp(ctx, 16), dp(ctx, 12), dp(ctx, 16), dp(ctx, 12))
+            background = makeRipple(rippleTint)
+            isClickable = true
+            isFocusable = true
+            addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(TextView(ctx).apply {
+                    text = getString(R.string.looks__selected_keyboard_layout_title)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
+                    setTextColor(ink)
+                })
+                addView(laySub)
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(TextView(ctx).apply {
+                text = "›"
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+                setTextColor(ink2)
+                setPadding(dp(ctx, 8), 0, 0, 0)
+            })
+            setOnClickListener {
+                KeyboardLayoutPickerDialog(
+                    context = ctx,
+                    targetSchemaId = schemaId,
+                    targetSchemaName = schemaName,
+                    targetSchemaType = kbType,
+                ) {
+                    refreshLayoutRow(ctx)
+                }.show()
+            }
+        })
+        content.addView(actionCard)
+
+        // ── Card 2: 方案设计信息（整体一张卡片）──
+        content.addView(makeSectionHeader(ctx, "方案设计信息", ink2))
+        val infoCard = makeCard(ctx)
+        val infoPairs = ArrayList<Pair<String, String>>()
+        infoPairs.add("方案标识" to if (version.isNotEmpty()) "$schemaId · v$version" else schemaId)
+        if (authors.isNotEmpty()) {
+            infoPairs.add("作者" to authors.joinToString("、"))
+        }
+        val engineDesc = when {
+            hasPhonology -> "ONCT 音位槽原生解码（${SchemasFragment.formatKeyboardType(kbType)}）"
+            hasTable -> "码表原生解码（${SchemasFragment.formatKeyboardType(kbType)}）"
+            else -> SchemasFragment.formatKeyboardType(kbType)
+        }
+        infoPairs.add("解码架构" to engineDesc)
+        if (dictName.isNotEmpty()) {
+            val scriptLabel = if (script.equals("hant", ignoreCase = true)) "繁体" else "简体"
+            val grammarPart = if (grammar.isNotEmpty()) " · 语法 $grammar" else ""
+            infoPairs.add("词库模型" to "$dictName（$scriptLabel）$grammarPart")
+        }
+
+        infoPairs.forEachIndexed { idx, (label, value) ->
+            if (idx > 0) infoCard.addView(makeInsetDivider(ctx, hairline))
+            infoCard.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(ctx, 46)
+                setPadding(dp(ctx, 16), dp(ctx, 11), dp(ctx, 16), dp(ctx, 11))
+                addView(TextView(ctx).apply {
+                    text = label
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
+                    setTextColor(ink2)
+                    minWidth = dp(ctx, 76)
+                })
+                addView(TextView(ctx).apply {
+                    text = value
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
+                    setTextColor(ink)
+                    gravity = Gravity.END
+                    setPadding(dp(ctx, 12), 0, 0, 0)
+                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            })
+        }
+        if (description.isNotEmpty()) {
+            infoCard.addView(makeInsetDivider(ctx, hairline))
+            infoCard.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(ctx, 16), dp(ctx, 12), dp(ctx, 16), dp(ctx, 14))
+                addView(TextView(ctx).apply {
+                    text = "方案简介"
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                    setTextColor(ink2)
+                })
+                addView(TextView(ctx).apply {
+                    text = description
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                    setTextColor(ink)
+                    setLineSpacing(dp(ctx, 3).toFloat(), 1f)
+                    setPadding(0, dp(ctx, 4), 0, 0)
+                })
+            })
+        }
+        content.addView(infoCard)
+
+        // ── Card 3: 使用说明（整体一张卡片）──
+        content.addView(makeSectionHeader(ctx, "使用说明", ink2))
+        val guideCard = makeCard(ctx)
+        val guides = buildUsageGuides(kbType, hasPhonology, hasTable, multigraphs, codas, suffixOnly)
+        guides.forEachIndexed { idx, (gTitle, gBody) ->
+            if (idx > 0) guideCard.addView(makeInsetDivider(ctx, hairline))
+            guideCard.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(ctx, 16), dp(ctx, 13), dp(ctx, 16), dp(ctx, 13))
+                addView(TextView(ctx).apply {
+                    text = gTitle
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
+                    setTextColor(ink)
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                })
+                addView(TextView(ctx).apply {
+                    text = gBody
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+                    setTextColor(ink2)
+                    setLineSpacing(dp(ctx, 3).toFloat(), 1f)
+                    setPadding(0, dp(ctx, 4), 0, 0)
+                })
+            })
+        }
+        content.addView(guideCard)
+
+        refreshActionCard(ctx, accent, accentSoft, ink2)
+        refreshLayoutRow(ctx)
+
+        return ScrollView(ctx).apply {
+            overScrollMode = View.OVER_SCROLL_NEVER
+            isVerticalScrollBarEnabled = false
+            setBackgroundColor(ContextCompat.getColor(ctx, R.color.modern_bg))
+            addView(content)
+        }
+    }
+
+    private fun refreshActionCard(ctx: Context, accent: Int, accentSoft: Int, ink2: Int) {
+        val selectedIds = runCatching {
+            Rime.get_selected_schema_list().mapNotNull { it["schema_id"] }
+        }.getOrDefault(emptyList())
+        cachedSelectedIds = selectedIds
+        val schemaEnabled = schemaId in selectedIds
+        val isActive = schemaId == runCatching { Rime.getSchemaId().orEmpty() }.getOrDefault("")
+
+        activateTitle?.text = if (isActive) "当前正在使用此方案" else "设为当前输入方案"
+        activateSub?.text = when {
+            isActive -> "已在输入法中激活"
+            schemaEnabled -> "点击立即切换到「$schemaName」"
+            else -> "请先开启下方「启用此方案」开关"
+        }
+        activateRow?.isEnabled = !isActive && schemaEnabled
+        activateRow?.isClickable = !isActive && schemaEnabled
+
+        activateBadge?.apply {
+            when {
+                isActive -> {
+                    visibility = View.VISIBLE
+                    text = "当前使用"
+                    setTextColor(accent)
+                    background = GradientDrawable().apply {
+                        cornerRadius = dp(ctx, 10).toFloat()
+                        setColor(accentSoft)
+                    }
+                }
+                schemaEnabled -> {
+                    visibility = View.VISIBLE
+                    text = "切换"
+                    setTextColor(Color.WHITE)
+                    background = GradientDrawable().apply {
+                        cornerRadius = dp(ctx, 10).toFloat()
+                        setColor(accent)
+                    }
+                }
+                else -> {
+                    visibility = View.VISIBLE
+                    text = "未启用"
+                    setTextColor(ink2)
+                    background = null
+                }
+            }
+        }
+
+        suppressSwitchCallback = true
+        enableSwitch?.isChecked = schemaEnabled
+        suppressSwitchCallback = false
+        enableSub?.text = if (schemaEnabled) "已加入输入法方案切换列表" else "开启后可在输入法中随时切换"
+    }
+
+    private fun refreshLayoutRow(ctx: Context) {
+        val config = runCatching { Config.get(ctx).also { it.reset() } }.getOrNull()
+        val overrideId = AppPrefs.defaultInstance().looks.selectedKeyboardLayout(schemaId)
+        val resolvedId = config?.getResolvedDefaultLayoutIdForSchema(schemaId, kbType, kbDefault) ?: kbDefault
+        val resolvedName = config?.getAvailableLayoutsForType(kbType)
+            ?.firstOrNull { it.id == resolvedId }?.name ?: resolvedId
+        layoutSub?.text = if (overrideId.isEmpty()) {
+            "${getString(R.string.looks__keyboard_layout_follow_theme)}（当前：$resolvedName）"
+        } else {
+            "$resolvedName（已单独指定）"
+        }
+    }
+
+    private fun switchToSchema(targetId: String): Boolean = runCatching {
+        val list = Rime.get_selected_schema_list()
+        val idx = list.indexOfFirst { it["schema_id"] == targetId }
+        if (idx < 0) return false
+        val ok = Rime.selectSchema(idx)
+        if (ok) {
+            Trime.getServiceOrNull()?.initKeyboard()
+        }
+        ok
+    }.getOrDefault(false)
+
+    private fun toggleSchemaEnabled(
+        ctx: Context,
+        wantEnable: Boolean,
+        accent: Int,
+        accentSoft: Int,
+        ink2: Int,
+    ) {
+        val nextIds = cachedSelectedIds.toMutableList()
+        if (wantEnable) {
+            if (schemaId !in nextIds) nextIds.add(schemaId)
+        } else {
+            if (nextIds.size <= 1 && schemaId in nextIds) {
+                ToastUtils.showShort("至少需要保留 1 个已启用方案")
+                refreshActionCard(ctx, accent, accentSoft, ink2)
+                return
+            }
+            nextIds.remove(schemaId)
+        }
+
+        val userDir = runCatching { File(AppPrefs.defaultInstance().conf.userDataDir) }.getOrNull()
+        val sharedDir = runCatching { File(AppPrefs.defaultInstance().conf.sharedDataDir) }.getOrNull()
+        if (wantEnable) {
+            val check = SchemaSpecValidator.validateSchemaFiles(userDir, sharedDir, schemaId)
+            if (!check.valid) {
+                ToastUtils.showLong(check.formatMessage())
+                refreshActionCard(ctx, accent, accentSoft, ink2)
+                return
+            }
+        }
+
+        val progress = createLoadingDialog(ctx, R.string.deploy_progress).also { it.show() }
+        launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    Rime.select_schemas(nextIds.toTypedArray())
+                    RimeUtils.deploy(ctx)
+                }
+                Trime.getServiceOrNull()?.initKeyboard()
+            } catch (e: Exception) {
+                Timber.e(e, "toggleSchemaEnabled failed for %s", schemaId)
+                ToastUtils.showShort("更新方案状态失败")
+            } finally {
+                progress.dismiss()
+                if (isAdded) {
+                    refreshActionCard(ctx, accent, accentSoft, ink2)
+                }
+            }
+        }
+    }
+
+    private fun buildUsageGuides(
+        kbType: String,
+        hasPhonology: Boolean,
+        hasTable: Boolean,
+        multigraphs: List<String>,
+        codas: List<String>,
+        suffixOnly: List<String>,
+    ): List<Pair<String, String>> {
+        val guides = ArrayList<Pair<String, String>>()
+        when {
+            kbType.equals("12key", ignoreCase = true) -> {
+                val mgHint = if (multigraphs.isNotEmpty()) {
+                    "组合声母 ${multigraphs.joinToString(" / ")} 独立成键并按整段简拼，不会与韵尾混淆。"
+                } else {
+                    "支持按多字母按键直接连打长句。"
+                }
+                guides.add("12 键连打与候选面板" to "$mgHint 点击候选栏右侧「⌄」展开全量面板，左列可按音节或声母逐段确认，右列固定显示候选。")
+                if (suffixOnly.isNotEmpty()) {
+                    guides.add("韵尾与特殊后缀" to "支持韵尾 ${codas.joinToString(" / ")}；后缀 ${suffixOnly.joinToString(" / ")} 支持词中及词尾输入（如手儿头）。")
+                }
+                guides.add("音位模糊与纠错" to "可在「输入与按键 → 音位模糊与纠错（ONCT）」按需开启 -m↔-n、-p↔-t、-n↔-ng 或添加自定义规则。")
+            }
+            kbType.equals("9key", ignoreCase = true) -> {
+                guides.add("9 键连打与分词" to "按数字九宫格键连续输入整句，ONCT 自动按音位槽切分音节；需要精确切分时可使用左列音节确认或分词键。")
+                guides.add("简拼与模糊音" to "支持首字母简拼与全拼混打；可在「输入与按键 → 音位模糊与纠错（ONCT）」实时开启模糊音或自定义规则。")
+            }
+            hasTable -> {
+                guides.add("码表输入方式" to "按码表编码直接输入，支持编码补全与精确匹配；可配合外接物理键盘使用桌面式光标跟随候选窗。")
+            }
+            hasPhonology -> {
+                guides.add("26 键全拼与简拼" to "支持全拼、首字母简拼及整句连打；ONCT 音位槽原生隔离声母与韵尾。")
+                guides.add("模糊音与外接键盘" to "可在「输入与按键 → 音位模糊与纠错（ONCT）」实时配置模糊与纠错规则；连接物理键盘时自动支持桌面式候选窗。")
+            }
+            else -> {
+                guides.add("基本输入" to "启用并设为当前方案后即可在任意输入框使用。")
+            }
+        }
+        return guides
+    }
+
+    private fun makeSectionHeader(ctx: Context, title: String, color: Int): TextView =
+        TextView(ctx).apply {
+            text = title
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            letterSpacing = 0.06f
+            setTextColor(color)
+            setPadding(dp(ctx, 24), dp(ctx, 18), dp(ctx, 24), dp(ctx, 6))
+        }
+
+    private fun makeCard(ctx: Context): LinearLayout =
+        LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ContextCompat.getDrawable(ctx, R.drawable.pref_card_bg)
+            clipToOutline = true
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                leftMargin = dp(ctx, 16)
+                rightMargin = dp(ctx, 16)
+            }
+        }
+
+    private fun makeInsetDivider(ctx: Context, color: Int): View =
+        View(ctx).apply {
+            setBackgroundColor(color)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply {
+                leftMargin = dp(ctx, 16)
+            }
+        }
+
+    private fun makeRipple(tint: Int): RippleDrawable =
+        RippleDrawable(ColorStateList.valueOf(tint), null, ColorDrawable(Color.WHITE))
+
+    private fun dp(ctx: Context, v: Int): Int =
+        TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            v.toFloat(),
+            ctx.resources.displayMetrics,
+        ).toInt()
+
+    private fun readSchemaString(key: String): String? = runCatching {
+        Rime.getSchemaValueCached(schemaId, key)?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+    }.getOrNull()
+
+    private fun readSchemaStringList(key: String): List<String> = runCatching {
+        val raw = Rime.getSchemaValueCached(schemaId, key)
+        when (raw) {
+            is List<*> -> raw.mapNotNull { it?.toString()?.trim()?.takeIf { s -> s.isNotEmpty() } }
+            is String -> raw.trim().takeIf { it.isNotEmpty() }?.let { listOf(it) } ?: emptyList()
+            else -> emptyList()
+        }
+    }.getOrDefault(emptyList())
+
+    companion object {
+        const val ARG_SCHEMA_ID = "schema_id"
+        const val ARG_SCHEMA_NAME = "schema_name"
+        const val ARG_ENABLED = "enabled"
+    }
+}

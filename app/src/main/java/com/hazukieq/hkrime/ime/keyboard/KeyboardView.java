@@ -30,7 +30,6 @@ import android.graphics.drawable.StateListDrawable;
 import android.os.Message;
 import android.text.TextUtils;
 import android.util.AttributeSet;
-import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
@@ -161,8 +160,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
   private int mLastY;
   private int mStartX;
   private int mStartY;
-  private int touchX0, touchY0;
-  private boolean touchOnePoint;
 
   private boolean mProximityCorrectOn;
 
@@ -178,19 +175,12 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
   private int mDownKey = NOT_A_KEY;
   private long mLastKeyTime;
   private long mCurrentKeyTime;
-  private long mLastUpTime;
-  private boolean isFastInput;
-  private boolean isClickAtLast;
   private final int[] mKeyIndices = new int[12];
-  private GestureDetector mGestureDetector;
   private int mRepeatKeyIndex = NOT_A_KEY;
   private final int mPopupLayout;
   private boolean mAbortKey;
   private Key mInvalidatedKey;
   private final Rect mClipRegion = new Rect(0, 0, 0, 0);
-  private boolean mPossiblePoly;
-  private final SwipeTracker mSwipeTracker = new SwipeTracker();
-  private final boolean mDisambiguateSwipe;
 
   // Variables for dealing with multiple pointers
   private int mOldPointerCount = 1;
@@ -422,88 +412,8 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
     mPopupParent = this;
     mPadding = new Rect(0, 0, 0, 0);
     mMiniKeyboardCache = new HashMap<>();
-    mDisambiguateSwipe = true;
 
     resetMultiTap();
-    initGestureDetector();
-  }
-
-  private void initGestureDetector() {
-    mGestureDetector =
-        new GestureDetector(
-            getContext(),
-            new GestureDetector.SimpleOnGestureListener() {
-              @Override
-              public boolean onFling(
-                  MotionEvent me1, MotionEvent me2, float velocityX, float velocityY) {
-                if (mPossiblePoly) return false;
-                final float absX = Math.abs(velocityX);
-                final float absY = Math.abs(velocityY);
-                float deltaX = me2.getX() - me1.getX();
-                float deltaY = me2.getY() - me1.getY();
-                final int travel =
-                    (isFastInput && isClickAtLast)
-                        ? getPrefs().getKeyboard().getSwipeTravel()
-                        : getPrefs().getKeyboard().getSwipeTravel();
-                final int velocity =
-                    (isFastInput && isClickAtLast)
-                        ? getPrefs().getKeyboard().getSwipeVelocity()
-                        : getPrefs().getKeyboard().getSwipeVelocity();
-                mSwipeTracker.computeCurrentVelocity(10);
-                final float endingVelocityX = mSwipeTracker.getXVelocity();
-                final float endingVelocityY = mSwipeTracker.getYVelocity();
-                boolean sendDownKey = false;
-                KeyEventType type = KeyEventType.CLICK;
-                if ((deltaX > travel || velocityX > velocity) && absY < absX) {
-                  if (mDisambiguateSwipe && endingVelocityX < velocityX / 4) {
-                    sendDownKey = true;
-                    type = KeyEventType.SWIPE_RIGHT;
-                  } else {
-                    return true;
-                  }
-                } else if ((deltaX < -travel || velocityX < -velocity) && absY < absX) {
-                  if (mDisambiguateSwipe && endingVelocityX > velocityX / 4) {
-                    sendDownKey = true;
-                    type = KeyEventType.SWIPE_LEFT;
-                  } else {
-                    return true;
-                  }
-                } else if ((deltaY < -travel || velocityY < -velocity) && absX < absY) {
-                  if (mDisambiguateSwipe && endingVelocityY > velocityY / 4) {
-                    sendDownKey = true;
-                    type = KeyEventType.SWIPE_UP;
-                  } else {
-                    return true;
-                  }
-                } else if ((deltaY > travel || velocityY > velocity) && absX < absY) {
-                  if (mDisambiguateSwipe && endingVelocityY < velocityY / 4) {
-                    Timber.d(
-                        "swipeDebug.onFling sendDownKey, dY=%f, vY=%f, eVY=%f, travel=%d, mSwipeThreshold=%d",
-                        deltaY, velocityY, endingVelocityY, travel, velocity);
-                    sendDownKey = true;
-                    type = KeyEventType.SWIPE_DOWN;
-                  } else {
-                    return true;
-                  }
-                } else {
-                  Timber.d(
-                      "swipeDebug.onFling fail , dY=%f, vY=%f, eVY=%f, travel=%d",
-                      deltaY, velocityY, endingVelocityY, travel);
-                }
-
-                if (sendDownKey) {
-                  Timber.d("\t<TrimeInput>\tinitGestureDetector()\tsendDownKey");
-                  showPreview(NOT_A_KEY);
-                  showPreview(mDownKey, type.ordinal());
-                  detectAndSendKey(mDownKey, mStartX, mStartY, me1.getEventTime(), type);
-                  isClickAtLast = false;
-                  return true;
-                }
-                return false;
-              }
-            });
-
-    mGestureDetector.setIsLongpressEnabled(false);
   }
 
   public void setOnKeyboardActionListener(OnKeyboardActionListener listener) {
@@ -1389,17 +1299,10 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
     mComboMode = false;
     if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_CANCEL) {
       mComboCount = 0;
-      if (false)
-        isFastInput = 0 > me.getEventTime() - mLastUpTime;
-      else isFastInput = false;
     } else if (pointerCount > 1
         || action == MotionEvent.ACTION_POINTER_DOWN
         || action == MotionEvent.ACTION_POINTER_UP) {
       mComboMode = true;
-    }
-
-    if (action == MotionEvent.ACTION_UP) {
-      Timber.d("swipeDebug.onTouchEvent ?, action = ACTION_UP");
     }
 
     if (action == MotionEvent.ACTION_POINTER_UP
@@ -1449,44 +1352,18 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
     final int action = me.getActionMasked();
     final long eventTime = me.getEventTime();
     final int keyIndex = getKeyIndices(touchX, touchY, null);
-    mPossiblePoly = possiblePoly;
-
-    // Track the last few movements to look for spurious swipes.
-    if (action == MotionEvent.ACTION_DOWN) mSwipeTracker.clear();
-    mSwipeTracker.addMovement(me);
-
-    if (action == MotionEvent.ACTION_CANCEL)
-      Timber.d("swipeDebug.onModifiedTouchEvent before gesture, action = cancel");
-    else if (action == MotionEvent.ACTION_UP)
-      Timber.d("swipeDebug.onModifiedTouchEvent before gesture, action = UP");
-    else Timber.d("swipeDebug.onModifiedTouchEvent before gesture, action != UP");
 
     // Ignore all motion events until a DOWN.
     if (mAbortKey && action != MotionEvent.ACTION_DOWN && action != MotionEvent.ACTION_CANCEL) {
       return true;
     }
 
-    // 优先判定是否触发了滑动手势
-    if (getPrefs().getKeyboard().getSwipeEnabled()) {
-      if (mGestureDetector.onTouchEvent(me)) {
-        showPreview(NOT_A_KEY);
-        mHandler.removeMessages(MSG_REPEAT);
-        mHandler.removeMessages(MSG_LONGPRESS);
-        return true;
-      }
-    }
-
-    // Needs to be called after the gesture detector gets a turn, as it may have
-    // displayed the mini keyboard
     if (mMiniKeyboardOnScreen && action != MotionEvent.ACTION_CANCEL) {
       return true;
     }
 
     switch (action) {
       case MotionEvent.ACTION_DOWN:
-        touchX0 = touchX;
-        touchY0 = touchY;
-        touchOnePoint = true;
       case MotionEvent.ACTION_POINTER_DOWN:
         mAbortKey = false;
         mStartX = touchX;
@@ -1500,7 +1377,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
         mDownKey = keyIndex;
         mDownTime = me.getEventTime();
         mLastMoveTime = mDownTime;
-        touchOnePoint = false;
         if (action == MotionEvent.ACTION_POINTER_DOWN) break; // 並擊鬆開前的虛擬按鍵事件
         checkMultiTap(eventTime, keyIndex);
         mKeyboardActionListener.onPress(keyIndex != NOT_A_KEY ? mKeys[keyIndex].getCode() : 0);
@@ -1556,11 +1432,8 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
         break;
 
       case MotionEvent.ACTION_UP:
-        Timber.d(
-            "swipeDebug.onModifiedTouchEvent mGestureDetector.onTouchEvent(me) = fall & action_up");
       case MotionEvent.ACTION_POINTER_UP:
         removeMessages();
-        mLastUpTime = eventTime;
         if (keyIndex == mCurrentKey) {
           mCurrentKeyTime += eventTime - mLastMoveTime;
         } else {
@@ -1569,39 +1442,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
           mLastKeyTime = mCurrentKeyTime + eventTime - mLastMoveTime;
           mCurrentKey = keyIndex;
           mCurrentKeyTime = 0;
-        }
-
-        // 滑动兜底，不判定速度，只判定距离
-        if (getPrefs().getKeyboard().getSwipeEnabled()) {
-          int dx = touchX - touchX0;
-          int dy = touchY - touchY0;
-          int absX = Math.abs(dx);
-          int absY = Math.abs(dy);
-          final int travel =
-              (isFastInput && isClickAtLast)
-                  ? getPrefs().getKeyboard().getSwipeTravel()
-                  : getPrefs().getKeyboard().getSwipeTravel();
-
-          if (Math.max(absY, absX) > travel && touchOnePoint) {
-            Timber.d("\t<TrimeInput>\tonModifiedTouchEvent()\ttouch");
-            KeyEventType type = KeyEventType.CLICK;
-            if (absX < absY) {
-              Timber.d("swipeDebug.ext y, dX=%d, dY=%d", dx, dy);
-              if (dy > travel) type = KeyEventType.SWIPE_DOWN;
-              else type = KeyEventType.SWIPE_UP;
-            } else {
-              Timber.d("swipeDebug.ext x, dX=%d, dY=%d", dx, dy);
-              if (dx > travel) type = KeyEventType.SWIPE_RIGHT;
-              else type = KeyEventType.SWIPE_LEFT;
-            }
-
-            showPreview(NOT_A_KEY);
-            mHandler.removeMessages(MSG_REPEAT);
-            mHandler.removeMessages(MSG_LONGPRESS);
-            detectAndSendKey(mDownKey, mStartX, mStartY, me.getEventTime(), type);
-            isClickAtLast = false;
-            return true;
-          } else Timber.d("swipeDebug.ext fail, dX=%d, dY=%d", dx, dy);
         }
 
         if (mCurrentKeyTime < mLastKeyTime
@@ -1623,7 +1463,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
               touchY,
               eventTime,
               (mOldPointerCount > 1 || mComboMode) ? KeyEventType.COMBO : KeyEventType.CLICK);
-          isClickAtLast = true;
         }
         Timber.d("\t<TrimeInput>\tonModifiedTouchEvent()\tdetectAndSendKey finish");
         invalidateKey(keyIndex);
@@ -1699,114 +1538,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
     // final Key key = mKeys[keyIndex];
     if (eventTime > mLastTapTime + MULTI_TAP_INTERVAL || keyIndex != mLastSentIndex) {
       resetMultiTap();
-    }
-  }
-
-  /** 識別滑動手勢 */
-  private static class SwipeTracker {
-
-    static final int NUM_PAST = 4;
-    static final int LONGEST_PAST_TIME = 200;
-
-    final float[] mPastX = new float[NUM_PAST];
-    final float[] mPastY = new float[NUM_PAST];
-    final long[] mPastTime = new long[NUM_PAST];
-
-    float mYVelocity;
-    float mXVelocity;
-
-    public void clear() {
-      mPastTime[0] = 0;
-    }
-
-    public void addMovement(@NonNull final MotionEvent ev) {
-      long time = ev.getEventTime();
-      final int N = ev.getHistorySize();
-      for (int i = 0; i < N; i++) {
-        addPoint(ev.getHistoricalX(i), ev.getHistoricalY(i), ev.getHistoricalEventTime(i));
-      }
-      addPoint(ev.getX(), ev.getY(), time);
-    }
-
-    private void addPoint(final float x, final float y, final long time) {
-      int drop = -1;
-      int i;
-      final long[] pastTime = mPastTime;
-      for (i = 0; i < NUM_PAST; i++) {
-        if (pastTime[i] == 0) {
-          break;
-        } else if (pastTime[i] < time - LONGEST_PAST_TIME) {
-          drop = i;
-        }
-      }
-      if (i == NUM_PAST && drop < 0) {
-        drop = 0;
-      }
-      if (drop == i) drop--;
-      final float[] pastX = mPastX;
-      final float[] pastY = mPastY;
-      if (drop >= 0) {
-        final int start = drop + 1;
-        final int count = NUM_PAST - drop - 1;
-        System.arraycopy(pastX, start, pastX, 0, count);
-        System.arraycopy(pastY, start, pastY, 0, count);
-        System.arraycopy(pastTime, start, pastTime, 0, count);
-        i -= (drop + 1);
-      }
-      pastX[i] = x;
-      pastY[i] = y;
-      pastTime[i] = time;
-      i++;
-      if (i < NUM_PAST) {
-        pastTime[i] = 0;
-      }
-    }
-
-    public void computeCurrentVelocity(int units) {
-      computeCurrentVelocity(units, Float.MAX_VALUE);
-    }
-
-    public void computeCurrentVelocity(int units, float maxVelocity) {
-      final float[] pastX = mPastX;
-      final float[] pastY = mPastY;
-      final long[] pastTime = mPastTime;
-
-      final float oldestX = pastX[0];
-      final float oldestY = pastY[0];
-      final long oldestTime = pastTime[0];
-      float accumX = 0;
-      float accumY = 0;
-      int N = 0;
-      while (N < NUM_PAST) {
-        if (pastTime[N] == 0) {
-          break;
-        }
-        N++;
-      }
-
-      for (int i = 1; i < N; i++) {
-        final int dur = (int) (pastTime[i] - oldestTime);
-        if (dur == 0) continue;
-        float dist = pastX[i] - oldestX;
-        float vel = (dist / dur) * units; // pixels/frame.
-        if (accumX == 0) accumX = vel;
-        else accumX = (accumX + vel) * .5f;
-
-        dist = pastY[i] - oldestY;
-        vel = (dist / dur) * units; // pixels/frame.
-        if (accumY == 0) accumY = vel;
-        else accumY = (accumY + vel) * .5f;
-      }
-      mXVelocity = accumX < 0.0f ? Math.max(accumX, -maxVelocity) : Math.min(accumX, maxVelocity);
-      mYVelocity = accumY < 0.0f ? Math.max(accumY, -maxVelocity) : Math.min(accumY, maxVelocity);
-    }
-
-    public float getXVelocity() {
-      return mXVelocity;
-    }
-
-    public float getYVelocity() {
-      return mYVelocity;
     }
   }
 }

@@ -33,6 +33,33 @@ object CandidateInputBoundary {
         val spans: List<Pair<String, String>>? by lazy(LazyThreadSafetyMode.NONE) {
             profile.decodeSpans(codes)
         }
+
+        private val advances = HashMap<Pair<String, Int>, Int>()
+        private val aliases = HashMap<Int, List<Pair<Int, List<String>>>>()
+
+        /** 同幀數百候選共享讀音前綴，音節匹配與 token trie 查詢只做一次。 */
+        internal fun advance(token: String, pos: Int): Int? =
+            advances.getOrPut(token to pos) {
+                val full = profile.codeOf(token)
+                if (full.isNotEmpty() && codes.startsWith(full, pos)) {
+                    pos + full.length
+                } else {
+                    val choices = aliases.getOrPut(pos) {
+                        (minOf(6, codes.length - pos) downTo 1).map { length ->
+                            length to profile.exactSyllables(codes.substring(pos, pos + length))
+                        }
+                    }
+                    val aliasLength = choices.firstOrNull { (_, readings) ->
+                        readings.any { profile.isSpellingAlias(token, it) }
+                    }?.first
+                    when {
+                        aliasLength != null -> pos + aliasLength
+                        token.first() in profile.keyLetters(codes[pos]) && profile.allowsAbbrevInitial(token.first()) -> pos + 1
+                        full.isNotEmpty() && full.startsWith(codes.substring(pos)) -> codes.length
+                        else -> -1
+                    }
+                }
+            }.takeIf { it >= 0 }
     }
 
     /** 返回已證實選擇後的尾碼；真正選擇應使用可區分 null 的 selectedInputEnd。 */
@@ -56,22 +83,9 @@ object CandidateInputBoundary {
         for (token in tokens) {
             if (pos == codes.length) break // 引擎補全的詞尾沒有額外按鍵需要消費。
             if (profile.isSuffixOnlySyllable(token) && pos + 1 != codes.length) return null
-            val full = profile.codeOf(token)
-            if (full.isNotEmpty() && codes.startsWith(full, pos)) {
-                pos += full.length
-                continue
-            }
-            val aliasLength = (minOf(6, codes.length - pos) downTo 1).firstOrNull { length ->
-                profile.exactSyllables(codes.substring(pos, pos + length)).any {
-                    profile.isSpellingAlias(token, it)
-                }
-            }
-            when {
-                aliasLength != null -> pos += aliasLength
-                token.first() in profile.keyLetters(codes[pos]) && profile.allowsAbbrevInitial(token.first()) -> pos++
-                full.isNotEmpty() && full.startsWith(codes.substring(pos)) -> pos = codes.length
-                else -> { matched = false; break }
-            }
+            val end = plan.advance(token, pos)
+            if (end == null) { matched = false; break }
+            pos = end
         }
         if (!matched) {
             // 學習詞的異讀可能不同於實際輸入（dung/tung），只用完整輸入跨度回退。

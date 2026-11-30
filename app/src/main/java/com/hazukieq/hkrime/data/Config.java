@@ -528,6 +528,25 @@ public class Config {
     return KeyboardLayoutResolver.availableLayouts(getCurrentSchemaKeyboardType(), customKeyboards);
   }
 
+  /** 列出當前可用且與指定 keyboardType 嚴格匹配的所有主鍵盤布局。 */
+  public List<KeyboardLayoutResolver.LayoutInfo> getAvailableLayoutsForType(String keyboardType) {
+    return KeyboardLayoutResolver.availableLayouts(keyboardType, customKeyboards);
+  }
+
+  /** 解析指定方案的默認主鍵盤布局 ID（結合用戶覆寫、主題默認與方案聲明）。 */
+  public String getResolvedDefaultLayoutIdForSchema(
+      String schemaId, String schemaType, String schemaDefault) {
+    final String userSelected = appPrefs.getLooks().selectedKeyboardLayout(schemaId);
+    final Object themeDefsObj = getValue("keyboard_defaults");
+    final Map<?, ?> themeDefs = themeDefsObj instanceof Map ? (Map<?, ?>) themeDefsObj : null;
+    return KeyboardLayoutResolver.resolveDefaultLayout(
+        schemaType,
+        schemaDefault,
+        userSelected,
+        themeDefs,
+        customKeyboards);
+  }
+
   /** 判斷指定布局是否屬於給定鍵盤類型。 */
   public boolean isKeyboardLayoutOfType(String layoutId, String type) {
     return KeyboardLayoutResolver.isCompatible(layoutId, type, customKeyboards);

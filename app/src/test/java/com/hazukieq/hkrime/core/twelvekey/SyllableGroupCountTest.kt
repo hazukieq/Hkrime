@@ -36,7 +36,7 @@ class SyllableGroupCountTest {
             val tab = raw.indexOf('\t')
             if (tab < 0) return@forEachLine
             val ch = raw.substring(0, tab).trim()
-            val syllable = raw.substring(tab + 1).trim()
+            val syllable = raw.substring(tab + 1).substringBefore('\t').trim()
             if (ch.length == 1) {
                 charTable.putIfAbsent(ch, syllable)
                 syllableToChars.getOrPut(syllable) { ArrayList() }.let { if (!it.contains(ch)) it.add(ch) }
@@ -50,7 +50,17 @@ class SyllableGroupCountTest {
 
     private fun readWeights(name: String): Map<String, Int> {
         val out = HashMap<String, Int>()
-        File(assetDir, name).forEachLine { raw ->
+        val file = File(assetDir, name)
+        if (!file.isFile) {
+            File(assetDir, "hakka.dict.yaml").forEachLine { line ->
+                val columns = line.split('\t')
+                if (columns.size >= 3 && columns[0].length == 1) {
+                    columns[2].toIntOrNull()?.let { out[columns[0]] = maxOf(out[columns[0]] ?: 0, it) }
+                }
+            }
+            return out
+        }
+        file.forEachLine { raw ->
             if (raw.isEmpty() || raw.startsWith("#")) return@forEachLine
             val tab = raw.indexOf('\t')
             if (tab <= 0) return@forEachLine

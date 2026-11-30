@@ -113,6 +113,8 @@ object TwelveKeySnapshotBuilder {
         phonetics: List<PhoneticSelection> = emptyList(),
         preFetchedSnapshot: List<Array<String>>? = null,
         preFetchedInlinePrefix: String? = null,
+        /** 本輪連續輸入中已經成句的真實前綴候選（如 `我敢肯定`），防止長句尾段崩塌時前半句消失。 */
+        prefixCandidates: List<CandidateItem> = emptyList(),
     ): TwelveKeySnapshot {
         if (local.isEmpty) return TwelveKeySnapshot.EMPTY
         val input = local.input
@@ -234,15 +236,28 @@ object TwelveKeySnapshotBuilder {
             !fullCodeCovered && remaining.length >= 2 &&
             !MultiKeyProfile.active.hasFullSyllable(remaining)
         ) {
-            synthesizeLongCode(remaining, initial)
+            synthesizePrefixTailCompletion(remaining, barCandidates, prefixCandidates, initial)
+                ?: synthesizeLongCode(remaining, initial)
         } else {
             null
         }
         if (synthesized != null) {
             DiagLog.d("snapshot", "synth code=$remaining text=${synthesized.text} reading=${synthesized.comment}")
         }
-        val barWithSynth = if (synthesized != null) listOf(synthesized) + barEntries else barEntries
-        val recommendWithSynth = if (synthesized != null) listOf(synthesized) + recommend else recommend
+        val barWithSynth0 = if (synthesized != null) listOf(synthesized) + barEntries else barEntries
+        val recommendWithSynth0 = if (synthesized != null) listOf(synthesized) + recommend else recommend
+        // 長句前綴成句保底：不搶佔 #0（全碼首選保持首位），把本輪已成句但被長句尾段擠掉的前半句
+        // （如輸入 `我敢肯定其系` 時保留 `我敢肯定`）插在 #1 起，候選條與面板推薦同源一致。
+        val barWithSynth = if (mapFallbackLetters && prefixCandidates.isNotEmpty()) {
+            injectPrefixSentences(barWithSynth0, prefixCandidates, remaining, TwelveKeyTuning.BAR_ITEMS)
+        } else {
+            barWithSynth0
+        }
+        val recommendWithSynth = if (mapFallbackLetters && prefixCandidates.isNotEmpty()) {
+            injectPrefixSentences(recommendWithSynth0, prefixCandidates, remaining, recommendWithSynth0.size + prefixCandidates.size)
+        } else {
+            recommendWithSynth0
+        }
         // 推薦組固定排左列第一（reading 為空 + [RECOMMEND_SEGMENT] 標記）；空的就不插，
         // 這樣「候選全上了條」時段組自然回到第 0 組。
         val groupsWithRecommend = if (!wantGroups) {
@@ -289,7 +304,7 @@ object TwelveKeySnapshotBuilder {
         } else {
             emptyList()
         }
-        val boundBar = barWithSynth.map { if (it.inputSpan != null) it else inputBinder.bind(it) }
+        val boundBar = barWithSynth.take(BAR_ITEMS).map { if (it.inputSpan != null) it else inputBinder.bind(it) }
         val boundRecommend = recommendWithSynth.map { if (it.inputSpan != null) it else inputBinder.bind(it) }
         DiagLog.d(
             "snapshot",
@@ -1302,6 +1317,77 @@ object TwelveKeySnapshotBuilder {
      * 「純」的構造 + 混排都放在這裡，方便單測（不碰引擎，只吃 ranked 與記憶）。
      */
     /**
+     * 半音節 / 尾碼動態聯想補全（階段二）：
+     * 當輸入停在未閉合半音節導致引擎無全碼候選時，優先保留最長的真實多字前綴（如「我敢肯定」「有幾發癲」），
+     * 僅對剩餘未閉合尾碼逐段補全（完整音節取最高頻字、殘鍵取首拼最高頻字，嚴格對齊已輸入碼位不洩露未輸入韻母），
+     * 避免把整串已成詞前綴退化成機械單字 `synth`。
+     */
+    internal fun synthesizePrefixTailCompletion(
+        remaining: String,
+        barCandidates: List<CandidateItem>,
+        prefixCandidates: List<CandidateItem>,
+        initial: String? = null,
+    ): CandidateItem? {
+        if (remaining.length < 3) return null
+        val bestPrefix = (prefixCandidates.asSequence() + barCandidates.asSequence())
+            .filter { item ->
+                val span = item.inputSpan
+                item.segment != SYNTHETIC_SEGMENT &&
+                    item.text.length >= 2 &&
+                    span != null &&
+                    span.end in 2 until remaining.length &&
+                    span.reading.isNotBlank() &&
+                    (initial == null ||
+                        TwelveKeyPreedit.initialUnit(span.reading.trim().substringBefore(' ')) == initial)
+            }
+            .maxWithOrNull(
+                compareBy<CandidateItem> { it.inputSpan!!.end }
+                    .thenBy { it.text.length },
+            ) ?: return null
+
+        val prefixSpan = bestPrefix.inputSpan!!
+        val tailCode = remaining.substring(prefixSpan.end)
+        if (tailCode.isEmpty()) return null
+
+        val tailText = StringBuilder()
+        val tailReadings = ArrayList<String>()
+        var cursor = 0
+        while (cursor < tailCode.length) {
+            val ch = tailCode[cursor]
+            if (ch == '\'' || ch.isWhitespace()) {
+                cursor++
+                continue
+            }
+            val slice = tailCode.substring(cursor)
+            val part = splitParts(slice, initial = null).firstOrNull()
+            if (part != null && part.headIsCompleteSyllable && part.syllables.isNotEmpty() && part.head.isNotEmpty()) {
+                val syl = part.syllables.first()
+                val bestChar = TwelveKeyPreedit.charsForSyllable(syl, 1).firstOrNull()
+                if (bestChar != null) {
+                    tailText.append(bestChar)
+                    tailReadings.add(syl)
+                    cursor += part.head.length
+                    continue
+                }
+            }
+            val unit = TwelveKeyPreedit.keyInitialUnits(ch, isLast = false).firstOrNull() ?: return null
+            val bestChar = TwelveKeyPreedit.bestCharForInitial(unit) ?: return null
+            tailText.append(bestChar)
+            tailReadings.add(unit)
+            cursor++
+        }
+        if (tailText.isEmpty()) return null
+
+        return CandidateItem(
+            text = bestPrefix.text + tailText.toString(),
+            comment = prefixSpan.reading.trim() + " " + tailReadings.joinToString(" "),
+            index = -1,
+            segment = SYNTHETIC_SEGMENT,
+            restCode = remaining,
+        )
+    }
+
+    /**
      * 過長編碼無完整候選時的「創造組詞」：每個碼鍵取**第一個首拼單元**（kl→k、th/ng/nz 整段），
      * 每個單元取該單元下最常用的漢字，拼成一個合成候選（reading=單元串，text=字串）。
      *
@@ -1332,6 +1418,30 @@ object TwelveKeySnapshotBuilder {
             segment = SYNTHETIC_SEGMENT,
             restCode = code,
         )
+    }
+
+    internal fun injectPrefixSentences(
+        base: List<CandidateItem>,
+        prefixes: List<CandidateItem>,
+        remaining: String,
+        limit: Int,
+    ): List<CandidateItem> {
+        if (prefixes.isEmpty() || base.isEmpty()) return base
+        val existing = base.mapTo(HashSet(base.size)) { it.text }
+        val extra = prefixes.filter { item ->
+            val span = item.inputSpan
+            item.text.length >= 2 &&
+                item.text !in existing &&
+                span != null &&
+                span.end in 4 until remaining.length &&
+                span.reading.isNotBlank()
+        }
+        if (extra.isEmpty()) return base
+        val merged = ArrayList<CandidateItem>(base.size + extra.size)
+        merged.add(base[0])
+        merged.addAll(extra)
+        for (i in 1 until base.size) merged.add(base[i])
+        return if (merged.size > limit) merged.subList(0, limit) else merged
     }
 
     private fun barList(ranked: List<CandidateItem>): List<CandidateItem> =

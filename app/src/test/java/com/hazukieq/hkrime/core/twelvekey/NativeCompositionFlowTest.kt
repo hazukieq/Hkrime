@@ -11,11 +11,11 @@ import java.util.concurrent.TimeUnit
 /** PC 真實引擎 + 生產選擇解析器/狀態機/快照/顯示模型；不以 Python 複製邏輯充當 App 驗收。 */
 class NativeCompositionFlowTest {
     companion object {
-        private val source = File("/tmp/hkrime-host-run/user")
+        private val source = RealDataFixture.engine
         private val binary = File("../../rime-jni/host-test/build-host/coverage_test")
         @JvmStatic @BeforeClass fun load() {
             assumeTrue("需要已部署的 PC 引擎與真實設備快照", source.isDirectory && binary.isFile)
-            OfflineDictionary.load(File("/tmp/hkrime-real-data"))
+            OfflineDictionary.load(RealDataFixture.data)
         }
     }
 
@@ -35,7 +35,9 @@ class NativeCompositionFlowTest {
         var failWrite = false
         var state = NativeState()
         init {
-            check(ProcessBuilder("cp", "-a", source.absolutePath + "/.", work.absolutePath).start().waitFor() == 0)
+            check(ProcessBuilder("cp", "--reflink=auto", "-a", source.absolutePath + "/.", work.absolutePath).start().waitFor() == 0)
+            // The baseline is read-only; LevelDB may write only inside this disposable copy.
+            work.walkTopDown().forEach { check(it.setWritable(true, true)) }
             process = ProcessBuilder(binary.absolutePath, "--shared", work.absolutePath, "--user", work.absolutePath,
                 "--script", "-").redirectError(File(work, "flow.log")).start()
             writer = process.outputStream.bufferedWriter().let { java.io.PrintWriter(it, true) }
@@ -361,11 +363,11 @@ class NativeCompositionFlowTest {
 
     @Test(timeout = 90000) fun actualOpenccEmoticonsConsumeNativeRangesAndUndoAcrossSurfaces() {
         Driver().use { d ->
-            d.send("option ywz 1")
+            d.send("option global_ywz 1")
             val code = "ia8i3"
             val fullHandles = d.type(code + "9ai")
             val tailHandles = fullHandles.substring(5)
-            val converted = d.state.candidates.filter { it.comment.contains("加油") && it.text != "加油" }
+            val converted = d.state.candidates.filter { it.engineSpan?.sourceComment == "ga jiu" && it.text != "加油" && it.text.any { ch -> ch.code !in 0x3400..0x9FFF } }
             assertTrue("真實 OpenCC 必須產生加油表情", converted.size >= 2)
             for ((n, emoji) in converted.take(2).withIndex()) {
                 val full = d.snapshot()
@@ -382,7 +384,7 @@ class NativeCompositionFlowTest {
             }
             d.type(code)
             val full = d.snapshot()
-            val emoji = full.barItems.first { it.comment.contains("加油") && it.text != "加油" }
+            val emoji = full.barItems.first { it.engineSpan?.sourceComment == "ga jiu" && it.text != "加油" && it.text.any { ch -> ch.code !in 0x3400..0x9FFF } }
             assertTrue(d.choose(full to emoji, CompositionSession.Origin.PANEL))
             assertEquals(listOf(emoji.text), d.commits)
             d.writeCompleted()

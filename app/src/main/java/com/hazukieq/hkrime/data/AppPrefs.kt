@@ -173,6 +173,15 @@ class AppPrefs(
             const val FULLSCREEN_MODE = "keyboard__fullscreen_mode"
             const val CANDIDATE_ALGORITHM_ENABLED = "keyboard__candidate_algorithm"
             const val RECORD_SENTENCES_ENABLED = "keyboard__record_sentences"
+            const val GLOBAL_TRADITIONAL = "keyboard__global_traditional"
+            const val GLOBAL_EMOJI = "keyboard__global_emoji"
+            const val GLOBAL_YWZ = "keyboard__global_ywz"
+            const val GLOBAL_CUSTOM_PHRASE = "keyboard__global_custom_phrase"
+            const val ONCT_FUZZY_M_N = "keyboard__onct_fuzzy_m_n"
+            const val ONCT_FUZZY_P_T = "keyboard__onct_fuzzy_p_t"
+            const val ONCT_FUZZY_N_NG = "keyboard__onct_fuzzy_n_ng"
+            const val ONCT_CORRECTIONS = "keyboard__onct_corrections"
+            const val ONCT_CUSTOM_RULES = "keyboard__onct_custom_rules"
             const val HW_KEYBOARD_MODE = "keyboard__hw_keyboard_mode"
             const val HW_CANDIDATE_ORIENTATION = "keyboard__hw_candidate_orientation"
             const val HW_CANDIDATE_COUNT = "keyboard__hw_candidate_count"
@@ -190,9 +199,6 @@ class AppPrefs(
             const val SPEAK_KEY_PRESS_ENABLED = "keyboard__speak_key_press"
             const val SPEAK_COMMIT_ENABLED = "keyboard__speak_commit"
 
-            const val SWIPE_ENABLED = "keyboard__swipe_enabled"
-            const val SWIPE_TRAVEL = "keyboard__key_swipe_travel"
-            const val SWIPE_VELOCITY = "keyboard__key_swipe_velocity"
             const val LONG_PRESS_TIMEOUT = "keyboard__key_long_press_timeout"
             const val REPEAT_INTERVAL = "keyboard__key_repeat_interval"
             const val DELETE_CANDIDATE_TIMEOUT = "keyboard__key_delete_candidate_timeout"
@@ -205,14 +211,47 @@ class AppPrefs(
             get() = prefs.getPref(CANDIDATE_ALGORITHM_ENABLED, true)
         val recordSentencesEnabled: Boolean
             get() = prefs.getPref(RECORD_SENTENCES_ENABLED, true)
-        val hwKeyboardMode: Boolean
+        var globalTraditionalOutput: Boolean
+            get() = prefs.getPref(GLOBAL_TRADITIONAL, false)
+            set(v) = prefs.setPref(GLOBAL_TRADITIONAL, v)
+        var globalEmojiEnabled: Boolean
+            get() = prefs.getPref(GLOBAL_EMOJI, true)
+            set(v) = prefs.setPref(GLOBAL_EMOJI, v)
+        var globalYwzEnabled: Boolean
+            get() = prefs.getPref(GLOBAL_YWZ, true)
+            set(v) = prefs.setPref(GLOBAL_YWZ, v)
+        var globalCustomPhraseEnabled: Boolean
+            get() = prefs.getPref(GLOBAL_CUSTOM_PHRASE, true)
+            set(v) = prefs.setPref(GLOBAL_CUSTOM_PHRASE, v)
+        var onctFuzzyMN: Boolean
+            get() = prefs.getPref(ONCT_FUZZY_M_N, false)
+            set(v) = prefs.setPref(ONCT_FUZZY_M_N, v)
+        var onctFuzzyPT: Boolean
+            get() = prefs.getPref(ONCT_FUZZY_P_T, false)
+            set(v) = prefs.setPref(ONCT_FUZZY_P_T, v)
+        var onctFuzzyNNg: Boolean
+            get() = prefs.getPref(ONCT_FUZZY_N_NG, false)
+            set(v) = prefs.setPref(ONCT_FUZZY_N_NG, v)
+        var onctCorrections: Boolean
+            get() = prefs.getPref(ONCT_CORRECTIONS, false)
+            set(v) = prefs.setPref(ONCT_CORRECTIONS, v)
+        var onctCustomRules: String
+            get() = prefs.getPref(ONCT_CUSTOM_RULES, "")
+            set(v) = prefs.setPref(ONCT_CUSTOM_RULES, v)
+        var hwKeyboardMode: Boolean
             get() = prefs.getPref(HW_KEYBOARD_MODE, true)
-        val hwCandidateOrientation: String
+            set(v) = prefs.setPref(HW_KEYBOARD_MODE, v)
+        var hwCandidateOrientation: String
             get() = prefs.getPref(HW_CANDIDATE_ORIENTATION, "horizontal")
-        val hwCandidateCount: Int
+            set(v) = prefs.setPref(HW_CANDIDATE_ORIENTATION, v)
+        var hwCandidateCount: Int
             get() = prefs.getPref(HW_CANDIDATE_COUNT, 5).coerceIn(3, 9)
+            set(v) = prefs.setPref(HW_CANDIDATE_COUNT, v.coerceIn(3, 9))
         var hwInlinePreedit: InlineModeType
             get() = InlineModeType.fromString(prefs.getPref(HW_INLINE_PREEDIT, "preview"))
+            set(v) = prefs.setPref(HW_INLINE_PREEDIT, v)
+        var hwInlinePreeditRaw: String
+            get() = prefs.getPref(HW_INLINE_PREEDIT, "preview")
             set(v) = prefs.setPref(HW_INLINE_PREEDIT, v)
         var fullscreenMode: LandscapeInputUIMode
             get() = LandscapeInputUIMode.fromString(prefs.getPref(FULLSCREEN_MODE, "auto_show"))
@@ -242,15 +281,6 @@ class AppPrefs(
             private set
         var vibrationAmplitude: Int = 0
             get() = prefs.getPref(VIBRATION_AMPLITUDE, -1)
-            private set
-        var swipeEnabled: Boolean = false
-            get() = prefs.getPref(SWIPE_ENABLED, true)
-            private set
-        var swipeTravel: Int = 0
-            get() = prefs.getPref(SWIPE_TRAVEL, 80)
-            private set
-        var swipeVelocity: Int = 0
-            get() = prefs.getPref(SWIPE_VELOCITY, 800)
             private set
         var longPressTimeout: Int = 0
             get() = prefs.getPref(LONG_PRESS_TIMEOUT, 20)

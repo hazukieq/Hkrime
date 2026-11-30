@@ -14,15 +14,21 @@ import com.hazukieq.hkrime.ime.dialog.ModernListDialog
  */
 class KeyboardLayoutPickerDialog(
     private val context: Context,
+    private val targetSchemaId: String? = null,
+    private val targetSchemaName: String? = null,
+    private val targetSchemaType: String? = null,
     private val onChanged: (() -> Unit)? = null,
 ) {
     fun show() {
         val config = Config.get(context)
         config.reset()
-        val schemaId = Rime.getSchemaId().orEmpty()
-        val schemaName = Rime.getSchemaName().orEmpty().ifEmpty { schemaId }
-        val schemaType = config.currentSchemaKeyboardType
-        val layouts = config.availableLayoutsForCurrentSchema
+        val activeSchemaId = Rime.getSchemaId().orEmpty()
+        val schemaId = targetSchemaId?.ifEmpty { activeSchemaId } ?: activeSchemaId
+        val schemaName = targetSchemaName?.ifEmpty { schemaId }
+            ?: Rime.getSchemaName().orEmpty().ifEmpty { schemaId }
+        val schemaType = targetSchemaType?.ifEmpty { config.currentSchemaKeyboardType }
+            ?: config.currentSchemaKeyboardType
+        val layouts = config.getAvailableLayoutsForType(schemaType)
         val currentOverride = AppPrefs.defaultInstance().looks.selectedKeyboardLayout(schemaId)
 
         val defaultLabel = context.getString(R.string.looks__keyboard_layout_follow_theme)
@@ -44,7 +50,9 @@ class KeyboardLayoutPickerDialog(
         ModernListDialog.singleChoice(context, title, labels, checked) { idx ->
             val picked = values.getOrElse(idx) { "" }
             AppPrefs.defaultInstance().looks.setSelectedKeyboardLayout(schemaId, picked)
-            Trime.getServiceOrNull()?.initKeyboard()
+            if (schemaId == activeSchemaId) {
+                Trime.getServiceOrNull()?.initKeyboard()
+            }
             onChanged?.invoke()
         }.show()
     }

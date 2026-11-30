@@ -6,14 +6,14 @@
 |---|---|
 | App 库 | `app/libs/arm64-v8a/librime_jni.so` |
 | 构建入口 | `../rime-jni/script/build.sh`，默认 Release |
-| 引擎 | librime 1.17.0，Lua/charcode/octagram 合并插件 |
-| 大小 | 6,581,744 字节 |
-| SHA-256 | `7f186938a44904bdbca28169981019ede7383e3f87aaa0e87764e2e6d6481933` |
-| JNI 契约 | 源码声明 85，导出 85，缺失/额外/`Java_com_osfans_trime_` 残留均为 0 |
+| 引擎 | librime 1.17.0，仅保留 octagram 合并插件（已裁剪 Lua/charcode/libiconv 与桌面端冷门 Gear），内置 ONCT 音位槽解码器与 v2 方案编译器 |
+| 大小 | 4,793,880 字节 |
+| SHA-256 | `074ae3ae7edd14fb446936245b3591f93bfebcbe32ddf6b42ed3eebd55052152` |
+| JNI 契约 | 源码声明 86，导出 86，缺失/额外/`Java_com_osfans_trime_` 残留均为 0（新增 `get_phonology_spec`） |
 | ELF LOAD 对齐 | 三个 LOAD 段均为 `0x4000`（16 KB），由 `-Wl,-z,max-page-size=16384` 生成 |
 
-当前 ELF LOAD 对齐与 Release APK `zipalign -c -P 16 4` 均已通过，支持 16 KB 页设备。
-APK 的 zipalign 检查与 ELF 的 LOAD 对齐是不同检查，发版时须同时核验。
+当前 ELF LOAD 对齐与本轮 Debug APK 的 `zipalign -c -P 16 4` 检查均已通过。
+APK 的 zipalign 检查与 ELF 的 LOAD 对齐是不同检查，Release 发版时须对实际产物同时核验。
 
 ## 接口
 

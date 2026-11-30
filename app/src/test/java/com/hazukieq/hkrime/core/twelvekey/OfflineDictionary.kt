@@ -12,6 +12,7 @@ internal object OfflineDictionary {
         val fallback = File("src/main/assets/rime")
         fun source(name: String) = File(root, name).takeIf { it.isFile } ?: File(fallback, name)
         val standard = source("hakka_syllables.txt")
+        TwelveKeyPreedit.updateTokenBindings(emptyMap())
         TwelveKeyPreedit.clearWordDataForTest()
         TwelveKeyPreedit.loadStandardSyllableLines(standard.readLines().asSequence())
         val allowed = TwelveKeyPreedit.standardSyllablesSnapshot()
@@ -26,15 +27,21 @@ internal object OfflineDictionary {
         val counts = TwelveKeyPreedit.loadDictLines(source("hakka.dict.yaml").readLines().asSequence())
         names.filter { it != "hakka" }.forEach { name ->
             val file = source("$name.dict.yaml")
-            if (file.isFile) TwelveKeyPreedit.loadDictLines(file.readLines().asSequence()).forEach { (s, n) ->
+            if (file.isFile && file.length() <= TwelveKeyPreedit.MAX_IMPORT_DICT_BYTES) TwelveKeyPreedit.loadDictLines(file.readLines().asSequence().drop(RimeDictSource.bodyStart(file.readLines())).take(TwelveKeyPreedit.MAX_APP_WORD_LINES)).forEach { (s, n) ->
                 if (s in allowed) counts[s] = (counts[s] ?: 0) + n
             }
         }
         runtimeSyllables = counts.keys.toSet()
         TwelveKeyPreedit.finishLoading(counts)
+        var remaining = TwelveKeyPreedit.MAX_APP_WORD_LINES
         names.filter { it != "hakka" }.forEach { name ->
             val file = source("$name.dict.yaml")
-            if (file.isFile) TwelveKeyPreedit.loadWordLines(file.readLines().asSequence())
+            if (file.isFile && file.length() <= TwelveKeyPreedit.MAX_IMPORT_DICT_BYTES && remaining > 0) {
+                val lines = file.readLines()
+                val body = lines.drop(RimeDictSource.bodyStart(lines)).take(remaining)
+                TwelveKeyPreedit.loadWordLines(body.asSequence())
+                remaining -= body.size
+            }
         }
         TwelveKeyPreedit.finishWordIndex()
         PreeditPresentation.invalidate("")

@@ -17,7 +17,7 @@ class SchemaSpecValidatorTest {
     }
 
     @Test
-    fun allBuiltinAssetsSchemasPassLatestSpec() {
+    fun allBuiltinAssetsSchemasPassV2Spec() {
         val dir = assetsRimeDir()
         val builtinIds = listOf(
             "hakka_jiugong",
@@ -27,103 +27,88 @@ class SchemaSpecValidatorTest {
         )
         for (id in builtinIds) {
             val res = SchemaSpecValidator.validateSchemaFiles(dir, null, id)
-            assertTrue("Expected $id to pass, but failed: ${res.formatMessage()}", res.valid)
+            assertTrue("Expected $id to pass v2 spec, but failed: ${res.formatMessage()}", res.valid)
         }
     }
 
     @Test
-    fun legacyHakka12KeyWithXlitAndDigitsIsRejected() {
-        val legacyHakka = """
+    fun v2TableSchemaIpaYunlongPasses() {
+        val ipaV2 = """
             schema:
-              schema_id: hakka_jiugong
-              name: "12键客家话"
-            keyboard:
-              type: 12key
-            speller:
-              alphabet: "aei5479381wy;"
-              initials: "aei5479381wy"
-              algebra:
-                - "xlit|abcdefghijklmnopqrstuvwxyz;|aei5479381wy;|"
-        """.trimIndent()
-        val res = SchemaSpecValidator.validateYamlText("hakka_jiugong", legacyHakka)
-        assertFalse(res.valid)
-        assertTrue("Reasons should mention multi_key: ${res.reasons}", res.reasons.any { it.contains("multi_key") })
-        assertTrue("Reasons should mention alphabet digits: ${res.reasons}", res.reasons.any { it.contains("alphabet") })
-        assertTrue("Reasons should mention xlit: ${res.reasons}", res.reasons.any { it.contains("xlit") })
-    }
-
-    @Test
-    fun legacyRimeIceT9WithDeriveDigitsIsRejected() {
-        val parentQwerty = """
+              schema_id: ipa_yunlong
+              name: 雲龍國際音標
             keyboard:
               type: qwerty
-            speller:
-              alphabet: zyxwvutsrqponmlkjihgfedcba'
-              initials: zyxwvutsrqponmlkjihgfedcba
-              algebra:
-                - abbrev/^([a-z]).+$/${'$'}1/
+            table:
+              alphabet: "!'()+-./0123456789:<=>?HL[\\]^`abcdefghijklmnopqrstuvwxyz|~"
+              initials: "!()/0123456789:?HL\\]abcdefghijklmnopqrstuvwxyz|"
+              auto_select: true
+            lexicon:
+              dictionary: ipa_yunlong
+              user_dict: false
+              sentence: false
+              strip_completion_prefix: "~"
         """.trimIndent()
-        val legacyT9 = """
-            __include: rime_ice_qwerty.schema.yaml:/
-            keyboard:
-              type: 9key
-            speller:
-              alphabet: zyxwvutsrqponmlkjihgfedcba9876543210
-              initials: zyxwvutsrqponmlkjihgfedcba9876543210
-              algebra:
-                - abbrev/^([a-z]).+$/${'$'}1/
-                - derive/[abc]/2/
-                - derive/[def]/3/
-        """.trimIndent()
-        val res = SchemaSpecValidator.validateYamlText("rime_ice_t9", legacyT9) { file ->
-            if (file == "rime_ice_qwerty.schema.yaml") parentQwerty else null
-        }
-        assertFalse(res.valid)
-        assertTrue("Reasons should mention multi_key: ${res.reasons}", res.reasons.any { it.contains("multi_key") })
-        assertTrue("Reasons should mention alphabet digits: ${res.reasons}", res.reasons.any { it.contains("alphabet") })
-        assertTrue("Reasons should mention digit mapping rule: ${res.reasons}", res.reasons.any { it.contains("数字映射") })
+        val res = SchemaSpecValidator.validateYamlText("ipa_yunlong", ipaV2)
+        assertTrue("Expected v2 table schema to pass: ${res.formatMessage()}", res.valid)
     }
 
     @Test
-    fun legacySchemaWithoutExplicitKeyboardTypeIsRejected() {
-        val untypedLegacy = """
+    fun legacySpellerAndEngineSchemasAreRejected() {
+        val legacySchema = """
             schema:
-              schema_id: t9
-              name: "旧式无类型方案"
+              schema_id: old_pinyin
+              name: "旧式方案"
+            keyboard:
+              type: qwerty
+            engine:
+              processors:
+                - speller
             speller:
               alphabet: zyxwvutsrqponmlkjihgfedcba
-              algebra:
-                - abbrev/^([a-z]).+$/${'$'}1/
+            translator:
+              dictionary: old_pinyin
         """.trimIndent()
-        val res = SchemaSpecValidator.validateYamlText("t9", untypedLegacy)
+        val res = SchemaSpecValidator.validateYamlText("old_pinyin", legacySchema)
         assertFalse(res.valid)
-        assertTrue("Reasons should mention keyboard/type: ${res.reasons}", res.reasons.any { it.contains("keyboard/type") })
+        assertTrue("Reasons should mention forbidden legacy sections: ${res.reasons}",
+            res.reasons.any { it.contains("speller") && it.contains("engine") && it.contains("translator") })
     }
 
     @Test
-    fun modernMultiKeySchemaPassesEvenWithBackrefsAndInheritance() {
+    fun schemaMissingLexiconOrKeyboardTypeIsRejected() {
+        val incomplete = """
+            schema:
+              schema_id: broken
+              name: "缺字段方案"
+            phonology:
+              initials:
+                singles: [b, p, m, f]
+        """.trimIndent()
+        val res = SchemaSpecValidator.validateYamlText("broken", incomplete)
+        assertFalse(res.valid)
+        assertTrue(res.reasons.any { it.contains("keyboard/type") })
+        assertTrue(res.reasons.any { it.contains("lexicon/dictionary") })
+    }
+
+    @Test
+    fun v2MultiKeyInheritancePasses() {
         val parentQwerty = """
             keyboard:
               type: qwerty
-            speller:
-              alphabet: zyxwvutsrqponmlkjihgfedcba'
-              initials: zyxwvutsrqponmlkjihgfedcba
-              algebra:
-                - abbrev/^([a-z]).+$/${'$'}1/
+            phonology:
+              initials:
+                multigraphs: [zh, ch, sh]
+                singles: [b, p, m, f]
+            lexicon:
+              dictionary: rime_ice
         """.trimIndent()
-        val modern9Key = """
+        val child9Key = """
             __include: rime_ice_qwerty.schema.yaml:/
             keyboard:
               type: 9key
-            speller:
-              alphabet: zyxwvutsrqponmlkjihgfedcba'
-              initials: zyxwvutsrqponmlkjihgfedcba
-              multi_key: true
-              algebra:
-                - abbrev/^([a-z]).+$/${'$'}1/
-                - derive/^([nl])ve$/${'$'}1ue/
         """.trimIndent()
-        val res = SchemaSpecValidator.validateYamlText("custom_9key", modern9Key) { file ->
+        val res = SchemaSpecValidator.validateYamlText("custom_9key", child9Key) { file ->
             if (file == "rime_ice_qwerty.schema.yaml") parentQwerty else null
         }
         assertTrue("Unexpected failure: ${res.formatMessage()}", res.valid)

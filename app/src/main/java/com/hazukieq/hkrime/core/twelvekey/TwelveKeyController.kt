@@ -89,9 +89,45 @@ class TwelveKeyController(
      */
     fun invalidateForEngine() {
         pendingRestore = null
+        prefixBest.clear()
         engineVersion++
         generation++
         refreshJob?.cancel()
+    }
+
+    /**
+     * 本輪輸入的前綴成句記憶：鍵為 `remaining` 原碼，值為該前綴完整覆蓋的真實首選句/詞。
+     * 用於在長句繼續輸入導致尾段組句崩塌時，於候選條 #1 與面板推薦頂部保留前半句（如 `我敢肯定`）。
+     */
+    private val prefixBest = java.util.concurrent.ConcurrentHashMap<String, CandidateItem>()
+
+    private fun recordPrefixBest(snapshot: TwelveKeySnapshot) {
+        if (snapshot.isEmpty || snapshot.engineOrderOnly || snapshot.phonetics.isNotEmpty() || snapshot.consumedEnd != 0) return
+        val rem = snapshot.remaining
+        if (rem.length < 4) return
+        val top = snapshot.barItems.firstOrNull() ?: return
+        val span = top.inputSpan ?: return
+        if (top.index < 0 || top.text.length < 2 || span.end != rem.length || span.reading.isBlank()) return
+        if (prefixBest.size >= 64) prefixBest.clear()
+        prefixBest[rem] = top.copy(
+            index = -1,
+            engineSpan = null,
+            inputSpan = span,
+        )
+    }
+
+    private fun collectPrefixCandidates(remaining: String): List<CandidateItem> {
+        if (remaining.length < 6 || prefixBest.isEmpty()) return emptyList()
+        val seen = HashSet<String>()
+        val out = ArrayList<CandidateItem>(3)
+        for (k in remaining.length - 1 downTo 4) {
+            val cand = prefixBest[remaining.substring(0, k)] ?: continue
+            if (seen.add(cand.text)) {
+                out.add(cand)
+                if (out.size >= 3) break
+            }
+        }
+        return out
     }
 
     private var engineVersion = 0
@@ -167,6 +203,7 @@ class TwelveKeyController(
                         }
                         val local = TwelveKeySnapshotBuilder.local()
                         if (local.isEmpty) {
+                            prefixBest.clear()
                             Triple(local, TwelveKeySnapshot.EMPTY, false)
                         } else {
                             val key = TwelveKeySnapshotBuilder.cacheKey(
@@ -233,6 +270,7 @@ class TwelveKeyController(
                     if (gen != generation) return@launch
                     val (local, key, fKey) = offLockFetch!!
                     val t0 = System.nanoTime()
+                    val prefixes = if (rankingEnabled) collectPrefixCandidates(local.remaining) else emptyList()
                     val built = TwelveKeySnapshotBuilder.build(
                         local,
                         offLockLimit,
@@ -244,7 +282,9 @@ class TwelveKeyController(
                         phonetics = emptyList(),
                         preFetchedSnapshot = offLockRaw,
                         preFetchedInlinePrefix = offLockPrefix,
+                        prefixCandidates = prefixes,
                     )
+                    recordPrefixBest(built)
                     Timber.i(
                         "twelvekey:build %s cached=false ms=%.1f",
                         key,

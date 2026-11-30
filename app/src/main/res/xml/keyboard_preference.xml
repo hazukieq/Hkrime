@@ -21,11 +21,70 @@
             android:title="@string/keyboard__inline_preedit_title"
             app:iconSpaceReserved="false"
             app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:iconSpaceReserved="false"
+        app:key="settings__candidate_enhancement"
+        app:title="候选增强/转换">
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="keyboard__global_traditional"
+            android:title="繁体输出"
+            android:summary="开启时全局输出繁体，关闭时输出简体（与词库字形一致时零转换开销）"
+            app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
             android:defaultValue="true"
-            android:key="keyboard__record_sentences"
-            android:title="@string/keyboard__record_sentences_title"
-            android:summary="@string/keyboard__record_sentences_summary"
+            android:key="keyboard__global_emoji"
+            android:title="Emoji 联想"
+            android:summary="输入词语时自动附带 Emoji 表情候选"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="keyboard__global_ywz"
+            android:title="颜文字联想"
+            android:summary="输入词语时自动附带颜文字候选"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="keyboard__global_custom_phrase"
+            android:title="自定义短语"
+            android:summary="启用全局 custom_phrase.txt 自定义短语词库"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:iconSpaceReserved="false"
+        app:key="settings__onct_phonology"
+        app:title="音位模糊与纠错（ONCT）">
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="keyboard__onct_fuzzy_m_n"
+            android:title="闭口鼻尾模糊（-m ↔ -n）"
+            android:summary="客语高频：sam/san、sim/sin 等鼻韵尾互通"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="keyboard__onct_fuzzy_p_t"
+            android:title="入声韵尾模糊（-p ↔ -t）"
+            android:summary="客语高频：sap/sat、sip/sit 等入声韵尾互通"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="keyboard__onct_fuzzy_n_ng"
+            android:title="前后鼻音模糊（-n ↔ -ng）"
+            android:summary="客语与普通话通用：an/ang、in/ing 等韵尾互通"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="keyboard__onct_corrections"
+            android:title="韵尾手误纠错（gn→ng / na→an / ma→am）"
+            android:summary="ONCT 槽位级常见倒序手误纠偏，实时生效"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:key="keyboard__onct_custom_rules"
+            android:title="自定义音位规则"
+            android:summary="可自由添加声母/韵尾模糊与纠错规则（如 f↔h、n↔l、-t↔-k）"
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
@@ -53,12 +112,6 @@
         <SwitchPreferenceCompat
             android:key="keyboard__key_vibration"
             android:title="@string/keyboard__key_vibration_title"
-            app:iconSpaceReserved="false" />
-        <SwitchPreferenceCompat
-            android:key="keyboard__swipe_enabled"
-            android:title="@string/keyboard__swipe_enabled"
-            android:summary="@string/keyboard__swipe_enabled_summary"
-            android:defaultValue="true"
             app:iconSpaceReserved="false" />
         <com.hazukieq.hkrime.settings.components.DialogSeekBarPreference
             android:defaultValue="20"

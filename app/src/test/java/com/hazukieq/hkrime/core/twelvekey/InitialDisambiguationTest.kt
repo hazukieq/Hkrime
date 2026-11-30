@@ -235,8 +235,8 @@ class InitialDisambiguationTest {
         val local = TwelveKeySnapshotBuilder.Local(code, 0, code, "")
         val bar = TwelveKeySnapshotBuilder.build(local, 64, applyLearning = false, wantGroups = false, candidatesOverride = all)
         val full = TwelveKeySnapshotBuilder.build(local, applyLearning = false, candidatesOverride = all)
-        // 窗口外的「平板」不能把條首改成它；窗口內沒有整串詞 → 兩條路徑都先給「造的組詞」。
-        assertEquals(SYNTHETIC_SEGMENT, bar.barItems.first().segment)
+        // 窗口外的整串詞不能改變條首；可完整切分的全拼碼不插入逐鍵造詞。
+        assertEquals("候0", bar.barItems.first().text)
         assertEquals(bar.barItems, full.barItems)
     }
 
@@ -349,19 +349,14 @@ class InitialDisambiguationTest {
             .filter { it.segment != INITIAL_LETTER_SEGMENT }
             .map { it.reading }
         assertTrue("a3 左列應包含 cu: $a3Syllables", "cu" in a3Syllables)
-        assertTrue("a3 左列應包含 cw: $a3Syllables", "cw" in a3Syllables)
-        assertTrue("cu 應排在 cw 之前: $a3Syllables", a3Syllables.indexOf("cu") < a3Syllables.indexOf("cw"))
-
-        // 點擊左列 cw 可正確解析為消費 a3 的確認段，並保留高亮與可切換
-        val cwSel = PhoneticSelection.resolve("cw", "a3", initialOnly = false)
-        assertNotNull("cw 應可作為 a3 的有效確認段", cwSel)
-        assertEquals("cw", cwSel!!.reading)
-        assertEquals("a3", cwSel.code)
-        val afterConfirm = TwelveKeySnapshotBuilder.confirmGroups("a3", listOf(cwSel))
-            .filter { it.segment != INITIAL_LETTER_SEGMENT }
-            .map { it.reading }
-        assertTrue("確認 cw 後左列應保留 cw 高亮: $afterConfirm", "cw" in afterConfirm)
-        assertTrue("確認 cw 後應保留 cu 供切換: $afterConfirm", "cu" in afterConfirm)
+        assertFalse("w 韻母已合併，不再列 cw: $a3Syllables", "cw" in a3Syllables)
+        val cuSel = PhoneticSelection.resolve("cu", "a3", initialOnly = false)
+        assertNotNull(cuSel)
+        assertEquals("a3", cuSel!!.code)
+        val afterConfirm = TwelveKeySnapshotBuilder.confirmGroups("a3", listOf(cuSel))
+            .filter { it.segment != INITIAL_LETTER_SEGMENT }.map { it.reading }
+        assertTrue("確認後保留 cu 高亮: $afterConfirm", "cu" in afterConfirm)
+        assertFalse("確認後也不復活 cw: $afterConfirm", "cw" in afterConfirm)
 
         // derive/ap$/at/ 已移除：ia9 只列原生 -at 音節，不再混入 -ap
         val ia9Syllables = TwelveKeySnapshotBuilder.confirmGroups("ia9", emptyList())

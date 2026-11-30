@@ -564,9 +564,51 @@ public class Rime {
     }
     Timber.d("initSchema() RimeSchema");
     mSchema = new RimeSchema(schema_id);
+    com.hazukieq.hkrime.core.TwelveKeyPreedit.updatePhonology(
+        com.hazukieq.hkrime.core.twelvekey.PhonologySpec.fromJson(get_phonology_spec()));
+    if (mOnMessage) {
+      // 正在 librime Service::Notify 回調內（持有非遞歸 Service::mutex_）：
+      // 同步調用 set_option 會再次觸發 Service::Notify 造成主線程自死鎖，延後到主線程下一幀執行。
+      new android.os.Handler(android.os.Looper.getMainLooper()).post(Rime::syncGlobalSwitches);
+    } else {
+      syncGlobalSwitchesLocked(schema_id);
+    }
     Timber.d("initSchema() getStatus");
     getStatus();
     Timber.d("initSchema() done");
+  }
+
+  /** 将 App 全局「候选增强/转换」设置同步到 librime 会话选项（简繁/Emoji/颜文字/自定义短语）。 */
+  public static void syncGlobalSwitches() {
+    synchronized (ENGINE_LOCK) {
+      if (!isEngineReady()) return;
+      syncGlobalSwitchesLocked(getSchemaId());
+      getStatus();
+    }
+  }
+
+  private static void syncGlobalSwitchesLocked(String schemaId) {
+    try {
+      com.hazukieq.hkrime.data.AppPrefs.Keyboard kb =
+          com.hazukieq.hkrime.data.AppPrefs.defaultInstance().getKeyboard();
+      boolean wantTrad = kb.getGlobalTraditionalOutput();
+      Object scriptObj = !isEmpty(schemaId) ? getSchemaValueCached(schemaId, "lexicon/script") : null;
+      String dictScript = scriptObj != null ? scriptObj.toString().trim() : "hans";
+      boolean dictIsHant = "hant".equalsIgnoreCase(dictScript);
+      boolean needScriptConvert = (wantTrad && !dictIsHant) || (!wantTrad && dictIsHant);
+      set_option("global_script_convert", needScriptConvert);
+      set_option("global_emoji", kb.getGlobalEmojiEnabled());
+      set_option("global_ywz", kb.getGlobalYwzEnabled());
+      set_option("global_custom_phrase", kb.getGlobalCustomPhraseEnabled());
+      set_option("onct_fuzzy_m_n", kb.getOnctFuzzyMN());
+      set_option("onct_fuzzy_p_t", kb.getOnctFuzzyPT());
+      set_option("onct_fuzzy_n_ng", kb.getOnctFuzzyNNg());
+      set_option("onct_corrections", kb.getOnctCorrections());
+      String customRules = kb.getOnctCustomRules();
+      set_property("onct_custom_rules", customRules != null ? customRules : "");
+    } catch (Throwable t) {
+      Timber.w(t, "syncGlobalSwitchesLocked skipped");
+    }
   }
 
   @SuppressWarnings("UnusedReturnValue")
@@ -823,6 +865,16 @@ public class Rime {
     }
   }
 
+  /** [hkrime] 讀取當前方案由引擎編譯好的語音學規格（JSON，單一事實源，App 側不再重複解析 YAML）。 */
+  @NonNull
+  public static String getPhonologySpecJson() {
+    synchronized (ENGINE_LOCK) {
+      if (!isEngineReady()) return "";
+      String s = get_phonology_spec();
+      return s == null ? "" : s;
+    }
+  }
+
   /** [hkrime] 讀取當前引擎會話自動分配的「內部句柄 → 音素集」映射表。 */
   @NonNull
   public static Map<Character, List<String>> getTokenBindings() {
@@ -848,16 +900,35 @@ public class Rime {
   }
 
   public static boolean isMultiKeySpeller() {
-    Object v = getSchemaValueCached(getSchemaId(), "speller/multi_key");
+    String schemaId = getSchemaId();
+    Object v = getSchemaValueCached(schemaId, "speller/multi_key");
     if (v instanceof Boolean) return (Boolean) v;
     if (v != null) return Boolean.parseBoolean(v.toString());
+    Object pm = getSchemaValueCached(schemaId, "phonology/constraints/multi_key");
+    if (pm instanceof Boolean) return (Boolean) pm;
+    if (pm != null) {
+      String s = pm.toString().trim();
+      if ("true".equalsIgnoreCase(s)) return true;
+      if ("false".equalsIgnoreCase(s)) return false;
+    }
+    if (getSchemaValueCached(schemaId, "phonology") != null) {
+      Object kb = getSchemaValueCached(schemaId, "keyboard/type");
+      if (kb != null) {
+        String t = kb.toString().trim();
+        return "12key".equals(t) || "9key".equals(t);
+      }
+    }
     return false;
   }
 
   @NonNull
   @SuppressWarnings("unchecked")
   public static List<String> getSchemaSuffixOnly() {
-    Object v = getSchemaValueCached(getSchemaId(), "speller/suffix_only");
+    String schemaId = getSchemaId();
+    Object v = getSchemaValueCached(schemaId, "phonology/finals/suffix_only");
+    if (v == null) {
+      v = getSchemaValueCached(schemaId, "speller/suffix_only");
+    }
     if (v instanceof List<?>) {
       List<?> raw = (List<?>) v;
       List<String> out = new ArrayList<>(raw.size());
@@ -1520,6 +1591,8 @@ public class Rime {
   public static native boolean set_token_input(String handles);
 
   public static native String get_token_bindings();
+
+  public static native String get_phonology_spec();
 
   public static native void set_caret_pos(int caret_pos);
 

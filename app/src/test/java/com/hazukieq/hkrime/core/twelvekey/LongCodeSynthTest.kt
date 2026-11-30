@@ -48,6 +48,22 @@ class LongCodeSynthTest {
     }
 
     @Test
+    fun synthesisKeepsTheCandidateBarWithinTwelveItems() {
+        val code = "5we5we"
+        val snap = TwelveKeySnapshotBuilder.build(
+            TwelveKeySnapshotBuilder.Local(code, 0, code, "", code),
+            candidatesOverride = List(64) { index ->
+                CandidateItem("候选$index", "ka", index,
+                    engineSpan = EngineCandidateSpan(0, 1, "ka"))
+            },
+            wantGroups = false,
+        )
+        assertEquals(TwelveKeyTuning.BAR_ITEMS, snap.barItems.size)
+        assertEquals(SYNTHETIC_SEGMENT, snap.barItems.first().segment)
+        assertEquals((0 until 11).toList(), snap.barItems.drop(1).map { it.index })
+    }
+
+    @Test
     fun synthIsNotInsertedWhenAnEngineCandidateCoversWholeCode() {
         val code = "5we"
         val covered = CandidateItem(text = "看心的", comment = "k th d", index = 0)
@@ -77,5 +93,32 @@ class LongCodeSynthTest {
         )
         assertEquals("中", snap.barItems.firstOrNull()?.text)
         assertTrue(snap.barItems.none { it.segment == SYNTHETIC_SEGMENT })
+    }
+
+    @Test
+    fun prefixTailCompletionPreservesBestPrefixOnUnclosedTrailingKey() {
+        // 模擬輸入「我敢肯定」(1aia45e49i4, 11 鍵) 後再多打一個未閉合聲母鍵 `w` (th)
+        val code = "1aia45e49i4w"
+        val prefix = CandidateItem(
+            text = "我敢肯定",
+            comment = "nga gam ken tin",
+            index = 0,
+            engineSpan = EngineCandidateSpan(0, 11, "nga gam ken tin"),
+        )
+        val snap = TwelveKeySnapshotBuilder.build(
+            TwelveKeySnapshotBuilder.Local(code, 0, code, "", code),
+            applyLearning = false,
+            candidatesOverride = listOf(prefix),
+            wantGroups = false,
+            mapFallbackLetters = true,
+        )
+        val first = snap.barItems.firstOrNull()
+        assertNotNull(first)
+        assertEquals(SYNTHETIC_SEGMENT, first!!.segment)
+        // 必須保留完整前綴「我敢肯定」，而非退化成 12 個無意義單字
+        assertTrue("應保留前綴「我敢肯定」，實際為 ${first.text}", first.text.startsWith("我敢肯定"))
+        assertEquals(5, first.text.length)
+        // preedit 讀音嚴格對齊已輸入碼位（末尾只出首拼 th，不洩露未輸入韻母）
+        assertEquals("nga gam ken tin th", first.comment)
     }
 }

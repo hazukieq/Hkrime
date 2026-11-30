@@ -188,7 +188,6 @@
     <string name="about__used_libraries">第三方開源軟體庫</string>
     <string name="about__used_library_dialog_title">同文輸入法 | 開源軟體庫</string>
     <string name="pref__system_default">系統預設</string>
-    <string name="keyboard__key_swipe_travel_title">觸發滑動手勢的最短距離</string>
     <string name="keyboard__hook_candidate">點擊候選詞</string>
     <string name="keyboard__hook_candidate_commit">點擊候選詞後，模擬空格鍵完成上屏(暫未實現)</string>
     <string name="trime_app_slogan">擊響中文之韻</string>
@@ -226,14 +225,8 @@
     <string name="pref_keyboard__hook_summary">事件不發送給被編輯的 App 及 librime</string>
     <string name="keyboard__hook_candidate_on">直接上屏候選詞</string>
     <string name="keyboard__hook_candidate_off">發送數字鍵模擬鍵盤錄入</string>
-<string name="keyboard__key_swipe_travel_hi_title">連續擊鍵時觸發滑動手勢的距離</string>
-    <string name="keyboard__key_swipe_time_hi_title">判定為連續擊鍵的時間間隔</string>
     <string name="keyboard__hook_fast_input">攔截字母鍵的快速輸入</string>
     <string name="keyboard__hook_fast_input_summary">合併多次按鍵輸入為一次，從而縮減出候選的時間，但交互的反饋感會變差(暫未實現此功能)</string>
-    <string name="keyboard__swipe_enabled">按鍵滑動</string>
-    <string name="keyboard__swipe_enabled_summary">滑動按鍵快速輸入擴展符號</string>
-    <string name="keyboard__key_swipe_velocity">觸發按鍵滑動手勢的速度（距離/速度滿足其一即可）</string>
-    <string name="keyboard__key_swipe_velocity_hi">連續擊鍵時觸發滑動手勢的速度</string>
     <string name="about__buildinfo">編譯信息</string>
     <string name="keyboard__use_mini_keyboard_title">連接實體鍵盤時，顯示迷你軟鍵盤</string>
     <string name="pref_trime_custom_qq">修改版QQ羣</string>

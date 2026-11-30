@@ -15,6 +15,13 @@
         android:summary="@string/conf__synchronize_background_summary"
         android:persistent="true" />
 
+    <SwitchPreferenceCompat
+        android:defaultValue="true"
+        android:key="keyboard__record_sentences"
+        android:title="@string/keyboard__record_sentences_title"
+        android:summary="@string/keyboard__record_sentences_summary"
+        app:iconSpaceReserved="false" />
+
     <com.hazukieq.hkrime.settings.components.ModernEditTextPreference android:key="conf__user_data_dir"
         app:iconSpaceReserved="false"
         android:title="@string/conf__user_data_dir_title"

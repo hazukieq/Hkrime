@@ -66,10 +66,33 @@ data class CandidateItem(
     val openccModified: Boolean = false,
 )
 
-data class EngineCandidateSpan(val start: Int, val end: Int, val sourceComment: String) {
+data class EngineCandidateSpan(
+    val start: Int,
+    val end: Int,
+    val sourceComment: String,
+    /** ONCT 逐音节真实按键顶点（相对 segment.start，如 `[0, 2, 4, 8, 11, 14]`）。 */
+    val syllableVertices: List<Int> = emptyList(),
+) {
     companion object {
         fun fromRow(row: Array<String>): EngineCandidateSpan? = if (row.size < 5) null else
-            EngineCandidateSpan(row[2].toIntOrNull() ?: -1, row[3].toIntOrNull() ?: -1, row[4])
+            EngineCandidateSpan(
+                row[2].toIntOrNull() ?: -1,
+                row[3].toIntOrNull() ?: -1,
+                row[4],
+                parseVertices(row.getOrNull(7)),
+            )
+
+        fun parseVertices(raw: String?): List<Int> {
+            if (raw.isNullOrBlank()) return emptyList()
+            val parts = raw.split(',')
+            if (parts.size < 2) return emptyList()
+            val out = ArrayList<Int>(parts.size)
+            for (p in parts) {
+                val v = p.trim().toIntOrNull() ?: return emptyList()
+                out.add(v)
+            }
+            return out
+        }
     }
 }
 

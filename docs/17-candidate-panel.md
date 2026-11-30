@@ -38,6 +38,9 @@ PanelRow 的 0/1 表示单字组/词行，不能混同所有 CandidateItem 的�
 | ISOLATED | isolatedRows | 孤单联想字母行（`k`/`l`）：剩余码无完整音节时通配列出该字母下全部单音节 |
 
 字表来自主词典和 hakka 的 import_tables 中标准集允许的单字读音；词表只读这些 import_tables。
+导入名保留相对子目录（如 `cn_dicts/rime_ice_words`）。App 流式索引只读不超过 1 MiB 的导入表，
+单表字音扫描最多 30,000 行，后台词表总预算 30,000 行；超过字节预算的大词表由原生引擎承载，
+不构造 App 联想或首字母组合索引。脚本与 JVM 离线加载使用相同预算。
 标准集还用于完整音节判定与孤单联想音节列表。
 带读音词条任一音节越界则整条丢弃；PhraseMemory 的文字/读音索引与词表索引合并，
 面板学习词和候选条同源，不另读 userdb 快照。
@@ -188,7 +191,7 @@ isolated + synth + split + engine + assoc + combo + wholeWord
 全量构建走后台；ENGINE_LOCK 保证与按键互斥。开面板不再串行同步构建，快照到达后才展示。
 
 修改规则前先更新文档并确认语义；改后同步 panel_probe.py 与 golden，运行 selftest、JVM、
-真实语料、装机与性能门禁。不能把 UI 冒烟等同于语料覆盖。
+固化真实语料、装机与性能门禁。基线默认复用，显式刷新流程见 docs/16。不能把 UI 冒烟等同于语料覆盖。
 诊断读 `<userDataDir>/logs/diag.log` 的 sources、groups、bar、prefixWords、prefixIdx、all，
 结合 build/latency/enum/emit 和 bar drift；日志用于回答行是否产生、是否被合并/截断或没有渲染。
 

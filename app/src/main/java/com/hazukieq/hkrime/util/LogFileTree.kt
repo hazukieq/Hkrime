@@ -32,7 +32,7 @@ class LogFileTree(private val context: Context) : Timber.Tree() {
         private const val KEEP_FILES = 7
         private const val LOGCAT_HEAD_LINES = 300
 
-        private val timeFormat = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
+        private val timeFormat = LogTimestampFormatter()
         private const val LEVELS = "VDIWEF"
 
         @Volatile
@@ -62,7 +62,7 @@ class LogFileTree(private val context: Context) : Timber.Tree() {
         // 寫進文件會很快把 2MB 撐滿，對排障反而沒用（debug 包全留）。
         if (!BuildConfig.DEBUG && priority < Log.INFO) return
         val line = buildString(96) {
-            append(timeFormat.format(Date()))
+            append(timeFormat.format(System.currentTimeMillis()))
             append(' ')
             append(if (priority in Log.VERBOSE..Log.ASSERT) LEVELS[priority - Log.VERBOSE] else '?')
             append('/')

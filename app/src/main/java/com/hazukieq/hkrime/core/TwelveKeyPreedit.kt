@@ -52,11 +52,31 @@ object TwelveKeyPreedit {
     private val wordCodeEntries = ArrayList<WordCodeEntry>()
 
     /**
+     * 引擎編譯導出的語音學規格（單一事實源：suffix_only / initial_only_tokens / multigraphs）。
+     * 離線 JVM 單測未啟動引擎時默認使用 [com.hazukieq.hkrime.core.twelvekey.PhonologySpec.DEFAULT_HAKKA]。
+     */
+    @Volatile
+    private var activePhonology: com.hazukieq.hkrime.core.twelvekey.PhonologySpec =
+        com.hazukieq.hkrime.core.twelvekey.PhonologySpec.DEFAULT_HAKKA
+
+    @JvmStatic
+    fun updatePhonology(spec: com.hazukieq.hkrime.core.twelvekey.PhonologySpec) {
+        val next = if (spec.present) spec else com.hazukieq.hkrime.core.twelvekey.PhonologySpec.DEFAULT_HAKKA
+        if (next == activePhonology) return
+        activePhonology = next
+        tokenCodeCache.clear()
+        rawTokenCodeCache.clear()
+    }
+
+    internal fun phonologySnapshot(): com.hazukieq.hkrime.core.twelvekey.PhonologySpec = activePhonology
+
+    /**
      * 後綴音節僅允許詞尾，不能作第一段或中間段簡拼。
      */
-    internal val SUFFIX_ONLY_SYLLABLES = setOf("r")
+    internal val SUFFIX_ONLY_SYLLABLES: Set<String>
+        get() = activePhonology.suffixOnly.ifEmpty { setOf("r") }
 
-    internal fun isSuffixOnlySyllable(syllable: String): Boolean = syllable in SUFFIX_ONLY_SYLLABLES
+    internal fun isSuffixOnlySyllable(syllable: String): Boolean = activePhonology.isSuffixOnly(syllable)
 
     /** 客家話音節集合（由主詞典「字→讀音」建立）；詞表解析只認集合內的音節。 */
     private val syllableSet = HashSet<String>()
@@ -220,6 +240,9 @@ object TwelveKeyPreedit {
         return next
     }
 
+    /** 由引擎 `phonology.constraints.initial_only_tokens` 聲明的聲母專用 token（如客語 `nz`/`ng`/`th`），僅允許音節首、嚴禁作韻尾。 */
+    private fun isInitialOnlyToken(tok: String): Boolean = activePhonology.isInitialOnlyToken(tok)
+
     private fun encodeByBindings(syllable: String): String {
         tokenCodeCache[syllable]?.let { return it }
         val s = canonicalSpelling(syllable)
@@ -230,6 +253,7 @@ object TwelveKeyPreedit {
             var matchedHandle: Char? = null
             var matchedLen = 1
             for ((tok, handle) in atoms) {
+                if (i > 0 && isInitialOnlyToken(tok)) continue
                 if (s.startsWith(tok, i)) {
                     matchedHandle = handle
                     matchedLen = tok.length
@@ -255,6 +279,7 @@ object TwelveKeyPreedit {
             var matchedHandle: Char? = null
             var matchedLen = 1
             for ((tok, handle) in atoms) {
+                if (pos > 0 && isInitialOnlyToken(tok)) continue
                 if (lower.startsWith(tok, pos)) {
                     matchedHandle = handle
                     matchedLen = tok.length
@@ -450,10 +475,10 @@ object TwelveKeyPreedit {
     private const val MAIN_DICT = "hakka"
 
     /** App 側流式掃描進口詞典的單文件大小上限（1 MB）；超過即視為引擎側大詞表，避免 OOM 與 GC 卡死。 */
-    private const val MAX_IMPORT_DICT_BYTES = 1L * 1024 * 1024
+    internal const val MAX_IMPORT_DICT_BYTES = 1L * 1024 * 1024
 
     /** App 側所有進口詞典合計最多解析條目上限，防止多張中型詞表疊加撐爆 Java 堆。 */
-    private const val MAX_APP_WORD_LINES = 30_000
+    internal const val MAX_APP_WORD_LINES = 30_000
 
     /** 讀不到共享目錄基準詞典時的內置詞表清單（僅小型方言詞表）。 */
     private val DEFAULT_WORD_LISTS = listOf("hakka_zon")
@@ -1328,6 +1353,7 @@ object TwelveKeyPreedit {
     }
 
     private fun stepTrieNode(node: SyllableTrieNode, tok: String): SyllableTrieNode? {
+        if (node !== variantTrieRoot && isInitialOnlyToken(tok)) return null
         var cur: SyllableTrieNode = node
         for (i in 0 until tok.length) {
             val ch = tok[i]
@@ -1970,8 +1996,6 @@ object TwelveKeyPreedit {
             if (index >= engine.size || pos >= codes.length) return Match(pos, emptyList(), 0)
             return memo.getOrPut(index to pos) {
                 val syllable = engine[index]
-                val full = codeOf(syllable)
-                val letters = Regex("^(ng|th|nz)|.").findAll(syllable).map { it.value }.toList()
                 var best = Match(pos, emptyList(), 0)
                 fun consider(length: Int, text: String, complete: Boolean) {
                     val endPos = pos + length
@@ -1979,11 +2003,35 @@ object TwelveKeyPreedit {
                     val result = Match(next.end, listOf(endPos to text) + next.shown, next.complete + if (complete) 1 else 0)
                     if (compareValuesBy(result, best, { it.end }, { it.shown.size }, { it.complete }) > 0) best = result
                 }
-                if (letters.size == full.length) {
-                    var length = 0
-                    while (length < full.length && pos + length < codes.length && codes[pos + length] == full[length]) {
-                        length++
-                        consider(length, letters.take(length).joinToString(""), length == full.length)
+                if (hasTokenBindings()) {
+                    // Token-Set 模式下直接用每個按鍵的候選 token 集對齊音節前綴：
+                    // 同一音節（如 `zung`）無論用戶按 `z+u+n+g`（4 鍵）還是 `z+u+ng`（3 鍵）都能精確對齊，
+                    // 不會因 `codeOf("zung")` 貪心把 `-ng` 壓成 1 鍵而截斷後續音節對齊。
+                    fun matchTokenSteps(step: Int, strOffset: Int) {
+                        if (pos + step >= codes.length || strOffset >= syllable.length) return
+                        val tokens = tokensForHandle(codes[pos + step])
+                        for (tok in tokens) {
+                            if (strOffset > 0 && isInitialOnlyToken(tok)) continue
+                            if (tok.isNotEmpty() && syllable.startsWith(tok, strOffset)) {
+                                val nextStrOffset = strOffset + tok.length
+                                val nextStep = step + 1
+                                consider(nextStep, syllable.substring(0, nextStrOffset), nextStrOffset == syllable.length)
+                                if (nextStrOffset < syllable.length) {
+                                    matchTokenSteps(nextStep, nextStrOffset)
+                                }
+                            }
+                        }
+                    }
+                    matchTokenSteps(0, 0)
+                } else {
+                    val full = codeOf(syllable)
+                    val letters = Regex("^(ng|th|nz)|.").findAll(syllable).map { it.value }.toList()
+                    if (letters.size == full.length) {
+                        var length = 0
+                        while (length < full.length && pos + length < codes.length && codes[pos + length] == full[length]) {
+                            length++
+                            consider(length, letters.take(length).joinToString(""), length == full.length)
+                        }
                     }
                 }
                 val alias = decodeSpans(codes.substring(pos))?.firstOrNull()

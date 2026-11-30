@@ -5,23 +5,26 @@ import java.io.File
 import timber.log.Timber
 
 /**
- * 方案規範校驗器（拒絕加載舊版規範的方案）。
+ * hkrime v2 方案规范校验器（严格拒绝旧版 Rime 方案，不向旧规范妥协）。
  *
- * 最新版規範要求：
- * 1. 所有方案必須顯式聲明 `keyboard/type`（`12key` / `9key` / `qwerty` 等），禁止隱式推斷。
- * 2. 多鍵方案（`12key` / `9key`）必須啟用原生 Token-Set 引擎（`speller/multi_key: true`），
- *    `speller/alphabet` 與 `speller/initials` 禁止包含數字 `0-9` 或 `;` 佔位符。
- * 3. `speller/algebra` 禁止包含舊版 `xlit` 字符替換或把字母映射到按鍵數字的規則
- *    （如 `derive/[abc]/2/`、`xform/.../9/`）。
+ * v2 规范要求：
+ * 1. 必须显式声明 `keyboard/type`（`12key` / `9key` / `qwerty`）。
+ * 2. 必须声明 `lexicon/dictionary`。
+ * 3. 必须声明以下两种范式之一：
+ *    - 音码范式：`phonology:`（由 ONCT 结构化音位槽解码器原生解码）
+ *    - 码表范式：`table:`（如 `ipa_yunlong` 国际音标）
+ * 4. 源码 YAML 严禁包含已废除的桌面端旧块：`speller:`、`engine:`、`switches:`、`translator:`、`reverse_lookup:`。
  */
 object SchemaSpecValidator {
 
     private val MULTI_KEY_TYPES = setOf("12key", "9key")
-    private val XLIT_RULE = Regex("""^xlit(?:\W|$)""")
-    private val DERIVE_OR_XFORM = Regex("""^(derive|xform)([^\sA-Za-z0-9])(.+)$""")
-    private val CAPTURE_REF = Regex("""\$\d+""")
-    private val DIGIT_OR_SURROGATE = Regex("""[0-9;]""")
-    private val PURE_DIGITS_OR_SURROGATE = Regex("""^[0-9;]+$""")
+    private val FORBIDDEN_LEGACY_SECTIONS = setOf(
+        "speller",
+        "engine",
+        "switches",
+        "translator",
+        "reverse_lookup",
+    )
 
     data class ValidationResult(
         val schemaId: String,
@@ -35,14 +38,15 @@ object SchemaSpecValidator {
 
     internal data class ParsedSchemaSpec(
         val keyboardType: String? = null,
-        val multiKey: Boolean? = null,
-        val alphabet: String? = null,
-        val initials: String? = null,
-        val algebra: List<String> = emptyList(),
+        val hasPhonology: Boolean = false,
+        val hasTable: Boolean = false,
+        val phonologyMultiKey: String? = null,
+        val lexiconDictionary: String? = null,
+        val forbiddenSections: Set<String> = emptySet(),
     )
 
     /**
-     * 校驗已由 librime 編譯並讀取到的運行時方案配置。
+     * 校验已由 librime 加载并经 SchemaCompiler 编译的运行时方案配置。
      */
     @JvmStatic
     fun validateLoadedSchema(schemaId: String): ValidationResult {
@@ -50,34 +54,24 @@ object SchemaSpecValidator {
             return ValidationResult(schemaId, valid = false, keyboardType = null, reasons = listOf("方案 ID 无效"))
         }
         val keyboardType = Rime.getSchemaValueCached(schemaId, "keyboard/type")?.toString()?.trim()
-        val multiKeyRaw = Rime.getSchemaValueCached(schemaId, "speller/multi_key")
-        val multiKey = when (multiKeyRaw) {
-            is Boolean -> multiKeyRaw
-            null -> null
-            else -> multiKeyRaw.toString().trim().equals("true", ignoreCase = true)
-        }
-        val alphabet = Rime.getSchemaValueCached(schemaId, "speller/alphabet")?.toString()
-        val initials = Rime.getSchemaValueCached(schemaId, "speller/initials")?.toString()
-        val algebraRaw = Rime.getSchemaValueCached(schemaId, "speller/algebra")
-        val algebra = if (algebraRaw is List<*>) {
-            algebraRaw.mapNotNull { it?.toString()?.trim()?.takeIf { s -> s.isNotEmpty() } }
-        } else {
-            emptyList()
-        }
+        val hasPhonology = Rime.getSchemaValueCached(schemaId, "phonology") != null
+        val hasTable = Rime.getSchemaValueCached(schemaId, "table") != null
+        val phonologyMultiKey = Rime.getSchemaValueCached(schemaId, "phonology/constraints/multi_key")?.toString()?.trim()
+        val lexiconDict = Rime.getSchemaValueCached(schemaId, "lexicon/dictionary")?.toString()?.trim()
         return validateParsed(
             schemaId = schemaId,
             spec = ParsedSchemaSpec(
                 keyboardType = keyboardType,
-                multiKey = multiKey,
-                alphabet = alphabet,
-                initials = initials,
-                algebra = algebra,
+                hasPhonology = hasPhonology,
+                hasTable = hasTable,
+                phonologyMultiKey = phonologyMultiKey,
+                lexiconDictionary = lexiconDict,
             ),
         )
     }
 
     /**
-     * 從磁盤目錄讀取 `<schemaId>.schema.yaml`（支持 `__include:` 繼承）並校驗是否符合最新規範。
+     * 从磁盘目录读取 `<schemaId>.schema.yaml`（支持 `__include:` 继承）并按严格 v2 规范校验。
      */
     @JvmStatic
     fun validateSchemaFiles(
@@ -105,7 +99,7 @@ object SchemaSpecValidator {
     }
 
     /**
-     * 純 Kotlin YAML 校驗入口（便於 JVM 單元測試與文件預檢，不依賴 JNI）。
+     * 纯 Kotlin YAML 校验入口（便于 JVM 单元测试与文件预检，不依赖 JNI）。
      */
     fun validateYamlText(
         schemaId: String,
@@ -120,32 +114,33 @@ object SchemaSpecValidator {
         val reasons = ArrayList<String>()
         val type = spec.keyboardType?.trim()?.takeIf { it.isNotEmpty() }
         if (type == null) {
-            reasons.add("缺少显式 keyboard/type 声明（不再支持无类型旧方案）")
+            reasons.add("缺少显式 keyboard/type 声明")
+        }
+
+        if (spec.forbiddenSections.isNotEmpty()) {
+            val bad = spec.forbiddenSections.sorted().joinToString(", ")
+            reasons.add("包含已废除的旧版桌面端配置块：$bad（请迁移至 v2 声明式规范）")
+        }
+
+        if (!spec.hasPhonology && !spec.hasTable) {
+            reasons.add("缺少核心范式声明（需声明 phonology: 音码或 table: 码表）")
+        }
+        if (spec.hasPhonology && spec.hasTable) {
+            reasons.add("不能同时声明 phonology: 与 table:")
+        }
+        if (spec.lexiconDictionary.isNullOrBlank()) {
+            reasons.add("缺少 lexicon/dictionary 声明")
         }
 
         val isMultiKeyType = type != null && type in MULTI_KEY_TYPES
         if (isMultiKeyType) {
-            if (spec.multiKey != true) {
-                reasons.add("多键方案($type)缺少 speller/multi_key: true")
-            }
-            if (!spec.alphabet.isNullOrEmpty() && DIGIT_OR_SURROGATE.containsMatchIn(spec.alphabet)) {
-                reasons.add("多键方案($type)的 speller/alphabet 禁止包含数字 0-9 或 ';' 占位符")
-            }
-            if (!spec.initials.isNullOrEmpty() && DIGIT_OR_SURROGATE.containsMatchIn(spec.initials)) {
-                reasons.add("多键方案($type)的 speller/initials 禁止包含数字 0-9 或 ';' 占位符")
-            }
-        }
-
-        for (rawRule in spec.algebra) {
-            val rule = rawRule.trim()
-            if (rule.isEmpty()) continue
-            if (XLIT_RULE.containsMatchIn(rule)) {
-                reasons.add("speller/algebra 禁止旧版 xlit 映射规则：$rule")
-                break
-            }
-            if (isLegacyDigitMappingRule(rule, isMultiKeyType)) {
-                reasons.add("speller/algebra 禁止旧版按键数字映射规则：$rule")
-                break
+            if (!spec.hasPhonology) {
+                reasons.add("多键方案($type)必须声明 phonology:")
+            } else {
+                val pm = spec.phonologyMultiKey?.trim()
+                if (pm.equals("false", ignoreCase = true)) {
+                    reasons.add("多键方案($type)禁止设置 phonology/constraints/multi_key: false")
+                }
             }
         }
 
@@ -157,21 +152,6 @@ object SchemaSpecValidator {
         )
     }
 
-    private fun isLegacyDigitMappingRule(rule: String, strictMultiKey: Boolean): Boolean {
-        val match = DERIVE_OR_XFORM.matchEntire(rule) ?: return false
-        val sep = match.groupValues[2][0]
-        val rest = match.groupValues[3]
-        val parts = rest.split(sep)
-        if (parts.size < 2) return false
-        val rhsWithoutBackrefs = CAPTURE_REF.replace(parts[1], "")
-        if (rhsWithoutBackrefs.isEmpty()) return false
-        return if (strictMultiKey) {
-            DIGIT_OR_SURROGATE.containsMatchIn(rhsWithoutBackrefs)
-        } else {
-            PURE_DIGITS_OR_SURROGATE.matches(rhsWithoutBackrefs)
-        }
-    }
-
     private fun parseYamlSpec(
         rawYaml: String,
         resolver: ((String) -> String?)?,
@@ -180,7 +160,6 @@ object SchemaSpecValidator {
         val lines = rawYaml.lines()
         var merged = ParsedSchemaSpec()
 
-        // 先處理頂層 __include（如 rime_ice_qwerty.schema.yaml:/）
         for (rawLine in lines) {
             val trimmed = rawLine.trim()
             if (trimmed.isEmpty() || trimmed.startsWith("#")) continue
@@ -198,15 +177,16 @@ object SchemaSpecValidator {
         }
 
         var keyboardType = merged.keyboardType
-        var multiKey = merged.multiKey
-        var alphabet = merged.alphabet
-        var initials = merged.initials
-        var algebra: MutableList<String>? = null
+        var hasPhonology = merged.hasPhonology
+        var hasTable = merged.hasTable
+        var phonologyMultiKey = merged.phonologyMultiKey
+        var lexiconDictionary = merged.lexiconDictionary
+        val forbidden = merged.forbiddenSections.toMutableSet()
 
         var section: String? = null
         var sectionIndent = -1
-        var spellerSubkey: String? = null
-        var spellerSubIndent = -1
+        var phonologySubkey: String? = null
+        var phonologySubIndent = -1
 
         for (rawLine in lines) {
             val noLeading = rawLine.trimStart()
@@ -214,14 +194,19 @@ object SchemaSpecValidator {
             val indent = rawLine.length - noLeading.length
 
             if (indent == 0) {
-                spellerSubkey = null
-                spellerSubIndent = -1
+                phonologySubkey = null
+                phonologySubIndent = -1
                 if (!noLeading.startsWith("-")) {
                     val colon = noLeading.indexOf(':')
                     if (colon > 0) {
                         val key = noLeading.substring(0, colon).trim()
                         section = key
                         sectionIndent = indent
+                        when {
+                            key == "phonology" -> hasPhonology = true
+                            key == "table" -> hasTable = true
+                            key in FORBIDDEN_LEGACY_SECTIONS -> forbidden.add(key)
+                        }
                     } else {
                         section = null
                     }
@@ -242,39 +227,31 @@ object SchemaSpecValidator {
                 continue
             }
 
-            if (section == "speller" && indent > sectionIndent) {
-                if (spellerSubkey != null && indent <= spellerSubIndent && !noLeading.startsWith("-")) {
-                    spellerSubkey = null
-                    spellerSubIndent = -1
-                }
-                if (spellerSubkey == "algebra" && noLeading.startsWith("-")) {
-                    val item = unquoteScalar(noLeading.removePrefix("-"))
-                    if (item.isNotEmpty()) {
-                        (algebra ?: ArrayList<String>().also { algebra = it }).add(item)
+            if (section == "lexicon" && indent > sectionIndent) {
+                val colon = noLeading.indexOf(':')
+                if (colon > 0 && !noLeading.startsWith("-")) {
+                    val key = noLeading.substring(0, colon).trim()
+                    if (key == "dictionary") {
+                        lexiconDictionary = unquoteScalar(noLeading.substring(colon + 1))
                     }
-                    continue
+                }
+                continue
+            }
+
+            if (section == "phonology" && indent > sectionIndent) {
+                if (phonologySubkey != null && indent <= phonologySubIndent && !noLeading.startsWith("-")) {
+                    phonologySubkey = null
+                    phonologySubIndent = -1
                 }
                 val colon = noLeading.indexOf(':')
                 if (colon > 0 && !noLeading.startsWith("-")) {
                     val key = noLeading.substring(0, colon).trim()
                     val rawVal = noLeading.substring(colon + 1)
-                    when (key) {
-                        "multi_key" -> multiKey = unquoteScalar(rawVal).equals("true", ignoreCase = true)
-                        "alphabet" -> alphabet = unquoteScalar(rawVal)
-                        "initials" -> initials = unquoteScalar(rawVal)
-                        "algebra", "algebra/+" -> {
-                            spellerSubkey = "algebra"
-                            spellerSubIndent = indent
-                            if (key == "algebra" && algebra == null) {
-                                algebra = ArrayList()
-                            } else if (key == "algebra/+" && algebra == null) {
-                                algebra = merged.algebra.toMutableList()
-                            }
-                        }
-                        else -> {
-                            spellerSubkey = key
-                            spellerSubIndent = indent
-                        }
+                    if (phonologySubkey == "constraints" && key == "multi_key") {
+                        phonologyMultiKey = unquoteScalar(rawVal)
+                    } else if (phonologySubkey == null) {
+                        phonologySubkey = key
+                        phonologySubIndent = indent
                     }
                 }
             }
@@ -282,10 +259,11 @@ object SchemaSpecValidator {
 
         return ParsedSchemaSpec(
             keyboardType = keyboardType,
-            multiKey = multiKey,
-            alphabet = alphabet,
-            initials = initials,
-            algebra = algebra ?: merged.algebra,
+            hasPhonology = hasPhonology,
+            hasTable = hasTable,
+            phonologyMultiKey = phonologyMultiKey,
+            lexiconDictionary = lexiconDictionary,
+            forbiddenSections = forbidden,
         )
     }
 
@@ -311,7 +289,7 @@ object SchemaSpecValidator {
         return -1
     }
 
-    /** 輔助日誌輸出：記錄並返回結果，便於調用處一行攔截。 */
+    /** 辅助日志输出：记录并返回结果，便于调用处一行拦截。 */
     @JvmStatic
     fun logAndCheckLoaded(schemaId: String): ValidationResult {
         val res = validateLoadedSchema(schemaId)

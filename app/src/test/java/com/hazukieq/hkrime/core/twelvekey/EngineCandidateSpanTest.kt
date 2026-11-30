@@ -48,6 +48,12 @@ class EngineCandidateSpanTest {
         assertNull(binder.bind(item.copy(index = -1)).inputSpan)
     }
 
+    @Test fun nativeRangeCannotBeShortenedByAnAmbiguousReading() {
+        val item = CandidateSelection.bind(CandidateItem("真实候选", "ga", 0,
+            engineSpan = EngineCandidateSpan(0, 5, "ga")), "ia8i3")
+        assertEquals(5, item.inputSpan?.end)
+    }
+
     @Test fun unknownTranslatorReadingCanSelectButCannotBecomePhoneticLearning() {
         val item = CandidateSelection.bind(CandidateItem("💪", "〔加油〕", 0,
             engineSpan = EngineCandidateSpan(0, 5, "〔加油〕")), "ia8i3")

@@ -9,12 +9,9 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import android.view.View
 import com.hazukieq.hkrime.R
-import com.hazukieq.hkrime.core.Rime
 import com.hazukieq.hkrime.data.AppPrefs
-import com.hazukieq.hkrime.data.Config
 import com.hazukieq.hkrime.ime.symbol.SymbolRepository
 import com.hazukieq.hkrime.settings.components.ColorPickerDialog
-import com.hazukieq.hkrime.settings.components.KeyboardLayoutPickerDialog
 import com.hazukieq.hkrime.settings.components.SymbolTabsManagerDialog
 
 class LooksFragment : PreferenceFragmentCompat() {
@@ -27,13 +24,11 @@ class LooksFragment : PreferenceFragmentCompat() {
         addPreferencesFromResource(R.xml.looks_preference)
 
         setHasOptionsMenu(true)
-        refreshLayoutSummary()
         refreshSymbolTabsSummary()
     }
 
     override fun onResume() {
         super.onResume()
-        refreshLayoutSummary()
         refreshSymbolTabsSummary()
     }
 
@@ -44,15 +39,9 @@ class LooksFragment : PreferenceFragmentCompat() {
     }
 
     override fun onPreferenceTreeClick(preference: Preference): Boolean {
-        return when (preference?.key) {
+        return when (preference.key) {
             "looks__selected_color" -> {
                 ColorPickerDialog(requireContext()).show()
-                true
-            }
-            "looks__selected_keyboard_layout" -> {
-                KeyboardLayoutPickerDialog(requireContext()) {
-                    refreshLayoutSummary()
-                }.show()
                 true
             }
             "looks__symbol_tabs" -> {
@@ -62,32 +51,6 @@ class LooksFragment : PreferenceFragmentCompat() {
                 true
             }
             else -> super.onPreferenceTreeClick(preference)
-        }
-    }
-
-    private fun refreshLayoutSummary() {
-        val pref = findPreference<Preference>("looks__selected_keyboard_layout") ?: return
-        runCatching {
-            val ctx = context ?: return
-            val config = Config.get(ctx)
-            config.reset()
-            val schemaId = Rime.getSchemaId().orEmpty()
-            val schemaName = Rime.getSchemaName().orEmpty().ifEmpty { schemaId }
-            val schemaType = config.currentSchemaKeyboardType
-            val resolvedId = config.resolvedDefaultLayoutId
-            val displayName = config.availableLayoutsForCurrentSchema
-                .firstOrNull { it.id == resolvedId }?.name ?: resolvedId
-            val overrideId = AppPrefs.defaultInstance().looks.selectedKeyboardLayout(schemaId)
-            val suffix = if (overrideId.isEmpty()) {
-                getString(R.string.looks__keyboard_layout_follow_theme)
-            } else {
-                displayName
-            }
-            pref.summary = if (schemaName.isNotEmpty()) {
-                "$schemaName ($schemaType) · $suffix"
-            } else {
-                suffix
-            }
         }
     }
 
@@ -106,7 +69,8 @@ class LooksFragment : PreferenceFragmentCompat() {
             if (visible.isNotEmpty()) {
                 val preview = visible.take(4).joinToString(" · ") { it.title }
                 val suffix = if (visible.size > 4) "…" else ""
-                pref.summary = "${visible.size} 项：$preview$suffix"
+                val next = "${visible.size} 项：$preview$suffix"
+                if (pref.summary != next) pref.summary = next
             }
         }
     }

@@ -38,6 +38,17 @@ class CandidateSelectionTest {
         assertEquals(12, CandidateInputBoundary.selectedInputEnd("lin gi jit dung", "5i4ii8i9934i54iei9"))
         assertEquals(3, CandidateInputBoundary.selectedInputEnd("tai", "9ai'i4"))
     }
+    @Test fun aSharedInputPlanKeepsDifferentPrefixReadingsAndOffsetsSeparate() {
+        val plan = CandidateInputBoundary.InputPlan("9aii48i5i73")
+        // 同一候選窗口先遇到長詞，再遇到它的短前綴，消費長度不能串用。
+        assertEquals(7, CandidateInputBoundary.selectedInputEnd("tai go ji", plan))
+        assertEquals(3, CandidateInputBoundary.selectedInputEnd("tai", plan))
+        assertEquals(5, CandidateInputBoundary.selectedInputEnd("tai go", plan))
+        assertEquals(7, CandidateInputBoundary.selectedInputEnd("tai go ji", plan))
+        val quoted = CandidateInputBoundary.InputPlan("9ai'i4'8i")
+        assertEquals(6, CandidateInputBoundary.selectedInputEnd("tai go", quoted))
+        assertEquals(3, CandidateInputBoundary.selectedInputEnd("tai", quoted))
+    }
     @Test fun everyRuntimeEncodedPairKeepsItsUnselectedSecondCode() {
         val readings = OfflineDictionary.runtimeSyllables.filter { it != "r" }
             .associateBy { TwelveKeyPreedit.codeOf(it) }
