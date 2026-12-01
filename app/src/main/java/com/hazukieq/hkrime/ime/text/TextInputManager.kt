@@ -1729,16 +1729,16 @@ class TextInputManager private constructor() :
             KeyEvent.KEYCODE_VOICE_ASSIST -> Speech(trime).startListening() // Speech Recognition
             KeyEvent.KEYCODE_SETTINGS -> { // Settings
                 when (event.option) {
-                    "theme" -> trime.showThemeDialog()
-                    "color" -> trime.showColorDialog()
-                    "schema" -> trime.showSchemaDialog()
+                    "theme" -> toggleQuickSheetPanel(com.hazukieq.hkrime.ime.panel.QuickSheetPanelController.Mode.THEME)
+                    "color" -> toggleQuickSheetPanel(com.hazukieq.hkrime.ime.panel.QuickSheetPanelController.Mode.THEME)
+                    "schema" -> toggleQuickSheetPanel(com.hazukieq.hkrime.ime.panel.QuickSheetPanelController.Mode.SCHEMA)
                     "sound" -> trime.showSoundDialog()
                     else -> trime.launchSettings()
                 }
             }
-            KeyEvent.KEYCODE_PROG_RED -> trime.showColorDialog() // Color schemes
-            // 長按 meta/Menu 顯示方案切換和啟用/停用選單。
-            KeyEvent.KEYCODE_MENU -> trime.showSchemaMenuDialog()
+            KeyEvent.KEYCODE_PROG_RED -> toggleQuickSheetPanel(com.hazukieq.hkrime.ime.panel.QuickSheetPanelController.Mode.THEME) // Color schemes
+            // 長按 meta/Menu 顯示原生內嵌方案切換面板（與剪切板視覺一致）。
+            KeyEvent.KEYCODE_MENU -> toggleQuickSheetPanel(com.hazukieq.hkrime.ime.panel.QuickSheetPanelController.Mode.SCHEMA)
             else -> onKey(event.code, event.mask or trime.keyboardSwitcher.currentKeyboard.modifer)
         }
     }

@@ -24,6 +24,14 @@ import com.hazukieq.hkrime.data.Config
 import com.hazukieq.hkrime.ime.core.Trime
 import com.hazukieq.hkrime.ime.dialog.ImePickerDialogs
 import com.hazukieq.hkrime.settings.PrefMainActivity
+import com.hazukieq.hkrime.util.RimeUtils
+import com.hazukieq.hkrime.util.SchemaSpecValidator
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 原生快捷面板（與 `ClipboardPanelController` 保持 1:1 視覺與交互統一）：
@@ -49,6 +57,8 @@ class QuickSheetPanelController(
         LAYOUT,
         SWITCH,
         THEME,
+        SCHEMA,
+        SCHEMA_MANAGE,
     }
 
     private data class SheetItem(
@@ -69,6 +79,10 @@ class QuickSheetPanelController(
 
     private var items: List<SheetItem> = emptyList()
     private val adapter = SheetAdapter()
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var availableSchemas: List<Pair<String, String>> = emptyList()
+    private val pendingEnabledSchemas = LinkedHashSet<String>()
+    private var savingSchemas: Boolean = false
 
     // Theme colors synced from active IME Config (exact parity with ClipboardPanelController)
     private var panelBgColor: Int = 0xFFF1F3F4.toInt()
@@ -83,7 +97,14 @@ class QuickSheetPanelController(
         listView.layoutManager = LinearLayoutManager(context)
         listView.adapter = adapter
         listView.itemAnimator = null
-        btnBack.setOnClickListener { hide() }
+        btnBack.setOnClickListener {
+            if (currentMode == Mode.SCHEMA_MANAGE && !savingSchemas) {
+                currentMode = Mode.SCHEMA
+                refresh()
+            } else {
+                hide()
+            }
+        }
         applyTheme()
     }
 
@@ -151,6 +172,8 @@ class QuickSheetPanelController(
             Mode.LAYOUT -> bindLayoutItems()
             Mode.SWITCH -> bindSwitchItems()
             Mode.THEME -> bindThemeItems()
+            Mode.SCHEMA -> bindSchemaItems()
+            Mode.SCHEMA_MANAGE -> bindSchemaManageItems()
             null -> return
         }
         if (items.isEmpty()) {
@@ -242,6 +265,141 @@ class QuickSheetPanelController(
                     refresh()
                 },
             )
+        }
+    }
+
+    private fun buildSchemaNameMap(): Map<String, String> {
+        val avail = runCatching { Rime.get_available_schema_list() }.getOrNull().orEmpty()
+        val out = HashMap<String, String>(avail.size)
+        for (m in avail) {
+            val id = m["schema_id"]?.trim().orEmpty()
+            val name = m["name"]?.trim().orEmpty()
+            if (id.isNotEmpty() && name.isNotEmpty()) out[id] = name
+        }
+        return out
+    }
+
+    private fun formatCompatKeyboards(schemaId: String): String {
+        val compatTypes = runCatching { Rime.getSchemaCompatibleKeyboardTypes(schemaId) }
+            .getOrDefault(emptyList())
+            .map { formatKeyboardType(it) }
+            .distinct()
+        return compatTypes.joinToString(" / ")
+    }
+
+    private fun bindSchemaItems() {
+        val selectedList = runCatching { Rime.get_selected_schema_list() }.getOrNull().orEmpty()
+        val fallbackNames = runCatching { Rime.getSchemaNames() }.getOrNull() ?: emptyArray()
+        val nameById = buildSchemaNameMap()
+        val currentIdx = runCatching { Rime.getSchemaIndex() }.getOrDefault(-1)
+
+        titleView.text = "输入方案"
+        actionView.text = "启用/停用"
+        actionView.visibility = View.VISIBLE
+        actionView.setOnClickListener {
+            openSchemaManage()
+        }
+        emptyView.text = "暂无已启用的输入方案"
+
+        items = selectedList.mapIndexed { idx, map ->
+            val id = map["schema_id"]?.trim().orEmpty()
+            val name = map["name"]?.trim()?.takeIf { it.isNotEmpty() }
+                ?: nameById[id]
+                ?: fallbackNames.getOrNull(idx)?.takeIf { it.isNotBlank() }
+                ?: id
+            val isCurrent = idx == currentIdx
+            SheetItem(
+                id = id.ifEmpty { "schema_$idx" },
+                title = name,
+                subtitle = formatCompatKeyboards(id),
+                badgeText = if (isCurrent) "当前" else "",
+                selected = isCurrent,
+                onClick = {
+                    if (!isCurrent) {
+                        synchronized(Rime.ENGINE_LOCK) { Rime.selectSchema(idx) }
+                    }
+                    hide()
+                },
+            )
+        }
+    }
+
+    private fun openSchemaManage() {
+        val avail = runCatching { Rime.get_available_schema_list() }.getOrNull().orEmpty()
+        availableSchemas = avail.mapNotNull { m ->
+            val id = m["schema_id"]?.trim().orEmpty()
+            if (id.isEmpty()) null else id to (m["name"]?.trim().orEmpty().ifEmpty { id })
+        }.sortedBy { it.first }
+        pendingEnabledSchemas.clear()
+        runCatching { Rime.get_selected_schema_list() }.getOrNull().orEmpty()
+            .mapNotNull { it["schema_id"]?.trim()?.takeIf { id -> id.isNotEmpty() } }
+            .forEach { pendingEnabledSchemas.add(it) }
+        savingSchemas = false
+        currentMode = Mode.SCHEMA_MANAGE
+        refresh()
+    }
+
+    private fun bindSchemaManageItems() {
+        titleView.text = "启用 / 停用方案"
+        actionView.text = if (savingSchemas) "部署中…" else "保存"
+        actionView.visibility = View.VISIBLE
+        actionView.setOnClickListener {
+            if (!savingSchemas) saveManagedSchemas()
+        }
+        emptyView.text = "未找到可用方案"
+
+        items = availableSchemas.map { (id, name) ->
+            val enabled = id in pendingEnabledSchemas
+            SheetItem(
+                id = "manage_$id",
+                title = name,
+                subtitle = formatCompatKeyboards(id),
+                badgeText = if (enabled) "已启用" else "未启用",
+                selected = enabled,
+                onClick = {
+                    if (savingSchemas) return@SheetItem
+                    if (enabled) {
+                        if (pendingEnabledSchemas.size > 1) pendingEnabledSchemas.remove(id)
+                    } else {
+                        pendingEnabledSchemas.add(id)
+                    }
+                    refresh()
+                },
+            )
+        }
+    }
+
+    private fun saveManagedSchemas() {
+        val chosen = availableSchemas.map { it.first }.filter { it in pendingEnabledSchemas }
+        if (chosen.isEmpty()) return
+        savingSchemas = true
+        refresh()
+        ioScope.launch {
+            val userDir = runCatching { Rime.get_user_data_dir() }.getOrNull()?.takeIf { it.isNotBlank() }?.let { File(it) }
+            val sharedDir = runCatching { Rime.get_shared_data_dir() }.getOrNull()?.takeIf { it.isNotBlank() }?.let { File(it) }
+            val validIds = ArrayList<String>(chosen.size)
+            val rejected = ArrayList<String>()
+            withContext(Dispatchers.IO) {
+                for (id in chosen) {
+                    val check = SchemaSpecValidator.validateSchemaFiles(userDir, sharedDir, id)
+                    if (check.valid) validIds.add(id) else rejected.add(check.formatMessage())
+                }
+                if (validIds.isNotEmpty()) {
+                    Rime.select_schemas(validIds.toTypedArray())
+                    RimeUtils.deploy(context)
+                }
+            }
+            if (rejected.isNotEmpty()) {
+                com.blankj.utilcode.util.ToastUtils.showLong(rejected.joinToString("\n"))
+            }
+            if (validIds.isNotEmpty()) {
+                runCatching { Trime.getServiceOrNull()?.initKeyboard() }
+            }
+            savingSchemas = false
+            if (isShown && currentMode == Mode.SCHEMA_MANAGE) {
+                currentMode = Mode.SCHEMA
+                refresh()
+            }
         }
     }
 
