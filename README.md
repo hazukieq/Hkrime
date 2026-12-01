@@ -1,5 +1,7 @@
 # hkrime 客家话输入法
 
+![hakka-zh-hans.gram 方言整句联想与智能预测海报](docs/images/hakka-zh-hans-gram-poster.png)
+
 hkrime 是基于 Trime v3.2.7 的 Android 客家话输入法，包名与 namespace 为
 `com.hazukieq.hkrime`。App 使用 Kotlin/Java 和 Android View；Rime 引擎由相邻的
 `rime-jni` 工程独立构建，Gradle 直接打包 `app/libs/arm64-v8a/librime_jni.so`。
@@ -7,7 +9,8 @@ hkrime 是基于 Trime v3.2.7 的 Android 客家话输入法，包名与 namespa
 ## 功能
 
 - 客语 12 键、客语 26 键、雲龍国际音标；朙月拼音资源用于普通话反查。
-- 12 键候选条、按具体读音分组的展开面板、逐段选词和本地学习。
+- `hakka-zh-hans.gram` 方言语言模型（200 万跨词语法搭配，支持 hkrime 与桌面端 ibus-rime 双端挂载），配合文件驱动方言先验（`hakka_sentence_prior.yaml`）与 Markov 转移优先双层重排，实现低延迟（<10 ms）零噪音客语整句联想与预测。
+- 12 键候选条、按具体读音分组与多音节可组合推荐的展开面板、半音节前缀续接、逐段选词和本地学习。
 - 简繁转换、颜文字、词语扩展、剪贴板和草稿。
 - 默认主题 `hakka_theme.trime.yaml`；方案、词典、主题和日志默认在 `/sdcard/hkrime`。
 

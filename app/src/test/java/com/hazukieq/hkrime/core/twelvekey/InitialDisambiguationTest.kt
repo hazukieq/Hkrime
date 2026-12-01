@@ -173,27 +173,6 @@ class InitialDisambiguationTest {
         assertEquals("a", "5a".substring(bound.inputSpan!!.end))
     }
 
-    @Test fun eachSourceIsConstrainedBeforeItsQuota() {
-        var rows = 0
-        for (code in listOf("5", "55", "5i", "5i5i", "i", "ia8", "aa4", "5i4a57")) {
-            for (initial in InitialDisambiguation.choices(code)) {
-                val panel = TwelveKeySnapshotBuilder.buildPanelRows(code, null, emptyList(), true, initial)
-                assertTrue("$code/$initial", panel.rows.all { it.reading.startsWith(initial) })
-                assertTrue(panel.rows.none { RowSource.ISOLATED in it.sources })
-                val unrestricted = TwelveKeySnapshotBuilder.splitParts(code)
-                val constrained = TwelveKeySnapshotBuilder.splitParts(code, initial)
-                for (part in constrained) {
-                    val expected = unrestricted.firstOrNull { it.head == part.head }?.syllables.orEmpty()
-                        .filter { it.startsWith(initial) }
-                    assertTrue(part.syllables.containsAll(expected))
-                    assertTrue(part.syllables.all { it.startsWith(initial) })
-                }
-                rows += panel.rows.size
-            }
-        }
-        assertTrue(rows > 20)
-    }
-
     @Test fun constraintIsAppliedBeforeCartesianProductBudget() {
         assertTrue(TwelveKeyPreedit.initialCombos("5555555").isEmpty())
         val constrained = TwelveKeyPreedit.initialCombos("5555555", "l")
@@ -366,32 +345,99 @@ class InitialDisambiguationTest {
         assertFalse("移除 derive/ap$/at/ 後 ia9 不應包含 gap: $ia9Syllables", "gap" in ia9Syllables)
     }
 
-    @Test fun confirmedMultipleSyllablesProduceCombinableRecommendations() {
-        // 模擬用戶在展開面板左列依序確認 4 個確切音節：jiu -> gi -> bot -> den（後面還留有未確認尾碼 83）
-        val code = "8i3iia49ee483"
+    @Test fun confirmedTieringKeepsFullCodeTopAndSurfacesExactWordsBeforeSingleChars() {
+        // 模擬輸入長碼，用戶已確認前 2 個確切音節 jiu + gi（跨度 5），引擎返回 20 條更長尾碼猜測（end=9）
+        val code = "8i3iia49e"
         val phonetics = listOf(
             PhoneticSelection("jiu", "8i3", false),
             PhoneticSelection("gi", "ii", false),
-            PhoneticSelection("bot", "a49", false),
-            PhoneticSelection("den", "ee4", false),
         )
-        val combos = TwelveKeySnapshotBuilder.confirmedComboRecommendations(
-            phonetics = phonetics,
-            code = code,
-            existingTexts = emptySet(),
-        )
-        assertTrue("推進 >=2 個確切音節應產出可組合推薦，實際為空", combos.isNotEmpty())
-        assertTrue("推薦數量應封頂在 4 以內，實際 ${combos.size}", combos.size <= 4)
-        for (item in combos) {
-            assertEquals("jiu gi bot den", item.comment)
-            assertEquals("83", item.restCode)
-            assertEquals(11, item.engineSpan?.end)
-            assertEquals(4, item.text.length)
+        val overLongEngine = List(20) { i ->
+            CandidateItem(
+                text = "长句猜$i",
+                comment = "jiu gi bot den",
+                index = i,
+                engineSpan = EngineCandidateSpan(0, code.length, "jiu gi bot den"),
+            )
         }
-        // 應包含由詞典多字詞組合出的「发癫」結尾詞句（如「有机发癫」「有几发癫」等）
-        assertTrue(
-            "應優先組出含多字詞『发癫』的推薦，實際: ${combos.map { it.text }}",
-            combos.any { it.text.endsWith("发癫") },
+        val exactEngine = CandidateItem(
+            text = "有机",
+            comment = "jiu gi",
+            index = 20,
+            engineSpan = EngineCandidateSpan(0, 5, "jiu gi"),
         )
+        val snap = TwelveKeySnapshotBuilder.build(
+            local = TwelveKeySnapshotBuilder.Local(code, 0, code, "", code),
+            wantGroups = true,
+            candidatesOverride = overLongEngine + exactEngine,
+            phonetics = phonetics,
+            appRankingEnabled = true,
+        )
+        val recTexts = snap.recommend.map { it.text }
+        assertEquals("长句猜0", recTexts[0])
+        assertEquals("长句猜1", recTexts[1])
+        val exactIdx = recTexts.indexOf("有机")
+        val firstSingleIdx = recTexts.indexOfFirst { it.length == 1 }
+        assertTrue("精確確認詞『有机』應排在第一區前 12 席，實際 idx=$exactIdx", exactIdx in 2..11)
+        assertTrue("精確確認詞應排在首段單字之前（exact=$exactIdx, single=$firstSingleIdx）", firstSingleIdx < 0 || exactIdx < firstSingleIdx)
+    }
+
+    @Test fun confirmedPrefixMultiWordsAppearInZone1BeforeSingleChars() {
+        val code = "9i973a38i" // tit(9i9) + su(73) + cu(a3) + zi(8i)
+        val phonetics = listOf(
+            PhoneticSelection("tit", "9i9", false),
+            PhoneticSelection("su", "73", false),
+            PhoneticSelection("cu", "a3", false),
+            PhoneticSelection("zi", "8i", false),
+        )
+        val enginePrefix = listOf(
+            CandidateItem("特殊", "tit su", 0, engineSpan = EngineCandidateSpan(0, 5, "tit su")),
+            CandidateItem("直抒", "tit su", 1, engineSpan = EngineCandidateSpan(0, 5, "tit su")),
+            CandidateItem("直书", "tit su", 2, engineSpan = EngineCandidateSpan(0, 5, "tit su")),
+        )
+        val snap = TwelveKeySnapshotBuilder.build(
+            local = TwelveKeySnapshotBuilder.Local(code, 0, code, "", code),
+            wantGroups = true,
+            candidatesOverride = enginePrefix,
+            phonetics = phonetics,
+            appRankingEnabled = true,
+        )
+        val recTexts = snap.recommend.map { it.text }
+        val specialIdx = recTexts.indexOf("特殊")
+        val firstSingleIdx = recTexts.indexOfFirst { it.length == 1 }
+        assertEquals("引擎真詞『特殊』必須保持 #0", 0, specialIdx)
+        assertTrue("多字詞『特殊』必須排在首段單字之前（special=$specialIdx, single=$firstSingleIdx）", firstSingleIdx < 0 || specialIdx < firstSingleIdx)
+    }
+
+    @Test fun confirmedRecommendationLayerFiltersKaomojiOutOfZone1AndNeverFabricatesCombos() {
+        val code = "8aia4944a44wi3wi9"
+        val phonetics = listOf(
+            PhoneticSelection("ja", "8a", false),
+            PhoneticSelection("gan", "ia4", false),
+            PhoneticSelection("qon", "944", false),
+            PhoneticSelection("cin", "a44", false),
+            PhoneticSelection("thiu", "wi3", false),
+            PhoneticSelection("thit", "wi9", false),
+        )
+        val engine = listOf(
+            CandidateItem("夜间", "ja gan", 0, engineSpan = EngineCandidateSpan(0, 5, "ja gan")),
+            CandidateItem(">ㅂ<", "ja", 1, engineSpan = EngineCandidateSpan(0, 2, "ja"), openccModified = true),
+            CandidateItem("挜(ja,抓取)", "ja", 2, engineSpan = EngineCandidateSpan(0, 2, "ja"), openccModified = true),
+        )
+        val snap = TwelveKeySnapshotBuilder.build(
+            local = TwelveKeySnapshotBuilder.Local(code, 0, code, "", code),
+            wantGroups = true,
+            candidatesOverride = engine,
+            phonetics = phonetics,
+            appRankingEnabled = true,
+        )
+        val recTexts = snap.recommend.map { it.text }
+        assertEquals("引擎真詞『夜间』必須保持首位", "夜间", recTexts.first())
+        assertTrue("App 側不再硬造確認態組合詞", snap.recommend.none { it.segment == CONFIRM_COMBO_SEGMENT })
+        val singleIdx = recTexts.indexOfFirst { it.length == 1 }
+        val kaomojiIdx = recTexts.indexOf(">ㅂ<")
+        val glossIdx = recTexts.indexOf("挜(ja,抓取)")
+        assertTrue("顏文字必須排在常用單字之後（single=$singleIdx, kaomoji=$kaomojiIdx）", singleIdx == 1 && kaomojiIdx > singleIdx)
+        assertTrue("帶註釋單字必須排在常用單字之後（single=$singleIdx, gloss=$glossIdx）", glossIdx > singleIdx)
     }
 }

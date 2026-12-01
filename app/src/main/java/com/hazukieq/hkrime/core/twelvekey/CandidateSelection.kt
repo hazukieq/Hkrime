@@ -61,8 +61,8 @@ object CandidateSelection {
             return code.indexOfFirst { it != '\'' && !it.isWhitespace() }.takeIf { it >= 0 }?.plus(1)
         }
         if (item.segment == ISOLATED_SEGMENT || item.segment == ISOLATED_BACK_SEGMENT) return null
-        if (item.segment == INITIAL_CHAR_SEGMENT) {
-            // 首段漢字只消費已確認首段：跨度由剩餘碼反推，且剩餘碼必須是真後綴。
+        if (item.segment == INITIAL_CHAR_SEGMENT || item.segment == CONFIRM_COMBO_SEGMENT) {
+            // 首段漢字 / 已確認多音節可組合推薦：跨度由剩餘碼反推，且剩餘碼必須是真後綴。
             if (!code.endsWith(item.restCode)) return null
             return (code.length - item.restCode.length).takeIf { it > 0 }
         }

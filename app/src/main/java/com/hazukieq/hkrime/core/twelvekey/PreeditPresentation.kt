@@ -85,13 +85,17 @@ object PreeditPresentation {
         val text = if (current.phonetics.isEmpty()) {
             renderWithOnctSpans(input, frame, profile)
                 ?: profile.rewritePreedit(raw, frame?.text ?: engineText, frame?.comment ?: engineComment, rawInput = input)
-                ?: raw.replace("\u2038", "")
+                    ?.let { if (hasRawTokenLeak(it)) renderReadableCode(input, profile) else it }
+                ?: renderReadableCode(input, profile).ifEmpty { raw.replace("\u2038", "") }
         } else {
             val rawTail = PhoneticSelection.rawTail(input, current.phonetics)
             val pending = PhoneticSelection.pending(input, current.phonetics)
             val tailReading = TwelveKeyPreedit.parseComment(frame?.comment ?: engineComment.orEmpty())
                 ?.drop(current.phonetics.size)?.joinToString(" ")
-            val tail = if (pending.isEmpty()) "" else profile.rewritePreedit(pending, null, tailReading, rawInput = rawTail) ?: pending
+            val tail = if (pending.isEmpty()) "" else {
+                val rewritten = profile.rewritePreedit(pending, null, tailReading, rawInput = rawTail)
+                if (rewritten != null && !hasRawTokenLeak(rewritten)) rewritten else renderReadableCode(pending, profile)
+            }
             val joined = (current.phonetics.map { it.reading } + listOf(tail).filter { it.isNotEmpty() }).joinToString("'")
             if (pending.isEmpty() && rawTail.contains('\'')) "$joined'" else joined
         }
@@ -140,10 +144,57 @@ object PreeditPresentation {
         val coveredEnd = verts.last()
         if (coveredEnd < input.length) {
             val tailInput = input.substring(coveredEnd)
-            val tailRendered = profile.rewritePreedit(tailInput, null, null, rawInput = tailInput) ?: tailInput
+            val rewritten = profile.rewritePreedit(tailInput, null, null, rawInput = tailInput)
+            val tailRendered = if (rewritten != null && !hasRawTokenLeak(rewritten)) {
+                rewritten
+            } else {
+                renderReadableCode(tailInput, profile)
+            }
             if (tailRendered.isNotEmpty()) parts.add(tailRendered)
         }
         val joined = parts.joinToString(" ")
         return if (input.contains('\'')) TwelveKeyPreedit.restoreDelimiters(joined, input) ?: joined else joined
+    }
+
+    /** 檢測是否殘留未具象化的 12 鍵 ONCT 抽象大寫鍵位（A..L）。 */
+    private fun hasRawTokenLeak(text: String): Boolean =
+        text.any { it in 'A'..'L' }
+
+    /**
+     * 純展示級尾碼具象化（不造假候選）：
+     * 將引擎尚未覆蓋的未閉合尾碼貪心切出合法音節，無法閉合的殘鍵映射為該鍵對應的小寫首拼/聲母，
+     * 避免 preedit 裸露看不懂的大寫鍵位（A..L）或數字原碼。
+     */
+    internal fun renderReadableCode(code: String, profile: MultiKeyProfile = MultiKeyProfile.active): String {
+        if (code.isEmpty()) return ""
+        val out = ArrayList<String>(code.length)
+        var cursor = 0
+        while (cursor < code.length) {
+            val ch = code[cursor]
+            if (ch == '\'' || ch.isWhitespace()) {
+                cursor++
+                continue
+            }
+            val slice = code.substring(cursor)
+            val part = TwelveKeySnapshotBuilder.splitParts(slice, initial = null).firstOrNull()
+            if (part != null && part.headIsCompleteSyllable && part.syllables.isNotEmpty() && part.head.isNotEmpty()) {
+                val syl = part.syllables.first()
+                out.add(syl)
+                cursor += part.head.length
+                continue
+            }
+            val isLast = cursor == code.lastIndex
+            val unit = TwelveKeyPreedit.keyInitialUnits(ch, isLast = isLast).firstOrNull()
+                ?: TwelveKeyPreedit.syllablesForSegment(ch.toString(), 1, exactOnly = false, allowSuffixOnly = isLast)
+                    .firstOrNull()?.let { syl ->
+                        val init = profile.initialUnit(syl)
+                        init.ifEmpty { syl.take(1) }
+                    }
+                ?: ch.lowercaseChar().toString()
+            out.add(unit)
+            cursor++
+        }
+        val joined = out.joinToString(" ")
+        return if (code.contains('\'')) TwelveKeyPreedit.restoreDelimiters(joined, code) ?: joined else joined
     }
 }

@@ -396,43 +396,25 @@ class CandidateRankingTest {
 
     @Test
     fun `recommend shows words in candidate bar order then single chars`() {
-        // 推薦詞在前，單字先引擎再段組補位。
         val engineWords = listOf(item("你好", index = 0), item("爾雅", index = 1))
         val engineSingles = listOf(item("以", index = 2), item("夜", index = 3))
-        val appWords = listOf(item("掛紙", index = 10), item("下把", index = 11))
-        val panelRows = listOf(
-            PanelRow("ga zi", appWords, segment = 1),
-            PanelRow("以", listOf(item("以", "ji", -1, segment = 0)), segment = 0),
-        )
-        val recommend = TwelveKeySnapshotBuilder.recommendWords(engineWords + engineSingles, panelRows)
-        assertEquals(listOf("你好", "爾雅", "掛紙", "下把", "以", "夜"), recommend.map { it.text })
+        val fallbackChars = listOf(item("以", "ji", -1, segment = 0), item("也", "ja", -1, segment = 0))
+        val recommend = TwelveKeySnapshotBuilder.recommendWords(engineWords + engineSingles, fallbackChars)
+        assertEquals(listOf("你好", "爾雅", "以", "夜", "也"), recommend.map { it.text })
     }
 
     @Test
     fun `recommend includes mixed CJK engine words like b站`() {
         // 混合文字詞如 b站 應參與推薦詞判定。
         val engine = listOf(item("你好", index = 0), item("b站", index = 1), item("Linux", index = 2))
-        val recommend = TwelveKeySnapshotBuilder.recommendWords(engine, emptyList())
+        val recommend = TwelveKeySnapshotBuilder.recommendWords(engine)
         assertEquals(listOf("你好", "b站"), recommend.map { it.text })
     }
 
     @Test
-    fun `recommend dedupes words repeated between engine and panel rows`() {
-        val engineWord = item("共產黨", "kiung than", index = 0)
-        val dup = item("共產黨", "kiung than", index = 7)
-        val panelRows = listOf(PanelRow("kiung than", listOf(dup, item("群眾", index = 8)), segment = 1))
-        val recommend = TwelveKeySnapshotBuilder.recommendWords(listOf(engineWord), panelRows)
-        assertEquals(listOf("共產黨", "群眾"), recommend.map { it.text })
-        // 引擎那條優先（index 保留 0，不被面板補的 index=7 蓋掉）
-        assertEquals(0, recommend.first().index)
-    }
-
-    @Test
-    fun `recommend fills chars from panel rows when engine has few`() {
-        val panelRows = listOf(
-            PanelRow("以夜", listOf(item("以", "ji", -1, segment = 0), item("夜", "ja", -1, segment = 0)), segment = 0),
-        )
-        val recommend = TwelveKeySnapshotBuilder.recommendWords(emptyList(), panelRows)
+    fun `recommend fills chars from fallback when engine is empty`() {
+        val fallbackChars = listOf(item("以", "ji", -1, segment = 0), item("夜", "ja", -1, segment = 0))
+        val recommend = TwelveKeySnapshotBuilder.recommendWords(emptyList(), fallbackChars)
         assertEquals(listOf("以", "夜"), recommend.map { it.text })
     }
 
@@ -440,20 +422,15 @@ class CandidateRankingTest {
     fun `recommend is capped at 30 words and 10 chars`() {
         fun cjk(n: Int): Char = (0x4E00 + n).toChar()
         val words = (1..50).map { i -> item("${cjk(i)}${cjk(i + 200)}", index = i) }
-        val recommend = TwelveKeySnapshotBuilder.recommendWords(words, emptyList())
+        val recommend = TwelveKeySnapshotBuilder.recommendWords(words)
         assertEquals(TwelveKeyTuning.RECOMMEND_WORDS, recommend.size)
         assertTrue(recommend.all { CandidateRanking.isCjkWord(it.text) })
     }
 
     @Test
-    fun `recommend keeps only CJK engine words but includes ASCII words from panel rows`() {
-        // 引擎候選裡的 ASCII（`Linux`）不算 CJK 詞組，不進「引擎段」；
-        // 但它作為整串詞行的條目（`li nak si → Linux`）屬於聯想詞，推薦組要收。
-        val engine = listOf(item("Linux", index = 0), item("你好", index = 1))
-        val panelRows = listOf(
-            PanelRow("li nak si", listOf(item("Linux", "li nak si", -1, segment = 1)), segment = 1),
-        )
-        val recommend = TwelveKeySnapshotBuilder.recommendWords(engine, panelRows)
-        assertEquals(listOf("你好", "Linux"), recommend.map { it.text })
+    fun `recommend includes ASCII engine words that carry a reading comment`() {
+        val engine = listOf(item("Linux", "li nak si", index = 0), item("你好", index = 1))
+        val recommend = TwelveKeySnapshotBuilder.recommendWords(engine)
+        assertEquals(listOf("Linux", "你好"), recommend.map { it.text })
     }
 }

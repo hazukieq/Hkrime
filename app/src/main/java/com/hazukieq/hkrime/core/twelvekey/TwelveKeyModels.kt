@@ -50,6 +50,14 @@ const val INITIAL_LETTER_SEGMENT = -7
  */
 const val INITIAL_CHAR_SEGMENT = -8
 
+/**
+ * 展開面板「已確認多音節可組合推薦」[CandidateItem.segment] 標記。
+ *
+ * 用戶在左列主動推進 >=2 個確切音節後，由 App 詞典 Beam DP 組合出覆蓋整個已確認跨度的推薦詞句；
+ * 跨度由 restCode 證實（`code.length - restCode.length`），點擊後精確消費已確認跨度。
+ */
+const val CONFIRM_COMBO_SEGMENT = -9
+
 data class CandidateItem(
     val text: String,
     val comment: String,

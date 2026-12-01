@@ -22,10 +22,11 @@
 | [14 preedit](14-preedit.md) | 解码、读音对齐、剩余码、部分选词 |
 | [15 librime 本地补丁](15-librime-local-mods.md) | 生效补丁、诊断补丁、排查入口 |
 | [16 真实数据测试](16-librime-coverage-test.md) | PC 覆盖、用户词库、语料和 JVM 回归 |
-| [17 候选面板](17-candidate-panel.md) | 五源、合并、分档、配额、日志和验收 |
+| [17 候选面板](17-candidate-panel.md) | 面板数据入口、确认态交互、配额、日志与验收 |
 | [18 音节集合](18-syllables.md) | 运行时集合、标准集、校验与生成 |
-| [19 面板实现约定](19-panel-maintenance.md) | 函数边界、规则同步、golden 和调参 |
+| [19 面板实现约定](19-panel-maintenance.md) | 文件边界、确认态语义、调参与一致性维护 |
 | [20 语法模型训练](20-gram-training.md) | `.gram` 语料配比、训练脚本、评测与个人句库收集 |
+| [21 推荐架构总览](21-recommendation-architecture.md) | Native + App 双层推荐全貌、三条路径来源与已清理遗留 |
 
-常见任务：App 改动读 01/03；面板或音节改动读 12/14/17/18/19；Native 改动读 02/11/15/16；
+常见任务：App 改动读 01/03；推荐与面板架构先读 21，细节读 12/14/17/18/19；Native 改动读 02/11/15/16；
 主题读 08；卡顿先跑 13，候选缺失按 06/15 的顺序定位。

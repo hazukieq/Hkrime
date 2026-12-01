@@ -1,5 +1,7 @@
 # 候选面板实现
 
+> **架构更新说明**：旧版 App 侧 6 源面板补集（`ASSOC / INITIAL_COMBO / WHOLE_WORD / ISOLATED / ENGINE` 及 `mergeRows → collapsePrefixRows → tierAndSort → capRows`）已彻底清理退场。当前 12 键面板采用左右解耦确认架构（左列 `confirmGroups`、右列引擎候选 + 确认态轻量辅助），完整推荐来源与架构图请优先阅读 [21 推荐架构总览](21-recommendation-architecture.md)。
+
 ## 数据与入口
 
 TextInputManager → TwelveKeyController.refresh → TwelveKeySnapshotBuilder → 不可变快照 →

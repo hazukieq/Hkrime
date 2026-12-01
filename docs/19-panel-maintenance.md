@@ -1,7 +1,9 @@
 # 面板实现与维护约定
 
-候选算法开启时采用六个 App 来源加引擎来源，最终只经过一条合并流水线；关闭时直接发布引擎源。
-具体产品规则和配额见 [17](17-candidate-panel.md)；本篇规定修改边界和一致性验证。
+> **架构更新说明**：旧版 6 源面板补集与 `PanelRow` 合并流水线（`mergeRows → collapsePrefixRows → tierAndSort → capRows`）及 `PanelGoldenTest` 已彻底移除。当前推荐架构与真实生效来源见 [21 推荐架构总览](21-recommendation-architecture.md)。
+
+候选算法开启时以 `librime` 原生引擎为主、App 侧做轻量辅助；关闭时直接发布引擎源。
+具体产品规则和配额见 [17](17-candidate-panel.md) 与 [21](21-recommendation-architecture.md)；本篇规定修改边界和一致性验证。
 
 “候选算法排序”关闭时，SnapshotBuilder 直接发布引擎候选与其读音分组，跳过 App 来源和排序流水线。
 推荐组保持全量引擎顺序，折叠组按引擎全局下标排列并保留重复项。
@@ -17,7 +19,7 @@
 | TwelveKeySnapshotBuilder | 来源构造、引擎组装、快照投影和推荐 |
 | CandidateInputBoundary / CandidateSelection | 构建时证实并绑定原码跨度；点击时校验原码与快照，禁止重算显示 comment |
 | PreeditPresentation / PanelNavigation | 只读显示帧与左栏活跃组；不选择、不消费编码、不提交 |
-| PanelRow | 行模型、唯一合并、前缀收敛、分档、总行数截断 |
+| PanelRow | 展示层左列分组模型 `PanelDisplayGroup` 与 `foldGroupsForDisplay` |
 | CandidateRanking | 候选条与组内排序纯函数 |
 | TwelveKeyTuning | 配额和策略常量及其影响说明 |
 | CompositionSession / PhoneticSelection | 完整原码、已确认拼音段、选字、按操作顺序撤销及提交许可 |
@@ -30,9 +32,8 @@ PanelNavigation 本身仍只读。确认态由 `phoneticSnapshot` 发布引擎�
 与 App 首段汉字；`PhoneticSelection` 依据记录的原码段核对剩余边界；
 首段汉字 `INITIAL_CHAR_SEGMENT` 的跨度由 restCode 反推，只消费首段。
 
-新增来源必须进入 `mergeRows → collapsePrefixRows → tierAndSort → capRows`。
-源内仅允许本源查词与选行轮转，不允许再创建跨源合并点。RowSource 不进入 UI。
-调参只改 Tuning，并同步 Python 同名常量；注释描述当前作用与上下调影响。
+调参只改 Tuning，注释描述当前作用与上下调影响。
+App 侧新增辅助能力必须定位为引擎补位，不得破坏 `librime` 主序或关闭模式（纯引擎直出）。
 
 ## 规则镜像与 golden
 

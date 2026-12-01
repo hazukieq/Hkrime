@@ -62,33 +62,6 @@ class AssociatedWordsTest {
     }
 
     @Test
-    fun mixedCodeMatrixKeepsAssociationRows() {
-        // 聯想行按首字母匹配，標題使用具體讀音。
-        val cases = mapOf(
-            "5i34iwe" to setOf('k', 'l'),   // 5 → k/l
-            "744ii" to setOf('p', 's'),     // 7 → p/s
-            "5i34iw" to setOf('k', 'l'),
-            "i44yi" to null,                // gong + h：只剩前綴，不能崩
-        )
-        for ((codes, initials) in cases) {
-            val groups = com.hazukieq.hkrime.core.twelvekey.TwelveKeySnapshotBuilder
-                .debugSegmentGroups(codes)
-            val readings = groups.map { it.reading }
-            println("PROBE $codes -> $readings")
-            assertTrue("[$codes] 應至少有單字組，實際 $readings", groups.any { it.segment == 0 })
-            if (initials != null) {
-                val assocRows = groups.filter { it.segment == 1 && it.reading.contains(' ') }
-                assertTrue("[$codes] 應有聯想詞行，實際 $readings", assocRows.isNotEmpty())
-                assertTrue(
-                    "[$codes] 聯想行第一音節首字母應 ∈ $initials，實際 ${assocRows.map { it.reading }}",
-                    assocRows.all { it.reading.first() in initials },
-                )
-                assertTrue("[$codes] 聯想詞行不能是空的", assocRows.all { it.items.isNotEmpty() })
-            }
-        }
-    }
-
-    @Test
     fun wordsByCodePrefixRequiresFirstSyllableFullyTyped() {
         // 整串詞前綴要求第一音節已打全。
         val word = "网易云"
@@ -108,24 +81,7 @@ class AssociatedWordsTest {
         // r 僅允許作末段後綴。
         val rCode = TwelveKeyPreedit.codeOf("r")
         assertTrue("r 的碼不應為空", rCode.isNotEmpty())
-
-        // ① r 在最後一段 → 允許（面板要能選「兒」）
-        val asLast = com.hazukieq.hkrime.core.twelvekey.TwelveKeySnapshotBuilder
-            .debugSegmentGroups(rCode).map { it.reading }
-        assertTrue("r 作為最後一段應出現，實際 $asLast", asLast.contains("r"))
-
-        // ② r 不在最後一段 → 不得出現
-        val notLast = com.hazukieq.hkrime.core.twelvekey.TwelveKeySnapshotBuilder
-            .debugSegmentGroups(rCode + "5i").map { it.reading }
-        assertTrue("r 不在結尾時不得出現，實際 $notLast", notLast.none { it == "r" })
-
-        // ③ 真實詞「到下儿 = dau ha r」：第一段不得把 r 當音節
-        val phrase = listOf("dau", "ha", "r").joinToString("") { TwelveKeyPreedit.codeOf(it) }
-        val first = com.hazukieq.hkrime.core.twelvekey.TwelveKeySnapshotBuilder
-            .debugSegmentGroups(phrase).filter { it.segment == 0 }.map { it.reading }
-        assertTrue("第一段不得含 r，實際 $first", first.none { it == "r" })
-
-        // ④ 本地解碼同一規則：r 夾在中間就整串不切（寧可保留原碼）
+        // 本地解碼同一規則：r 夾在中間就整串不切（寧可保留原碼）
         assertNull("r 不在結尾時本地解碼應失敗", TwelveKeyPreedit.decodeSingle(rCode + "5i"))
     }
 
@@ -140,21 +96,6 @@ class AssociatedWordsTest {
             assertTrue("詞數應 ≤6，實際 ${words.size}", words.size <= 6)
         }
         assertTrue("行數應 ≤2，實際 ${rows.size}", rows.size <= 2)
-    }
-
-    @Test
-    fun kiungPlusTheStillEmitsAssociationRows() {
-        // 空引擎仍需生成完整聯想來源。
-        val groups = com.hazukieq.hkrime.core.twelvekey.TwelveKeySnapshotBuilder
-            .debugSegmentGroups("5i34iwe")
-        val assoc = groups.filter { it.segment == 1 }
-        println("PROBE assoc=${assoc.map { it.reading }}")
-        assertTrue("應有聯想詞行，實際 ${groups.map { it.reading }}", assoc.isNotEmpty())
-        assertTrue(
-            "聯想行標題必須是兩個完整音節：${assoc.map { it.reading }}",
-            assoc.all { it.reading.split(' ').size == 2 },
-        )
-        assertTrue("聯想行不能是空的：${assoc.map { it.reading }}", assoc.all { it.items.isNotEmpty() })
     }
 
     @Test
