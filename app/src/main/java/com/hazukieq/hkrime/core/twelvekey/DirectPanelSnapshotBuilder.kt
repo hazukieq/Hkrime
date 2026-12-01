@@ -13,7 +13,7 @@ import com.hazukieq.hkrime.core.Rime
  * 2. [formatCardAnnotation]：統一生成右側候選卡片底部注腳（展開 `~` 補全前綴、補齊完整編碼、表情補標「表情」）；
  * 3. [resolveRailGroupLabel] + [assembleGroups]：統一生成左側分組欄（絕不混入客語詞庫，無注釋表情不污染數字組）。
  */
-object GenericPanelSnapshotBuilder {
+object DirectPanelSnapshotBuilder {
 
     private const val MAX_GROUPS = 48
 

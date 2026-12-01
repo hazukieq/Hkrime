@@ -590,12 +590,23 @@ class TextInputManager private constructor() :
         PreeditPresentation.invalidate(composition.selectedText, confirmed)
         preservePanelReading = false
         val instant = twelveKeyController?.lookupCached(rem, confirmed, full)
-            ?: TwelveKeySnapshotBuilder.optimisticPhonetic(
-                previous = currentSnapshot,
-                remaining = rem,
-                phonetics = confirmed,
-                appRankingEnabled = prefs.keyboard.candidateAlgorithmEnabled,
-            )
+            ?: if (com.hazukieq.hkrime.core.twelvekey.MultiKeyProfile.active ==
+                com.hazukieq.hkrime.core.twelvekey.MultiKeyProfile.Hakka12Key
+            ) {
+                TwelveKeySnapshotBuilder.optimisticPhonetic(
+                    previous = currentSnapshot,
+                    remaining = rem,
+                    phonetics = confirmed,
+                    appRankingEnabled = prefs.keyboard.candidateAlgorithmEnabled,
+                )
+            } else {
+                com.hazukieq.hkrime.core.twelvekey.MultiKeySnapshotBuilder.optimisticPhonetic(
+                    previous = currentSnapshot,
+                    remaining = rem,
+                    phonetics = confirmed,
+                    appRankingEnabled = prefs.keyboard.candidateAlgorithmEnabled,
+                )
+            }
         if (instant != null) {
             onTwelveKeySnapshot(instant)
         } else {
@@ -628,26 +639,38 @@ class TextInputManager private constructor() :
             // 保持鍵盤可見，完整快照到達才展示面板，不在主線程同步枚舉。
             refreshTwelveKey()
         } else {
-            // 非 12 鍵方案兩段式瞬開：先同步取前 60 條立即上屏（0 空白幀），再後台補齊 600 條。
-            legacyExpandJob?.cancel()
-            val fastSnapshot = legacySnapshot(FAST_LEGACY_PANEL_CANDIDATES)
-            if (fastSnapshot.isEmpty) return
-            candidatePanelController?.submit(fastSnapshot)
-            if (candidatePanelController?.isShown != true) candidatePanelController?.show()
-            if (fastSnapshot.recommend.size >= FAST_LEGACY_PANEL_CANDIDATES) {
-                val expectedKey = fastSnapshot.contextKey
-                legacyExpandJob = launch(kotlinx.coroutines.Dispatchers.Default) {
-                    val fullSnapshot = legacySnapshot(TwelveKeySnapshotBuilder.MAX_CANDIDATES)
-                    if (fullSnapshot.isEmpty || fullSnapshot.contextKey != expectedKey) return@launch
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                        if (panelWanted && isCandidatePanelShown() && !isTwelveKeyMode()) {
-                            candidatePanelController?.submit(fullSnapshot, preserveReading = true)
-                        }
+            refreshDirectPanelTwoStage(showIfHidden = true, preserveReading = false)
+        }
+        candidateView?.setPanelOpen(candidatePanelController?.isShown == true)
+    }
+
+    /**
+     * 非多鍵方案（26 鍵等直出方案）兩段式刷新：
+     * 先同步取前 60 條立即上屏（0 空白幀），再後台補齊至 CONFIRM_RECOMMEND_LIMIT（120，底部「全部」按需拉 1000），
+     * 避免主線程同步枚舉 600 條或後台長時間佔用 ENGINE_LOCK 阻塞點擊上屏。
+     */
+    private fun refreshDirectPanelTwoStage(showIfHidden: Boolean, preserveReading: Boolean) {
+        legacyExpandJob?.cancel()
+        val fastSnapshot = legacySnapshot(FAST_LEGACY_PANEL_CANDIDATES)
+        if (fastSnapshot.isEmpty) {
+            if (!showIfHidden) hideCandidatePanel()
+            return
+        }
+        candidatePanelController?.submit(fastSnapshot, preserveReading = preserveReading)
+        if (showIfHidden && candidatePanelController?.isShown != true) candidatePanelController?.show()
+        val targetLimit = com.hazukieq.hkrime.core.twelvekey.TwelveKeyTuning.CONFIRM_RECOMMEND_LIMIT
+        if (fastSnapshot.recommend.size >= FAST_LEGACY_PANEL_CANDIDATES && targetLimit > FAST_LEGACY_PANEL_CANDIDATES) {
+            val expectedKey = fastSnapshot.contextKey
+            legacyExpandJob = launch(kotlinx.coroutines.Dispatchers.Default) {
+                val fullSnapshot = legacySnapshot(targetLimit)
+                if (fullSnapshot.isEmpty || fullSnapshot.contextKey != expectedKey) return@launch
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    if (panelWanted && isCandidatePanelShown() && !isTwelveKeyMode()) {
+                        candidatePanelController?.submit(fullSnapshot, preserveReading = true)
                     }
                 }
             }
         }
-        candidateView?.setPanelOpen(candidatePanelController?.isShown == true)
     }
 
     /** 展開面板滾動到底部點擊「全部」：後台按需枚舉至 CONFIRM_ALL_LIMIT（1000）。 */
@@ -1213,6 +1236,7 @@ class TextInputManager private constructor() :
      * index < 0 是「本地原文」兜底項：直接提交當前組合，不學習。
      */
     private fun pickLegacyPanelCandidate(item: CandidatePanelAdapter.Item) {
+        legacyExpandJob?.cancel()
         if (item.index < 0) {
             withEngineLock { runCatching { Rime.commitComposition() } }
             runCatching { activeEditorInstance.commitRimeText() }
@@ -1288,7 +1312,7 @@ class TextInputManager private constructor() :
             hideCandidatePanel()
             return
         }
-        candidatePanelController?.submit(legacySnapshot())
+        refreshDirectPanelTwoStage(showIfHidden = false, preserveReading = false)
     }
 
     // ---------- 展開面板：非 12 鍵方案（全字母 26 鍵等） ----------
@@ -1305,7 +1329,7 @@ class TextInputManager private constructor() :
             Rime.setProperty(com.hazukieq.hkrime.core.twelvekey.InitialDisambiguation.PROPERTY, "")
             val local = TwelveKeySnapshotBuilder.local()
             if (local.isEmpty) return@runCatching TwelveKeySnapshot.EMPTY
-            com.hazukieq.hkrime.core.twelvekey.GenericPanelSnapshotBuilder.build(
+            com.hazukieq.hkrime.core.twelvekey.DirectPanelSnapshotBuilder.build(
                 local = local,
                 maxCandidates = maxCandidates,
             )
@@ -1454,7 +1478,7 @@ class TextInputManager private constructor() :
         if (isTwelveKeyMode()) {
             if (Rime.isComposing()) refreshTwelveKey()
         } else if (isCandidatePanelShown()) {
-            candidatePanelController?.submit(legacySnapshot())
+            refreshDirectPanelTwoStage(showIfHidden = false, preserveReading = true)
         }
     }
 

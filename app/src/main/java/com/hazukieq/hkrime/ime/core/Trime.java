@@ -306,6 +306,8 @@ public class Trime extends LifecycleInputMethodService {
       for (EventListener listener : eventListeners) {
         if (listener != null) listener.onCreate();
       }
+      com.hazukieq.hkrime.util.NativeCrashGuard.checkAndRecover(
+          this, com.hazukieq.hkrime.data.AppPrefs.defaultInstance().getConf().getUserDataDir());
     } catch (Exception e) {
       e.fillInStackTrace();
     }

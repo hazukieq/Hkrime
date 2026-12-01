@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class GenericPanelSnapshotTest {
+class DirectPanelSnapshotTest {
 
     @Test
     fun mandarinRimeIceGroupsByPreeditSpanAndKeepsLeftRailVisible() {
@@ -22,7 +22,7 @@ class GenericPanelSnapshotTest {
             CandidateItem("你", "", 2, engineSpan = EngineCandidateSpan(0, 2, "")),
             CandidateItem("泥", "", 3, engineSpan = EngineCandidateSpan(0, 2, "")),
         )
-        val snap = GenericPanelSnapshotBuilder.build(
+        val snap = DirectPanelSnapshotBuilder.build(
             local = local,
             candidatesOverride = engineCandidates,
         )
@@ -50,7 +50,7 @@ class GenericPanelSnapshotTest {
             CandidateItem("ɲ", "nn", 3, engineSpan = EngineCandidateSpan(0, 1, "nn")),
             CandidateItem("ⁿ", "nq", 4, engineSpan = EngineCandidateSpan(0, 1, "nq")),
         )
-        val snap = GenericPanelSnapshotBuilder.build(
+        val snap = DirectPanelSnapshotBuilder.build(
             local = local,
             candidatesOverride = engineCandidates,
         )
@@ -78,7 +78,7 @@ class GenericPanelSnapshotTest {
             CandidateItem("米", "mi", 2, engineSpan = EngineCandidateSpan(0, 2, "mi")),
             CandidateItem("迷", "mi", 3, engineSpan = EngineCandidateSpan(0, 2, "mi")),
         )
-        val snap = GenericPanelSnapshotBuilder.build(
+        val snap = DirectPanelSnapshotBuilder.build(
             local = local,
             candidatesOverride = engineCandidates,
         )
@@ -100,7 +100,7 @@ class GenericPanelSnapshotTest {
             CandidateItem("甲", "~i'mu", 1, engineSpan = EngineCandidateSpan(0, 2, "~i'mu")),
             CandidateItem("乙", "~i'mu", 2, engineSpan = EngineCandidateSpan(0, 2, "~i'mu")),
         )
-        val snap = GenericPanelSnapshotBuilder.build(
+        val snap = DirectPanelSnapshotBuilder.build(
             local = local,
             candidatesOverride = engineCandidates,
         )
@@ -125,7 +125,7 @@ class GenericPanelSnapshotTest {
             CandidateItem("拟好", "ni hao", 2, engineSpan = EngineCandidateSpan(0, 5, "ni hao")),
             CandidateItem("蜜柑", "mi gan", 3, engineSpan = EngineCandidateSpan(0, 5, "mi gan")),
         )
-        val snap = GenericPanelSnapshotBuilder.build(
+        val snap = DirectPanelSnapshotBuilder.build(
             local = local,
             candidatesOverride = engineCandidates,
         )
@@ -181,7 +181,7 @@ class GenericPanelSnapshotTest {
             rawPreedit = "wǒ mén",
         )
         val extBChar = String(Character.toChars(0x20BB6)) // CJK Extension B 漢字
-        val snap = GenericPanelSnapshotBuilder.build(
+        val snap = DirectPanelSnapshotBuilder.build(
             local = local,
             candidatesOverride = listOf(
                 CandidateItem("我們", "", 0, engineSpan = EngineCandidateSpan(0, 7, "")),
@@ -204,7 +204,7 @@ class GenericPanelSnapshotTest {
             segmentsKey = "",
             rawPreedit = "⼀⼁",
         )
-        val strokeSnap = GenericPanelSnapshotBuilder.build(
+        val strokeSnap = DirectPanelSnapshotBuilder.build(
             local = strokeLocal,
             candidatesOverride = listOf(
                 CandidateItem("一", "", 0, engineSpan = EngineCandidateSpan(0, 1, "")),
@@ -221,7 +221,7 @@ class GenericPanelSnapshotTest {
             segmentsKey = "",
             rawPreedit = "a",
         )
-        val wubiSnap = GenericPanelSnapshotBuilder.build(
+        val wubiSnap = DirectPanelSnapshotBuilder.build(
             local = wubiLocal,
             candidatesOverride = listOf(
                 CandidateItem("工", "", 0, engineSpan = EngineCandidateSpan(0, 1, "")),
@@ -240,7 +240,7 @@ class GenericPanelSnapshotTest {
             segmentsKey = "",
             rawPreedit = "wo",
         )
-        val wubiFullSnap = GenericPanelSnapshotBuilder.build(
+        val wubiFullSnap = DirectPanelSnapshotBuilder.build(
             local = wubiFullLocal,
             candidatesOverride = listOf(
                 CandidateItem("伙", "wo", 0, engineSpan = EngineCandidateSpan(0, 2, "wo")),
@@ -252,7 +252,7 @@ class GenericPanelSnapshotTest {
         assertEquals(listOf("wo", "wov", "woy"), wubiFullSnap.recommend.map { it.comment })
 
         // 單候選帶聲調（地球拼音 wo -> wǒ），不得重複拼接成 wowǒ
-        val terraSingleSnap = GenericPanelSnapshotBuilder.build(
+        val terraSingleSnap = DirectPanelSnapshotBuilder.build(
             local = wubiFullLocal,
             candidatesOverride = listOf(
                 CandidateItem("我", "wǒ", 0, engineSpan = EngineCandidateSpan(0, 2, "wǒ")),
@@ -275,14 +275,14 @@ class GenericPanelSnapshotTest {
         }
 
         val limit = TwelveKeyTuning.CONFIRM_RECOMMEND_LIMIT
-        val snapExact = GenericPanelSnapshotBuilder.build(
+        val snapExact = DirectPanelSnapshotBuilder.build(
             local = local,
             maxCandidates = limit,
             candidatesOverride = makeItems(limit),
         )
         assertFalse(snapExact.hasMore)
 
-        val snapMore = GenericPanelSnapshotBuilder.build(
+        val snapMore = DirectPanelSnapshotBuilder.build(
             local = local,
             maxCandidates = limit,
             candidatesOverride = makeItems(limit + 1),

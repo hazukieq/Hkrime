@@ -64,7 +64,7 @@ flowchart TD
 | **轻辅助 2** | `injectPrefixSentences()` + `recordPrefixBest()` | 候选条 + 推荐 `#1` 起 | 内存全记本轮已出现过的真实全码成句里程碑（含部分选字后、缓存命中与快打取消前）；注入时重绑 `inputSpan.code = remaining` 确保可点击截断。**候选条**最多插 2 项（最长截断点 + 间隔 ≥2 字跳级退路），**展开面板**最多插 4 项完整里程碑 |
 | **轻辅助 3** | `dictionaryFallbackChars()` → `Fallback` | 仅引擎 0 候选时 | 引擎彻底无候选时，按第一待选段查 App 词典单字兜底；仍无则显示原字母 `Fallback` |
 
-*(注：26 键等非 12 键方案走独立的 [GenericPanelSnapshotBuilder.kt](../../app/src/main/java/com/hazukieq/hkrime/core/twelvekey/GenericPanelSnapshotBuilder.kt)，不走 `TwelveKeySnapshotBuilder`。)*
+*(注：方案分流由三個獨立快照構建器各司其職，共用通用 UI 與 `RecommendationLayer`：客語 12 鍵走 [TwelveKeySnapshotBuilder.kt](../../app/src/main/java/com/hazukieq/hkrime/core/twelvekey/TwelveKeySnapshotBuilder.kt)；普通話 9 鍵等非客語多鍵方案走 [MultiKeySnapshotBuilder.kt](../../app/src/main/java/com/hazukieq/hkrime/core/twelvekey/MultiKeySnapshotBuilder.kt)（左列同段恆定順序，杜絕選中後重排）；26 鍵等直出方案走 [DirectPanelSnapshotBuilder.kt](../../app/src/main/java/com/hazukieq/hkrime/core/twelvekey/DirectPanelSnapshotBuilder.kt)。)*
 
 ### 路径 C：12 键拼音确认态（`phonetics.isNotEmpty()`）
 用户在展开面板左列主动点击音节或声母（由模糊推进至确切）时，由 **Native `librime`（补丁 0020 同步剪枝 `g->indices` 与 `g->edges`）原生重算整句**（直接调动 45 MB 全量词典 + 200 万 `.gram` + `userdb` + `bigram` + `Poet::MakeSentences`），App 侧经 [RecommendationLayer.kt](../../app/src/main/java/com/hazukieq/hkrime/core/twelvekey/RecommendationLayer.kt) 的 `confirmed()` 做三区清晰混排，**绝不自造假词**：

@@ -137,4 +137,31 @@ class MultiKeyProfileTest {
         assertEquals("DE", CandidateInputBoundary.remainingCodeAfter("tai", handles))
         assertEquals(5, CandidateInputBoundary.selectedInputEnd("tai ke", handles))
     }
+
+    @Test
+    fun mandarin9KeyConfirmGroupsNeverReorderBetweenInitialAndSyllable() {
+        MultiKeyProfile.active = MultiKeyProfile.Mandarin9Key
+        TwelveKeyPreedit.updateTokenBindings(emptyMap())
+        val code = "3" // def：e 為獨立音節，d/f 為聲母
+        val initial = MultiKeySnapshotBuilder.confirmGroups(code, emptyList(), MultiKeyProfile.Mandarin9Key).map { it.reading }
+        val afterE = MultiKeySnapshotBuilder.confirmGroups(
+            code,
+            listOf(PhoneticSelection("e", code, initialOnly = false)),
+            MultiKeyProfile.Mandarin9Key,
+        ).map { it.reading }
+        val afterF = MultiKeySnapshotBuilder.confirmGroups(
+            code,
+            listOf(PhoneticSelection("f", code, initialOnly = true)),
+            MultiKeyProfile.Mandarin9Key,
+        ).map { it.reading }
+        val afterD = MultiKeySnapshotBuilder.confirmGroups(
+            code,
+            listOf(PhoneticSelection("d", code, initialOnly = true)),
+            MultiKeyProfile.Mandarin9Key,
+        ).map { it.reading }
+        assertEquals(listOf("d", "e", "f"), initial)
+        assertEquals("選中 e 後順序必須恆定不重排", initial, afterE)
+        assertEquals("再選中 f 後順序必須恆定不重排", initial, afterF)
+        assertEquals("再選中 d 後順序必須恆定不重排", initial, afterD)
+    }
 }

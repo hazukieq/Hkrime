@@ -257,16 +257,28 @@ class TwelveKeyController(
                                 Triple(local, cached, true)
                             } else if (confirmed.isNotEmpty()) {
                                 val t0 = System.nanoTime()
-                                val built = TwelveKeySnapshotBuilder.build(
-                                    local,
-                                    limit,
-                                    segmentAnchor = segmentAnchor,
-                                    segmented = segmentMode,
-                                    wantGroups = full,
-                                    initial = null,
-                                    appRankingEnabled = rankingEnabled,
-                                    phonetics = confirmed,
-                                )
+                                val profile = MultiKeyProfile.active
+                                val built = if (profile == MultiKeyProfile.Hakka12Key) {
+                                    TwelveKeySnapshotBuilder.build(
+                                        local,
+                                        limit,
+                                        segmentAnchor = segmentAnchor,
+                                        segmented = segmentMode,
+                                        wantGroups = full,
+                                        initial = null,
+                                        appRankingEnabled = rankingEnabled,
+                                        phonetics = confirmed,
+                                    )
+                                } else {
+                                    MultiKeySnapshotBuilder.build(
+                                        local = local,
+                                        maxCandidates = limit,
+                                        wantGroups = full,
+                                        appRankingEnabled = rankingEnabled,
+                                        phonetics = confirmed,
+                                        profile = profile,
+                                    )
+                                }
                                 Timber.i(
                                     "twelvekey:build %s cached=false ms=%.1f",
                                     key,
@@ -306,19 +318,34 @@ class TwelveKeyController(
                     }
                     val t0 = System.nanoTime()
                     val prefixes = if (rankingEnabled) collectPrefixCandidates(local.remaining) else emptyList()
-                    val built = TwelveKeySnapshotBuilder.build(
-                        local,
-                        offLockLimit,
-                        segmentAnchor = segmentAnchor,
-                        segmented = segmentMode,
-                        wantGroups = full,
-                        initial = null,
-                        appRankingEnabled = rankingEnabled,
-                        phonetics = emptyList(),
-                        preFetchedSnapshot = offLockRaw,
-                        preFetchedInlinePrefix = offLockPrefix,
-                        prefixCandidates = prefixes,
-                    )
+                    val profile = MultiKeyProfile.active
+                    val built = if (profile == MultiKeyProfile.Hakka12Key) {
+                        TwelveKeySnapshotBuilder.build(
+                            local,
+                            offLockLimit,
+                            segmentAnchor = segmentAnchor,
+                            segmented = segmentMode,
+                            wantGroups = full,
+                            initial = null,
+                            appRankingEnabled = rankingEnabled,
+                            phonetics = emptyList(),
+                            preFetchedSnapshot = offLockRaw,
+                            preFetchedInlinePrefix = offLockPrefix,
+                            prefixCandidates = prefixes,
+                        )
+                    } else {
+                        MultiKeySnapshotBuilder.build(
+                            local = local,
+                            maxCandidates = offLockLimit,
+                            wantGroups = full,
+                            appRankingEnabled = rankingEnabled,
+                            phonetics = emptyList(),
+                            preFetchedSnapshot = offLockRaw,
+                            preFetchedInlinePrefix = offLockPrefix,
+                            prefixCandidates = prefixes,
+                            profile = profile,
+                        )
+                    }
                     recordPrefixBest(built)
                     Timber.i(
                         "twelvekey:build %s cached=false ms=%.1f",

@@ -27,7 +27,7 @@ class OpenccModifiedFlagTest {
             segmentsKey = "",
             rawPreedit = "ki sit ba",
         )
-        val snap = GenericPanelSnapshotBuilder.build(
+        val snap = DirectPanelSnapshotBuilder.build(
             local = local,
             candidatesOverride = listOf(
                 CandidateItem("其实吧", "ki sit ba", 0, openccModified = false),

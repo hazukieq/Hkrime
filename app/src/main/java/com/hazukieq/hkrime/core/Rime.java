@@ -1139,7 +1139,7 @@ public class Rime {
     return mStatus.schema_name;
   }
 
-  private static boolean selectSchema(String schema_id) {
+  public static boolean selectSchema(String schema_id) {
     Timber.d("selectSchema() schema_id=" + schema_id);
     com.hazukieq.hkrime.util.SchemaSpecValidator.ValidationResult validation =
         com.hazukieq.hkrime.util.SchemaSpecValidator.logAndCheckLoaded(schema_id);

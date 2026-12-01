@@ -365,10 +365,14 @@ class CandidatePanelController(
             currentItems.size + (if (showLoadAll) 1 else 0),
         )
         currentItems.forEach {
+            val displayComment = it.comment.ifEmpty {
+                it.inputSpan?.reading?.takeIf { r -> r.isNotBlank() }
+                    ?: it.engineSpan?.sourceComment?.let(TwelveKeySnapshotBuilder::cleanCommentForSelection).orEmpty()
+            }
             gridItems.add(
                 CandidatePanelAdapter.Item(
                     text = it.text,
-                    comment = it.comment,
+                    comment = displayComment,
                     index = it.index,
                     segment = it.segment,
                     restCode = it.restCode,
