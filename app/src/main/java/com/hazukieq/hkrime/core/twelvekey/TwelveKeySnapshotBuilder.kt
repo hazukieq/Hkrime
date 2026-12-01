@@ -374,10 +374,18 @@ object TwelveKeySnapshotBuilder {
         if (remaining.isEmpty() || previous.isEmpty || previous.remaining != remaining) return null
         val binder = CandidateSelection.InputBinder(remaining, 0)
         val pool = if (previous.recommend.isNotEmpty()) previous.recommend else previous.barEntries
-        val matched = if (phonetics.isEmpty()) {
-            pool
-        } else {
-            pool.map { item ->
+        // 互斥聲母/音節切換（如 d↔f、b↔c）時，previous 裡不可能有任何匹配新序列的詞，
+        // 直接跳過主線程對舊池數百條候選的無效 binder.bind()，避免卡頓主線程。
+        val prevFirst = previous.phonetics.firstOrNull()
+        val nextFirst = phonetics.firstOrNull()
+        val disjointFirst = prevFirst != null && nextFirst != null &&
+            prevFirst.reading != nextFirst.reading &&
+            !nextFirst.reading.startsWith(prevFirst.reading) &&
+            !prevFirst.reading.startsWith(nextFirst.reading)
+        val matched = when {
+            phonetics.isEmpty() -> pool
+            disjointFirst -> emptyList()
+            else -> pool.take(TwelveKeyTuning.CONFIRM_RECOMMEND_LIMIT).map { item ->
                 // 樂觀預覽不走引擎 index，避免後台尚未重放完成時誤觸舊菜單下標。
                 binder.bind(item.copy(index = -1, engineSpan = null))
             }.filter { item ->
@@ -389,7 +397,7 @@ object TwelveKeySnapshotBuilder {
         val words = matched.distinctBy { it.text }
         val first = phonetics.firstOrNull()
         val firstChars = if (appRankingEnabled && first != null) {
-            firstSegmentChars(first, remaining).map(binder::bind)
+            firstSegmentChars(first, remaining).take(32).map(binder::bind)
         } else emptyList()
         val rankedWords = words.take(TwelveKeyTuning.CONFIRM_RECOMMEND_LIMIT)
         val split = TwelveKeyTuning.CONFIRM_CHARS_AFTER_WORDS.coerceIn(0, rankedWords.size)

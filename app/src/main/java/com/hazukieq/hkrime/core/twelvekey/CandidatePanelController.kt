@@ -391,11 +391,11 @@ class CandidatePanelController(
                 ),
             )
         }
-        gridAdapter.submit(gridItems)
+        val incremental = gridAdapter.submit(gridItems)
         if (scrollGroups) groupList?.scrollToPosition(0)
         if (scrollGrid) {
             grid?.scrollToPosition(0)
-        } else if (savedGridAnchor > 0 && savedGridAnchor < gridItems.size) {
+        } else if (!incremental && savedGridAnchor > 0 && savedGridAnchor < gridItems.size) {
             grid?.scrollToPosition(savedGridAnchor)
         }
     }

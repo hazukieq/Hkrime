@@ -274,19 +274,20 @@ class GenericPanelSnapshotTest {
             CandidateItem("字$idx", "wo", idx, engineSpan = EngineCandidateSpan(0, 2, "wo"))
         }
 
-        val snap400 = GenericPanelSnapshotBuilder.build(
+        val limit = TwelveKeyTuning.CONFIRM_RECOMMEND_LIMIT
+        val snapExact = GenericPanelSnapshotBuilder.build(
             local = local,
-            maxCandidates = TwelveKeyTuning.CONFIRM_RECOMMEND_LIMIT,
-            candidatesOverride = makeItems(400),
+            maxCandidates = limit,
+            candidatesOverride = makeItems(limit),
         )
-        assertFalse(snap400.hasMore)
+        assertFalse(snapExact.hasMore)
 
-        val snap401 = GenericPanelSnapshotBuilder.build(
+        val snapMore = GenericPanelSnapshotBuilder.build(
             local = local,
-            maxCandidates = TwelveKeyTuning.CONFIRM_RECOMMEND_LIMIT,
-            candidatesOverride = makeItems(401),
+            maxCandidates = limit,
+            candidatesOverride = makeItems(limit + 1),
         )
-        assertTrue(snap401.hasMore)
-        assertEquals(400, snap401.recommend.size)
+        assertTrue(snapMore.hasMore)
+        assertEquals(limit, snapMore.recommend.size)
     }
 }

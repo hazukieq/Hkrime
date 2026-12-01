@@ -143,11 +143,55 @@ class CandidatePanelAdapter(
         val ripple: RippleDrawable,
     ) : RecyclerView.ViewHolder(box)
 
-    fun submit(list: List<Item>) {
-        listHasAnyComment = list.any { it.comment.isNotEmpty() }
+    /**
+     * 更新面板候選列表。
+     * @return true 表示走了增量刷新（僅更新末尾按鈕或尾部追加，保留 FlexboxLayoutManager 換行緩存與滾動位置）；
+     *         false 表示全量 notifyDataSetChanged。
+     */
+    fun submit(list: List<Item>): Boolean {
+        val prev = items
+        val prevHasComment = listHasAnyComment
+        val nextHasComment = list.any { it.comment.isNotEmpty() }
+        listHasAnyComment = nextHasComment
         items = list
-        // 同步刷新：避免 ListAdapter 異步 DiffUtil 在首幀產生短暫空白閃爍
+
+        if (prevHasComment == nextHasComment && prev.isNotEmpty() && list.size >= prev.size) {
+            // 情況 1：僅末尾「全部」按鈕切換為「加載中…」
+            if (list.size == prev.size && prev.last().isLoadAll && list.last().isLoadAll &&
+                samePrefix(prev, list, prev.size - 1)
+            ) {
+                notifyItemChanged(prev.lastIndex)
+                return true
+            }
+            // 情況 2：「全部」加載完成，尾部追加新條目（替換舊末尾按鈕並插入後續項），
+            // 避免 notifyDataSetChanged + scrollToPosition 觸發 FlexboxLayoutManager 從 0 同步重算全量換行。
+            if (prev.last().isLoadAll && samePrefix(prev, list, prev.size - 1)) {
+                val footerPos = prev.lastIndex
+                notifyItemChanged(footerPos)
+                val inserted = list.size - prev.size
+                if (inserted > 0) {
+                    notifyItemRangeInserted(footerPos + 1, inserted)
+                }
+                return true
+            }
+        }
+        // 同步全量刷新：避免 ListAdapter 異步 DiffUtil 在首幀產生短暫空白閃爍
         notifyDataSetChanged()
+        return false
+    }
+
+    private fun samePrefix(a: List<Item>, b: List<Item>, count: Int): Boolean {
+        for (i in 0 until count) {
+            val x = a[i]
+            val y = b[i]
+            if (x.text != y.text || x.comment != y.comment || x.index != y.index ||
+                x.segment != y.segment || x.isLoadAll != y.isLoadAll ||
+                x.openccModified != y.openccModified
+            ) {
+                return false
+            }
+        }
+        return true
     }
 
     fun clear() {
