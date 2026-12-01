@@ -20,10 +20,8 @@ class SchemaSpecValidatorTest {
     fun allBuiltinAssetsSchemasPassV2Spec() {
         val dir = assetsRimeDir()
         val builtinIds = listOf(
-            "hakka_jiugong",
-            "hakka_qwerty",
-            "rime_ice_qwerty",
-            "rime_ice_t9",
+            "hakka",
+            "rime_ice",
         )
         for (id in builtinIds) {
             val res = SchemaSpecValidator.validateSchemaFiles(dir, null, id)

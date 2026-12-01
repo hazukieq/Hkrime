@@ -1,19 +1,23 @@
-# hkrime v2 声明式方案（移动端原生：零 speller、零 engine、零桌面开关、零正则）
+# hkrime v2 声明式方案（一语言一方案：同时支持 12 键与 26 键自由切换，零 speller、零 engine、零正则）
 # encoding: utf-8
 
 schema:
-  schema_id: hakka_qwerty
-  name: 客语26键
+  schema_id: hakka
+  name: 高峰客语
   version: "2.0.0"
   author:
     - 叶月绘梨依
-  description: 高峰客家话 26 键全拼方案（ONCT 音位槽原生解码）
+    - Uncle光
+  description: 高峰客家话音码方案（ONCT 音位槽原生解码，兼容 12 键 / 26 键）
 
 keyboard:
-  type: qwerty
+  type: 12key
+  default: jiugong_simp
+  compatible_types: [12key, qwerty]
 
 phonology:
   initials:
+    # 多字母声母：ONCT 声母槽原子单元，天然隔离韵尾
     multigraphs: [th, nz, ng]
     singles: [b, c, d, f, g, h, j, k, l, m, n, p, q, s, t, v, z]
     zero_vowels: [a, e, i, o, u]

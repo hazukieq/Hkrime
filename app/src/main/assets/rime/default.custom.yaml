@@ -7,7 +7,5 @@ customization:
 patch:
   "menu/page_size": 5
   schema_list:
-    - {schema: hakka_jiugong}
-    - {schema: hakka_qwerty}
-    - {schema: rime_ice_qwerty}
-    - {schema: rime_ice_t9}
+    - {schema: hakka}
+    - {schema: rime_ice}

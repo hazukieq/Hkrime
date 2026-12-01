@@ -1099,7 +1099,33 @@ public class Rime {
     return resolved;
   }
 
+  private static volatile Boolean activeMultiKeyKeyboardOverride = null;
+
+  public static void setActiveMultiKeyKeyboard(Boolean multiKey) {
+    activeMultiKeyKeyboardOverride = multiKey;
+  }
+
+  public static List<String> getSchemaCompatibleKeyboardTypes(String schemaId) {
+    List<String> out = new ArrayList<>();
+    String primary = getSchemaKeyboardType(schemaId);
+    out.add(primary);
+    if (schemaId != null && !schemaId.isEmpty() && !".default".equals(schemaId)) {
+      Object v = getSchemaValueCached(schemaId, "keyboard/compatible_types");
+      if (v instanceof List<?>) {
+        for (Object item : (List<?>) v) {
+          if (item != null) {
+            String t = com.hazukieq.hkrime.data.KeyboardLayoutResolver.normalizeType(item.toString());
+            if (!out.contains(t)) out.add(t);
+          }
+        }
+      }
+    }
+    return out;
+  }
+
   public static boolean isTwelveKeySchema() {
+    Boolean override = activeMultiKeyKeyboardOverride;
+    if (override != null) return override;
     return com.hazukieq.hkrime.data.KeyboardLayoutResolver.capabilitiesOf(
         getSchemaKeyboardType(getSchemaId())).getUseTwelveKeySession();
   }

@@ -111,6 +111,11 @@
         <include
             android:id="@+id/clipboard_panel"
             layout="@layout/clipboard_panel" />
+
+        <!-- 原生快捷面板（键盘布局 / 方案开关 / 主题配色，与剪切板面板视觉完全统一） -->
+        <include
+            android:id="@+id/quick_sheet_panel"
+            layout="@layout/quick_sheet_panel" />
     </FrameLayout>
 
 </LinearLayout>

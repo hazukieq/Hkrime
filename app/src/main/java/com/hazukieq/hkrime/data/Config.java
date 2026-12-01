@@ -334,6 +334,10 @@ public class Config {
     currentSound = name;
   }
 
+  public Map<String, String> getColorScheme(String key) {
+    return presetColorSchemes != null ? presetColorSchemes.get(key) : null;
+  }
+
   // 配色指定音效时自动切换音效效果（不会自动修改设置）。
   public void setSoundFromColor() {
     final Map<String, ?> m = (Map<String, ?>) presetColorSchemes.get(colorID);
@@ -506,9 +510,10 @@ public class Config {
     return Rime.getSchemaKeyboardType(schema_id);
   }
 
-  /** 按「用戶覆蓋 → 方案推薦 → 主題 keyboard.defaults → 同類型首項」強類型解析當前方案默認布局。 */
+  /** 按「用戶覆蓋 → 方案推薦 → 主題 keyboard.defaults → 同類型首項」解析當前方案默認布局（支持 compatible_types）。 */
   public String getResolvedDefaultLayoutId() {
     final String schemaType = getCurrentSchemaKeyboardType();
+    final List<String> compatTypes = Rime.getSchemaCompatibleKeyboardTypes(schema_id);
     final Object schemaDefObj =
         schema_id != null ? Rime.getSchemaValueCached(schema_id, "keyboard/default") : null;
     final String schemaDef = schemaDefObj != null ? schemaDefObj.toString() : null;
@@ -520,12 +525,19 @@ public class Config {
         schemaDef,
         userSelected,
         themeDefs,
-        customKeyboards);
+        customKeyboards,
+        compatTypes);
   }
 
-  /** 列出當前可用（內置 + 主題自定義）且與當前方案 keyboard/type 嚴格匹配的所有主鍵盤布局。 */
+  /** 列出當前可用（內置 + 主題自定義）且與指定方案 compatible_types 匹配的所有主鍵盤布局。 */
+  public List<KeyboardLayoutResolver.LayoutInfo> getAvailableLayoutsForSchema(String schemaId) {
+    return KeyboardLayoutResolver.availableLayouts(
+        Rime.getSchemaCompatibleKeyboardTypes(schemaId), customKeyboards);
+  }
+
+  /** 列出當前可用（內置 + 主題自定義）且與當前方案 compatible_types 匹配的所有主鍵盤布局。 */
   public List<KeyboardLayoutResolver.LayoutInfo> getAvailableLayoutsForCurrentSchema() {
-    return KeyboardLayoutResolver.availableLayouts(getCurrentSchemaKeyboardType(), customKeyboards);
+    return getAvailableLayoutsForSchema(schema_id);
   }
 
   /** 列出當前可用且與指定 keyboardType 嚴格匹配的所有主鍵盤布局。 */
@@ -536,6 +548,7 @@ public class Config {
   /** 解析指定方案的默認主鍵盤布局 ID（結合用戶覆寫、主題默認與方案聲明）。 */
   public String getResolvedDefaultLayoutIdForSchema(
       String schemaId, String schemaType, String schemaDefault) {
+    final List<String> compatTypes = Rime.getSchemaCompatibleKeyboardTypes(schemaId);
     final String userSelected = appPrefs.getLooks().selectedKeyboardLayout(schemaId);
     final Object themeDefsObj = getValue("keyboard_defaults");
     final Map<?, ?> themeDefs = themeDefsObj instanceof Map ? (Map<?, ?>) themeDefsObj : null;
@@ -544,7 +557,8 @@ public class Config {
         schemaDefault,
         userSelected,
         themeDefs,
-        customKeyboards);
+        customKeyboards,
+        compatTypes);
   }
 
   /** 判斷指定布局是否屬於給定鍵盤類型。 */

@@ -23,7 +23,7 @@ import timber.log.Timber
 object SchemaCompat {
 
     /** 12 鍵方案：它們本來就有 spelling_hints/always_show_comments，不需要（也不該）被改寫。 */
-    private val TWELVE_KEY_SCHEMAS = setOf("hakka_jiugong", "hakka_giugiung", "hakka_tung")
+    private val TWELVE_KEY_SCHEMAS = setOf("hakka", "hakka_jiugong", "hakka_giugiung", "hakka_tung")
 
     private const val RIME_LUA = "rime.lua"
 

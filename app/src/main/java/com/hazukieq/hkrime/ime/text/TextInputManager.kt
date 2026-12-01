@@ -91,6 +91,7 @@ class TextInputManager private constructor() :
     private var editPanelController: EditPanelController? = null
     private var clipboardStore: ClipboardStore? = null
     private var clipboardPanelController: ClipboardPanelController? = null
+    private var quickSheetPanelController: com.hazukieq.hkrime.ime.panel.QuickSheetPanelController? = null
     private var clipChangeListener: ClipboardManager.OnPrimaryClipChangedListener? = null
     private var directExpandJob: kotlinx.coroutines.Job? = null
     private var schemaWarmupJob: kotlinx.coroutines.Job? = null
@@ -313,6 +314,20 @@ class TextInputManager private constructor() :
                 activeEditorInstance.commitText(text, false)
             }
         }
+        val quickBinding = uiBinding.main.quickSheetPanel
+        quickSheetPanelController = com.hazukieq.hkrime.ime.panel.QuickSheetPanelController(
+            context = trime,
+            keyboardView = uiBinding.main.mainKeyboardView,
+            inputArea = uiBinding.main.inputArea,
+            panelRoot = quickBinding.quickSheetPanelRoot,
+            btnBack = quickBinding.quickSheetBtnBack,
+            iconBack = quickBinding.quickSheetIconBack,
+            titleView = quickBinding.quickSheetTitle,
+            actionView = quickBinding.quickSheetAction,
+            topDivider = quickBinding.quickSheetTopDivider,
+            listView = quickBinding.quickSheetList,
+            emptyView = quickBinding.quickSheetEmpty,
+        )
         candidateBarBinder = CandidateBarBinder(candidateView)
         twelveKeyController = TwelveKeyController(
             scope = this,
@@ -331,18 +346,17 @@ class TextInputManager private constructor() :
 
     /**
      * 解析當前鍵盤/方案對應的多鍵配置（優先級：內置預設 12 鍵 / 9 鍵 → 主題 YAML `atoms` 動態擴展 N 鍵 → null 走直出）。
+     * 不再以方案默認 `keyboard/type` 鎖死，同一方案在 12 鍵 / 9 鍵 / 26 鍵 / 14 鍵間自由切換即時生效。
      */
     private fun activeMultiKeyProfile(): com.hazukieq.hkrime.core.multikey.MultiKeyProfile? = runCatching {
         val keyboard = keyboardSwitcher.getCurrentKeyboardName()
         val cfg = Config.get(trime)
-        // 1. 內置預設優先（開箱即用）
-        if (Rime.isTwelveKeySchema()) {
-            when {
-                cfg.isKeyboardLayoutOfType(keyboard, com.hazukieq.hkrime.data.KeyboardLayoutResolver.TYPE_12KEY) ->
-                    return@runCatching com.hazukieq.hkrime.core.multikey.MultiKeyProfile.Hakka12Key
-                cfg.isKeyboardLayoutOfType(keyboard, com.hazukieq.hkrime.data.KeyboardLayoutResolver.TYPE_9KEY) ->
-                    return@runCatching com.hazukieq.hkrime.core.multikey.MultiKeyProfile.Mandarin9Key
-            }
+        // 1. 內置預設優先（開箱即用，按實際當前鍵盤類型判定）
+        when {
+            cfg.isKeyboardLayoutOfType(keyboard, com.hazukieq.hkrime.data.KeyboardLayoutResolver.TYPE_12KEY) ->
+                return@runCatching com.hazukieq.hkrime.core.multikey.MultiKeyProfile.Hakka12Key
+            cfg.isKeyboardLayoutOfType(keyboard, com.hazukieq.hkrime.data.KeyboardLayoutResolver.TYPE_9KEY) ->
+                return@runCatching com.hazukieq.hkrime.core.multikey.MultiKeyProfile.Mandarin9Key
         }
         // 2. 主題 YAML 動態多鍵兜底（14 鍵 / 16 鍵 / 18 鍵等任意帶 `atoms` 的自定義布局）
         val atomSets = keyboardSwitcher.currentKeyboard.keys
@@ -371,7 +385,7 @@ class TextInputManager private constructor() :
      */
     fun activeInputPipeline(): com.hazukieq.hkrime.core.panel.InputPipeline {
         val profile = activeMultiKeyProfile()
-        return when (profile) {
+        val pipeline = when (profile) {
             com.hazukieq.hkrime.core.multikey.MultiKeyProfile.Hakka12Key -> {
                 com.hazukieq.hkrime.core.multikey.MultiKeyProfile.active = profile
                 com.hazukieq.hkrime.core.panel.InputPipeline.HAKKA_12KEY
@@ -389,6 +403,8 @@ class TextInputManager private constructor() :
                 com.hazukieq.hkrime.core.panel.InputPipeline.fromLoadedDirectSchema(Rime.getSchemaId())
             }
         }
+        Rime.setActiveMultiKeyKeyboard(pipeline.isMultiKey)
+        return pipeline
     }
 
     /** 兼容入口：當前是否處於多鍵（12 鍵 / 9 鍵）組字管線。 */
@@ -430,6 +446,7 @@ class TextInputManager private constructor() :
         symbolPanelController?.applyTheme()
         editPanelController?.applyTheme()
         clipboardPanelController?.applyTheme()
+        quickSheetPanelController?.applyTheme()
     }
 
     /**
@@ -779,6 +796,7 @@ class TextInputManager private constructor() :
         symbolPanelController?.hide()
         editPanelController?.hide()
         clipboardPanelController?.hide()
+        quickSheetPanelController?.hide()
         candidateView?.setPanelOpen(false)
         if (Rime.isComposing()) {
             runCatching { trime.updateComposing() }
@@ -1654,6 +1672,7 @@ class TextInputManager private constructor() :
                 symbolPanelController?.hide()
                 editPanelController?.hide()
                 clipboardPanelController?.hide()
+        quickSheetPanelController?.hide()
                 keyboardSwitcher.switchToKeyboard(event.select)
                 if (!isTwelveKeyMode() && composition.active) {
                     cancelTwelveKeyComposition()
@@ -1925,13 +1944,29 @@ class TextInputManager private constructor() :
             Candidate.PAGE_EX_BUTTON -> toggleCandidatePanel()
             // 候選為空時，右側按鈕的行為是收起鍵盤
             Candidate.HIDE_KEYBOARD_BUTTON -> Trime.getService().requestHideSelf(0)
-            // Gboard 式左側菜單：方案開關（简/繁、情、联）
-            Candidate.MENU_BUTTON -> trime.showSchemaSwitchDialog()
+            // Gboard 式左側菜單：原生內嵌開關面板（與剪切板視覺一致）
+            Candidate.MENU_BUTTON ->
+                toggleQuickSheetPanel(com.hazukieq.hkrime.ime.panel.QuickSheetPanelController.Mode.SWITCH)
             // 菜單右側：原生剪切板面板
             Candidate.CLIPBOARD_BUTTON -> toggleClipboardPanel()
-            // 展開箭頭左側：配色
-            Candidate.THEME_BUTTON -> trime.showColorDialog()
+            // 剪切板右側：原生快速切換鍵盤布局面板
+            Candidate.LAYOUT_BUTTON ->
+                toggleQuickSheetPanel(com.hazukieq.hkrime.ime.panel.QuickSheetPanelController.Mode.LAYOUT)
+            // 展開箭頭左側：原生內嵌配色/主題面板
+            Candidate.THEME_BUTTON ->
+                toggleQuickSheetPanel(com.hazukieq.hkrime.ime.panel.QuickSheetPanelController.Mode.THEME)
         }
+    }
+
+    private fun toggleQuickSheetPanel(mode: com.hazukieq.hkrime.ime.panel.QuickSheetPanelController.Mode) {
+        val controller = quickSheetPanelController ?: return
+        if (controller.isShown && controller.currentMode == mode) {
+            controller.hide()
+            return
+        }
+        if (composition.active) cancelTwelveKeyComposition()
+        hideCandidatePanel()
+        controller.show(mode)
     }
 
     private fun toggleClipboardPanel() {

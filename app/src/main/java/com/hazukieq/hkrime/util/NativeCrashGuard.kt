@@ -20,7 +20,7 @@ object NativeCrashGuard {
     private const val KEY_LAST_CRASH_MS = "last_crash_ms"
     private const val KEY_CRASH_STREAK = "crash_streak"
     private const val STREAK_WINDOW_MS = 30_000L
-    private const val SAFE_FALLBACK_SCHEMA = "hakka_jiugong"
+    private const val SAFE_FALLBACK_SCHEMA = "hakka"
     internal const val MARKER_REL_PATH = "logs/.native_crash"
 
     data class RecoveryAction(

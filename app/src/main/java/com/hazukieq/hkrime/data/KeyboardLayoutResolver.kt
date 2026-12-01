@@ -97,7 +97,7 @@ object KeyboardLayoutResolver {
         val id = schemaId?.trim()?.lowercase().orEmpty()
         if (id.isEmpty() || id == ".default") return TYPE_QWERTY
         return when {
-            id == "hakka_jiugong" -> TYPE_12KEY
+            id == "hakka" || id == "hakka_jiugong" -> TYPE_12KEY
             id == "t9" || id.startsWith("t9_") || id.endsWith("_t9") ||
                 id.contains("9key") -> TYPE_9KEY
             id == "wubi" || id.startsWith("wubi") || id.contains("_wubi") -> TYPE_WUBI
@@ -256,9 +256,28 @@ object KeyboardLayoutResolver {
     fun availableLayouts(
         schemaType: String?,
         customKeyboards: Map<String, Map<String, *>>?,
+    ): List<LayoutInfo> = availableLayouts(listOf(normalizeType(schemaType)), customKeyboards)
+
+    /**
+     * 列出與 [compatibleTypes] 集合中任一類型匹配的所有可選主鍵盤布局（按聲明順序去重）。
+     * 支持「一語言一方案」同時適配多鍵盤（如 `hakka` 同時支持 `[12key, qwerty]`、`rime_ice` 同時支持 `[qwerty, 9key]`）。
+     */
+    @JvmStatic
+    fun availableLayouts(
+        compatibleTypes: Collection<String>,
+        customKeyboards: Map<String, Map<String, *>>?,
     ): List<LayoutInfo> {
-        val wantType = normalizeType(schemaType)
-        return mergedTypingCatalog(customKeyboards).filter { it.type == wantType }
+        val wantTypes = compatibleTypes.map { normalizeType(it) }.distinct()
+        if (wantTypes.isEmpty()) return emptyList()
+        val catalog = mergedTypingCatalog(customKeyboards)
+        val out = ArrayList<LayoutInfo>()
+        val seen = HashSet<String>()
+        for (t in wantTypes) {
+            for (info in catalog) {
+                if (info.type == t && seen.add(info.id)) out.add(info)
+            }
+        }
+        return out
     }
 
     /** 檢查指定布局 ID 是否與 [schemaType] 嚴格匹配。 */
@@ -275,37 +294,40 @@ object KeyboardLayoutResolver {
     }
 
     /**
-     * 為當前方案解析 `.default` 應使用的主鍵盤布局 ID。
-     *
-     * 優先級（每步強制校驗 `layout.type == schemaType`）：
-     * 1. 用戶在設置中為當前方案選擇的布局（[userSelectedLayout]）
-     * 2. 方案可選推薦的默認布局（[schemaDefaultLayout]）
-     * 3. 主題 `keyboard.defaults[schemaType]`
-     * 4. 同類型第一個可用布局（內置或自定義）
-     * 5. 安全兜底 `"letter"`（避免空指針）
+     * 為當前方案解析 `.default` 應使用的主鍵盤布局 ID（兼容多鍵盤類型集合 [compatibleTypes]）。
      */
     @JvmStatic
+    @JvmOverloads
     fun resolveDefaultLayout(
         schemaType: String?,
         schemaDefaultLayout: String?,
         userSelectedLayout: String?,
         themeDefaults: Map<*, *>?,
         customKeyboards: Map<String, Map<String, *>>?,
+        compatibleTypes: Collection<String>? = null,
     ): String {
         val wantType = normalizeType(schemaType)
-        val candidates = availableLayouts(wantType, customKeyboards)
-        val validIds = candidates.map { it.id }.toSet()
+        val allowedTypes = buildList {
+            add(wantType)
+            compatibleTypes?.forEach { add(normalizeType(it)) }
+        }.distinct()
+        val allCandidates = availableLayouts(allowedTypes, customKeyboards)
+        val allValidIds = allCandidates.map { it.id }.toSet()
+        val primaryCandidates = allCandidates.filter { it.type == wantType }
+        val primaryValidIds = primaryCandidates.map { it.id }.toSet()
 
-        fun pick(raw: String?): String? {
+        fun pickIn(raw: String?, validIds: Set<String>): String? {
             if (raw.isNullOrBlank()) return null
             val canonical = BuiltinKeyboards.canonicalName(raw.trim())
             return canonical.takeIf { it in validIds }
         }
 
-        pick(userSelectedLayout)?.let { return it }
-        pick(schemaDefaultLayout)?.let { return it }
-        pick(themeDefaults?.get(wantType)?.toString())?.let { return it }
-        candidates.firstOrNull()?.let { return it.id }
+        // 用戶顯式選擇的布局允許屬於 compatibleTypes 中任意類型；默認回退優先取主類型 wantType
+        pickIn(userSelectedLayout, allValidIds)?.let { return it }
+        pickIn(schemaDefaultLayout, allValidIds)?.let { return it }
+        pickIn(themeDefaults?.get(wantType)?.toString(), primaryValidIds)?.let { return it }
+        primaryCandidates.firstOrNull()?.let { return it.id }
+        allCandidates.firstOrNull()?.let { return it.id }
         return "letter"
     }
 }

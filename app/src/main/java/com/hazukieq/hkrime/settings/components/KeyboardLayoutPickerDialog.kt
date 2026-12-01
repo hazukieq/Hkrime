@@ -28,7 +28,11 @@ class KeyboardLayoutPickerDialog(
             ?: Rime.getSchemaName().orEmpty().ifEmpty { schemaId }
         val schemaType = targetSchemaType?.ifEmpty { config.currentSchemaKeyboardType }
             ?: config.currentSchemaKeyboardType
-        val layouts = config.getAvailableLayoutsForType(schemaType)
+        val layouts = if (schemaId.isNotEmpty()) {
+            config.getAvailableLayoutsForSchema(schemaId)
+        } else {
+            config.getAvailableLayoutsForType(schemaType)
+        }
         val currentOverride = AppPrefs.defaultInstance().looks.selectedKeyboardLayout(schemaId)
 
         val defaultLabel = context.getString(R.string.looks__keyboard_layout_follow_theme)

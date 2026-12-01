@@ -1,16 +1,17 @@
-# hkrime v2 声明式方案（移动端原生：零 speller、零 engine、零桌面开关、零正则）
+# hkrime v2 声明式方案（一语言一方案：同时支持 26 键与 9 键自由切换，零 speller、零 engine、零正则）
 # encoding: utf-8
 
 schema:
-  schema_id: rime_ice_qwerty
-  name: 普通话26键
+  schema_id: rime_ice
+  name: 雾凇拼音
   version: "2.0.0"
   author:
     - Dvel
-  description: 雾凇拼音·普通话 26 键方案（ONCT 音位槽原生解码）
+  description: 雾凇拼音·普通话音码方案（ONCT 音位槽原生解码，兼容 26 键 / 9 键）
 
 keyboard:
   type: qwerty
+  compatible_types: [qwerty, 9key]
 
 phonology:
   initials:

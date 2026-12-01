@@ -148,7 +148,7 @@ class SchemasFragment : PreferenceFragmentCompat() {
             if (overrideId.isEmpty()) {
                 "布局：跟随主题"
             } else {
-                val name = config?.getAvailableLayoutsForType(kbType)
+                val name = config?.getAvailableLayoutsForSchema(schemaId)
                     ?.firstOrNull { it.id == overrideId }?.name ?: overrideId
                 "布局：$name"
             }

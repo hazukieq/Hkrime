@@ -84,6 +84,8 @@ public class Candidate extends View {
   public static final String HIDE_KEYBOARD_BUTTON = "⌄";
   /** 候選為空時的剪切板按鈕：點它開/關原生剪切板面板 */
   public static final String CLIPBOARD_BUTTON = "📋";
+  /** 候選為空時的快速切換布局按鈕：點它開/關原生鍵盤布局面板 */
+  public static final String LAYOUT_BUTTON = "⌨";
 
   /** 面板展開時，▼ 反向繪製成 ▲（同一個路徑，僅方向不同），保證展開/收起圖標同尺寸。 */
   private static final String PANEL_OPEN_ARROW = "▲";
@@ -404,6 +406,8 @@ public class Candidate extends View {
           drawMenuIcon(canvas, computedCandidate.getGeometry());
         } else if (CLIPBOARD_BUTTON.equals(arrow)) {
           drawClipboardIcon(canvas, computedCandidate.getGeometry());
+        } else if (LAYOUT_BUTTON.equals(arrow)) {
+          drawLayoutIcon(canvas, computedCandidate.getGeometry());
         } else if (THEME_BUTTON.equals(arrow)) {
           drawPaletteIcon(canvas, computedCandidate.getGeometry());
         } else {
@@ -468,6 +472,11 @@ public class Candidate extends View {
         new ComputedCandidate.Symbol(CLIPBOARD_BUTTON, symbolRect(left, symbolBoxSize)));
   }
 
+  private void addLayoutSymbol(int left) {
+    computedCandidates.add(
+        new ComputedCandidate.Symbol(LAYOUT_BUTTON, symbolRect(left, symbolBoxSize)));
+  }
+
   private void addThemeSymbol(int left) {
     computedCandidates.add(
         new ComputedCandidate.Symbol(THEME_BUTTON, symbolRect(left, symbolBoxSize)));
@@ -522,6 +531,37 @@ public class Candidate extends View {
     // 兩條簡短文字線條
     canvas.drawLine(cx - 3.6f * d, cy + 0.6f * d, cx + 3.6f * d, cy + 0.6f * d, symbolPaint);
     canvas.drawLine(cx - 3.6f * d, cy + 4.4f * d, cx + 1.8f * d, cy + 4.4f * d, symbolPaint);
+
+    symbolPaint.setStrokeCap(Paint.Cap.BUTT);
+    symbolPaint.setStyle(Paint.Style.FILL);
+  }
+
+  /** 鍵盤布局：簡潔圓角鍵盤外框 + 2x3 鍵帽點陣，與剪貼板/配色圖標同線寬同尺寸。 */
+  private void drawLayoutIcon(Canvas canvas, Rect rect) {
+    final float d = dp();
+    final float cx = rect.centerX();
+    final float cy = iconCenterY(rect);
+    final float halfW = 10.2f * d;
+    final float halfH = 7.4f * d;
+    final float r = 2.4f * d;
+
+    symbolPaint.setStyle(Paint.Style.STROKE);
+    symbolPaint.setStrokeWidth(ICON_STROKE_DP * d);
+    symbolPaint.setStrokeCap(Paint.Cap.ROUND);
+    symbolPaint.setStrokeJoin(Paint.Join.ROUND);
+    canvas.drawRoundRect(cx - halfW, cy - halfH, cx + halfW, cy + halfH, r, r, symbolPaint);
+
+    // 上排 3 個小鍵點 + 下排空格長條
+    symbolPaint.setStyle(Paint.Style.FILL);
+    final float dotR = 1.25f * d;
+    final float topY = cy - 2.3f * d;
+    canvas.drawCircle(cx - 5.2f * d, topY, dotR, symbolPaint);
+    canvas.drawCircle(cx, topY, dotR, symbolPaint);
+    canvas.drawCircle(cx + 5.2f * d, topY, dotR, symbolPaint);
+
+    symbolPaint.setStyle(Paint.Style.STROKE);
+    final float barY = cy + 3.0f * d;
+    canvas.drawLine(cx - 4.8f * d, barY, cx + 4.8f * d, barY, symbolPaint);
 
     symbolPaint.setStrokeCap(Paint.Cap.BUTT);
     symbolPaint.setStyle(Paint.Style.FILL);
@@ -617,6 +657,7 @@ public class Candidate extends View {
       final int themeLeft = rightMost - symbolBoxSize;
       addMenuSymbol(edge);
       addClipboardSymbol(edge + symbolBoxSize);
+      addLayoutSymbol(edge + symbolBoxSize * 2);
       addThemeSymbol(themeLeft);
       computedCandidates.add(
           new ComputedCandidate.Symbol(HIDE_KEYBOARD_BUTTON, symbolRect(rightMost, symbolBoxSize)));

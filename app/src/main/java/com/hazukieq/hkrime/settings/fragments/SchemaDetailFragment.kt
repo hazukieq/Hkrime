@@ -395,7 +395,7 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
         val config = runCatching { Config.get(ctx).also { it.reset() } }.getOrNull()
         val overrideId = AppPrefs.defaultInstance().looks.selectedKeyboardLayout(schemaId)
         val resolvedId = config?.getResolvedDefaultLayoutIdForSchema(schemaId, kbType, kbDefault) ?: kbDefault
-        val resolvedName = config?.getAvailableLayoutsForType(kbType)
+        val resolvedName = config?.getAvailableLayoutsForSchema(schemaId)
             ?.firstOrNull { it.id == resolvedId }?.name ?: resolvedId
         layoutSub?.text = if (overrideId.isEmpty()) {
             "${getString(R.string.looks__keyboard_layout_follow_theme)}（当前：$resolvedName）"
