@@ -1,6 +1,10 @@
-package com.hazukieq.hkrime.core.twelvekey
+package com.hazukieq.hkrime.core.panel
 
-import com.hazukieq.hkrime.core.TwelveKeyPreedit
+import com.hazukieq.hkrime.core.multikey.CandidateSelection
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeySnapshotBuilder
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeyTuning
+
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit
 
 /**
  * App 側唯一推薦代理人（Recommendation Layer）。

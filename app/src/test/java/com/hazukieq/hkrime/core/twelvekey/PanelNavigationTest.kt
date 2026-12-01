@@ -1,5 +1,15 @@
 package com.hazukieq.hkrime.core.twelvekey
 
+import com.hazukieq.hkrime.core.multikey.CompositionSession
+import com.hazukieq.hkrime.core.multikey.PhoneticSelection
+import com.hazukieq.hkrime.core.multikey.PreeditPresentation
+import com.hazukieq.hkrime.core.panel.CandidateItem
+import com.hazukieq.hkrime.core.panel.EngineCandidateSpan
+import com.hazukieq.hkrime.core.panel.INITIAL_LETTER_SEGMENT
+import com.hazukieq.hkrime.core.panel.RECOMMEND_SEGMENT
+import com.hazukieq.hkrime.core.panel.TwelveKeySnapshot
+
+import com.hazukieq.hkrime.core.panel.PanelNavigation
 import org.junit.Assert.*
 import org.junit.BeforeClass
 import org.junit.Test
@@ -67,7 +77,7 @@ class PanelNavigationTest {
             'I' to listOf("q", "t"),
             'J' to listOf("p", "s"),
         )
-        com.hazukieq.hkrime.core.TwelveKeyPreedit.updateTokenBindings(bindings)
+        com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updateTokenBindings(bindings)
         try {
             // zung(ABCD) fa(EF) nzin(GDC) min(CDC) kiung(HDBCD) fo(EC) get(DEI)
             val fullCode = "ABCDEFGDCCDCHDBCDECDEI"
@@ -95,7 +105,7 @@ class PanelNavigationTest {
             assertTrue(snap.recommend.any { it.text == "可怕" })
             assertTrue(snap.barEntries.any { it.text == "可怕" })
         } finally {
-            com.hazukieq.hkrime.core.TwelveKeyPreedit.updateTokenBindings(emptyMap())
+            com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updateTokenBindings(emptyMap())
         }
     }
 }

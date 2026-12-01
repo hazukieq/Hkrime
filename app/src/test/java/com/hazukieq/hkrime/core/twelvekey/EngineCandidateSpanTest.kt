@@ -1,5 +1,12 @@
 package com.hazukieq.hkrime.core.twelvekey
 
+import com.hazukieq.hkrime.core.panel.InputCodeSpan
+
+import com.hazukieq.hkrime.core.multikey.CandidateSelection
+import com.hazukieq.hkrime.core.multikey.CompositionSession
+import com.hazukieq.hkrime.core.panel.CandidateItem
+import com.hazukieq.hkrime.core.panel.EngineCandidateSpan
+
 import com.hazukieq.hkrime.core.PackedCandidates
 import org.junit.Assert.*
 import org.junit.BeforeClass

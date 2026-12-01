@@ -120,10 +120,10 @@ public class Trime extends LifecycleInputMethodService {
   public InputRootBinding inputRootBinding = null;
   @Nullable private TouchPreeditPopupWindow touchPreeditPopupWindow;
   private final Handler mainUiHandler = new Handler(Looper.getMainLooper());
-  private final com.hazukieq.hkrime.core.twelvekey.CompositionInput.LimitNoticeGate
+  private final com.hazukieq.hkrime.core.multikey.CompositionInput.LimitNoticeGate
       codeLimitNoticeGate =
-          new com.hazukieq.hkrime.core.twelvekey.CompositionInput.LimitNoticeGate(
-              com.hazukieq.hkrime.core.twelvekey.CompositionInput.LIMIT_NOTICE_COOLDOWN_MS);
+          new com.hazukieq.hkrime.core.multikey.CompositionInput.LimitNoticeGate(
+              com.hazukieq.hkrime.core.multikey.CompositionInput.LIMIT_NOTICE_COOLDOWN_MS);
   @Nullable private Toast codeLimitToast;
   public CopyOnWriteArrayList<EventListener> eventListeners = new CopyOnWriteArrayList<>();
   public InputMethodManager imeManager = null;
@@ -269,7 +269,7 @@ public class Trime extends LifecycleInputMethodService {
 
   @Override
   public void onCreate() {
-    com.hazukieq.hkrime.core.TwelveKeyPreedit.INSTANCE.init(this);
+    com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.INSTANCE.init(this);
 
     StrictMode.setVmPolicy(
         new StrictMode.VmPolicy.Builder(StrictMode.getVmPolicy())
@@ -473,7 +473,7 @@ public class Trime extends LifecycleInputMethodService {
         () -> {
           if (touchPreeditPopupWindow != null
               && touchPreeditPopupWindow.showLimitNotice(
-                  com.hazukieq.hkrime.core.twelvekey.CompositionInput.MAX_CODE_LENGTH)) {
+                  com.hazukieq.hkrime.core.multikey.CompositionInput.MAX_CODE_LENGTH)) {
             return;
           }
           if (codeLimitToast != null) codeLimitToast.cancel();
@@ -481,7 +481,7 @@ public class Trime extends LifecycleInputMethodService {
               Toast.makeText(
                   getApplicationContext(),
                   "已达 "
-                      + com.hazukieq.hkrime.core.twelvekey.CompositionInput.MAX_CODE_LENGTH
+                      + com.hazukieq.hkrime.core.multikey.CompositionInput.MAX_CODE_LENGTH
                       + " 键编码上限",
                   Toast.LENGTH_SHORT);
           codeLimitToast.show();
@@ -937,7 +937,7 @@ public class Trime extends LifecycleInputMethodService {
           && Rime.isComposing()) {
         final boolean allowAppend =
             (event[1] & (Rime.META_RELEASE_ON | Rime.META_CTRL_ON | Rime.META_ALT_ON)) == 0;
-        if (com.hazukieq.hkrime.core.twelvekey.CompositionInput.shouldBlockOverLimit(
+        if (com.hazukieq.hkrime.core.multikey.CompositionInput.shouldBlockOverLimit(
             Rime.RimeGetInput(), event[0], allowAppend)) {
           notifyCodeLimitReached();
           return true;

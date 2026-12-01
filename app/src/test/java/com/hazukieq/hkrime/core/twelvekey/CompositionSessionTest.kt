@@ -1,5 +1,9 @@
 package com.hazukieq.hkrime.core.twelvekey
 
+import com.hazukieq.hkrime.core.multikey.CompositionInput
+import com.hazukieq.hkrime.core.multikey.CompositionSession
+import com.hazukieq.hkrime.core.multikey.PhoneticSelection
+
 import org.junit.Assert.*
 import org.junit.Test
 import java.util.Random

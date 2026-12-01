@@ -1,4 +1,6 @@
-package com.hazukieq.hkrime.core.twelvekey
+package com.hazukieq.hkrime.core.multikey
+
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeyTuning
 
 /** 按鍵前保存原碼意圖；無組字時的標點/普通直通文字不受組字提交守衛誤傷。 */
 object CompositionInput {

@@ -1,5 +1,9 @@
 package com.hazukieq.hkrime.core.twelvekey
 
+import com.hazukieq.hkrime.core.panel.CandidateItem
+import com.hazukieq.hkrime.core.panel.ISOLATED_SEGMENT
+import com.hazukieq.hkrime.core.panel.SyllableGroup
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

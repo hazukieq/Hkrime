@@ -1,15 +1,27 @@
-package com.hazukieq.hkrime.core.twelvekey
+package com.hazukieq.hkrime.core.multikey
+
+import com.hazukieq.hkrime.core.panel.EngineLocalState
+import com.hazukieq.hkrime.core.panel.PanelMode
+import com.hazukieq.hkrime.core.panel.PanelSnapshotCommon
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeySnapshotBuilder
 
 import com.hazukieq.hkrime.core.Rime
-import com.hazukieq.hkrime.core.TwelveKeyPreedit
+import com.hazukieq.hkrime.core.panel.CandidateItem
+import com.hazukieq.hkrime.core.panel.EngineCandidateSpan
+import com.hazukieq.hkrime.core.panel.Fallback
+import com.hazukieq.hkrime.core.panel.INITIAL_LETTER_SEGMENT
+import com.hazukieq.hkrime.core.panel.RECOMMEND_SEGMENT
+import com.hazukieq.hkrime.core.panel.RecommendationLayer
+import com.hazukieq.hkrime.core.panel.SyllableGroup
+import com.hazukieq.hkrime.core.panel.TwelveKeySnapshot
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeyTuning
 import com.hazukieq.hkrime.util.DiagLog
-import timber.log.Timber
 
 /**
  * 非客語多鍵模糊方案專用快照構建器（如普通話 9 鍵 `rime_ice_t9` 及後續其他非客語 9 鍵/多鍵方案）。
  *
- * 與客語 12 鍵 [TwelveKeySnapshotBuilder] 徹底隔離：
- * - 不依賴任何客語詞典/單字表（`TwelveKeyPreedit.charsForSyllable` 等）；
+ * 與客語 12 鍵 `TwelveKeySnapshotBuilder` / `TwelveKeyPreedit` 徹底隔離：
+ * - 不依賴任何客語詞典、單字表或 12 鍵折疊邏輯；
  * - 推薦編排統一委託 [RecommendationLayer]；
  * - 左列確認行遵守「同段恆定順序」不變量：無論處於初始態、選中完整音節（如 `e`）還是選中聲母（如 `f`），
  *   同鍵候選始終維持同一順序（單鍵按自然鍵位字母序 `d, e, f`），只切高亮、嚴禁選中後重排。
@@ -17,8 +29,8 @@ import timber.log.Timber
 object MultiKeySnapshotBuilder {
 
     fun build(
-        local: TwelveKeySnapshotBuilder.Local,
-        maxCandidates: Int = TwelveKeySnapshotBuilder.MAX_CANDIDATES,
+        local: EngineLocalState,
+        maxCandidates: Int = TwelveKeyTuning.MAX_CANDIDATES,
         wantGroups: Boolean = true,
         candidatesOverride: List<CandidateItem>? = null,
         appRankingEnabled: Boolean = true,
@@ -50,7 +62,7 @@ object MultiKeySnapshotBuilder {
                 flat = snapshot.take(maxCandidates).mapIndexed { index, row ->
                     CandidateItem(
                         text = row.getOrNull(0) ?: "",
-                        comment = TwelveKeySnapshotBuilder.cleanCommentForSelection(row.getOrNull(1)),
+                        comment = PanelSnapshotCommon.cleanComment(row.getOrNull(1)),
                         index = row.getOrNull(5)?.toIntOrNull() ?: index,
                         engineSpan = EngineCandidateSpan.fromRow(row),
                         openccModified = row.getOrNull(6) == "1",
@@ -63,7 +75,7 @@ object MultiKeySnapshotBuilder {
                 flat = page.mapIndexed { index, cand ->
                     CandidateItem(
                         text = cand.text ?: "",
-                        comment = TwelveKeySnapshotBuilder.cleanCommentForSelection(cand.comment),
+                        comment = PanelSnapshotCommon.cleanComment(cand.comment),
                         index = index,
                     )
                 }
@@ -101,6 +113,7 @@ object MultiKeySnapshotBuilder {
                 initial = null,
                 engineOrderOnly = true,
                 phoneticNavigation = true,
+                mode = PanelMode.MULTI_KEY,
             )
         }
 
@@ -165,11 +178,12 @@ object MultiKeySnapshotBuilder {
             initialChoices = if (wantGroups) InitialDisambiguation.choices(remaining) else emptyList(),
             initial = null,
             phoneticNavigation = true,
+            mode = PanelMode.MULTI_KEY,
         )
     }
 
     private fun phoneticSnapshot(
-        local: TwelveKeySnapshotBuilder.Local,
+        local: EngineLocalState,
         flat: List<CandidateItem>,
         wantGroups: Boolean,
         phonetics: List<PhoneticSelection>,
@@ -189,7 +203,7 @@ object MultiKeySnapshotBuilder {
             val item = binder.bind(rawItem)
             val span = item.inputSpan ?: return@forEachIndexed
             val ok = matchCache.getOrPut(span.reading to span.end) {
-                val parsedTokens = TwelveKeyPreedit.parseComment(span.reading)
+                val parsedTokens = PanelSnapshotCommon.splitReadingTokens(span.reading)
                 PhoneticSelection.matches(span.reading, phonetics, parsedTokens) &&
                     PhoneticSelection.matchesInput(span.reading, code, span.end, phonetics, parsedTokens, plan)
             }
@@ -247,12 +261,13 @@ object MultiKeySnapshotBuilder {
             inlineText = runCatching { Rime.getCompositionPrefix() }.getOrDefault("") + preview,
             contextKey = local.contextKey,
             rawPreedit = local.rawPreedit,
-            initialChoices = TwelveKeySnapshotBuilder.letterChoices(code, phonetics),
-            initial = TwelveKeySnapshotBuilder.selectedLetter(code, phonetics),
+            initialChoices = PanelSnapshotCommon.phoneticLetterChoices(code, phonetics),
+            initial = PanelSnapshotCommon.phoneticSelectedLetter(code, phonetics),
             engineOrderOnly = !appRankingEnabled,
             phonetics = phonetics,
             phoneticNavigation = true,
             hasMore = hasMore,
+            mode = PanelMode.MULTI_KEY,
         )
     }
 
@@ -303,18 +318,19 @@ object MultiKeySnapshotBuilder {
             inlineText = runCatching { Rime.getCompositionPrefix() }.getOrDefault("") + preview,
             contextKey = previous.contextKey,
             rawPreedit = previous.rawPreedit,
-            initialChoices = TwelveKeySnapshotBuilder.letterChoices(remaining, phonetics),
-            initial = TwelveKeySnapshotBuilder.selectedLetter(remaining, phonetics),
+            initialChoices = PanelSnapshotCommon.phoneticLetterChoices(remaining, phonetics),
+            initial = PanelSnapshotCommon.phoneticSelectedLetter(remaining, phonetics),
             engineOrderOnly = !appRankingEnabled,
             phonetics = phonetics,
             phoneticNavigation = true,
+            mode = PanelMode.MULTI_KEY,
         )
     }
 
     /**
      * 非客語多鍵方案左列確認行（恆定順序不變量）：
      * 無論當前處於未選態、選中完整音節（如普通話 `e`）或選中聲母（如 `f`），
-     * 同段編碼 [segmentCode] 永遠產出完全相同的列表順序，只切換選中高亮，絕不出現 `e d f → d e f` 重排。
+     * 同段編碼 [segCode] 永遠產出完全相同的列表順序，只切換選中高亮，絕不出現 `e d f → d e f` 重排。
      */
     internal fun confirmGroups(
         code: String,

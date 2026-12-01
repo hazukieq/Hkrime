@@ -1,7 +1,8 @@
 package com.hazukieq.hkrime.core.twelvekey
 
+import com.hazukieq.hkrime.core.multikey.PreeditPresentation
+
 import com.hazukieq.hkrime.core.RimeDictSource
-import com.hazukieq.hkrime.core.TwelveKeyPreedit
 import java.io.File
 
 /** 測試依生產 import_tables 及標準集過濾載入實際資料，不造替代詞典。 */

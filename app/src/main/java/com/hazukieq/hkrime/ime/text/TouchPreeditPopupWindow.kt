@@ -18,7 +18,7 @@ import android.widget.PopupWindow
 import androidx.core.graphics.ColorUtils
 import com.blankj.utilcode.util.BarUtils
 import com.hazukieq.hkrime.core.Rime
-import com.hazukieq.hkrime.core.twelvekey.PreeditPresentation
+import com.hazukieq.hkrime.core.multikey.PreeditPresentation
 import com.hazukieq.hkrime.data.Config
 import com.hazukieq.hkrime.data.KeyboardLayoutResolver
 import com.hazukieq.hkrime.databinding.CompositionRootBinding

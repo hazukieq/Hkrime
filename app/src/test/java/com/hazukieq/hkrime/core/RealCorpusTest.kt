@@ -1,13 +1,15 @@
 package com.hazukieq.hkrime.core
 
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit
 
-import com.hazukieq.hkrime.core.twelvekey.CandidateInputBoundary
-import com.hazukieq.hkrime.core.twelvekey.CandidateItem
-import com.hazukieq.hkrime.core.twelvekey.CandidateRanking
-import com.hazukieq.hkrime.core.twelvekey.CandidateSelection
-import com.hazukieq.hkrime.core.twelvekey.CompositionInput
-import com.hazukieq.hkrime.core.twelvekey.CompositionSession
-import com.hazukieq.hkrime.core.twelvekey.EngineCandidateSpan
+
+import com.hazukieq.hkrime.core.multikey.CandidateInputBoundary
+import com.hazukieq.hkrime.core.panel.CandidateItem
+import com.hazukieq.hkrime.core.panel.CandidateRanking
+import com.hazukieq.hkrime.core.multikey.CandidateSelection
+import com.hazukieq.hkrime.core.multikey.CompositionInput
+import com.hazukieq.hkrime.core.multikey.CompositionSession
+import com.hazukieq.hkrime.core.panel.EngineCandidateSpan
 import com.hazukieq.hkrime.core.twelvekey.TwelveKeySnapshotBuilder
 import com.hazukieq.hkrime.core.twelvekey.RealDataFixture
 import com.google.gson.JsonParser

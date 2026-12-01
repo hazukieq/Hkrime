@@ -1,5 +1,10 @@
 package com.hazukieq.hkrime.core.twelvekey
 
+import com.hazukieq.hkrime.core.multikey.PreeditPresentation
+import com.hazukieq.hkrime.core.panel.CandidateItem
+import com.hazukieq.hkrime.core.panel.SyllableGroup
+import com.hazukieq.hkrime.core.panel.TwelveKeySnapshot
+
 import org.junit.Assert.*
 import org.junit.BeforeClass
 import org.junit.Test
@@ -45,10 +50,10 @@ class PreeditPresentationTest {
     }
 
     @Test fun tokenBindingsAlignNgFinalWithoutCorruptingTrailingNzin() {
-        val prev = com.hazukieq.hkrime.core.TwelveKeyPreedit.tokenBindingsSnapshot()
+        val prev = com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.tokenBindingsSnapshot()
         try {
             // 模擬真實 12 鍵 token 綁定：C=[ng], A=[a,b,c], D=[g,h,i], B=[d,e,f], E=[z], F=[u,v], G=[m,n,o], H=[q,t], I=[nz]
-            com.hazukieq.hkrime.core.TwelveKeyPreedit.updateTokenBindings(
+            com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updateTokenBindings(
                 mapOf(
                     'A' to listOf("a", "b", "c"),
                     'B' to listOf("d", "e", "f"),
@@ -63,7 +68,7 @@ class PreeditPresentationTest {
             )
             // zung 用 4 鍵 z+u+n+g（EFGD）輸入，尾音節 nzin 不得因 zung 對齊斷裂而退化成 nzim
             val code4KeyNg = "CADBEFGDDBHIDG"
-            val rendered4 = com.hazukieq.hkrime.core.TwelveKeyPreedit.rewrite(
+            val rendered4 = com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.rewrite(
                 preedit = "nga he zung get nzin\u2038",
                 hint = "我系中国人",
                 preferred = "nga he zung get nzin",
@@ -73,14 +78,14 @@ class PreeditPresentationTest {
 
             // 左列聲母鍵（nz/ng/th）只允許做聲母，嚴禁作韻尾：
             // 1) codeOf("zung") 必須是 4 鍵 EFGD（z+u+n+g），不能把 -ng 壓成聲母鍵 C
-            assertEquals("EFGD", com.hazukieq.hkrime.core.TwelveKeyPreedit.codeOf("zung"))
+            assertEquals("EFGD", com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.codeOf("zung"))
             // 2) codeOf("ngong") 聲母 ng 用 C，韻尾 -ng 必須用 G+D（n+g）
-            assertEquals("CGGD", com.hazukieq.hkrime.core.TwelveKeyPreedit.codeOf("ngong"))
+            assertEquals("CGGD", com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.codeOf("ngong"))
             // 3) z+u+ng（EFC）不允許解碼成單音節 zung
-            assertFalse(com.hazukieq.hkrime.core.TwelveKeyPreedit.exactSyllables("EFC").contains("zung"))
-            assertTrue(com.hazukieq.hkrime.core.TwelveKeyPreedit.exactSyllables("EFGD").contains("zung"))
+            assertFalse(com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.exactSyllables("EFC").contains("zung"))
+            assertTrue(com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.exactSyllables("EFGD").contains("zung"))
         } finally {
-            com.hazukieq.hkrime.core.TwelveKeyPreedit.updateTokenBindings(prev)
+            com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updateTokenBindings(prev)
         }
     }
 }

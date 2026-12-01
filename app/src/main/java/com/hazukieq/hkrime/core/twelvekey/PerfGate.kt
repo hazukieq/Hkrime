@@ -1,7 +1,10 @@
 package com.hazukieq.hkrime.core.twelvekey
 
+import com.hazukieq.hkrime.core.panel.CandidateItem
+import com.hazukieq.hkrime.core.panel.CandidateRanking
+import com.hazukieq.hkrime.core.panel.SyllableGroup
+
 import com.hazukieq.hkrime.core.Rime
-import com.hazukieq.hkrime.core.TwelveKeyPreedit
 import timber.log.Timber
 
 /**

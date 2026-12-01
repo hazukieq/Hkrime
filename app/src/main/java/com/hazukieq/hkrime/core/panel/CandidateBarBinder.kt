@@ -1,4 +1,4 @@
-package com.hazukieq.hkrime.core.twelvekey
+package com.hazukieq.hkrime.core.panel
 
 import com.hazukieq.hkrime.ime.text.Candidate
 

@@ -1,6 +1,6 @@
-package com.hazukieq.hkrime.core.twelvekey
+package com.hazukieq.hkrime.core.multikey
 
-import com.hazukieq.hkrime.core.TwelveKeyPreedit.parseComment
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.parseComment
 
 /** 只在生成候選時解析原碼邊界；不讀 preedit、顯示長度或 UI 狀態。 */
 object CandidateInputBoundary {

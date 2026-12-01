@@ -1,7 +1,7 @@
-package com.hazukieq.hkrime.core
+package com.hazukieq.hkrime.core.twelvekey
 
 import android.content.Context
-import com.hazukieq.hkrime.core.twelvekey.TwelveKeyTuning
+import com.hazukieq.hkrime.core.RimeDictSource
 import timber.log.Timber
 import java.util.HashMap
 
@@ -53,22 +53,22 @@ object TwelveKeyPreedit {
 
     /**
      * 引擎編譯導出的語音學規格（單一事實源：suffix_only / initial_only_tokens / multigraphs）。
-     * 離線 JVM 單測未啟動引擎時默認使用 [com.hazukieq.hkrime.core.twelvekey.PhonologySpec.DEFAULT_HAKKA]。
+     * 離線 JVM 單測未啟動引擎時默認使用 [com.hazukieq.hkrime.core.multikey.PhonologySpec.DEFAULT_HAKKA]。
      */
     @Volatile
-    private var activePhonology: com.hazukieq.hkrime.core.twelvekey.PhonologySpec =
-        com.hazukieq.hkrime.core.twelvekey.PhonologySpec.DEFAULT_HAKKA
+    private var activePhonology: com.hazukieq.hkrime.core.multikey.PhonologySpec =
+        com.hazukieq.hkrime.core.multikey.PhonologySpec.DEFAULT_HAKKA
 
     @JvmStatic
-    fun updatePhonology(spec: com.hazukieq.hkrime.core.twelvekey.PhonologySpec) {
-        val next = if (spec.present) spec else com.hazukieq.hkrime.core.twelvekey.PhonologySpec.DEFAULT_HAKKA
+    fun updatePhonology(spec: com.hazukieq.hkrime.core.multikey.PhonologySpec) {
+        val next = if (spec.present) spec else com.hazukieq.hkrime.core.multikey.PhonologySpec.DEFAULT_HAKKA
         if (next == activePhonology) return
         activePhonology = next
         tokenCodeCache.clear()
         rawTokenCodeCache.clear()
     }
 
-    internal fun phonologySnapshot(): com.hazukieq.hkrime.core.twelvekey.PhonologySpec = activePhonology
+    internal fun phonologySnapshot(): com.hazukieq.hkrime.core.multikey.PhonologySpec = activePhonology
 
     /**
      * 後綴音節僅允許詞尾，不能作第一段或中間段簡拼。

@@ -1,6 +1,6 @@
-package com.hazukieq.hkrime.core.twelvekey
+package com.hazukieq.hkrime.core.multikey
 
-import com.hazukieq.hkrime.core.TwelveKeyPreedit
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit
 
 /**
  * 多鍵模糊拼音方案的數據驅動配置（客語 12 鍵 / 普通話 9 鍵共享同一條多鍵管線）。
@@ -445,9 +445,129 @@ sealed interface MultiKeyProfile {
             keyLetters(codeChar).firstOrNull()?.toString() ?: codeChar.toString()
     }
 
+    /**
+     * 數據驅動通用 N 鍵配置（供主題 YAML 聲明 `atoms` 的 14 鍵 / 16 鍵 / 18 鍵等任意非標布局動態生成）：
+     * - 內置預設（[Hakka12Key] / [Mandarin9Key]）優先；非內置布局只要按鍵帶 `atoms` 即自動命中此類；
+     * - 鍵位映射完全從 librime 0011 原生 `tokenBindings`（及鍵盤 `atomSets`）讀取，不寫死具體鍵數；
+     * - 音節集兼容普通話、客語及任意雙拼/方言讀音，直接複用通用多鍵確認與左列推進管線。
+     */
+    class Dynamic(
+        override val id: String,
+        val atomSets: List<List<String>>,
+        private val multigraphInitials: List<String> = emptyList(),
+    ) : MultiKeyProfile {
+        override val codeKeys: String = "'"
+        override val allowLongCodeSynthesis: Boolean = false
+
+        private val allAtoms: Set<String> = atomSets.flatten().map { it.lowercase() }.toSet()
+        private val sortedMultigraphs: List<String> =
+            multigraphInitials.filter { it.length > 1 }.sortedByDescending { it.length }
+
+        override fun isCodeChar(c: Char): Boolean = c == '\'' || TwelveKeyPreedit.isBoundHandle(c)
+
+        override fun isCodeString(input: String): Boolean =
+            input.isNotEmpty() && input.all { isCodeChar(it) || it.isWhitespace() }
+
+        override fun keyLetters(c: Char): String {
+            val bound = TwelveKeyPreedit.tokenBindingsSnapshot()[c]
+            return bound?.joinToString("").orEmpty()
+        }
+
+        override fun codeOf(syllable: String): String {
+            if (syllable.isEmpty()) return ""
+            return TwelveKeyPreedit.encodeRawByBindings(syllable.lowercase())
+        }
+
+        override fun initialUnit(syllable: String): String {
+            val lower = syllable.lowercase()
+            for (mg in sortedMultigraphs) {
+                if (lower.startsWith(mg)) return mg
+            }
+            return lower.firstOrNull()?.toString().orEmpty()
+        }
+
+        override fun keyInitialUnits(codeChar: Char, isLast: Boolean): List<String> {
+            val tokens = TwelveKeyPreedit.tokenBindingsSnapshot()[codeChar]
+            if (!tokens.isNullOrEmpty()) return tokens.map { it.lowercase() }.distinct().sorted()
+            return emptyList()
+        }
+
+        override fun isKnownSyllable(syllable: String): Boolean {
+            val lower = syllable.lowercase()
+            return lower.isNotEmpty() &&
+                (Mandarin9Key.isKnownSyllable(lower) || TwelveKeyPreedit.isKnownSyllable(lower) || lower in allAtoms)
+        }
+
+        override fun exactSyllables(code: String): List<String> {
+            val m = Mandarin9Key.exactSyllables(code)
+            if (m.isNotEmpty()) return m
+            return TwelveKeyPreedit.exactSyllables(code)
+        }
+
+        override fun syllablesCompletingPrefix(pending: String): List<String> {
+            val m = Mandarin9Key.syllablesCompletingPrefix(pending)
+            if (m.isNotEmpty()) return m
+            return TwelveKeyPreedit.syllablesCompletingPrefix(pending)
+        }
+
+        override fun syllablesByInitials(initials: List<String>): List<String> {
+            val m = Mandarin9Key.syllablesByInitials(initials)
+            if (m.isNotEmpty()) return m
+            return TwelveKeyPreedit.syllablesByInitials(initials)
+        }
+
+        override fun isSuffixOnlySyllable(syllable: String): Boolean = false
+
+        override fun isSpellingAlias(a: String, b: String): Boolean =
+            a.equals(b, ignoreCase = true)
+
+        override fun allowsAbbrevInitial(letter: Char): Boolean = letter.lowercaseChar() in 'a'..'z'
+
+        override fun hasFullSyllable(code: String): Boolean =
+            Mandarin9Key.hasFullSyllable(code) || TwelveKeyPreedit.hasFullSyllable(code)
+
+        override fun decodeSpans(code: String): List<Pair<String, String>>? =
+            Mandarin9Key.decodeSpans(code) ?: TwelveKeyPreedit.decodeSpans(code)
+
+        override fun resolveExactCodeLength(reading: String, effectiveCode: String): Int? =
+            Mandarin9Key.resolveExactCodeLength(reading, effectiveCode)
+                ?: Hakka12Key.resolveExactCodeLength(reading, effectiveCode)
+
+        override fun rewritePreedit(
+            raw: String,
+            firstText: String?,
+            firstComment: String?,
+            rawInput: String,
+        ): String? = Mandarin9Key.rewritePreedit(raw, firstText, firstComment, rawInput)
+
+        override fun fallbackLetter(codeChar: Char): String {
+            val bound = TwelveKeyPreedit.tokenBindingsSnapshot()[codeChar]
+            return bound?.firstOrNull() ?: codeChar.toString()
+        }
+    }
+
     companion object {
-        /** 當前活躍的多鍵方案配置（由 TextInputManager 按鍵盤類型自動切換）。 */
+        /** 當前活躍的多鍵方案配置（由 TextInputManager 按鍵盤類型與 YAML atoms 自動切換）。 */
         @Volatile
         var active: MultiKeyProfile = Hakka12Key
+
+        private val dynamicCache = java.util.concurrent.ConcurrentHashMap<String, Dynamic>()
+
+        /** 根據主題 YAML 鍵盤按鍵的 `atoms` 列表構建並緩存動態 N 鍵配置（如 14 鍵 / 16 鍵 / 18 鍵）。 */
+        fun forDynamicKeyboard(
+            keyboardId: String,
+            atomSets: List<List<String>>,
+            multigraphInitials: List<String> = emptyList(),
+        ): Dynamic {
+            val cacheKey = keyboardId + "|" + atomSets.joinToString(";") { it.joinToString(",") } +
+                "|" + multigraphInitials.joinToString(",")
+            return dynamicCache.getOrPut(cacheKey) {
+                Dynamic(
+                    id = "dynamic:$keyboardId",
+                    atomSets = atomSets,
+                    multigraphInitials = multigraphInitials,
+                )
+            }
+        }
     }
 }

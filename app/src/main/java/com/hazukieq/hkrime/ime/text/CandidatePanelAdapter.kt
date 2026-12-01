@@ -16,7 +16,7 @@ import android.widget.TextView
 import com.google.android.flexbox.FlexboxLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.hazukieq.hkrime.core.Rime
-import com.hazukieq.hkrime.core.twelvekey.InputCodeSpan
+import com.hazukieq.hkrime.core.panel.InputCodeSpan
 import com.hazukieq.hkrime.data.Config
 
 /**
@@ -51,7 +51,7 @@ class CandidatePanelAdapter(
         val restCode: String = "",
         val contextKey: String = "",
         val inputSpan: InputCodeSpan? = null,
-        val engineSpan: com.hazukieq.hkrime.core.twelvekey.EngineCandidateSpan? = null,
+        val engineSpan: com.hazukieq.hkrime.core.panel.EngineCandidateSpan? = null,
         /** 末尾「全部」懶加載按鈕佔位項。 */
         val isLoadAll: Boolean = false,
         val isLoading: Boolean = false,

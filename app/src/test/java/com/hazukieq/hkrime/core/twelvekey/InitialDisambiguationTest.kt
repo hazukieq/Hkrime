@@ -1,6 +1,20 @@
 package com.hazukieq.hkrime.core.twelvekey
 
-import com.hazukieq.hkrime.core.TwelveKeyPreedit
+import com.hazukieq.hkrime.core.panel.CONFIRM_COMBO_SEGMENT
+import com.hazukieq.hkrime.core.panel.INITIAL_CHAR_SEGMENT
+import com.hazukieq.hkrime.core.panel.InputCodeSpan
+
+import com.hazukieq.hkrime.core.multikey.CandidateSelection
+import com.hazukieq.hkrime.core.multikey.CompositionSession
+import com.hazukieq.hkrime.core.multikey.InitialDisambiguation
+import com.hazukieq.hkrime.core.multikey.PhoneticSelection
+import com.hazukieq.hkrime.core.multikey.PreeditPresentation
+import com.hazukieq.hkrime.core.panel.CandidateItem
+import com.hazukieq.hkrime.core.panel.CandidateRanking
+import com.hazukieq.hkrime.core.panel.EngineCandidateSpan
+import com.hazukieq.hkrime.core.panel.INITIAL_LETTER_SEGMENT
+import com.hazukieq.hkrime.core.panel.TwelveKeySnapshot
+
 import org.junit.Assert.*
 import org.junit.BeforeClass
 import org.junit.Test

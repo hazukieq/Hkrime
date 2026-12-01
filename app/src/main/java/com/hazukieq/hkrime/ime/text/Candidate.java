@@ -590,6 +590,29 @@ public class Candidate extends View {
     final int edge = Math.round(8 * density);
 
     if (numCandidates <= 0 || candidates == null) {
+      final String composingInput = Rime.isComposing() ? Rime.RimeGetInput() : null;
+      if (composingInput != null && !composingInput.isEmpty()) {
+        // 組字中但引擎無候選（如五筆空碼 pphj）：候選條展示當前編碼供直接上屏，右側保持展開箭頭而非隱藏鍵盤。
+        final int arrowLeft = avail - edge - symbolBoxSize;
+        final int x = edge / 2;
+        final float maxWordWidth = Math.max(0f, arrowLeft - candidateSpacing - x);
+        final float textWidth =
+            Math.min(
+                maxWordWidth,
+                graphicUtils.measureText(candidatePaint, composingInput, candidateFont)
+                    + candidatePadding * 2);
+        computedCandidates.add(
+            new ComputedCandidate.Word(
+                composingInput,
+                "",
+                new Rect(x, 0, (int) (x + textWidth), getMeasuredHeight()),
+                false));
+        computedCandidates.add(
+            new ComputedCandidate.Symbol(PAGE_EX_BUTTON, symbolRect(arrowLeft, symbolBoxSize)));
+        ensureBarHeight();
+        Trime.getService().setCandidateExPage(true);
+        return;
+      }
       final int rightMost = avail - edge - symbolBoxSize;
       final int themeLeft = rightMost - symbolBoxSize;
       addMenuSymbol(edge);

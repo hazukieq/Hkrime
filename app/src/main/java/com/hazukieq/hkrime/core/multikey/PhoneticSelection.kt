@@ -1,6 +1,6 @@
-package com.hazukieq.hkrime.core.twelvekey
+package com.hazukieq.hkrime.core.multikey
 
-import com.hazukieq.hkrime.core.TwelveKeyPreedit
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit
 
 /** 已確認的拼音段；code 保存實際原碼，reading 不參與按顯示長度扣碼。 */
 data class PhoneticSelection(val reading: String, val code: String, val initialOnly: Boolean) {

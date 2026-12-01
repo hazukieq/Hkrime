@@ -1,6 +1,9 @@
-package com.hazukieq.hkrime.core.twelvekey
+package com.hazukieq.hkrime.core.multikey
 
-import com.hazukieq.hkrime.core.TwelveKeyPreedit
+import com.hazukieq.hkrime.core.panel.TwelveKeySnapshot
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeySnapshotBuilder
+
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit
 
 /**
  * **Preedit（編碼預覽文本模型）**的單點發布與渲染：只負責計算已選文字 + 具象化讀音串，

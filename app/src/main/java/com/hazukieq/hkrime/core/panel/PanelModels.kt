@@ -1,4 +1,8 @@
-package com.hazukieq.hkrime.core.twelvekey
+package com.hazukieq.hkrime.core.panel
+
+import com.hazukieq.hkrime.core.multikey.PhoneticSelection
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeyTuning
+
 
 /**
  * 不可變候選快照模型；候選條、面板、preedit 與預覽共享。
@@ -116,6 +120,16 @@ data class SyllableGroup(
     val items: List<CandidateItem>,
     /** >=0 表示這組是「分詞段」的字典候選（按段選字）而不是引擎候選組。 */
     val segment: Int = -1,
+    /** 26 鍵直出方案多音節左列推進目標：點擊該音節時鎖定至原碼 [targetEnd] 並推進到下一音節。 */
+    val targetEnd: Int = -1,
+    /**
+     * 26 鍵音碼原生左列過濾值（`hkrime_first_syllable` 屬性值）：
+     * - `null`：純前端內存切組（碼表/通用）；
+     * - `""`：完整多音節候選（「全部」）；
+     * - `"<len>"`：首音節全部單字（如 `"1"` / `"2"`）；
+     * - `"<len>:<syllable>"`：首音節細化到確切音節（如 `"1:gi"` / `"1:coi"`）。
+     */
+    val railFilter: String? = null,
 ) {
     val size: Int get() = items.size
 }
@@ -127,10 +141,10 @@ data class Fallback(
 )
 
 /**
- * 一次按鍵後的不可變快照，包含原始碼、已消耗前綴、剩餘碼、候選條、面板及預覽。
- * 面板按具體 reading 合併與分檔；index 是全局引擎下標。
+ * 統一面板與候選條不可變快照模型（客語 12 鍵、通用多鍵 9/12 鍵、26 鍵音碼、碼表共用）。
+ * index 始終保留全局引擎下標，reading 使用具體讀音/編碼標籤。
  */
-data class TwelveKeySnapshot(
+data class PanelSnapshot(
     val input: String,
     val consumedEnd: Int,
     val remaining: String,
@@ -167,6 +181,10 @@ data class TwelveKeySnapshot(
     val phoneticNavigation: Boolean = false,
     /** 當前快照是否命中了枚舉上限、且仍可點擊「全部」懶加載更多候選。 */
     val hasMore: Boolean = false,
+    /** 面板模式顯式標記：徹底隔離客語 12 鍵、非客語多鍵、26 鍵音碼/碼表直出的展示與導航。 */
+    val mode: PanelMode = PanelMode.HAKKA_12KEY,
+    /** 當前生效的 26 鍵音碼原生首音節過濾值（與 [SyllableGroup.railFilter] 對應）。 */
+    val activeRailFilter: String? = null,
 ) {
     val isEmpty: Boolean get() = input.isEmpty()
     /**
@@ -184,6 +202,9 @@ data class TwelveKeySnapshot(
         else groups.firstOrNull()?.items ?: emptyList()
 
     companion object {
-        val EMPTY = TwelveKeySnapshot("", 0, "", emptyList(), null)
+        val EMPTY = PanelSnapshot("", 0, "", emptyList(), null)
     }
 }
+
+/** 歷史兼容別名：全量面板模型已統一為 [PanelSnapshot]。 */
+typealias TwelveKeySnapshot = PanelSnapshot

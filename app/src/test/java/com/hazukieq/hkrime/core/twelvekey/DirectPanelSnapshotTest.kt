@@ -1,5 +1,15 @@
 package com.hazukieq.hkrime.core.twelvekey
 
+import com.hazukieq.hkrime.core.multikey.MultiKeyProfile
+import com.hazukieq.hkrime.core.multikey.PreeditPresentation
+import com.hazukieq.hkrime.core.panel.CandidateItem
+import com.hazukieq.hkrime.core.panel.EngineCandidateSpan
+
+import com.hazukieq.hkrime.core.panel.DirectPanelSnapshotBuilder
+import com.hazukieq.hkrime.core.panel.EngineLocalState
+import com.hazukieq.hkrime.core.panel.PanelMode
+import com.hazukieq.hkrime.core.panel.PanelNavigation
+import com.hazukieq.hkrime.core.panel.RECOMMEND_SEGMENT
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -29,9 +39,9 @@ class DirectPanelSnapshotTest {
 
         assertFalse(snap.phoneticNavigation)
         assertTrue(snap.engineOrderOnly)
-        assertEquals(listOf("全部", "ni hao", "ni"), snap.groups.map { it.reading })
-        assertEquals(listOf("你好", "拟好"), snap.groups[1].items.map { it.text })
-        assertEquals(listOf("你", "泥"), snap.groups[2].items.map { it.text })
+        assertEquals(listOf("全部", "ni"), snap.groups.map { it.reading })
+        assertEquals(listOf("你好", "拟好", "你", "泥"), snap.groups[0].items.map { it.text })
+        assertEquals(listOf("你", "泥"), snap.groups[1].items.map { it.text })
     }
 
     @Test
@@ -55,8 +65,10 @@ class DirectPanelSnapshotTest {
             candidatesOverride = engineCandidates,
         )
 
-        assertEquals(listOf("n"), snap.groups.map { it.reading })
+        assertEquals(listOf("全部", "精确", "+ g", "+ j", "+ n", "+ q"), snap.groups.map { it.reading })
         assertEquals(5, snap.groups[0].items.size)
+        assertEquals(listOf("n"), snap.groups[1].items.map { it.text })
+        assertEquals(listOf("ŋ"), snap.groups[2].items.map { it.text })
         assertEquals(
             listOf("n", "ng", "nj", "nn", "nq"),
             snap.groups[0].items.map { it.comment },
@@ -156,7 +168,7 @@ class DirectPanelSnapshotTest {
             'G' to listOf("t", "u", "v"),
             'H' to listOf("w", "x", "y", "z"),
         )
-        com.hazukieq.hkrime.core.TwelveKeyPreedit.updateTokenBindings(bindings)
+        com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updateTokenBindings(bindings)
         try {
             val rendered = MultiKeyProfile.Mandarin9Key.rewritePreedit(
                 raw = "ni haoEC\u2038",
@@ -167,7 +179,7 @@ class DirectPanelSnapshotTest {
             assertFalse("Raw 9-key handles must not leak: $rendered", rendered.any { it in 'A'..'Z' })
             assertTrue("Should keep matched prefix and decode tail: $rendered", rendered.startsWith("ni hao "))
         } finally {
-            com.hazukieq.hkrime.core.TwelveKeyPreedit.updateTokenBindings(emptyMap())
+            com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updateTokenBindings(emptyMap())
         }
     }
 
@@ -189,7 +201,8 @@ class DirectPanelSnapshotTest {
                 CandidateItem(extBChar, "", 2, engineSpan = EngineCandidateSpan(0, 3, "")),
             ),
         )
-        assertEquals(listOf("全部", "wǒ mén", "wǒ"), snap.groups.map { it.reading })
+        assertEquals(listOf("全部", "wǒ"), snap.groups.map { it.reading })
+        assertEquals(listOf("我", extBChar), snap.groups[1].items.map { it.text })
         assertEquals("wǒ mén", snap.recommend[0].comment)
         assertEquals("wǒ", snap.recommend[1].comment)
         assertEquals("wǒ", snap.recommend[2].comment)
@@ -248,7 +261,7 @@ class DirectPanelSnapshotTest {
                 CandidateItem("侉", "woy", 2, engineSpan = EngineCandidateSpan(0, 2, "woy")),
             ),
         )
-        assertEquals(listOf("wo"), wubiFullSnap.groups.map { it.reading })
+        assertEquals(listOf("全部", "精确", "+ v", "+ y"), wubiFullSnap.groups.map { it.reading })
         assertEquals(listOf("wo", "wov", "woy"), wubiFullSnap.recommend.map { it.comment })
 
         // 單候選帶聲調（地球拼音 wo -> wǒ），不得重複拼接成 wowǒ
@@ -289,5 +302,320 @@ class DirectPanelSnapshotTest {
         )
         assertTrue(snapMore.hasMore)
         assertEquals(limit, snapMore.recommend.size)
+    }
+
+    @Test
+    fun directModeNeverFoldsMultiSyllableGroupsIntoFirstSyllable() {
+        val local = EngineLocalState(
+            input = "zhonghuarenmingongheguo",
+            consumedEnd = 0,
+            remaining = "zhonghuarenmingongheguo",
+            segmentsKey = "",
+            rawPreedit = "zhong hua ren min gong he guo",
+        )
+        val candidates = listOf(
+            CandidateItem("中华人民共和国", "", 0, engineSpan = EngineCandidateSpan(0, 23, "")),
+            CandidateItem("中华人民", "", 1, engineSpan = EngineCandidateSpan(0, 14, "")),
+            CandidateItem("中华", "", 2, engineSpan = EngineCandidateSpan(0, 8, "")),
+            CandidateItem("中", "", 3, engineSpan = EngineCandidateSpan(0, 5, "")),
+        )
+        val snap = DirectPanelSnapshotBuilder.build(local = local, candidatesOverride = candidates)
+        assertEquals(PanelMode.DIRECT, snap.mode)
+
+        val nav = PanelNavigation()
+        nav.submit(snap)
+        // 26 鍵推進模式：左列頂部固定「全部」（完全編碼候選），其下僅顯示當前待選首音節 `zhong`（選單字）
+        assertEquals(listOf("全部", "zhong"), nav.groups.map { it.reading })
+        assertEquals(listOf("中华人民共和国", "中华人民", "中华", "中"), nav.groups[0].items.map { it.text })
+        assertEquals(listOf("中"), nav.groups[1].items.map { it.text })
+    }
+
+    @Test
+    fun directModePartialSelectionSlicesRemainingSyllablesCleanly() {
+        val local = EngineLocalState(
+            input = "zhonghuarenmingongheguo",
+            consumedEnd = 8,
+            remaining = "renmingongheguo",
+            segmentsKey = "0,8,2,8,23,1",
+            rawPreedit = "中华 ren min gong he guo",
+        )
+        val candidates = listOf(
+            CandidateItem("人民共和国", "", 0, engineSpan = EngineCandidateSpan(8, 23, "")),
+            CandidateItem("人民", "", 1, engineSpan = EngineCandidateSpan(8, 14, "")),
+            CandidateItem("人", "", 2, engineSpan = EngineCandidateSpan(8, 11, "")),
+        )
+        val snap = DirectPanelSnapshotBuilder.build(local = local, candidatesOverride = candidates)
+        val nav = PanelNavigation()
+        nav.submit(snap)
+        // 選完「中华」後左列固定「全部」+ 推進後當前首音節 `ren`
+        assertEquals(listOf("全部", "ren"), nav.groups.map { it.reading })
+        assertEquals(listOf("人"), nav.groups[1].items.map { it.text })
+        assertEquals("ren min gong he guo", snap.recommend[0].comment)
+        assertEquals("ren min", snap.recommend[1].comment)
+        assertEquals("ren", snap.recommend[2].comment)
+    }
+
+    @Test
+    fun directModeAbbrevInputWithSharedCommentsStillShowsCleanSyllableRail() {
+        val local = EngineLocalState(
+            input = "zg",
+            consumedEnd = 0,
+            remaining = "zg",
+            segmentsKey = "",
+            rawPreedit = "z g",
+        )
+        val candidates = listOf(
+            CandidateItem("最高", "zui gao", 0, engineSpan = EngineCandidateSpan(0, 2, "zui gao")),
+            CandidateItem("最搞", "zui gao", 1, engineSpan = EngineCandidateSpan(0, 2, "zui gao")),
+            CandidateItem("资格", "zi ge", 2, engineSpan = EngineCandidateSpan(0, 2, "zi ge")),
+            CandidateItem("足够", "zu gou", 3, engineSpan = EngineCandidateSpan(0, 2, "zu gou")),
+            CandidateItem("在", "zai", 4, engineSpan = EngineCandidateSpan(0, 1, "zai")),
+            CandidateItem("中", "zhong", 5, engineSpan = EngineCandidateSpan(0, 1, "zhong")),
+        )
+        val snap = DirectPanelSnapshotBuilder.build(local = local, candidatesOverride = candidates)
+        val nav = PanelNavigation()
+        nav.submit(snap)
+        // 輸入 z g 時左列只顯示「全部」+ 當前首音節 `z`，絕不混入 `zui gao / zi ge`
+        assertEquals(listOf("全部", "z"), nav.groups.map { it.reading })
+        assertEquals(listOf("在", "中"), nav.groups[1].items.map { it.text })
+    }
+
+    @Test
+    fun directModeBackspacedUnspacedZfpNeverRevertsToMultiSyllableCommentGroups() {
+        val local = EngineLocalState(
+            input = "zfp",
+            consumedEnd = 0,
+            remaining = "zfp",
+            segmentsKey = "",
+            rawPreedit = "zfp", // 退格後 rawPreedit 無空格
+        )
+        val candidates = listOf(
+            CandidateItem("再分配", "zai fen pei", 0, engineSpan = EngineCandidateSpan(0, 3, "zai fen pei", listOf(0, 1, 2, 3))),
+            CandidateItem("造反派", "zao fan pai", 1, engineSpan = EngineCandidateSpan(0, 3, "zao fan pai", listOf(0, 1, 2, 3))),
+            CandidateItem("做分配", "zuo fen pei", 2, engineSpan = EngineCandidateSpan(0, 3, "zuo fen pei", listOf(0, 1, 2, 3))),
+            CandidateItem("做法", "zuo fa", 3, engineSpan = EngineCandidateSpan(0, 2, "zuo fa", listOf(0, 1, 2))),
+            CandidateItem("租房", "zu fang", 4, engineSpan = EngineCandidateSpan(0, 2, "zu fang", listOf(0, 1, 2))),
+            CandidateItem("在", "zai", 5, engineSpan = EngineCandidateSpan(0, 1, "zai", listOf(0, 1))),
+            CandidateItem("子", "zi", 6, engineSpan = EngineCandidateSpan(0, 1, "zi", listOf(0, 1))),
+            CandidateItem("自", "zi", 7, engineSpan = EngineCandidateSpan(0, 1, "zi", listOf(0, 1))),
+        )
+        val snap = DirectPanelSnapshotBuilder.build(local = local, candidatesOverride = candidates)
+        val nav = PanelNavigation()
+        nav.submit(snap)
+        // 即使 rawPreedit 無空格且帶大量共享多音節 comment，左列也穩定只顯示「全部」+ 首音節 `z`
+        assertEquals(listOf("全部", "z"), nav.groups.map { it.reading })
+        assertEquals(listOf("在", "子", "自"), nav.groups[1].items.map { it.text })
+    }
+
+    @Test
+    fun doublePinyinFollowsSchemaPreeditFormatAndAdvancesByVertices() {
+        // 小鶴雙拼 `wovshw`：已選「我」(0..2)，剩餘 `vshw` 經 preedit_format 展開為 `zhong hua`
+        val local = EngineLocalState(
+            input = "wovshw",
+            consumedEnd = 2,
+            remaining = "vshw",
+            segmentsKey = "0,2,2,2,6,1",
+            rawPreedit = "我 zhong hua",
+        )
+        val candidates = listOf(
+            CandidateItem("中华", "", 0, engineSpan = EngineCandidateSpan(2, 6, "", listOf(0, 2, 4))),
+            CandidateItem("中", "", 1, engineSpan = EngineCandidateSpan(2, 4, "", listOf(0, 2))),
+            CandidateItem("重", "", 2, engineSpan = EngineCandidateSpan(2, 4, "", listOf(0, 2))),
+        )
+        val snap = DirectPanelSnapshotBuilder.build(local = local, candidatesOverride = candidates)
+        val nav = PanelNavigation()
+        nav.submit(snap)
+        // 雙拼左列固定「全部」+ 展開後首音節 `zhong`，右格單字組精確過濾 end==4
+        assertEquals(listOf("全部", "zhong"), nav.groups.map { it.reading })
+        assertEquals(listOf("中", "重"), nav.groups[1].items.map { it.text })
+    }
+
+    @Test
+    fun strokeTableGroupsByExactAndNextStrokeWithoutRepeatedPrefixTruncation() {
+        val local = EngineLocalState(
+            input = "hspnh",
+            consumedEnd = 0,
+            remaining = "hspnh",
+            segmentsKey = "",
+            rawPreedit = "⼀⼁⼃⼂⼀",
+        )
+        val candidates = listOf(
+            CandidateItem("本", "", 0, engineSpan = EngineCandidateSpan(0, 5, "")),
+            CandidateItem("杢", "", 1, engineSpan = EngineCandidateSpan(0, 5, "")),
+            CandidateItem("朩", "~⼀", 2, engineSpan = EngineCandidateSpan(0, 5, "~⼀")),
+            CandidateItem("朾", "~⼁", 3, engineSpan = EngineCandidateSpan(0, 5, "~⼁")),
+            CandidateItem("朼", "~⼄", 4, engineSpan = EngineCandidateSpan(0, 5, "~⼄")),
+        )
+        val snap = DirectPanelSnapshotBuilder.build(local = local, candidatesOverride = candidates)
+        val nav = PanelNavigation()
+        nav.submit(snap)
+        assertEquals(listOf("全部", "精确", "+ ⼀", "+ ⼁", "+ ⼄"), nav.groups.map { it.reading })
+        assertEquals(listOf("本", "杢"), nav.groups[1].items.map { it.text })
+        assertEquals(listOf("朾"), nav.groups[3].items.map { it.text })
+    }
+
+    @Test
+    fun nativeFirstSyllableOptionsDriveConsistentAbbrevRailAcrossAllSegments() {
+        // 方案 1-B + 原生 0022：多音節簡拼與末段簡拼行為 100% 統一，由引擎元數據直接驅動 railFilter，零 2000 條深掃。
+        // 1) 中段 `我g c`（剩餘 `gc`，首音節 `g` 為簡拼）
+        val midLocal = EngineLocalState(
+            input = "nggc",
+            consumedEnd = 2,
+            remaining = "gc",
+            segmentsKey = "0,2,2,2,4,1",
+            rawPreedit = "我g c",
+        )
+        val midCands = listOf(
+            CandidateItem("简直", "gan cit", 0, engineSpan = EngineCandidateSpan(2, 4, "gan cit", listOf(2, 3, 4))),
+            CandidateItem("坚持", "gen ci", 1, engineSpan = EngineCandidateSpan(2, 4, "gen ci", listOf(2, 3, 4))),
+        )
+        val midSnap = DirectPanelSnapshotBuilder.build(
+            local = midLocal,
+            candidatesOverride = midCands,
+            pipeline = com.hazukieq.hkrime.core.panel.InputPipeline.PHONETIC_QWERTY,
+            firstSyllableOptionsOverride = "1|ge,gi,go",
+            activeRailFilterOverride = "",
+        )
+        assertEquals(listOf("全部", "g", "ge", "gi", "go"), midSnap.groups.map { it.reading })
+        assertEquals(listOf("", "1", "1:ge", "1:gi", "1:go"), midSnap.groups.map { it.railFilter })
+
+        // 2) 末段 `高层 c`（剩餘 `c` 仍為簡拼）：與中段統一提供「全部」+ 細化音節
+        val lastLocal = EngineLocalState(
+            input = "gcc",
+            consumedEnd = 2,
+            remaining = "c",
+            segmentsKey = "0,2,2,2,3,1",
+            rawPreedit = "高层 c",
+        )
+        val lastCands = listOf(
+            CandidateItem("从", "cong", 0, engineSpan = EngineCandidateSpan(2, 3, "cong")),
+            CandidateItem("才", "cai", 1, engineSpan = EngineCandidateSpan(2, 3, "cai")),
+        )
+        val lastSnap = DirectPanelSnapshotBuilder.build(
+            local = lastLocal,
+            candidatesOverride = lastCands,
+            pipeline = com.hazukieq.hkrime.core.panel.InputPipeline.PHONETIC_QWERTY,
+            firstSyllableOptionsOverride = "1|cong,cai,ci",
+            activeRailFilterOverride = "",
+        )
+        assertEquals(listOf("全部", "cong", "cai", "ci"), lastSnap.groups.map { it.reading })
+        assertEquals(listOf("", "1:cong", "1:cai", "1:ci"), lastSnap.groups.map { it.railFilter })
+
+        // 3) 完整單音節 `hao`（非簡拼，僅 1 個音節）：只顯示單一膠囊 `hao`
+        val fullSingleLocal = EngineLocalState(
+            input = "hao",
+            consumedEnd = 0,
+            remaining = "hao",
+            segmentsKey = "",
+            rawPreedit = "hao",
+        )
+        val fullSingleSnap = DirectPanelSnapshotBuilder.build(
+            local = fullSingleLocal,
+            candidatesOverride = listOf(CandidateItem("好", "hao", 0, engineSpan = EngineCandidateSpan(0, 3, "hao"))),
+            pipeline = com.hazukieq.hkrime.core.panel.InputPipeline.PHONETIC_QWERTY,
+            firstSyllableOptionsOverride = "3|hao",
+            activeRailFilterOverride = "",
+        )
+        assertEquals(listOf("hao"), fullSingleSnap.groups.map { it.reading })
+        assertEquals(listOf(""), fullSingleSnap.groups.map { it.railFilter })
+    }
+
+    @Test
+    fun singleRemainingLetterPinyinKeepsConsistentSingleSyllableCapsule() {
+        // 復現 `gcc` 選完「高层」後剩餘單字母 `c`（無原生選項回退時）：只保留單一 `c` 膠囊。
+        val local = EngineLocalState(
+            input = "gcc",
+            consumedEnd = 2,
+            remaining = "c",
+            segmentsKey = "0,2,2,2,3,1",
+            rawPreedit = "高层 c",
+        )
+        val candidates = listOf(
+            CandidateItem("从", "cong", 0, engineSpan = EngineCandidateSpan(2, 3, "cong")),
+            CandidateItem("才", "cai", 1, engineSpan = EngineCandidateSpan(2, 3, "cai")),
+            CandidateItem("此", "ci", 2, engineSpan = EngineCandidateSpan(2, 3, "ci")),
+            CandidateItem("次", "ci", 3, engineSpan = EngineCandidateSpan(2, 3, "ci")),
+            CandidateItem("错", "cuo", 4, engineSpan = EngineCandidateSpan(2, 3, "cuo")),
+            CandidateItem("❌", "", 5, engineSpan = EngineCandidateSpan(2, 3, "")),
+        )
+        val snap = DirectPanelSnapshotBuilder.build(
+            local = local,
+            candidatesOverride = candidates,
+            pipeline = com.hazukieq.hkrime.core.panel.InputPipeline.PHONETIC_QWERTY,
+        )
+        val nav = PanelNavigation()
+        nav.submit(snap)
+        assertEquals(listOf("c"), nav.groups.map { it.reading })
+        assertEquals(6, nav.groups[0].items.size)
+    }
+
+    @Test
+    fun explicitPipelineStrictlyIsolatesPhoneticDoublePinyinAndTableStrategies() {
+        // 同一組含前綴後綴的候選：PHONETIC_QWERTY 走全拼策略，TABLE 走碼表策略，互不串擾。
+        val local = EngineLocalState(
+            input = "a",
+            consumedEnd = 0,
+            remaining = "a",
+            segmentsKey = "",
+            rawPreedit = "a",
+        )
+        val candidates = listOf(
+            CandidateItem("工", "", 0, engineSpan = EngineCandidateSpan(0, 1, "")),
+            CandidateItem("式", "aa", 1, engineSpan = EngineCandidateSpan(0, 1, "aa")),
+            CandidateItem("七", "ag", 2, engineSpan = EngineCandidateSpan(0, 1, "ag")),
+        )
+        val phonologySnap = DirectPanelSnapshotBuilder.build(
+            local = local,
+            candidatesOverride = candidates,
+            pipeline = com.hazukieq.hkrime.core.panel.InputPipeline.PHONETIC_QWERTY,
+        )
+        val tableSnap = DirectPanelSnapshotBuilder.build(
+            local = local,
+            candidatesOverride = candidates,
+            pipeline = com.hazukieq.hkrime.core.panel.InputPipeline.TABLE,
+            tableRailMode = com.hazukieq.hkrime.core.panel.TableRailMode.COMPLETION_NEXT_KEY,
+        )
+        assertEquals(listOf("a"), phonologySnap.groups.map { it.reading })
+        assertEquals(listOf("全部", "精确", "+ a", "+ g"), tableSnap.groups.map { it.reading })
+
+        // DOUBLE_PINYIN 獨立策略：即使引擎返回多個音節也不做全拼簡拼展開，只顯示「全部 + 展開首音節」
+        val dpLocal = EngineLocalState(
+            input = "vshx",
+            consumedEnd = 0,
+            remaining = "vshx",
+            segmentsKey = "",
+            rawPreedit = "zhong hua",
+        )
+        val dpSnap = DirectPanelSnapshotBuilder.build(
+            local = dpLocal,
+            candidatesOverride = listOf(CandidateItem("中华", "", 0, engineSpan = EngineCandidateSpan(0, 4, ""))),
+            pipeline = com.hazukieq.hkrime.core.panel.InputPipeline.DOUBLE_PINYIN,
+            firstSyllableOptionsOverride = "2|zhong,zhui",
+            activeRailFilterOverride = "",
+        )
+        assertEquals(listOf("全部", "zhong"), dpSnap.groups.map { it.reading })
+        assertEquals(listOf("", "2"), dpSnap.groups.map { it.railFilter })
+    }
+
+    @Test
+    fun dynamicMultiKeyProfileSupportsArbitrary14KeyAtomsFromYaml() {
+        // 驗證主題 YAML 自定義 14 鍵布局（如雙拼/方言 14 鍵）動態構建 MultiKeyProfile.Dynamic，
+        // 不寫死 9/12 鍵，直接複用 librime 0011 tokenBindings 與多字母聲母。
+        val profile = com.hazukieq.hkrime.core.multikey.MultiKeyProfile.forDynamicKeyboard(
+            keyboardId = "dialect_14key",
+            atomSets = listOf(listOf("q", "w"), listOf("e", "r"), listOf("t", "y"), listOf("th", "t")),
+            multigraphInitials = listOf("th", "ng", "nz"),
+        )
+        assertEquals("dynamic:dialect_14key", profile.id)
+        assertEquals("th", profile.initialUnit("thang"))
+        assertEquals("q", profile.initialUnit("qiang"))
+        // 相同參數命中緩存，零重複構造
+        val cached = com.hazukieq.hkrime.core.multikey.MultiKeyProfile.forDynamicKeyboard(
+            keyboardId = "dialect_14key",
+            atomSets = listOf(listOf("q", "w"), listOf("e", "r"), listOf("t", "y"), listOf("th", "t")),
+            multigraphInitials = listOf("th", "ng", "nz"),
+        )
+        assertTrue(profile === cached)
+        assertTrue(com.hazukieq.hkrime.core.panel.InputPipeline.MULTI_KEY_DYNAMIC.isMultiKey)
     }
 }

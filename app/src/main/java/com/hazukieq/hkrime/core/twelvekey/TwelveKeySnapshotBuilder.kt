@@ -1,9 +1,26 @@
 package com.hazukieq.hkrime.core.twelvekey
 
+import com.hazukieq.hkrime.core.panel.INITIAL_CHAR_SEGMENT
+
+import com.hazukieq.hkrime.core.multikey.CandidateInputBoundary
+import com.hazukieq.hkrime.core.multikey.CandidateSelection
+import com.hazukieq.hkrime.core.multikey.InitialDisambiguation
+import com.hazukieq.hkrime.core.multikey.MultiKeyProfile
+import com.hazukieq.hkrime.core.multikey.PhoneticSelection
+import com.hazukieq.hkrime.core.panel.CandidateItem
+import com.hazukieq.hkrime.core.panel.CandidateRanking
+import com.hazukieq.hkrime.core.panel.EngineCandidateSpan
+import com.hazukieq.hkrime.core.panel.Fallback
+import com.hazukieq.hkrime.core.panel.INITIAL_LETTER_SEGMENT
+import com.hazukieq.hkrime.core.panel.RECOMMEND_SEGMENT
+import com.hazukieq.hkrime.core.panel.RecommendationLayer
+import com.hazukieq.hkrime.core.panel.SyllableGroup
+import com.hazukieq.hkrime.core.panel.TwelveKeySnapshot
+
 import com.hazukieq.hkrime.util.DiagLog
 import com.hazukieq.hkrime.BuildConfig
 import com.hazukieq.hkrime.core.Rime
-import com.hazukieq.hkrime.core.TwelveKeyPreedit
+import com.hazukieq.hkrime.core.panel.EngineLocalState
 import timber.log.Timber
 
 /**
@@ -24,17 +41,14 @@ object TwelveKeySnapshotBuilder {
 
     private const val FIRST_SEGMENT_CHARS = TwelveKeyTuning.FIRST_SEGMENT_CHARS
 
-    /** UI 線程同步算出的「本地部分」；segmentsKey 用於區分「input 不變但分段變了」。 */
-    data class Local(
-        val input: String,
-        val consumedEnd: Int,
-        val remaining: String,
-        val segmentsKey: String,
-        val rawPreedit: String = "",
-    ) {
-        val contextKey: String get() = input + "\u0000" + consumedEnd + "\u0000" + segmentsKey + "\u0000" + rawPreedit
-        val isEmpty: Boolean get() = input.isEmpty()
-    }
+    /** 兼容工廠方法：實際引擎無關結構已抽離至 `core.panel.EngineLocalState`。 */
+    fun Local(
+        input: String,
+        consumedEnd: Int,
+        remaining: String,
+        segmentsKey: String,
+        rawPreedit: String = "",
+    ): EngineLocalState = EngineLocalState(input, consumedEnd, remaining, segmentsKey, rawPreedit)
 
     private val FALLBACK_LETTERS = mapOf(
         '3' to "u",
@@ -49,25 +63,11 @@ object TwelveKeySnapshotBuilder {
     )
 
     /** 只讀 input/segments/remaining，不做枚舉；調用方需持引擎鎖。 */
-    fun local(): Local {
-        val input = runCatching { Rime.RimeGetInput() }.getOrNull().orEmpty()
-        if (input.isEmpty() || !runCatching { Rime.isComposing() }.getOrDefault(false)) {
-            return Local("", 0, "", "")
-        }
-        val segs = runCatching { Rime.getRimeCompositionSegments() }.getOrNull() ?: IntArray(0)
-        val consumedEnd = consumedEndOf(segs, input)
-        return Local(
-            input = input,
-            consumedEnd = consumedEnd,
-            remaining = remainingOf(input, consumedEnd),
-            segmentsKey = segs.joinToString(","),
-            rawPreedit = Rime.getRawPreedit().orEmpty(),
-        )
-    }
+    fun local(): EngineLocalState = EngineLocalState.read()
 
     /** 快照緩存鍵：input + 分段（status 也會影響 consumedEnd）。 */
     fun cacheKey(
-        local: Local,
+        local: EngineLocalState,
         full: Boolean,
         segmentAnchor: Char? = null,
         segmented: Boolean = false,
@@ -88,7 +88,7 @@ object TwelveKeySnapshotBuilder {
      *   字母，原樣上屏即可）。
      */
     fun build(
-        local: Local,
+        local: EngineLocalState,
         maxCandidates: Int = MAX_CANDIDATES,
         applyLearning: Boolean = true,
         mapFallbackLetters: Boolean = true,
@@ -277,7 +277,7 @@ object TwelveKeySnapshotBuilder {
      * 左列字母行與音節行同一份 groups；字母由 [letterChoices] 生成。
      */
     private fun phoneticSnapshot(
-        local: Local,
+        local: EngineLocalState,
         flat: List<CandidateItem>,
         wantGroups: Boolean,
         phonetics: List<PhoneticSelection>,
@@ -554,7 +554,7 @@ object TwelveKeySnapshotBuilder {
     }
 
     private fun engineOnlySnapshot(
-        local: Local,
+        local: EngineLocalState,
         flat: List<CandidateItem>,
         wantGroups: Boolean,
         mapFallbackLetters: Boolean,

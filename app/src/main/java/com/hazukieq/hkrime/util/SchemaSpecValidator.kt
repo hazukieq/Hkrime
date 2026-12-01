@@ -40,6 +40,7 @@ object SchemaSpecValidator {
         val keyboardType: String? = null,
         val hasPhonology: Boolean = false,
         val hasTable: Boolean = false,
+        val hasDoublePinyin: Boolean = false,
         val phonologyMultiKey: String? = null,
         val lexiconDictionary: String? = null,
         val forbiddenSections: Set<String> = emptySet(),
@@ -56,6 +57,7 @@ object SchemaSpecValidator {
         val keyboardType = Rime.getSchemaValueCached(schemaId, "keyboard/type")?.toString()?.trim()
         val hasPhonology = Rime.getSchemaValueCached(schemaId, "phonology") != null
         val hasTable = Rime.getSchemaValueCached(schemaId, "table") != null
+        val hasDoublePinyin = Rime.getSchemaValueCached(schemaId, "double_pinyin") != null
         val phonologyMultiKey = Rime.getSchemaValueCached(schemaId, "phonology/constraints/multi_key")?.toString()?.trim()
         val lexiconDict = Rime.getSchemaValueCached(schemaId, "lexicon/dictionary")?.toString()?.trim()
         return validateParsed(
@@ -64,6 +66,7 @@ object SchemaSpecValidator {
                 keyboardType = keyboardType,
                 hasPhonology = hasPhonology,
                 hasTable = hasTable,
+                hasDoublePinyin = hasDoublePinyin,
                 phonologyMultiKey = phonologyMultiKey,
                 lexiconDictionary = lexiconDict,
             ),
@@ -122,11 +125,12 @@ object SchemaSpecValidator {
             reasons.add("包含已废除的旧版桌面端配置块：$bad（请迁移至 v2 声明式规范）")
         }
 
-        if (!spec.hasPhonology && !spec.hasTable) {
-            reasons.add("缺少核心范式声明（需声明 phonology: 音码或 table: 码表）")
+        val paradigmCount = listOf(spec.hasPhonology, spec.hasTable, spec.hasDoublePinyin).count { it }
+        if (paradigmCount == 0) {
+            reasons.add("缺少核心范式声明（需声明 phonology: 音码、double_pinyin: 双拼或 table: 码表）")
         }
-        if (spec.hasPhonology && spec.hasTable) {
-            reasons.add("不能同时声明 phonology: 与 table:")
+        if (paradigmCount > 1) {
+            reasons.add("phonology:、double_pinyin: 与 table: 只能三选一")
         }
         if (spec.lexiconDictionary.isNullOrBlank()) {
             reasons.add("缺少 lexicon/dictionary 声明")
@@ -179,6 +183,7 @@ object SchemaSpecValidator {
         var keyboardType = merged.keyboardType
         var hasPhonology = merged.hasPhonology
         var hasTable = merged.hasTable
+        var hasDoublePinyin = merged.hasDoublePinyin
         var phonologyMultiKey = merged.phonologyMultiKey
         var lexiconDictionary = merged.lexiconDictionary
         val forbidden = merged.forbiddenSections.toMutableSet()
@@ -205,6 +210,7 @@ object SchemaSpecValidator {
                         when {
                             key == "phonology" -> hasPhonology = true
                             key == "table" -> hasTable = true
+                            key == "double_pinyin" -> hasDoublePinyin = true
                             key in FORBIDDEN_LEGACY_SECTIONS -> forbidden.add(key)
                         }
                     } else {
@@ -261,6 +267,7 @@ object SchemaSpecValidator {
             keyboardType = keyboardType,
             hasPhonology = hasPhonology,
             hasTable = hasTable,
+            hasDoublePinyin = hasDoublePinyin,
             phonologyMultiKey = phonologyMultiKey,
             lexiconDictionary = lexiconDictionary,
             forbiddenSections = forbidden,

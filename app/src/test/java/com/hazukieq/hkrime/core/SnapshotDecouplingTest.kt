@@ -1,7 +1,9 @@
 package com.hazukieq.hkrime.core
 
-import com.hazukieq.hkrime.core.twelvekey.CandidateItem
-import com.hazukieq.hkrime.core.twelvekey.SYNTHETIC_SEGMENT
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit
+
+import com.hazukieq.hkrime.core.panel.CandidateItem
+import com.hazukieq.hkrime.core.panel.SYNTHETIC_SEGMENT
 import com.hazukieq.hkrime.core.twelvekey.TwelveKeySnapshotBuilder
 import com.hazukieq.hkrime.core.twelvekey.TwelveKeyTuning
 import org.junit.Assert.assertEquals

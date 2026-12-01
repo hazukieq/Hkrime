@@ -1,6 +1,9 @@
 package com.hazukieq.hkrime.core.twelvekey
 
-import com.hazukieq.hkrime.core.TwelveKeyPreedit
+import com.hazukieq.hkrime.core.multikey.CompositionInput
+import com.hazukieq.hkrime.core.multikey.PhoneticSelection
+import com.hazukieq.hkrime.core.multikey.PreeditPresentation
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

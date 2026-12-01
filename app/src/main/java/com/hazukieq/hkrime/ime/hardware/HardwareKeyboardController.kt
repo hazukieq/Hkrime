@@ -19,7 +19,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import androidx.core.view.WindowCompat
 import com.hazukieq.hkrime.core.Rime
-import com.hazukieq.hkrime.core.twelvekey.CompositionInput
+import com.hazukieq.hkrime.core.multikey.CompositionInput
 import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.data.KeyboardLayoutResolver
 import com.hazukieq.hkrime.ime.clipboard.ClipboardStore

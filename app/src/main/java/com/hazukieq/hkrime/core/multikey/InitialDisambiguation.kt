@@ -1,6 +1,6 @@
-package com.hazukieq.hkrime.core.twelvekey
+package com.hazukieq.hkrime.core.multikey
 
-import com.hazukieq.hkrime.core.TwelveKeyPreedit
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit
 
 /** 待確認首鍵的合法首拼與底層讀音篩選入口。 */
 object InitialDisambiguation {

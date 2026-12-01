@@ -1,4 +1,6 @@
-package com.hazukieq.hkrime.core.twelvekey
+package com.hazukieq.hkrime.core.panel
+
+import com.hazukieq.hkrime.core.multikey.CompositionInput
 
 /**
  * 候選條與面板排序純函數；裝配與 UI 不在此處。

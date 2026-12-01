@@ -42,6 +42,7 @@ class CandidateGroupAdapter(
         val converted: Boolean = false,
         val incomplete: Boolean = false,
         val contextKey: String = "",
+        val targetEnd: Int = -1,
     )
 
     private val density = context.resources.displayMetrics.density

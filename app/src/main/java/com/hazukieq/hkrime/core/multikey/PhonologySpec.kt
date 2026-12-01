@@ -1,4 +1,4 @@
-package com.hazukieq.hkrime.core.twelvekey
+package com.hazukieq.hkrime.core.multikey
 
 /**
  * 當前方案由 librime 引擎編譯並經 JNI（`Rime.getPhonologySpecJson()`）導出的語音學規格。

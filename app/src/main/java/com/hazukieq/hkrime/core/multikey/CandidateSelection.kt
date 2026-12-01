@@ -1,6 +1,16 @@
-package com.hazukieq.hkrime.core.twelvekey
+package com.hazukieq.hkrime.core.multikey
 
-import com.hazukieq.hkrime.core.TwelveKeyPreedit
+import com.hazukieq.hkrime.core.panel.CONFIRM_COMBO_SEGMENT
+import com.hazukieq.hkrime.core.panel.INITIAL_CHAR_SEGMENT
+import com.hazukieq.hkrime.core.panel.InputCodeSpan
+
+import com.hazukieq.hkrime.core.panel.CandidateItem
+import com.hazukieq.hkrime.core.panel.ISOLATED_BACK_SEGMENT
+import com.hazukieq.hkrime.core.panel.ISOLATED_CHAR_SEGMENT
+import com.hazukieq.hkrime.core.panel.ISOLATED_SEGMENT
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeySnapshotBuilder
+
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit
 
 /** 候選構建時綁定原碼跨度；點擊時只驗證，不解析顯示文字。 */
 object CandidateSelection {

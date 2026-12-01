@@ -1,19 +1,16 @@
 package com.hazukieq.hkrime.core.twelvekey
 
-/**
- * 左列展示組（由 [foldGroupsForDisplay] 從快照 [SyllableGroup] 投影）。
- * 多音節詞行會折進首音節組展示；推薦組與孤立音節行保持獨立。
- */
-internal data class PanelDisplayGroup(
-    val reading: String,
-    val items: List<CandidateItem>,
-    /** 折疊後第一行的組型（0=分詞段、1=詞行、-3=推薦、-4..=-6 孤立音節）。 */
-    val segment: Int,
-)
+import com.hazukieq.hkrime.core.panel.CandidateItem
+import com.hazukieq.hkrime.core.panel.ISOLATED_SEGMENT
+import com.hazukieq.hkrime.core.panel.PanelMode
+import com.hazukieq.hkrime.core.panel.PanelNavigation
+import com.hazukieq.hkrime.core.panel.SyllableGroup
+
+import com.hazukieq.hkrime.core.panel.PanelDisplayGroup
 
 /**
- * 左列邏輯：多音節詞行並進第一個音節的組；孤立音節行與推薦組不受影響。
- * 只改展示，不改快照分組、點擊語義與推薦來源。
+ * 客語 12 鍵專屬左列折疊：多音節詞行並進第一個音節的組；孤立音節行與推薦組不受影響。
+ * 26 鍵直出方案與非客語多鍵方案嚴禁呼叫此函數（由 `core.panel.PanelNavigation` 按 `PanelMode` 徹底隔離）。
  */
 internal fun foldGroupsForDisplay(groups: List<SyllableGroup>, engineOrderOnly: Boolean = false): List<PanelDisplayGroup> {
     val order = LinkedHashMap<String, MutableList<CandidateItem>>()

@@ -1,4 +1,4 @@
-package com.hazukieq.hkrime.core.twelvekey
+package com.hazukieq.hkrime.core.multikey
 
 /** 不依賴 Android/JNI/UI 的選擇日誌；只有明確完成選擇才能提交。 */
 class CompositionSession {

@@ -1,0 +1,159 @@
+package com.hazukieq.hkrime.core.panel
+
+import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeyTuning
+
+/**
+ * 26 鍵直出與碼表直出方案展開面板快照構建器（薄編排層）：
+ * 嚴格按 [InputPipeline] 顯式分發到獨立 [DirectRailStrategy] 實現：
+ * - [InputPipeline.PHONETIC_QWERTY] → [PinyinDirectRailStrategy]
+ * - [InputPipeline.DOUBLE_PINYIN] → [DoublePinyinRailStrategy]
+ * - [InputPipeline.TABLE] / [InputPipeline.GENERIC_DIRECT] → [TableDirectRailStrategy]
+ * 各範式之間完全隔離，互不串擾。
+ */
+object DirectPanelSnapshotBuilder {
+
+    fun build(
+        local: EngineLocalState,
+        maxCandidates: Int = TwelveKeyTuning.MAX_CANDIDATES,
+        candidatesOverride: List<CandidateItem>? = null,
+        pipeline: InputPipeline? = null,
+        tableRailMode: TableRailMode = TableRailMode.AUTO,
+        firstSyllableOptionsOverride: String? = null,
+        activeRailFilterOverride: String? = null,
+    ): PanelSnapshot {
+        if (local.isEmpty) return PanelSnapshot.EMPTY
+
+        var degraded = false
+        val probeMore = maxCandidates >= TwelveKeyTuning.CONFIRM_RECOMMEND_LIMIT &&
+            maxCandidates < TwelveKeyTuning.CONFIRM_ALL_LIMIT
+        val hasEngineMore: Boolean
+        val flat: List<CandidateItem> = if (candidatesOverride != null) {
+            hasEngineMore = probeMore && candidatesOverride.size > maxCandidates
+            candidatesOverride.take(maxCandidates)
+        } else {
+            val fetchLimit = if (probeMore) maxCandidates + 1 else maxCandidates
+            val snapshot = runCatching { Rime.candidatesSnapshot(fetchLimit) }.getOrNull()
+            if (snapshot != null) {
+                hasEngineMore = probeMore && snapshot.size > maxCandidates
+                snapshot.take(maxCandidates).mapIndexed { index, row ->
+                    CandidateItem(
+                        text = row.getOrNull(0) ?: "",
+                        comment = PanelSnapshotCommon.cleanComment(row.getOrNull(1)),
+                        index = row.getOrNull(5)?.toIntOrNull() ?: index,
+                        engineSpan = EngineCandidateSpan.fromRow(row),
+                        openccModified = row.getOrNull(6) == "1",
+                    )
+                }
+            } else {
+                degraded = true
+                hasEngineMore = false
+                singlePageFallback()
+            }
+        }
+
+        val effectivePreedit = DirectPreeditHelper.pendingPreeditTail(local)
+        val fallbackReading = effectivePreedit.ifEmpty { local.remaining }
+        val mode = DirectPreeditHelper.classifyCommentMode(flat)
+
+        val displayFlat = ArrayList<CandidateItem>(flat.size)
+        for (item in flat) {
+            val cardAnnotation = DirectPreeditHelper.formatCardAnnotation(
+                item = item,
+                input = local.input,
+                rawPreedit = effectivePreedit,
+                fallbackReading = fallbackReading,
+                consumedEnd = local.consumedEnd,
+            )
+            displayFlat.add(if (cardAnnotation != item.comment) item.copy(comment = cardAnnotation) else item)
+        }
+
+        val resolvedPipeline = pipeline ?: inferPipelineForTests(local, flat, mode)
+        val nativeOptionsRaw = firstSyllableOptionsOverride ?: if (candidatesOverride == null) {
+            runCatching { Rime.getProperty(PinyinDirectRailStrategy.OPTIONS_PROPERTY) }.getOrNull()
+        } else {
+            null
+        }
+        val activeRailFilter = activeRailFilterOverride ?: if (candidatesOverride == null) {
+            runCatching { Rime.getProperty(PinyinDirectRailStrategy.FILTER_PROPERTY) }.getOrDefault("")
+        } else {
+            null
+        }
+
+        val strategy: DirectRailStrategy = when (resolvedPipeline) {
+            InputPipeline.PHONETIC_QWERTY -> PinyinDirectRailStrategy
+            InputPipeline.DOUBLE_PINYIN -> DoublePinyinRailStrategy
+            InputPipeline.TABLE,
+            InputPipeline.GENERIC_DIRECT,
+            InputPipeline.HAKKA_12KEY,
+            InputPipeline.MULTI_KEY_9,
+            InputPipeline.MULTI_KEY_DYNAMIC,
+            -> TableDirectRailStrategy
+        }
+        val railCtx = DirectRailContext(
+            local = local,
+            rawFlat = flat,
+            displayFlat = displayFlat,
+            effectivePreedit = effectivePreedit,
+            fallbackReading = fallbackReading,
+            commentMode = mode,
+            nativeOptionsRaw = nativeOptionsRaw,
+            tableRailMode = tableRailMode,
+        )
+        val groups = strategy.buildGroups(railCtx)
+
+        val bar = displayFlat.take(TwelveKeyTuning.BAR_ITEMS)
+        val fallback = if (displayFlat.isEmpty() && local.remaining.isNotEmpty()) {
+            Fallback(rawCode = local.remaining, letters = local.remaining)
+        } else {
+            null
+        }
+        val preview = bar.firstOrNull()?.text.orEmpty()
+        val inline = runCatching { Rime.getCompositionPrefix() }.getOrDefault("") + preview
+        val hasMore = !degraded && hasEngineMore && displayFlat.size >= TwelveKeyTuning.CONFIRM_RECOMMEND_LIMIT
+
+        return PanelSnapshot(
+            input = local.input,
+            consumedEnd = local.consumedEnd,
+            remaining = local.remaining,
+            groups = groups,
+            fallback = fallback,
+            degradedToSinglePage = degraded,
+            barEntries = bar,
+            recommend = displayFlat,
+            previewText = preview,
+            inlineText = inline,
+            contextKey = local.contextKey,
+            rawPreedit = local.rawPreedit,
+            initialChoices = emptyList(),
+            initial = null,
+            engineOrderOnly = true,
+            phoneticNavigation = false,
+            hasMore = hasMore,
+            mode = PanelMode.DIRECT,
+            activeRailFilter = activeRailFilter,
+        )
+    }
+
+    /** 僅在單測未顯式指定 [InputPipeline] 時使用；真機運行一律由方案 YAML 顯式決定。 */
+    private fun inferPipelineForTests(
+        local: EngineLocalState,
+        flat: List<CandidateItem>,
+        mode: DirectPreeditHelper.CommentMode,
+    ): InputPipeline {
+        if (local.remaining.isEmpty() || local.remaining.none { it.lowercaseChar() in 'a'..'z' }) {
+            return InputPipeline.GENERIC_DIRECT
+        }
+        if (mode == DirectPreeditHelper.CommentMode.COMPLETION_SUFFIX) return InputPipeline.TABLE
+        if (flat.any { PanelSnapshotCommon.cleanComment(it.comment).startsWith("~") }) {
+            return InputPipeline.TABLE
+        }
+        return InputPipeline.PHONETIC_QWERTY
+    }
+
+    private fun singlePageFallback(): List<CandidateItem> =
+        (Rime.getCandidates() ?: emptyArray()).mapIndexedNotNull { idx, c ->
+            val t = c?.text ?: return@mapIndexedNotNull null
+            CandidateItem(t, PanelSnapshotCommon.cleanComment(c.comment), idx, openccModified = c.opencc_modified)
+        }
+}

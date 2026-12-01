@@ -6,21 +6,24 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import com.hazukieq.hkrime.core.Rime
-import com.hazukieq.hkrime.core.TwelveKeyPreedit
-import com.hazukieq.hkrime.core.twelvekey.CandidateSelection
-import com.hazukieq.hkrime.core.twelvekey.CompositionInput
-import com.hazukieq.hkrime.core.twelvekey.CompositionSession
-import com.hazukieq.hkrime.core.twelvekey.PreeditPresentation
-import com.hazukieq.hkrime.core.twelvekey.CandidateBarBinder
-import com.hazukieq.hkrime.core.twelvekey.CandidateItem
-import com.hazukieq.hkrime.core.twelvekey.Fallback
-import com.hazukieq.hkrime.core.twelvekey.ISOLATED_BACK_SEGMENT
-import com.hazukieq.hkrime.core.twelvekey.ISOLATED_CHAR_SEGMENT
-import com.hazukieq.hkrime.core.twelvekey.ISOLATED_SEGMENT
-import com.hazukieq.hkrime.core.twelvekey.SYNTHETIC_SEGMENT
-import com.hazukieq.hkrime.core.twelvekey.CandidatePanelController
-import com.hazukieq.hkrime.core.twelvekey.TwelveKeyController
-import com.hazukieq.hkrime.core.twelvekey.TwelveKeySnapshot
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit
+import com.hazukieq.hkrime.core.multikey.CandidateSelection
+import com.hazukieq.hkrime.core.multikey.CompositionInput
+import com.hazukieq.hkrime.core.multikey.CompositionSession
+import com.hazukieq.hkrime.core.multikey.PreeditPresentation
+import com.hazukieq.hkrime.core.panel.CandidateBarBinder
+import com.hazukieq.hkrime.core.panel.CandidateItem
+import com.hazukieq.hkrime.core.panel.Fallback
+import com.hazukieq.hkrime.core.panel.ISOLATED_BACK_SEGMENT
+import com.hazukieq.hkrime.core.panel.ISOLATED_CHAR_SEGMENT
+import com.hazukieq.hkrime.core.panel.ISOLATED_SEGMENT
+import com.hazukieq.hkrime.core.panel.SYNTHETIC_SEGMENT
+import com.hazukieq.hkrime.core.panel.CandidatePanelController
+import com.hazukieq.hkrime.core.panel.DirectPanelSnapshotBuilder
+import com.hazukieq.hkrime.core.panel.EngineLocalState
+import com.hazukieq.hkrime.core.multikey.MultiKeySnapshotBuilder
+import com.hazukieq.hkrime.core.multikey.TwelveKeyController
+import com.hazukieq.hkrime.core.panel.TwelveKeySnapshot
 import com.hazukieq.hkrime.core.twelvekey.TwelveKeySnapshotBuilder
 import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.util.DiagLog
@@ -89,7 +92,7 @@ class TextInputManager private constructor() :
     private var clipboardStore: ClipboardStore? = null
     private var clipboardPanelController: ClipboardPanelController? = null
     private var clipChangeListener: ClipboardManager.OnPrimaryClipChangedListener? = null
-    private var legacyExpandJob: kotlinx.coroutines.Job? = null
+    private var directExpandJob: kotlinx.coroutines.Job? = null
     private var schemaWarmupJob: kotlinx.coroutines.Job? = null
     private var candidateBarBinder: CandidateBarBinder? = null
 
@@ -106,7 +109,7 @@ class TextInputManager private constructor() :
     var shouldResetAsciiMode: Boolean = false
 
     companion object {
-        private const val FAST_LEGACY_PANEL_CANDIDATES = 60
+        private const val FAST_DIRECT_PANEL_CANDIDATES = 60
         /** Delimiter regex for key property group, their format like `{property_1: value_1, property_2: value_2}` */
         private val DELIMITER_PROPERTY_GROUP = """^(\{[^{}]+\}).*$""".toRegex()
         /** Delimiter regex for property key tag, its format like `Escape: ` following a property group like above */
@@ -220,6 +223,7 @@ class TextInputManager private constructor() :
             controller.onPickCandidate = { item -> onPickPanelCandidate(item) }
             controller.onConfirmPhonetic = { reading, initialOnly, key -> confirmTwelveKeyPhonetic(reading, initialOnly, key) }
             controller.onInitialLetter = { letter -> onInitialLetter(letter) }
+            controller.onDirectRailFilter = { filter, reading -> applyDirectRailFilter(filter, reading) }
             controller.onLoadAll = { loadAllPanelCandidates() }
             controller.onHideKeyboard = { trime.requestHideSelf(0) }
             // 面板右下的退格鍵：與鍵盤退格走同一條鏈路（引擎刪除 + 通知刷新面板）
@@ -325,29 +329,70 @@ class TextInputManager private constructor() :
 
     // ---------- 候選展開面板 ----------
 
-    /** 解析當前鍵盤/方案對應的多鍵拼音配置（客語 12 鍵 / 普通話 9 鍵）；26 鍵等返回 null。 */
-    private fun activeMultiKeyProfile(): com.hazukieq.hkrime.core.twelvekey.MultiKeyProfile? = runCatching {
-        if (!Rime.isTwelveKeySchema()) return@runCatching null
+    /**
+     * 解析當前鍵盤/方案對應的多鍵配置（優先級：內置預設 12 鍵 / 9 鍵 → 主題 YAML `atoms` 動態擴展 N 鍵 → null 走直出）。
+     */
+    private fun activeMultiKeyProfile(): com.hazukieq.hkrime.core.multikey.MultiKeyProfile? = runCatching {
         val keyboard = keyboardSwitcher.getCurrentKeyboardName()
         val cfg = Config.get(trime)
-        when {
-            cfg.isKeyboardLayoutOfType(keyboard, com.hazukieq.hkrime.data.KeyboardLayoutResolver.TYPE_12KEY) ->
-                com.hazukieq.hkrime.core.twelvekey.MultiKeyProfile.Hakka12Key
-            cfg.isKeyboardLayoutOfType(keyboard, com.hazukieq.hkrime.data.KeyboardLayoutResolver.TYPE_9KEY) ->
-                com.hazukieq.hkrime.core.twelvekey.MultiKeyProfile.Mandarin9Key
-            else -> null
+        // 1. 內置預設優先（開箱即用）
+        if (Rime.isTwelveKeySchema()) {
+            when {
+                cfg.isKeyboardLayoutOfType(keyboard, com.hazukieq.hkrime.data.KeyboardLayoutResolver.TYPE_12KEY) ->
+                    return@runCatching com.hazukieq.hkrime.core.multikey.MultiKeyProfile.Hakka12Key
+                cfg.isKeyboardLayoutOfType(keyboard, com.hazukieq.hkrime.data.KeyboardLayoutResolver.TYPE_9KEY) ->
+                    return@runCatching com.hazukieq.hkrime.core.multikey.MultiKeyProfile.Mandarin9Key
+            }
         }
+        // 2. 主題 YAML 動態多鍵兜底（14 鍵 / 16 鍵 / 18 鍵等任意帶 `atoms` 的自定義布局）
+        val atomSets = keyboardSwitcher.currentKeyboard.keys
+            ?.mapNotNull { key -> key.click?.takeIf { it.hasAtoms() }?.atoms?.toList() }
+            ?.filter { it.isNotEmpty() }
+            .orEmpty()
+        if (atomSets.isNotEmpty()) {
+            val multigraphs = runCatching {
+                com.hazukieq.hkrime.core.multikey.PhonologySpec.fromJson(Rime.getPhonologySpecJson()).multigraphs.toList()
+            }.getOrDefault(emptyList())
+            return@runCatching com.hazukieq.hkrime.core.multikey.MultiKeyProfile.forDynamicKeyboard(
+                keyboardId = keyboard.ifEmpty { "dynamic" },
+                atomSets = atomSets,
+                multigraphInitials = multigraphs,
+            )
+        }
+        null
     }.getOrNull()
 
-    fun isTwelveKeyMode(): Boolean {
+    /**
+     * 統一輸入管線解析（全應用單一真相來源）：
+     * - `12key` → `HAKKA_12KEY`（內置客語 12 鍵）
+     * - `9key` → `MULTI_KEY_9`（內置 9 鍵拼音）
+     * - 任意帶 `atoms` 的主題 YAML 布局（如 14 鍵雙拼）→ `MULTI_KEY_DYNAMIC`
+     * - 26 鍵 / 碼表直出 → 按方案 YAML 聲明顯式分發 `PHONETIC_QWERTY` / `DOUBLE_PINYIN` / `TABLE` / `GENERIC_DIRECT`
+     */
+    fun activeInputPipeline(): com.hazukieq.hkrime.core.panel.InputPipeline {
         val profile = activeMultiKeyProfile()
-        if (profile == null) {
-            com.hazukieq.hkrime.core.TwelveKeyPreedit.updateTokenBindings(emptyMap())
-            return false
+        return when (profile) {
+            com.hazukieq.hkrime.core.multikey.MultiKeyProfile.Hakka12Key -> {
+                com.hazukieq.hkrime.core.multikey.MultiKeyProfile.active = profile
+                com.hazukieq.hkrime.core.panel.InputPipeline.HAKKA_12KEY
+            }
+            com.hazukieq.hkrime.core.multikey.MultiKeyProfile.Mandarin9Key -> {
+                com.hazukieq.hkrime.core.multikey.MultiKeyProfile.active = profile
+                com.hazukieq.hkrime.core.panel.InputPipeline.MULTI_KEY_9
+            }
+            is com.hazukieq.hkrime.core.multikey.MultiKeyProfile.Dynamic -> {
+                com.hazukieq.hkrime.core.multikey.MultiKeyProfile.active = profile
+                com.hazukieq.hkrime.core.panel.InputPipeline.MULTI_KEY_DYNAMIC
+            }
+            null -> {
+                com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updateTokenBindings(emptyMap())
+                com.hazukieq.hkrime.core.panel.InputPipeline.fromLoadedDirectSchema(Rime.getSchemaId())
+            }
         }
-        com.hazukieq.hkrime.core.twelvekey.MultiKeyProfile.active = profile
-        return true
     }
+
+    /** 兼容入口：當前是否處於多鍵（12 鍵 / 9 鍵）組字管線。 */
+    fun isTwelveKeyMode(): Boolean = activeInputPipeline().isMultiKey
 
     /**
      * 「用戶想要面板開著」的意圖。
@@ -590,29 +635,36 @@ class TextInputManager private constructor() :
         PreeditPresentation.invalidate(composition.selectedText, confirmed)
         preservePanelReading = false
         val instant = twelveKeyController?.lookupCached(rem, confirmed, full)
-            ?: if (com.hazukieq.hkrime.core.twelvekey.MultiKeyProfile.active ==
-                com.hazukieq.hkrime.core.twelvekey.MultiKeyProfile.Hakka12Key
-            ) {
-                TwelveKeySnapshotBuilder.optimisticPhonetic(
-                    previous = currentSnapshot,
-                    remaining = rem,
-                    phonetics = confirmed,
-                    appRankingEnabled = prefs.keyboard.candidateAlgorithmEnabled,
-                )
-            } else {
-                com.hazukieq.hkrime.core.twelvekey.MultiKeySnapshotBuilder.optimisticPhonetic(
-                    previous = currentSnapshot,
-                    remaining = rem,
-                    phonetics = confirmed,
-                    appRankingEnabled = prefs.keyboard.candidateAlgorithmEnabled,
-                )
-            }
+            ?: optimisticPhoneticForActiveProfile(rem, confirmed)
         if (instant != null) {
             onTwelveKeySnapshot(instant)
         } else {
             trime.updateComposing()
         }
         refreshTwelveKey()
+    }
+
+    /** 按當前活躍多鍵方案嚴格分流樂觀快照，防止非客語 9 鍵誤入客語 12 鍵構建器。 */
+    private fun optimisticPhoneticForActiveProfile(
+        remaining: String,
+        confirmed: List<com.hazukieq.hkrime.core.multikey.PhoneticSelection>,
+    ): TwelveKeySnapshot? = if (
+        com.hazukieq.hkrime.core.multikey.MultiKeyProfile.active ==
+        com.hazukieq.hkrime.core.multikey.MultiKeyProfile.Hakka12Key
+    ) {
+        TwelveKeySnapshotBuilder.optimisticPhonetic(
+            previous = currentSnapshot,
+            remaining = remaining,
+            phonetics = confirmed,
+            appRankingEnabled = prefs.keyboard.candidateAlgorithmEnabled,
+        )
+    } else {
+        MultiKeySnapshotBuilder.optimisticPhonetic(
+            previous = currentSnapshot,
+            remaining = remaining,
+            phonetics = confirmed,
+            appRankingEnabled = prefs.keyboard.candidateAlgorithmEnabled,
+        )
     }
 
     /** 切換展開面板；空候選時 ▼ 的語義是「收起鍵盤」。 */
@@ -646,26 +698,27 @@ class TextInputManager private constructor() :
 
     /**
      * 非多鍵方案（26 鍵等直出方案）兩段式刷新：
-     * 先同步取前 60 條立即上屏（0 空白幀），再後台補齊至 CONFIRM_RECOMMEND_LIMIT（120，底部「全部」按需拉 1000），
-     * 避免主線程同步枚舉 600 條或後台長時間佔用 ENGINE_LOCK 阻塞點擊上屏。
+     * 先同步取前 60 條立即上屏（0 空白幀），再後台補齊至 MAX_CANDIDATES（600，底部「全部」按需拉 1000），
+     * 確保長輸入（如 `zhong hua ren min gong he guo`）在補全詞之外也能直接列出短跨度音節組（`zhong` / `zhong hua`），
+     * 且點擊候選時立即取消後台任務，不阻塞點擊上屏。
      */
     private fun refreshDirectPanelTwoStage(showIfHidden: Boolean, preserveReading: Boolean) {
-        legacyExpandJob?.cancel()
-        val fastSnapshot = legacySnapshot(FAST_LEGACY_PANEL_CANDIDATES)
+        directExpandJob?.cancel()
+        val fastSnapshot = buildDirectSnapshot(FAST_DIRECT_PANEL_CANDIDATES)
         if (fastSnapshot.isEmpty) {
             if (!showIfHidden) hideCandidatePanel()
             return
         }
         candidatePanelController?.submit(fastSnapshot, preserveReading = preserveReading)
         if (showIfHidden && candidatePanelController?.isShown != true) candidatePanelController?.show()
-        val targetLimit = com.hazukieq.hkrime.core.twelvekey.TwelveKeyTuning.CONFIRM_RECOMMEND_LIMIT
-        if (fastSnapshot.recommend.size >= FAST_LEGACY_PANEL_CANDIDATES && targetLimit > FAST_LEGACY_PANEL_CANDIDATES) {
+        val targetLimit = com.hazukieq.hkrime.core.twelvekey.TwelveKeyTuning.MAX_CANDIDATES
+        if (fastSnapshot.recommend.size >= FAST_DIRECT_PANEL_CANDIDATES && targetLimit > FAST_DIRECT_PANEL_CANDIDATES) {
             val expectedKey = fastSnapshot.contextKey
-            legacyExpandJob = launch(kotlinx.coroutines.Dispatchers.Default) {
-                val fullSnapshot = legacySnapshot(targetLimit)
+            directExpandJob = launch(kotlinx.coroutines.Dispatchers.Default) {
+                val fullSnapshot = buildDirectSnapshot(targetLimit)
                 if (fullSnapshot.isEmpty || fullSnapshot.contextKey != expectedKey) return@launch
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                    if (panelWanted && isCandidatePanelShown() && !isTwelveKeyMode()) {
+                    if (panelWanted && isCandidatePanelShown() && activeInputPipeline().isDirect) {
                         candidatePanelController?.submit(fullSnapshot, preserveReading = true)
                     }
                 }
@@ -676,26 +729,52 @@ class TextInputManager private constructor() :
     /** 展開面板滾動到底部點擊「全部」：後台按需枚舉至 CONFIRM_ALL_LIMIT（1000）。 */
     private fun loadAllPanelCandidates() {
         if (!panelWanted || !isCandidatePanelShown() || !Rime.isComposing()) return
-        if (isTwelveKeyMode()) {
+        if (activeInputPipeline().isMultiKey) {
             twelveKeyController?.refresh(immediate = true, full = true, loadAll = true)
             return
         }
-        legacyExpandJob?.cancel()
-        legacyExpandJob = launch(kotlinx.coroutines.Dispatchers.Default) {
-            val fullSnapshot = legacySnapshot(com.hazukieq.hkrime.core.twelvekey.TwelveKeyTuning.CONFIRM_ALL_LIMIT)
+        directExpandJob?.cancel()
+        directExpandJob = launch(kotlinx.coroutines.Dispatchers.Default) {
+            val fullSnapshot = buildDirectSnapshot(com.hazukieq.hkrime.core.twelvekey.TwelveKeyTuning.CONFIRM_ALL_LIMIT)
             if (fullSnapshot.isEmpty) return@launch
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                if (panelWanted && isCandidatePanelShown() && !isTwelveKeyMode()) {
+                if (panelWanted && isCandidatePanelShown() && activeInputPipeline().isDirect) {
                     candidatePanelController?.submit(fullSnapshot, preserveReading = true)
                 }
             }
         }
     }
 
+    /**
+     * 26 鍵音碼原生左列過濾：設置 librime `hkrime_first_syllable` 屬性（`""` / `"<len>"` / `"<len>:<syl>"`），
+     * 由引擎建圖期 O(1) 原地重算活躍段並刷新面板，保留已選前綴與左列高亮。
+     */
+    private fun applyDirectRailFilter(filter: String, @Suppress("UNUSED_PARAMETER") reading: String) {
+        if (activeInputPipeline().isMultiKey || !Rime.isComposing()) return
+        directExpandJob?.cancel()
+        withEngineLock {
+            runCatching {
+                Rime.setProperty("hkrime_first_syllable", filter)
+                Rime.getContexts()
+            }
+        }
+        refreshDirectPanelTwoStage(showIfHidden = false, preserveReading = true)
+    }
+
     fun hideCandidatePanel() {
         panelWanted = false
-        legacyExpandJob?.cancel()
-        legacyExpandJob = null
+        directExpandJob?.cancel()
+        directExpandJob = null
+        if (activeInputPipeline().isDirect) {
+            withEngineLock {
+                runCatching {
+                    if (!Rime.getProperty("hkrime_first_syllable").isNullOrEmpty()) {
+                        Rime.setProperty("hkrime_first_syllable", "")
+                        Rime.getContexts()
+                    }
+                }
+            }
+        }
         candidatePanelController?.hide()
         symbolPanelController?.hide()
         editPanelController?.hide()
@@ -841,7 +920,7 @@ class TextInputManager private constructor() :
         runCatching { activeEditorInstance.commitText(completed.text, false) }
             .onSuccess {
                 // 這輪已提交：清掉已確認序列的會話屬性，下一次按鍵建菜單不能沿用舊過濾/簡拼開關。
-                Rime.setProperty(com.hazukieq.hkrime.core.twelvekey.InitialDisambiguation.PROPERTY, "")
+                Rime.setProperty(com.hazukieq.hkrime.core.multikey.InitialDisambiguation.PROPERTY, "")
                 twelveKeyController?.phonetics = emptyList()
             }
             .onFailure { Timber.e(it, "twelvekey: editor commit failed") }
@@ -874,7 +953,7 @@ class TextInputManager private constructor() :
         }
         val completed = composition.commitThrough(text, editor, write) ?: return@withEngineLock false
         PreeditPresentation.invalidate("")
-        Rime.setProperty(com.hazukieq.hkrime.core.twelvekey.InitialDisambiguation.PROPERTY, "")
+        Rime.setProperty(com.hazukieq.hkrime.core.multikey.InitialDisambiguation.PROPERTY, "")
         twelveKeyController?.phonetics = emptyList()
         learnCompletedSelection(completed)
         true
@@ -950,9 +1029,9 @@ class TextInputManager private constructor() :
 
     private fun restoreTwelveKeyCode(code: String) {
         twelveKeyController?.phonetics = composition.phonetics
-        Rime.setProperty(com.hazukieq.hkrime.core.twelvekey.InitialDisambiguation.PROPERTY,
-            com.hazukieq.hkrime.core.twelvekey.PhoneticSelection.constraint(composition.phonetics))
-        com.hazukieq.hkrime.core.twelvekey.TwelveKeyController.replayEngineCodeLocked(code)
+        Rime.setProperty(com.hazukieq.hkrime.core.multikey.InitialDisambiguation.PROPERTY,
+            com.hazukieq.hkrime.core.multikey.PhoneticSelection.constraint(composition.phonetics))
+        com.hazukieq.hkrime.core.multikey.TwelveKeyController.replayEngineCodeLocked(code)
     }
 
     /** 原生 buffer 不等同於使用者完成選擇。拒絕意外提交並還原待選碼。 */
@@ -1022,12 +1101,7 @@ class TextInputManager private constructor() :
                     PreeditPresentation.invalidate(composition.selectedText, confirmed)
                     preservePanelReading = true
                     val instant = twelveKeyController?.lookupCached(rem, confirmed, full)
-                        ?: TwelveKeySnapshotBuilder.optimisticPhonetic(
-                            previous = currentSnapshot,
-                            remaining = rem,
-                            phonetics = confirmed,
-                            appRankingEnabled = prefs.keyboard.candidateAlgorithmEnabled,
-                        )
+                        ?: optimisticPhoneticForActiveProfile(rem, confirmed)
                     if (instant != null) {
                         onTwelveKeySnapshot(instant)
                     } else {
@@ -1080,12 +1154,7 @@ class TextInputManager private constructor() :
                 return true
             }
             val instant = twelveKeyController?.lookupCached(rem, confirmed, full)
-                ?: TwelveKeySnapshotBuilder.optimisticPhonetic(
-                    previous = currentSnapshot,
-                    remaining = rem,
-                    phonetics = confirmed,
-                    appRankingEnabled = prefs.keyboard.candidateAlgorithmEnabled,
-                )
+                ?: optimisticPhoneticForActiveProfile(rem, confirmed)
             if (instant != null) {
                 onTwelveKeySnapshot(instant)
             } else {
@@ -1156,7 +1225,7 @@ class TextInputManager private constructor() :
             val hadSession = composition.active || isTwelveKeyMode()
             composition.cancel()
             twelveKeyController?.phonetics = emptyList()
-            Rime.setProperty(com.hazukieq.hkrime.core.twelvekey.InitialDisambiguation.PROPERTY, "")
+            Rime.setProperty(com.hazukieq.hkrime.core.multikey.InitialDisambiguation.PROPERTY, "")
             rawEngineCommitAllowed = false
             PreeditPresentation.invalidate("")
             if (hadSession) Rime.clearComposition()
@@ -1170,6 +1239,9 @@ class TextInputManager private constructor() :
      */
     private fun onPickIsolatedSyllable(syllable: String) {
         if (syllable.isEmpty()) return
+        if (com.hazukieq.hkrime.core.multikey.MultiKeyProfile.active !=
+            com.hazukieq.hkrime.core.multikey.MultiKeyProfile.Hakka12Key
+        ) return
         val chars = runCatching { TwelveKeyPreedit.charsForSyllable(syllable) }.getOrElse { emptyList() }
         val items = ArrayList<CandidatePanelAdapter.Item>(chars.size + 1)
         items.add(
@@ -1198,7 +1270,7 @@ class TextInputManager private constructor() :
     }
 
     private fun onPickPanelCandidate(item: CandidatePanelAdapter.Item) {
-        if (!isTwelveKeyMode()) { pickLegacyPanelCandidate(item); return }
+        if (activeInputPipeline().isDirect) { pickDirectPanelCandidate(item); return }
         if (item.contextKey != currentSnapshot.contextKey) { refreshTwelveKey(); return }
         if (item.segment == ISOLATED_SEGMENT) { onPickIsolatedSyllable(item.text); return }
         if (item.segment == ISOLATED_BACK_SEGMENT) { candidatePanelController?.restoreGrid(); return }
@@ -1235,8 +1307,8 @@ class TextInputManager private constructor() :
      * 非 12 鍵面板點候選：走 librime 的全量下標（與 12 鍵同一套語義）。
      * index < 0 是「本地原文」兜底項：直接提交當前組合，不學習。
      */
-    private fun pickLegacyPanelCandidate(item: CandidatePanelAdapter.Item) {
-        legacyExpandJob?.cancel()
+    private fun pickDirectPanelCandidate(item: CandidatePanelAdapter.Item) {
+        directExpandJob?.cancel()
         if (item.index < 0) {
             withEngineLock { runCatching { Rime.commitComposition() } }
             runCatching { activeEditorInstance.commitRimeText() }
@@ -1322,18 +1394,23 @@ class TextInputManager private constructor() :
      * - 絕不混入客語 12 鍵詞庫或客語音節分組；
      * - 始終保留左列：優先按引擎 comment 分組，無 comment 時按候選覆蓋的 preedit 音節/編碼跨度分組。
      */
-    private fun legacySnapshot(
-        maxCandidates: Int = TwelveKeySnapshotBuilder.MAX_CANDIDATES,
-    ): TwelveKeySnapshot = withEngineLock {
+    private fun buildDirectSnapshot(
+        maxCandidates: Int = com.hazukieq.hkrime.core.twelvekey.TwelveKeyTuning.MAX_CANDIDATES,
+    ): com.hazukieq.hkrime.core.panel.PanelSnapshot = withEngineLock {
         runCatching {
-            Rime.setProperty(com.hazukieq.hkrime.core.twelvekey.InitialDisambiguation.PROPERTY, "")
-            val local = TwelveKeySnapshotBuilder.local()
-            if (local.isEmpty) return@runCatching TwelveKeySnapshot.EMPTY
-            com.hazukieq.hkrime.core.twelvekey.DirectPanelSnapshotBuilder.build(
+            Rime.setProperty(com.hazukieq.hkrime.core.multikey.InitialDisambiguation.PROPERTY, "")
+            val local = EngineLocalState.read()
+            if (local.isEmpty) return@runCatching com.hazukieq.hkrime.core.panel.PanelSnapshot.EMPTY
+            val schemaId = Rime.getSchemaId()
+            val pipeline = com.hazukieq.hkrime.core.panel.InputPipeline.fromLoadedDirectSchema(schemaId)
+            val tableRailMode = com.hazukieq.hkrime.core.panel.TableRailMode.fromLoadedSchema(schemaId)
+            DirectPanelSnapshotBuilder.build(
                 local = local,
                 maxCandidates = maxCandidates,
+                pipeline = pipeline,
+                tableRailMode = tableRailMode,
             )
-        }.getOrDefault(TwelveKeySnapshot.EMPTY)
+        }.getOrDefault(com.hazukieq.hkrime.core.panel.PanelSnapshot.EMPTY)
     }
 
     /**
@@ -1663,12 +1740,12 @@ class TextInputManager private constructor() :
                 Rime.RimeGetInput().orEmpty().length,
                 composition.remaining.length,
             )
-            if (currentLen >= com.hazukieq.hkrime.core.twelvekey.CompositionInput.MAX_CODE_LENGTH) {
+            if (currentLen >= com.hazukieq.hkrime.core.multikey.CompositionInput.MAX_CODE_LENGTH) {
                 trime.notifyCodeLimitReached()
                 return
             }
             Rime.pushTokenKey(atoms)
-            com.hazukieq.hkrime.core.TwelveKeyPreedit.updateTokenBindings(Rime.getTokenBindings())
+            com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updateTokenBindings(Rime.getTokenBindings())
             val actual = Rime.RimeGetInput().orEmpty()
             rawEngineCommitAllowed = false
             composition.input(actual)
@@ -1678,7 +1755,7 @@ class TextInputManager private constructor() :
             activeEditorInstance.commitRimeText()
             return
         }
-        if (com.hazukieq.hkrime.core.twelvekey.CompositionInput.isCodeLimitReached(
+        if (com.hazukieq.hkrime.core.multikey.CompositionInput.isCodeLimitReached(
                 Rime.RimeGetInput(),
             )
         ) {
@@ -1811,6 +1888,10 @@ class TextInputManager private constructor() :
                     activeEditorInstance.commitRimeText()
                 } else
                     activeEditorInstance.commitRimeText()
+            } else if (index == 0 && Rime.isComposing() && Rime.getCandidates().isNullOrEmpty()) {
+                // 組字中無引擎候選（如五筆空碼 pphj）：點候選條上的編碼兜底項直接上屏原碼。
+                Rime.commitComposition()
+                activeEditorInstance.commitRimeText()
             }
         } else if (index == 9) {
             trime.handleKey(KeyEvent.KEYCODE_0, 0)

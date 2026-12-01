@@ -1,7 +1,14 @@
-package com.hazukieq.hkrime.core.twelvekey
+package com.hazukieq.hkrime.core.multikey
+
+import com.hazukieq.hkrime.core.panel.CandidateItem
+import com.hazukieq.hkrime.core.panel.EngineCandidateSpan
+import com.hazukieq.hkrime.core.panel.TwelveKeySnapshot
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeySnapshotBuilder
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeyTuning
 
 import com.hazukieq.hkrime.core.Rime
-import com.hazukieq.hkrime.core.TwelveKeyPreedit
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit
+import com.hazukieq.hkrime.core.panel.EngineLocalState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -120,7 +127,7 @@ class TwelveKeyController(
         )
     }
 
-    private fun recordPrefixFromRaw(local: TwelveKeySnapshotBuilder.Local, raw: List<Array<String>>) {
+    private fun recordPrefixFromRaw(local: EngineLocalState, raw: List<Array<String>>) {
         val rem = local.remaining
         if (rem.length < 3) return
         val binder = CandidateSelection.InputBinder(rem, local.consumedEnd)
@@ -216,7 +223,7 @@ class TwelveKeyController(
         refreshJob = scope.launch(Dispatchers.Default) {
             if (!immediate) delay(DEBOUNCE_MS)
             val result = run {
-                var offLockFetch: Triple<TwelveKeySnapshotBuilder.Local, String, String>? = null
+                var offLockFetch: Triple<EngineLocalState, String, String>? = null
                 var offLockLimit = 0
                 var offLockRaw: List<Array<String>>? = null
                 var offLockPrefix = ""
@@ -391,7 +398,7 @@ class TwelveKeyController(
         emit(TwelveKeySnapshot.EMPTY)
     }
 
-    fun contextKey(local: TwelveKeySnapshotBuilder.Local): String =
+    fun contextKey(local: EngineLocalState): String =
         CandidateSelection.contextKey(local.contextKey, engineVersion, optionsVersion)
 
     private fun emit(next: TwelveKeySnapshot) {

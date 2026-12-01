@@ -1,5 +1,7 @@
 package com.hazukieq.hkrime.core.twelvekey
 
+import com.hazukieq.hkrime.core.panel.CandidateItem
+
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

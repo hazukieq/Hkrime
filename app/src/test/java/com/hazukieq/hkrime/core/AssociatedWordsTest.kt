@@ -1,13 +1,15 @@
 package com.hazukieq.hkrime.core
 
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
-import com.hazukieq.hkrime.core.twelvekey.PreeditPresentation
-import com.hazukieq.hkrime.core.twelvekey.CandidateItem
-import com.hazukieq.hkrime.core.twelvekey.TwelveKeySnapshot
+import com.hazukieq.hkrime.core.multikey.PreeditPresentation
+import com.hazukieq.hkrime.core.panel.CandidateItem
+import com.hazukieq.hkrime.core.panel.TwelveKeySnapshot
 import org.junit.Test
 import java.io.File
 

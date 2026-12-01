@@ -893,11 +893,7 @@ public class Config {
 
   public Typeface getFont(String key) {
     final String name = getString(key);
-    if (name != null) {
-      final File f = new File(DataManager.getDataDir("fonts"), name);
-      if (f.exists()) return Typeface.createFromFile(f);
-    }
-    return Typeface.DEFAULT;
+    return com.hazukieq.hkrime.util.FontFallback.resolve(name);
   }
 
   //  返回drawable。参数可以是颜色或者图片。如果参数缺失，返回null

@@ -1,6 +1,9 @@
 package com.hazukieq.hkrime.core.twelvekey
 
+import com.hazukieq.hkrime.core.panel.CandidateItem
+
 import com.hazukieq.hkrime.core.PackedCandidates
+import com.hazukieq.hkrime.core.panel.DirectPanelSnapshotBuilder
 import com.hazukieq.hkrime.ime.hardware.HardwareEnginePage
 import com.hazukieq.hkrime.ime.text.Candidate
 import com.hazukieq.hkrime.ime.text.CandidatePanelAdapter

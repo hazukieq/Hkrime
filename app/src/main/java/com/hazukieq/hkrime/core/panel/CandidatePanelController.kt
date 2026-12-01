@@ -1,4 +1,4 @@
-package com.hazukieq.hkrime.core.twelvekey
+package com.hazukieq.hkrime.core.panel
 
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
@@ -16,14 +16,18 @@ import com.google.android.flexbox.FlexWrap
 import com.google.android.flexbox.FlexboxLayoutManager
 import com.google.android.flexbox.JustifyContent
 import com.hazukieq.hkrime.R
+import com.hazukieq.hkrime.core.multikey.CandidateSelection
+import com.hazukieq.hkrime.core.multikey.MultiKeyProfile
+import com.hazukieq.hkrime.core.multikey.PhoneticSelection
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeyTuning
 import com.hazukieq.hkrime.data.Config
 import com.hazukieq.hkrime.ime.keyboard.KeyboardView
 import com.hazukieq.hkrime.ime.text.CandidateGroupAdapter
 import com.hazukieq.hkrime.ime.text.CandidatePanelAdapter
 
 /**
- * 展開面板僅控制展示、活躍組與開合，候選點擊回調 TextInputManager，不訪問引擎。
- * 新輸入回第 0 組，連續選字盡量保留仍存在的活躍讀音組，不按候選條首選自動滾動。
+ * 通用展開面板 UI 控制器：僅控制展示、活躍組與開合，候選點擊回調 TextInputManager，不訪問引擎。
+ * 三路方案（26 鍵直出 / 非客語多鍵 / 客語 12 鍵）共用此 UI，分組與點擊語義由 [TwelveKeySnapshot.mode] 嚴格分流。
  */
 class CandidatePanelController(
     private val context: Context,
@@ -54,6 +58,9 @@ class CandidatePanelController(
     /** 左列字母行：確認下一段首拼或細化最後一段（同一鍵的另一個字母）。 */
     var onInitialLetter: ((String) -> Unit)? = null
 
+    /** 26 鍵音碼原生左列過濾（設置 librime `hkrime_first_syllable` 並原地重算活躍段）。 */
+    var onDirectRailFilter: ((filter: String, reading: String) -> Unit)? = null
+
     /** 右格滾動到底部後點擊「全部」按鈕：按需懶加載至 [TwelveKeyTuning.CONFIRM_ALL_LIMIT]。 */
     var onLoadAll: (() -> Unit)? = null
 
@@ -61,11 +68,6 @@ class CandidatePanelController(
     private var snapshot: TwelveKeySnapshot = TwelveKeySnapshot.EMPTY
     private val navigation = PanelNavigation()
     private var loadingAll = false
-
-    /**
-     * 所有方案（12 鍵、全字母 26 鍵…）都只讀同一份 [snapshot]：
-     * 非 12 鍵方案的快照由 TextInputManager 現算後 [submit]，分組/點擊語義與 12 鍵完全一致。
-     */
 
     init {
         this.groupList?.apply {
@@ -263,8 +265,10 @@ class CandidatePanelController(
     /** 每次按鍵/上屏後由上層調用：整個面板只讀這一份快照。 */
     fun submit(next: TwelveKeySnapshot, preserveReading: Boolean = false) {
         val prevInput = snapshot.input
+        val prevRemaining = snapshot.remaining
         val prevDepth = snapshot.phonetics.size
-        val advanced = next.phonetics != snapshot.phonetics
+        val remainingChanged = next.remaining != prevRemaining
+        val advanced = next.phonetics != snapshot.phonetics || remainingChanged
         loadingAll = false
         navigation.submit(next, preserveReading)
         snapshot = next
@@ -273,8 +277,11 @@ class CandidatePanelController(
             return
         }
         if (!isShown) return
-        // 右列內容變了就回頂；左列僅在原碼或確認層級變化時回頂，同層切換音節（如 pau ↔ sau）保持滾動位置。
-        render(scrollGrid = advanced, scrollGroups = next.input != prevInput || next.phonetics.size != prevDepth)
+        // 右列內容變了（含 26 鍵部分選詞推進音節）就回頂；左列在原碼、剩餘碼或確認層級變化時回頂。
+        render(
+            scrollGrid = advanced,
+            scrollGroups = next.input != prevInput || remainingChanged || next.phonetics.size != prevDepth,
+        )
     }
 
     private fun pickGroup(group: CandidateGroupAdapter.GroupItem) {
@@ -284,7 +291,7 @@ class CandidatePanelController(
             return
         }
         if (snapshot.phoneticNavigation) {
-            // 12 鍵：左右徹底分離。左列只負責把模糊碼確認成確切音節/首字母，
+            // 多鍵確認模式（客語 12 鍵 / 非客語 9 鍵）：左列負責把模糊碼確認成確切音節/首字母，
             // 右列內容由快照的推薦組決定，不隨左列點擊切組。
             when {
                 target.segment == INITIAL_LETTER_SEGMENT -> onInitialLetter?.invoke(target.reading)
@@ -296,7 +303,14 @@ class CandidatePanelController(
             return
         }
         if (!navigation.select(group.index, group.reading, group.contextKey)) return
-        // 切組：只把右格滾到頂，左列保持當前滾動位置。
+        val filter = target.railFilter
+        if (filter != null && filter != snapshot.activeRailFilter) {
+            // 26 鍵音碼原生左列過濾：先即時高亮左列並交由引擎原地 O(1) 重算活躍段。
+            render(scrollGrid = true, scrollGroups = false)
+            onDirectRailFilter?.invoke(filter, group.reading)
+            return
+        }
+        // 直出方案切組：只把右格滾到頂，左列保持當前滾動位置。
         render(scrollGrid = true, scrollGroups = false)
     }
 
@@ -321,7 +335,7 @@ class CandidatePanelController(
         val display = navigation.groups
         if (display.isEmpty()) return
         val recommendIndex = display.indexOfFirst { it.segment == RECOMMEND_SEGMENT }
-        // 12 鍵右列固定是「當前確認序列的候選」，左列不再顯示冗餘的「推荐」行。
+        // 多鍵確認模式右列固定是「當前確認序列的候選」，左列不再顯示冗餘的「推荐」行。
         val gridIndex = if (snapshot.phoneticNavigation && recommendIndex >= 0) recommendIndex
         else navigation.activeIndex
         val lastPhonetic = snapshot.phonetics.lastOrNull()
@@ -344,6 +358,7 @@ class CandidatePanelController(
                 selected = isSelected,
                 count = group.items.size,
                 contextKey = snapshot.contextKey,
+                targetEnd = group.targetEnd,
             )
         }
         val showRail = leftItems.isNotEmpty()
@@ -367,7 +382,7 @@ class CandidatePanelController(
         currentItems.forEach {
             val displayComment = it.comment.ifEmpty {
                 it.inputSpan?.reading?.takeIf { r -> r.isNotBlank() }
-                    ?: it.engineSpan?.sourceComment?.let(TwelveKeySnapshotBuilder::cleanCommentForSelection).orEmpty()
+                    ?: it.engineSpan?.sourceComment?.let(PanelSnapshotCommon::cleanComment).orEmpty()
             }
             gridItems.add(
                 CandidatePanelAdapter.Item(
@@ -405,10 +420,11 @@ class CandidatePanelController(
     }
 
     /**
-     * 孤單聯想二級：右列原地換成某音節的字（items 首項是「← 返回」）。
+     * 客語 12 鍵孤單聯想二級：右列原地換成某音節的字（items 首項是「← 返回」）。
      * 左列保持當前字母行，不切頁、不改快照。
      */
     fun showDrilldown(items: List<CandidatePanelAdapter.Item>) {
+        if (snapshot.mode != PanelMode.HAKKA_12KEY) return
         gridAdapter.setShowComment(false)
         gridAdapter.submit(items.map { it.copy(contextKey = snapshot.contextKey) })
         grid?.scrollToPosition(0)

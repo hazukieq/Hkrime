@@ -1,6 +1,8 @@
 package com.hazukieq.hkrime.core
 
-import com.hazukieq.hkrime.core.twelvekey.CandidateInputBoundary
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit
+
+import com.hazukieq.hkrime.core.multikey.CandidateInputBoundary
 
 import org.junit.Assert.assertEquals
 import org.junit.BeforeClass

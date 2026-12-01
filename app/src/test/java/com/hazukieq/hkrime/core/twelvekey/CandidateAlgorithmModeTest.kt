@@ -1,5 +1,10 @@
 package com.hazukieq.hkrime.core.twelvekey
 
+import com.hazukieq.hkrime.core.multikey.PreeditPresentation
+import com.hazukieq.hkrime.core.panel.CandidateItem
+import com.hazukieq.hkrime.core.panel.EngineCandidateSpan
+
+import com.hazukieq.hkrime.core.panel.PanelNavigation
 import org.junit.Assert.*
 import org.junit.BeforeClass
 import org.junit.Test

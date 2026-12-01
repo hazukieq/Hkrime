@@ -45,7 +45,7 @@ class EditorInstance(private val ims: InputMethodService) {
     private fun commitToEditor(text: CharSequence): Boolean {
         val ic = inputConnection ?: return false
         if (!textInputManager.commitEditorText(text.toString(),
-                com.hazukieq.hkrime.core.twelvekey.CompositionSession.EditorIdentity(editorInfo, ic)) { ic.commitText(text, 1) }) return false
+                com.hazukieq.hkrime.core.multikey.CompositionSession.EditorIdentity(editorInfo, ic)) { ic.commitText(text, 1) }) return false
         lastCommittedText = text
         com.hazukieq.hkrime.util.SentenceCorpusRecorder.onCommitText(
             text, editorInfo, Rime.getSchemaId(),

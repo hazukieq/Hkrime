@@ -1,5 +1,7 @@
 package com.hazukieq.hkrime.core
 
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.BeforeClass

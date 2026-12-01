@@ -22,6 +22,7 @@ import android.content.Context;
 import android.text.TextUtils;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit;
 import com.hazukieq.hkrime.data.AppPrefs;
 import com.hazukieq.hkrime.data.DataManager;
 import com.hazukieq.hkrime.data.opencc.OpenCCDictManager;
@@ -466,7 +467,7 @@ public class Rime {
       RimeCandidate[] cs = mContext.getCandidates();
       String engineText = (cs != null && cs.length > 0) ? cs[0].text : null;
       String engineComment = (cs != null && cs.length > 0) ? cs[0].comment : null;
-      String decoded = com.hazukieq.hkrime.core.twelvekey.PreeditPresentation.INSTANCE.render(
+      String decoded = com.hazukieq.hkrime.core.multikey.PreeditPresentation.INSTANCE.render(
           composition.preedit, RimeGetInput(), engineText, engineComment);
       if (com.hazukieq.hkrime.util.DiagLog.INSTANCE.getVerbose()) {
         com.hazukieq.hkrime.util.DiagLog.INSTANCE.d(
@@ -564,8 +565,8 @@ public class Rime {
     }
     Timber.d("initSchema() RimeSchema");
     mSchema = new RimeSchema(schema_id);
-    com.hazukieq.hkrime.core.TwelveKeyPreedit.updatePhonology(
-        com.hazukieq.hkrime.core.twelvekey.PhonologySpec.fromJson(get_phonology_spec()));
+    com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updatePhonology(
+        com.hazukieq.hkrime.core.multikey.PhonologySpec.fromJson(get_phonology_spec()));
     if (mOnMessage) {
       // 正在 librime Service::Notify 回調內（持有非遞歸 Service::mutex_）：
       // 同步調用 set_option 會再次觸發 Service::Notify 造成主線程自死鎖，延後到主線程下一幀執行。
