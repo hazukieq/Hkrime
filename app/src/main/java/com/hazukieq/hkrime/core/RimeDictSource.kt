@@ -154,11 +154,14 @@ object RimeDictSource {
 
     private const val MAX_HEAD_LINES = 200
 
-    /** 共享目錄優先讀一個**輔助文本文件**（`hakka_char_freq.txt` 這類），返回行列表。 */
+    /** 共享目錄優先讀一個**輔助文本文件**（如 `hakka_syllables.txt`），回退順序為 `assets/app/` → `assets/rime/`。 */
     fun textLines(context: Context, fileName: String): List<String>? {
         userDir()?.resolve(fileName)?.takeIf { it.isFile }?.let { file ->
             runCatching { file.readLines(Charsets.UTF_8) }.getOrNull()?.let { return it }
         }
+        runCatching {
+            context.assets.open("app/$fileName").bufferedReader(Charsets.UTF_8).readLines()
+        }.getOrNull()?.let { return it }
         return runCatching {
             context.assets.open("rime/$fileName").bufferedReader(Charsets.UTF_8).readLines()
         }.getOrNull()

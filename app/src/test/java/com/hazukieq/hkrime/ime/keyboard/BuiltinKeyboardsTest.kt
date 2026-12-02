@@ -12,7 +12,7 @@ class BuiltinKeyboardsTest {
     fun allStandardAndUtilityBuiltinsBuildValidMaps() {
         assertEquals(listOf("english", "number"), BuiltinKeyboards.utilityNames())
         assertEquals(
-            listOf("jiugong_simp", "letter", "pinyin_9key", "wubi_qwerty", "stroke_9key", "bopomofo_kbd"),
+            listOf("hakka_12key", "letter", "pinyin_9key", "wubi_qwerty", "stroke_9key", "bopomofo_kbd"),
             BuiltinKeyboards.typingMetadata().map { it.id },
         )
 
@@ -29,6 +29,8 @@ class BuiltinKeyboardsTest {
 
     @Test
     fun canonicalAliasesMapLegacyIdsCleanly() {
+        assertEquals("hakka_12key", BuiltinKeyboards.canonicalName("jiugong_simp"))
+        assertTrue(BuiltinKeyboards.isBuiltin("jiugong_simp"))
         assertEquals("english", BuiltinKeyboards.canonicalName("qwerty_cn2en"))
         assertTrue(BuiltinKeyboards.isUtility("qwerty_cn2en"))
         assertTrue(BuiltinKeyboards.isUtility("english"))

@@ -14,7 +14,7 @@ import java.io.InputStreamReader
  */
 object SymbolRepository {
 
-    const val ASSET_DIR = "rime/symbols"
+    const val ASSET_DIR = "app/symbols"
     const val USER_SUBDIR = "symbols"
 
     data class SymbolItem(

@@ -46,7 +46,8 @@ class KeyboardFragment :
         val prefs = AppPrefs.defaultInstance()
         prefs.sync()
         when (key) {
-            "keyboard__key_long_press_timeout" -> {
+            "keyboard__key_long_press_timeout",
+            AppPrefs.Keyboard.SPACE_SCHEMA_LABEL -> {
                 trime?.resetKeyboard()
             }
             "keyboard__show_window" -> {

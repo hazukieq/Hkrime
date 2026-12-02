@@ -188,6 +188,8 @@ class CandidatePanelController(
                 ?: fallbackInk
             bs.background = makeBackspaceBackground(bsBg, bsPressed, bsBorder)
             (bs as? TextView)?.setTextColor(bsInk)
+            (bs as? android.widget.ImageView)?.imageTintList =
+                android.content.res.ColorStateList.valueOf(bsInk)
         }
 
         groupList?.recycledViewPool?.clear()
@@ -198,7 +200,7 @@ class CandidatePanelController(
 
     private fun makeBackspaceBackground(normalColor: Int, pressedColor: Int, borderColor: Int): StateListDrawable {
         val density = context.resources.displayMetrics.density
-        val corner = 10f * density
+        val corner = 7f * density
         val stroke = (1f * density).toInt().coerceAtLeast(1)
         fun shape(fill: Int) = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE

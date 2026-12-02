@@ -184,6 +184,7 @@ class AppPrefs(
         companion object {
             const val INLINE_PREEDIT_MODE = "keyboard__inline_preedit"
             const val FLOATING_WINDOW_ENABLED = "keyboard__show_window"
+            const val SPACE_SCHEMA_LABEL = "keyboard__space_schema_label"
             const val CANDIDATE_ALGORITHM_ENABLED = "keyboard__candidate_algorithm"
             const val RECORD_SENTENCES_ENABLED = "keyboard__record_sentences"
             const val GLOBAL_TRADITIONAL = "keyboard__global_traditional"
@@ -211,6 +212,9 @@ class AppPrefs(
         var inlinePreedit: InlineModeType
             get() = InlineModeType.fromString(prefs.getPref(INLINE_PREEDIT_MODE, "none"))
             set(v) = prefs.setPref(INLINE_PREEDIT_MODE, v)
+        var spaceSchemaLabelEnabled: Boolean
+            get() = prefs.getPref(SPACE_SCHEMA_LABEL, true)
+            set(v) = prefs.setPref(SPACE_SCHEMA_LABEL, v)
         val candidateAlgorithmEnabled: Boolean
             get() = prefs.getPref(CANDIDATE_ALGORITHM_ENABLED, true)
         val recordSentencesEnabled: Boolean

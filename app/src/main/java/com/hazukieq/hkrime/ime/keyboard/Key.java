@@ -27,6 +27,7 @@ import android.view.KeyEvent;
 import com.hazukieq.hkrime.core.Rime;
 import com.hazukieq.hkrime.data.Config;
 import com.hazukieq.hkrime.ime.enums.KeyEventType;
+import com.hazukieq.hkrime.ui.keyboard.KeyRole;
 import com.hazukieq.hkrime.util.ConfigGetter;
 import java.util.Locale;
 import java.util.Map;
@@ -70,6 +71,7 @@ public class Key {
   private int column;
   private String label;
   private String hint;
+  private KeyRole role = KeyRole.PRIMARY;
   private Drawable key_back_color;
   private Drawable hilited_key_back_color;
   private Integer key_text_color;
@@ -154,6 +156,28 @@ public class Key {
     key_symbol_color = Config.getColor(context, mk, "key_symbol_color");
     hilited_key_symbol_color = Config.getColor(context, mk, "hilited_key_symbol_color");
     round_corner = ConfigGetter.getFloat(mk, "round_corner", 0);
+
+    KeyRole parsedRole = KeyRole.fromName(ConfigGetter.getString(mk, "key_role", ""));
+    if (parsedRole != null) {
+      role = parsedRole;
+    } else if (getCode() == KeyEvent.KEYCODE_ENTER) {
+      role = KeyRole.ACCENT;
+    } else {
+      Object rawBg = mk.get("key_back_color");
+      if (rawBg instanceof Number && ((Number) rawBg).intValue() == 0) {
+        role = KeyRole.GHOST;
+      } else if ("off_key_back_color".equals(String.valueOf(rawBg))) {
+        role = KeyRole.FUNCTIONAL;
+      } else if ("hilited_key_back_color".equals(String.valueOf(rawBg))) {
+        role = KeyRole.ACCENT;
+      } else {
+        role = KeyRole.PRIMARY;
+      }
+    }
+  }
+
+  public KeyRole getRole() {
+    return role;
   }
 
   public static Map<String, Map<String, String>> getPresetKeys() {

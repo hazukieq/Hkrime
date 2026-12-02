@@ -21,16 +21,22 @@ package com.hazukieq.hkrime.ime.keyboard;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Paint.Align;
 import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
+import android.os.Build;
 import android.os.Message;
+import android.text.TextPaint;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
@@ -39,13 +45,22 @@ import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.PopupWindow;
 import android.widget.TextView;
+import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
+import androidx.core.graphics.ColorUtils;
 import com.hazukieq.hkrime.R;
+import com.hazukieq.hkrime.core.Rime;
 import com.hazukieq.hkrime.data.AppPrefs;
 import com.hazukieq.hkrime.data.Config;
 import com.hazukieq.hkrime.databinding.KeyboardKeyPreviewBinding;
 import com.hazukieq.hkrime.ime.enums.KeyEventType;
 import com.hazukieq.hkrime.ime.lifecycle.CoroutineScopeJava;
+import com.hazukieq.hkrime.ui.keyboard.KeyRole;
+import com.hazukieq.hkrime.ui.theme.ThemeMetrics;
+import com.hazukieq.hkrime.ui.theme.ThemePalette;
+import com.hazukieq.hkrime.ui.theme.ThemeTokens;
 import com.hazukieq.hkrime.util.LeakGuardHandlerWrapper;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -219,6 +234,23 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
   private Map<String, String> mEnterLabels;
   private int enterLabelMode;
 
+  // Pure Canvas Classic Apple renderer (reads immutable ThemeTokens directly, zero Drawable mutation)
+  private float mDensity = 1f;
+  private ThemeTokens mThemeTokens =
+      ThemeTokens.compile(ThemeTokens.APPLE_LIGHT, new ThemeMetrics());
+  private final Paint mKeySurfacePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final Paint mKeyLipPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final Paint mKeyTopHighlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final RectF mKeyRectF = new RectF();
+  private final TextPaint mEllipsizePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+  private Drawable mIconBackspace;
+  private Drawable mIconReturn;
+  private Drawable mIconShift;
+  private Drawable mIconShiftFill;
+  private Drawable mIconCapsLock;
+  private Drawable mIconGlobe;
+  private Drawable mIconSymbols;
+
   public void resetEnterLabel() {
     labelEnter = mEnterLabels.get("default");
   }
@@ -385,7 +417,35 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
 
     mEnterLabels = config.getmEnterLabels();
     enterLabelMode = config.getInt("enter_label_mode");
+
+    // Bind immutable ThemeTokens for pure Canvas rendering (zero per-key Drawable mutation)
+    mDensity = context.getResources().getDisplayMetrics().density;
+    if (mDensity <= 0f) mDensity = 1f;
+    final ThemeTokens tokens = config.getThemeTokens();
+    if (tokens != null) {
+      mThemeTokens = tokens;
+    }
+    mKeySurfacePaint.setStyle(Paint.Style.FILL);
+    mKeyLipPaint.setStyle(Paint.Style.FILL);
+    mKeyLipPaint.setColor(mThemeTokens.getKeyLipShadow());
+    mKeyTopHighlightPaint.setStyle(Paint.Style.STROKE);
+    mKeyTopHighlightPaint.setStrokeWidth(Math.max(1f, 0.5f * mDensity));
+    mKeyTopHighlightPaint.setColor(mThemeTokens.getKeyTopHighlight());
+    mIconBackspace = loadKeyIcon(context, R.drawable.ic_sf_delete_left);
+    mIconReturn = loadKeyIcon(context, R.drawable.ic_sf_return);
+    mIconShift = loadKeyIcon(context, R.drawable.ic_sf_shift);
+    mIconShiftFill = loadKeyIcon(context, R.drawable.ic_sf_shift_fill);
+    mIconCapsLock = loadKeyIcon(context, R.drawable.ic_sf_capslock_fill);
+    mIconGlobe = loadKeyIcon(context, R.drawable.ic_sf_globe);
+    mIconSymbols = loadKeyIcon(context, R.drawable.ic_sf_emoji_symbols);
+
     invalidateAllKeys();
+  }
+
+  @Nullable
+  private static Drawable loadKeyIcon(final Context context, @DrawableRes final int resId) {
+    final Drawable d = ContextCompat.getDrawable(context, resId);
+    return d != null ? d.mutate() : null;
   }
 
   public KeyboardView(final Context context, final AttributeSet attrs) {
@@ -741,6 +801,11 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
     final float symbolBase = padding.top - mSymbolFontMetrics.top;
     final float hintBase = -padding.bottom - mSymbolFontMetrics.bottom;
 
+    final ThemeTokens tokens = mThemeTokens;
+    final ThemePalette pal = tokens.getPalette();
+    final float lipOffset = Math.max(1f, 1.0f * mDensity);
+    final float highlightInset = Math.max(1f, 0.5f * mDensity);
+
     for (final Key key : keys) {
       final int keyLeft = key.getX() + kbdPaddingLeft;
       final int keyTop = key.getY() + kbdPaddingTop;
@@ -752,74 +817,134 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
         continue;
       }
 
-      final int[] drawableState = key.getCurrentDrawableState();
-      Drawable keyBackground = key.getBackColorForState(drawableState);
-      if (keyBackground == null) {
-        // StateListDrawable 的公开 API：setState() 选中匹配的 child，getCurrent() 取出来。
-        // 之前用反射调 findStateDrawableIndex()/getStateDrawable()，在 R8 与 hidden API 限制下
-        // 既脆弱又在每帧的绘制循环里做反射调用。
-        mKeyBackColor.setState(drawableState);
-        keyBackground = mKeyBackColor.getCurrent();
-      }
-      if (keyBackground == null) continue;
+      final KeyRole role = key.getRole();
+      if (role == KeyRole.SPACER) continue;
 
-      if (keyBackground instanceof GradientDrawable) {
-        ((GradientDrawable) keyBackground)
-            .setCornerRadius(
-                key.getRound_corner() != null && key.getRound_corner() > 0
-                    ? key.getRound_corner()
-                    : mKeyboard.getRoundCorner());
+      final float cornerRadius =
+          key.getRound_corner() != null && key.getRound_corner() > 0
+              ? key.getRound_corner()
+              : mKeyboard.getRoundCorner();
+      final int keyCode = key.getCode();
+      final boolean isSpaceKey = keyCode == KeyEvent.KEYCODE_SPACE;
+      final boolean isPressed = key.isPressed();
+      final boolean isActiveSticky =
+          key.isOn()
+              || ((keyCode == KeyEvent.KEYCODE_SHIFT_LEFT
+                      || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT)
+                  && isShifted());
+
+      // 语义角色直接映射到不可变 ThemeTokens（纯 Canvas 绘制，零 Drawable 状态机开销）
+      final int bgColor;
+      final int textColor;
+      final boolean hasVisibleBg;
+      if (role == KeyRole.GHOST) {
+        hasVisibleBg = false;
+        bgColor = isPressed ? ColorUtils.setAlphaComponent(pal.getInk(), 28) : Color.TRANSPARENT;
+        textColor = pal.getInk();
+      } else if (role == KeyRole.ACCENT) {
+        hasVisibleBg = true;
+        bgColor = isPressed ? tokens.getAccentPressed() : pal.getAccent();
+        textColor = pal.getAccentInk();
+      } else if (role == KeyRole.FUNCTIONAL) {
+        hasVisibleBg = true;
+        if (isActiveSticky) {
+          bgColor = tokens.isDark() ? pal.getKey() : Color.WHITE;
+        } else {
+          bgColor = isPressed ? tokens.getFunctionalPressed() : pal.getFunctional();
+        }
+        textColor = pal.getInk();
+      } else {
+        hasVisibleBg = true;
+        bgColor = isPressed ? tokens.getKeyPressed() : pal.getKey();
+        textColor = pal.getInk();
       }
-      Integer color = key.getTextColorForState(drawableState);
-      mPaint.setColor(color != null ? color : mKeyTextColor.getColorForState(drawableState, 0));
-      color = key.getSymbolColorForState(drawableState);
+
+      mPaint.setColor(textColor);
       mPaintSymbol.setColor(
-          color != null ? color : (key.isPressed() ? hilited_key_symbol_color : key_symbol_color));
+          role == KeyRole.ACCENT ? pal.getAccentInk() : pal.getSecondaryInk());
 
-      // Switch the character to uppercase if shift is pressed
       String label = key.getLabel();
       if (label.equals("enter_labels")) label = labelEnter;
+      if (isSpaceKey) {
+        label = resolveSpacebarLabel();
+      }
       final String hint = key.getHint();
       int left = (key.getWidth() - padding.left - padding.right) / 2 + padding.left;
       int top = padding.top;
 
-      final Rect bounds = keyBackground.getBounds();
-      if (key.getWidth() != bounds.right || key.getHeight() != bounds.bottom) {
-        keyBackground.setBounds(0, 0, key.getWidth(), key.getHeight());
-      }
-
       final int saveCount = canvas.save();
       canvas.translate(keyLeft, keyTop);
-      keyBackground.draw(canvas);
 
-      if (!TextUtils.isEmpty(label)) {
-        // For characters, use large font. For labels like "Done", use small font.
-        // 多字標籤（如 2~4 字切換鍵）依按鍵可用寬度自適應縮放字號，絕不溢出按鍵邊界。
+      // 1) Classic Apple 1dp 底部键帽立体投影
+      if (hasVisibleBg) {
+        mKeyRectF.set(0f, lipOffset, key.getWidth(), key.getHeight() + lipOffset);
+        canvas.drawRoundRect(mKeyRectF, cornerRadius, cornerRadius, mKeyLipPaint);
+      }
+      // 2) 键帽本体填充
+      if (Color.alpha(bgColor) > 0) {
+        mKeySurfacePaint.setColor(bgColor);
+        mKeyRectF.set(0f, 0f, key.getWidth(), key.getHeight());
+        canvas.drawRoundRect(mKeyRectF, cornerRadius, cornerRadius, mKeySurfacePaint);
+      }
+      // 3) 顶部 0.5dp 细高光（非强调键、未按下）
+      if (hasVisibleBg && role != KeyRole.ACCENT && !isPressed) {
+        mKeyRectF.set(
+            highlightInset,
+            highlightInset,
+            key.getWidth() - highlightInset,
+            key.getHeight() - highlightInset);
+        canvas.save();
+        canvas.clipRect(0f, 0f, key.getWidth(), Math.max(cornerRadius, 4f * mDensity));
+        canvas.drawRoundRect(mKeyRectF, cornerRadius, cornerRadius, mKeyTopHighlightPaint);
+        canvas.restore();
+      }
+
+      final Drawable sfIcon = resolveKeyIcon(key, keyCode, label);
+      if (sfIcon != null) {
+        drawKeyIcon(canvas, sfIcon, key.getWidth(), key.getHeight(), padding, textColor);
+      } else if (!TextUtils.isEmpty(label)) {
+        // 多字標籤（如 2~4 字切換鍵、空格方案名）依按鍵可用寬度自適應縮放字號，過長截斷。
         float baseSize =
             (key.getKey_text_size() != null && key.getKey_text_size() > 0)
                 ? key.getKey_text_size()
-                : (label.length() > 1 ? mLabelTextSize : mKeyTextSize);
+                : (isSpaceKey
+                    ? Math.min(mLabelTextSize, 14f * mDensity)
+                    : (label.length() > 1 ? mLabelTextSize : mKeyTextSize));
         paint.setTextSize(baseSize);
-        float availW = key.getWidth() - padding.left - padding.right - mSymbolSize * 0.4f;
+        float availW =
+            key.getWidth()
+                - padding.left
+                - padding.right
+                - (isSpaceKey ? 16f * mDensity : mSymbolSize * 0.4f);
+        String drawLabel = label;
         if (availW > 0f) {
-          float measuredW = paint.measureText(label);
+          float measuredW = paint.measureText(drawLabel);
           if (measuredW > availW) {
-            float minSize = Math.max(mSymbolSize * 0.85f, 10f);
+            float minSize = Math.max(isSpaceKey ? 10.5f * mDensity : mSymbolSize * 0.85f, 10f);
             float scaled = Math.max(minSize, baseSize * (availW / measuredW));
             paint.setTextSize(scaled);
+            if (isSpaceKey && paint.measureText(drawLabel) > availW) {
+              mEllipsizePaint.set(paint);
+              drawLabel =
+                  TextUtils.ellipsize(drawLabel, mEllipsizePaint, availW, TextUtils.TruncateAt.END)
+                      .toString();
+            }
           }
         }
-        // Draw a drop shadow for the text
-        paint.setShadowLayer(mShadowRadius, 0, 0, mShadowColor);
-        // Draw the text
+        if (isSpaceKey) {
+          paint.setColor(ColorUtils.setAlphaComponent(textColor, 198));
+        }
         canvas.drawText(
-            label,
+            drawLabel,
             left + key.getKey_text_offset_x(),
             (key.getHeight() - padding.top - padding.bottom) / 2f
                 + (paint.getTextSize() - paint.descent()) / 2f
                 + top
                 + key.getKey_text_offset_y(),
             paint);
+        if (isSpaceKey) {
+          paint.setColor(textColor);
+        }
         if (mShowSymbol) {
           String labelSymbol = key.getSymbolLabel();
           if (!TextUtils.isEmpty(labelSymbol)) {
@@ -827,7 +952,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
                 key.getSymbol_text_size() != null && key.getSymbol_text_size() > 0
                     ? key.getSymbol_text_size()
                     : mSymbolSize);
-            mPaintSymbol.setShadowLayer(mShadowRadius, 0, 0, mShadowColor);
             canvas.drawText(
                 labelSymbol,
                 left + key.getKey_symbol_offset_x(),
@@ -837,7 +961,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
         }
         if (mShowHint) {
           if (!TextUtils.isEmpty(hint)) {
-            mPaintSymbol.setShadowLayer(mShadowRadius, 0, 0, mShadowColor);
             canvas.drawText(
                 hint,
                 left + key.getKey_hint_offset_x(),
@@ -845,9 +968,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
                 mPaintSymbol);
           }
         }
-
-        // Turn off drop shadow
-        paint.setShadowLayer(0, 0, 0, 0);
       }
       canvas.restoreToCount(saveCount);
     }
@@ -870,6 +990,86 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
       paint.setColor(0xFF00FF00);
       canvas.drawCircle((mStartX + mLastX) / 2f, (mStartY + mLastY) / 2f, 2f, paint);
     }
+  }
+
+  private static boolean isTransparentDrawable(@Nullable final Drawable d) {
+    if (d == null) return true;
+    if (d instanceof ColorDrawable) {
+      return Color.alpha(((ColorDrawable) d).getColor()) == 0;
+    }
+    if (d instanceof GradientDrawable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+      final ColorStateList cs = ((GradientDrawable) d).getColor();
+      if (cs != null && Color.alpha(cs.getDefaultColor()) == 0) return true;
+    }
+    return false;
+  }
+
+  private String resolveSpacebarLabel() {
+    if (!getPrefs().getKeyboard().getSpaceSchemaLabelEnabled()) {
+      return "";
+    }
+    if (mKeyboard != null && mKeyboard.getAsciiMode()) {
+      return "English";
+    }
+    try {
+      final String schemaName = Rime.getSchemaName();
+      if (!TextUtils.isEmpty(schemaName)) {
+        return schemaName.trim();
+      }
+    } catch (Throwable ignored) {
+      // Fallback when Rime is not initialized yet (e.g. preview/unit test)
+    }
+    return "空格";
+  }
+
+  @Nullable
+  private Drawable resolveKeyIcon(final Key key, final int keyCode, @Nullable final String label) {
+    if (keyCode == KeyEvent.KEYCODE_DEL) {
+      return mIconBackspace;
+    }
+    if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT) {
+      if (key.isOn()) return mIconCapsLock;
+      if (isShifted()) return mIconShiftFill;
+      return mIconShift;
+    }
+    if (keyCode == KeyEvent.KEYCODE_ENTER) {
+      if (TextUtils.isEmpty(label)
+          || "回车".equals(label)
+          || "Enter".equalsIgnoreCase(label)) {
+        return mIconReturn;
+      }
+      return null;
+    }
+    final Event click = key.getClick();
+    final String select = click != null ? click.getSelect() : null;
+    if ("symbols".equals(select)
+        && ("符".equals(label) || "符号".equals(label) || "🙂".equals(label))) {
+      return mIconSymbols;
+    }
+    if (("english".equals(select) || ".last".equals(select))
+        && ("英文".equals(label) || "中".equals(label) || "英".equals(label))) {
+      return mIconGlobe;
+    }
+    return null;
+  }
+
+  private void drawKeyIcon(
+      final Canvas canvas,
+      final Drawable icon,
+      final int keyW,
+      final int keyH,
+      final Rect padding,
+      final int tintColor) {
+    final int availW = Math.max(1, keyW - padding.left - padding.right);
+    final int availH = Math.max(1, keyH - padding.top - padding.bottom);
+    final int targetSize =
+        Math.min(Math.round(21f * mDensity), Math.min(availW, availH) - Math.round(6f * mDensity));
+    final int size = Math.max(Math.round(14f * mDensity), targetSize);
+    final int left = padding.left + (availW - size) / 2;
+    final int top = padding.top + (availH - size) / 2;
+    icon.setTint(tintColor);
+    icon.setBounds(left, top, left + size, top + size);
+    icon.draw(canvas);
   }
 
   private int getKeyIndices(final int x, final int y, final int[] allKeys) {

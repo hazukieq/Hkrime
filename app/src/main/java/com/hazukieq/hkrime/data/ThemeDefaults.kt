@@ -140,8 +140,8 @@ object ThemeDefaults {
         "key_width" to 10.0,
         "key_height" to 48,
         "horizontal_gap" to 4,
-        "vertical_gap" to 8,
-        "round_corner" to 12,
+        "vertical_gap" to 7,
+        "round_corner" to 7,
         "key_text_size" to 24,
         "key_long_text_size" to 18,
         "symbol_text_size" to 10,
@@ -157,7 +157,7 @@ object ThemeDefaults {
         "comment_on_top" to true,
         // Default layout ID per standard keyboard type
         "keyboard_defaults" to linkedMapOf(
-            KeyboardLayoutResolver.TYPE_12KEY to "jiugong_simp",
+            KeyboardLayoutResolver.TYPE_12KEY to "hakka_12key",
             KeyboardLayoutResolver.TYPE_QWERTY to "letter",
             KeyboardLayoutResolver.TYPE_9KEY to "pinyin_9key",
             KeyboardLayoutResolver.TYPE_WUBI to "wubi_qwerty",

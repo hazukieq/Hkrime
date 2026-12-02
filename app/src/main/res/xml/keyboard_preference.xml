@@ -13,6 +13,12 @@
             android:title="@string/keyboard__show_window_title"
             android:summary="@string/keyboard__show_window_summary"
             app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="keyboard__space_schema_label"
+            android:title="空格键显示方案名"
+            android:summary="在空格键上显示当前输入方案名称（文字自适应、过长自动截断）"
+            app:iconSpaceReserved="false" />
         <com.hazukieq.hkrime.settings.components.ModernListPreference
             android:defaultValue="none"
             android:entries="@array/keyboard__inline_entries"

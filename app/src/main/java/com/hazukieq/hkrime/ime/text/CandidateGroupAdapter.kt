@@ -58,10 +58,10 @@ class CandidateGroupAdapter(
     private var rippleColor: Int = withAlpha(ink, 0.10f)
     private val typeface: Typeface = Typeface.DEFAULT
 
-    private val pillMarginH = dp(8f)
+    private val pillMarginH = dp(6f)
     private val pillMarginV = dp(2f)
-    private val pillHeight = dp(36f)
-    private val pillRadius = dp(18f).toFloat()
+    private val pillHeight = dp(34f)
+    private val pillRadius = dp(8f).toFloat()
 
     private var columnWidth = dp(78f)
 
@@ -87,9 +87,14 @@ class CandidateGroupAdapter(
             else -> hilitedCand ?: ink
         }
         val isDark = ColorUtils.calculateLuminance(canvas) < 0.4
+        val keyBack = cfg?.getColor("key_back_color")
         selectedText = accent
         normalText = withAlpha(ink, 0.86f)
-        selectedBg = withAlpha(accent, if (isDark) 0.22f else 0.14f)
+        selectedBg = when {
+            isDark -> 0xFF3A3A3C.toInt()
+            keyBack != null && keyBack != canvas -> keyBack
+            else -> Color.WHITE
+        }
         rippleColor = withAlpha(ink, if (isDark) 0.14f else 0.08f)
     }
 

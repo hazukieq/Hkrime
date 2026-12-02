@@ -38,6 +38,12 @@ import androidx.annotation.Nullable;
 import com.hazukieq.hkrime.core.Rime;
 import com.hazukieq.hkrime.ime.keyboard.BuiltinKeyboards;
 import com.hazukieq.hkrime.ime.keyboard.Key;
+import com.hazukieq.hkrime.ui.keyboard.KeyboardJsonLoader;
+import com.hazukieq.hkrime.ui.keyboard.KeyboardSpec;
+import com.hazukieq.hkrime.ui.theme.ThemeJsonLoader;
+import com.hazukieq.hkrime.ui.theme.ThemeMetrics;
+import com.hazukieq.hkrime.ui.theme.ThemeScheme;
+import com.hazukieq.hkrime.ui.theme.ThemeTokens;
 import com.hazukieq.hkrime.util.AppVersionUtils;
 import com.hazukieq.hkrime.util.ConfigGetter;
 import java.io.File;
@@ -49,6 +55,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -74,6 +81,7 @@ public class Config {
     return self;
   }
 
+  private Context appContext;
   private Map<?, ?> mStyle, mDefaultStyle;
   private String themeName;
   private static final String defaultName = "hakka.trime";
@@ -95,6 +103,7 @@ public class Config {
         "\t<TrimeInit>\t" + Thread.currentThread().getStackTrace()[2].getMethodName() + "\t";
     Timber.d(methodName);
     self = this;
+    appContext = context.getApplicationContext();
     assetManager = context.getAssets();
     // 固定使用內置默認主題 hakka.trime，不再提供顯示主題切換（同時平滑覆蓋舊偏好中的 hakka_theme.trime）。
     themeName = defaultName;
@@ -121,19 +130,17 @@ public class Config {
     Timber.d(methodName);
     boolean isExist = new File(sharedDataDir).exists();
     boolean isOverwrite = AppVersionUtils.INSTANCE.isDifferentVersion(appPrefs);
-    String defaultFile = "hakka.trime.yaml";
-    String fallbackFile = FALLBACK_COLORS_CONFIG + ".yaml";
+    final String engineSentinel = "default.yaml";
     Timber.d("%scopy", methodName);
     if (isOverwrite) {
       copyFileOrDir("", true);
     } else if (isExist) {
-      copyFileOrDir(new File("", defaultFile).getPath(), false);
-      copyFileOrDir(new File("", fallbackFile).getPath(), false);
+      copyFileOrDir(new File("", engineSentinel).getPath(), false);
     } else {
       copyFileOrDir("", false);
     }
     Timber.d("%scopy2", methodName);
-    while (!new File(sharedDataDir, defaultFile).exists()) {
+    while (!new File(sharedDataDir, engineSentinel).exists()) {
       SystemClock.sleep(100);
       copyFileOrDir("", isOverwrite);
     }
@@ -282,56 +289,92 @@ public class Config {
     return presetColorSchemes != null ? presetColorSchemes.get(key) : null;
   }
 
+  private ThemeJsonLoader.LoadedThemeBundle themeBundle;
+  private ThemeTokens currentThemeTokens =
+      ThemeTokens.compile(ThemeTokens.APPLE_LIGHT, new ThemeMetrics());
+
+  public ThemeTokens getThemeTokens() {
+    return currentThemeTokens;
+  }
+
   private void init(boolean skip_delopy) {
-    Timber.d("init() themeName=%s schema_id=%s", themeName, schema_id);
+    Timber.d("init() themeName=%s schema_id=%s (JSON/DSL pure-UI pipeline)", themeName, schema_id);
     try {
-      String file_name = themeName + ".yaml";
-      // 直接讀取獨立配色回退文件 fallback_colors.yaml（免部署，修改即時生效）
-      fallbackColors =
-          ThemeDefaults.loadFallbackColors(Rime.get_user_data_dir(), Rime.get_shared_data_dir());
+      final String userDir = Rime.get_user_data_dir();
+      final String sharedDir = Rime.get_shared_data_dir();
 
-      // 比較主題源文件與 build 緩存的 mtime，源文件更新時重新部署該主題。
-      boolean needDeploy = !skip_delopy || isConfigStale(file_name);
-      if (needDeploy) {
-        Rime.deploy_config_file(file_name, "config_version");
+      // 1) 纯本地强类型 JSON 主题加载（内置 Classic Apple + 可选 theme.json / themes/*.json），彻底脱离 librime C++
+      fallbackColors = ThemeDefaults.defaultFallbackColors();
+      themeBundle = ThemeJsonLoader.loadFromDirs(userDir, sharedDir);
+      if (!themeBundle.getWarnings().isEmpty()) {
+        Timber.w("ThemeJsonLoader warnings: %s", themeBundle.getWarnings());
       }
-      Timber.d("init() deploy_config_file done");
 
-      Map<String, Map<String, ?>> globalThemeConfig = Rime.config_get_map(themeName, "");
-      if (globalThemeConfig == null) {
-        themeName = defaultName;
-        globalThemeConfig = Rime.config_get_map(themeName, "");
+      // 构建样式度量表
+      final ThemeMetrics m = themeBundle.getMetrics();
+      Map<String, Object> style = new HashMap<>(ThemeDefaults.systemStyleDefaults());
+      style.put("color_scheme", themeBundle.getDefaultScheme());
+      style.put("keyboard_height", m.getHeightPortrait());
+      style.put("keyboard_height_land", m.getHeightLandscape());
+      style.put("horizontal_gap", m.getGapX());
+      style.put("vertical_gap", m.getGapY());
+      style.put("round_corner", m.getCornerRadius());
+      style.put("key_text_size", m.getKeyTextSize());
+      style.put("key_long_text_size", m.getLongTextSize());
+      style.put("symbol_text_size", m.getSymbolTextSize());
+      style.put("candidate_view_height", m.getCandidateHeight());
+      style.put("candidate_text_size", m.getCandidateTextSize());
+      style.put("candidate_padding", m.getCandidatePadding());
+      style.put("candidate_spacing", m.getCandidateSpacing());
+      style.put("comment_text_size", m.getCommentTextSize());
+      style.put("comment_height", m.getCommentHeight());
+      style.put("comment_on_top", m.getCommentOnTop());
+      mDefaultStyle = style;
+
+      // 2) 将强类型 ThemeScheme 映射到 presetColorSchemes（含动态 MD3 取色，兼容配色选择器与所有子面板）
+      final boolean sysDark = isSystemNightMode();
+      Map<String, Map<String, String>> colorMap = new LinkedHashMap<>();
+      for (Map.Entry<String, ThemeScheme> entry : themeBundle.getSchemes().entrySet()) {
+        ThemeScheme scheme =
+            "md3".equals(entry.getKey())
+                ? ThemeTokens.resolveMd3Scheme(appContext, sysDark)
+                : entry.getValue();
+        ThemeTokens compiled = ThemeTokens.compile(scheme, m);
+        Map<String, String> flat = new LinkedHashMap<>();
+        flat.put("name", scheme.getName());
+        flat.put("light_scheme", scheme.getLightScheme());
+        flat.put("dark_scheme", scheme.getDarkScheme());
+        for (Map.Entry<String, Integer> ce : compiled.toLegacyColorMap().entrySet()) {
+          flat.put(ce.getKey(), String.format("0x%08x", ce.getValue()));
+        }
+        colorMap.put(entry.getKey(), flat);
       }
-      Timber.d("init() load_map done");
-      mDefaultStyle = ThemeDefaults.buildStyleMap(globalThemeConfig);
+      presetColorSchemes = colorMap;
 
-      Map<String, Map<String, String>> rawPresetKeys =
-          globalThemeConfig != null
-              ? (Map<String, Map<String, String>>) globalThemeConfig.get("preset_keys")
-              : null;
-      presetColorSchemes =
-          globalThemeConfig != null
-              ? (Map<String, Map<String, String>>) globalThemeConfig.get("colors")
-              : null;
-      Map<String, Map<String, ?>> rawKeyboards =
-          globalThemeConfig != null
-              ? (Map<String, Map<String, ?>>) globalThemeConfig.get("keyboards")
-              : null;
+      // 3) 加载外置 JSON 自定义键盘布局（<userDir>/keyboards/*.json）并走强类型 Token-Set 校验
+      KeyboardJsonLoader.LoadResult jsonKbs = KeyboardJsonLoader.loadFromDirs(userDir, sharedDir);
+      if (!jsonKbs.getWarnings().isEmpty()) {
+        Timber.w("KeyboardJsonLoader warnings: %s", jsonKbs.getWarnings());
+      }
+      Map<String, Map<String, ?>> rawKeyboards = null;
+      if (!jsonKbs.getKeyboards().isEmpty()) {
+        rawKeyboards = new LinkedHashMap<>();
+        for (Map.Entry<String, KeyboardSpec> entry : jsonKbs.getKeyboards().entrySet()) {
+          rawKeyboards.put(entry.getKey(), entry.getValue().toLegacyKeyboardMap());
+        }
+      }
+
       KeyboardLayoutResolver.ThemeValidationResult themeCheck =
-          KeyboardLayoutResolver.validateAndFilterTheme(
-              rawKeyboards,
-              (Map<String, Map<String, ?>>) (Map<?, ?>) rawPresetKeys);
+          KeyboardLayoutResolver.validateAndFilterTheme(rawKeyboards, null);
       Map<String, Map<String, String>> mergedPresetKeys = new HashMap<>();
-      for (Map.Entry<String, Map<String, ?>> entry : themeCheck.getPresetKeys().entrySet()) {
-        mergedPresetKeys.put(entry.getKey(), (Map<String, String>) (Map<?, ?>) entry.getValue());
-      }
       customKeyboards = themeCheck.getKeyboards();
       BuiltinKeyboards.registerPresetKeys(mergedPresetKeys);
       BuiltinKeyboards.registerCustomKeyboardTriggers(mergedPresetKeys, customKeyboards);
       Key.presetKeys = mergedPresetKeys;
+
       if (!themeCheck.getRejectedReasons().isEmpty()) {
         final String msg =
-            "拒绝加载旧规范主题配置："
+            "拒绝加载不合规自定义布局："
                 + android.text.TextUtils.join("；", themeCheck.getRejectedReasons());
         Timber.w("Config: %s", msg);
         new android.os.Handler(android.os.Looper.getMainLooper())
@@ -342,10 +385,9 @@ public class Config {
       Timber.d("init() reset done");
       initCurrentColors();
       initEnterLabels();
-      Timber.d("init() finins");
+      Timber.d("init() finish");
     } catch (Exception e) {
-      e.printStackTrace();
-      setTheme(defaultName);
+      Timber.e(e, "Config.init failed");
     }
   }
 
@@ -1029,94 +1071,57 @@ public class Config {
   // 遍历当前配色方案的值、fallback的值，从而获得当前方案的全部配色Map
   private final Map<String, Object> curcentColors = new HashMap<>();
   private String backgroundFolder;
-  // 初始化当前配色 Config 2.0
-  public void initCurrentColors() {
-    curcentColors.clear();
-    colorID = getColorSchemeName();
-    backgroundFolder = getString("background_folder");
-    Timber.d(
-        "initCurrentColors() colorID=%s themeName=%s schema_id=%s", colorID, themeName, schema_id);
-    final Map<?, ?> map = (Map<?, ?>) presetColorSchemes.get(colorID);
-    if (map == null) {
-      Timber.i("no colorID %s", colorID);
-      return;
-    }
-    appPrefs.getLooks().setSelectedColor(colorID);
-
-    for (Map.Entry<?, ?> entry : map.entrySet()) {
-      Object value = getColorRealValue(entry.getValue());
-      if (value != null) curcentColors.put(entry.getKey().toString(), value);
-    }
-
-    for (Map.Entry<?, ?> entry : fallbackColors.entrySet()) {
-      String key = entry.getKey().toString();
-      if (!curcentColors.containsKey(key)) {
-        Object o = map.get(key);
-        String fallbackKey = key;
-        List<String> fallbackKeys = new ArrayList<>();
-        while (o == null && fallbackColors.containsKey(fallbackKey)) {
-          fallbackKey = (String) fallbackColors.get(fallbackKey);
-          o = map.get(fallbackKey);
-          fallbackKeys.add(fallbackKey);
-          // 避免死循环
-          if (fallbackKeys.size() > 40) break;
-        }
-        if (o != null) {
-          Object value = getColorRealValue(o);
-          if (value != null) {
-            curcentColors.put(key, value);
-            for (String k : fallbackKeys) {
-              curcentColors.put(k, value);
-            }
-          }
-        }
-      }
-    }
+  private boolean isSystemNightMode() {
+    if (appContext == null) return false;
+    int mode =
+        appContext.getResources().getConfiguration().uiMode
+            & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+    return mode == android.content.res.Configuration.UI_MODE_NIGHT_YES;
   }
 
-  // 当切换暗黑模式时，刷新键盘配色方案
+  // 初始化当前配色（手动选色时保留用户所选深浅方案；系统处于深色模式时自动派生未适配深色的浅色主题）
+  public void initCurrentColors() {
+    initCurrentColorsInternal(isSystemNightMode(), false);
+  }
+
+  // 当系统切换暗黑模式时，刷新全部配色与 ThemeTokens（自动支持 MD3 动态取色与自动深色派生）
   public void initCurrentColors(boolean darkMode) {
+    initCurrentColorsInternal(darkMode, true);
+  }
+
+  private void initCurrentColorsInternal(boolean darkMode, boolean followLightPairing) {
     curcentColors.clear();
-    colorID = getColorSchemeName(darkMode);
+    final String requestedId = appPrefs.getLooks().getSelectedColor();
+    final String baseId =
+        (requestedId != null && !requestedId.isEmpty() && presetColorSchemes != null && presetColorSchemes.containsKey(requestedId))
+            ? requestedId
+            : getColorSchemeName(darkMode);
     backgroundFolder = getString("background_folder");
     Timber.d(
-        "initCurrentColors() colorID=%s themeName=%s schema_id=%s darkMode=%s",
-        colorID, themeName, schema_id, darkMode);
-    final Map<?, ?> map = (Map<?, ?>) presetColorSchemes.get(colorID);
+        "initCurrentColors() baseId=%s darkMode=%s followLight=%s themeName=%s",
+        baseId, darkMode, followLightPairing, themeName);
+
+    if (themeBundle != null) {
+      ThemeScheme resolved = themeBundle.resolveScheme(baseId, darkMode, appContext, followLightPairing);
+      colorID = resolved.getId();
+      currentThemeTokens = ThemeTokens.compile(resolved, themeBundle.getMetrics());
+      appPrefs.getLooks().setSelectedColor(baseId);
+      for (Map.Entry<String, Integer> ce : currentThemeTokens.toLegacyColorMap().entrySet()) {
+        curcentColors.put(ce.getKey(), ce.getValue());
+      }
+      return;
+    }
+
+    colorID = baseId;
+    final Map<?, ?> map = presetColorSchemes != null ? (Map<?, ?>) presetColorSchemes.get(colorID) : null;
     if (map == null) {
       Timber.i("no colorID %s", colorID);
       return;
     }
     appPrefs.getLooks().setSelectedColor(colorID);
-
     for (Map.Entry<?, ?> entry : map.entrySet()) {
       Object value = getColorRealValue(entry.getValue());
       if (value != null) curcentColors.put(entry.getKey().toString(), value);
-    }
-
-    for (Map.Entry<?, ?> entry : fallbackColors.entrySet()) {
-      String key = entry.getKey().toString();
-      if (!curcentColors.containsKey(key)) {
-        Object o = map.get(key);
-        String fallbackKey = key;
-        List<String> fallbackKeys = new ArrayList<>();
-        while (o == null && fallbackColors.containsKey(fallbackKey)) {
-          fallbackKey = (String) fallbackColors.get(fallbackKey);
-          o = map.get(fallbackKey);
-          fallbackKeys.add(fallbackKey);
-          // 避免死循环
-          if (fallbackKeys.size() > 40) break;
-        }
-        if (o != null) {
-          Object value = getColorRealValue(o);
-          if (value != null) {
-            curcentColors.put(key, value);
-            for (String k : fallbackKeys) {
-              curcentColors.put(k, value);
-            }
-          }
-        }
-      }
     }
   }
 

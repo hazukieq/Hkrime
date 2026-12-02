@@ -1,256 +1,238 @@
-# 零基础主题与配色自定义指南
+# 零基础主题、配色与布局自定义指南（v6 JSON 规范）
 
-> 本文面向**无编程基础**的用户。想把键盘调高一点、字号调大一点、换一套自己喜欢的护眼配色，甚至把 12 键/9 键改成自己顺手的键位顺序，照着本文改几行数字和文字就能搞定。
+> 本文面向**无编程基础**的用户。hkrime 已采用 **Classic Apple Style** 纯 Canvas 渲染引擎与统一的 **SF Symbols 风格矢量图标**，主题与键盘布局全部由 App 本地通过**强类型 JSON** 管理，彻底脱离旧版 `hakka.trime.yaml` 与 Rime 引擎。
 
 ---
 
-## 一、主题文件在哪？改完怎么生效？
+## 一、主题与布局文件在哪？改完怎么生效？
 
-- **文件路径**：`/sdcard/hkrime/hakka.trime.yaml`
-- **生效方式**：保存文件后，在输入法的快捷面板里重新点一下配色，或在系统设置中重启输入法，新的高度、字号、圆角、配色和键位就会立刻生效。
-- **备份习惯**：改之前先复制一份 `hakka.trime.yaml.bak`，万一改错随时还原。
+| 自定义项 | 文件路径（均在 `/sdcard/hkrime/` 下） | 生效方式 |
+|---|---|---|
+| 全局尺寸、默认配色与自定义配色 | `theme.json`（可选） | 切一下配色或重启输入法（**无需部署引擎**） |
+| 独立单套配色文件 | `themes/<名称>.json`（可选，放进去自动识别） | 切一下配色或重启输入法 |
+| 自定义键盘布局（12 键/9 键/26 键等） | `keyboards/<布局ID>.json`（可选） | 重启输入法并在快捷面板 → 布局中选择 |
+| 符号 / 表情 / 颜文字分类 | `symbols/<序号>_<分类名>.txt` | 重新打开符号面板即生效 |
+
+> [!TIP]
+> **零配置开箱即用**：什么文件都不建时，App 内置了 Classic Apple 浅色（`苹果浅色`）、Classic Apple 深色（`苹果深色`）、`暖纸护眼` 三套配色，以及 `客语 · 十二键`（`hakka_12key`）、`26键·标准拼音`、`9键·标准拼音`、`五笔·26键`、`笔画·五笔划`、`注音·大千键位`、`英文26键`、`数字` 全部 8 套键盘布局。  
+> **支持注释与尾随逗号**：`theme.json` 和 `keyboards/*.json` 均支持 `//` 单行注释、`/* */` 块注释以及末尾多余逗号，手写容错极高！
+
+---
+
+## 二、5 分钟上手：调整键盘高度、圆角与字号
+
+在 `/sdcard/hkrime/` 新建 `theme.json`（也可直接参考内置模板 [theme.sample.json](../../app/src/main/assets/app/theme.sample.json)），只写你想改的字段即可，其余自动沿用 Classic Apple 默认值：
+
+```json
+{
+  // 修改键盘尺寸与圆角（单位：dp / sp）
+  "metrics": {
+    "heightPortrait": 250,   // 竖屏键盘总高度（建议 220~290）
+    "heightLandscape": 200,  // 横屏键盘总高度（建议 180~230）
+    "gapX": 4,               // 按键左右间距
+    "gapY": 7,               // 按键上下间距
+    "cornerRadius": 7,       // Classic Apple 按键圆角（7 = 经典 iOS，10 = 柔和圆角）
+    "keyTextSize": 24,       // 主字符字号
+    "longTextSize": 18,      // 多字标签字号
+    "symbolTextSize": 10     // 角落长按小提示字号
+  }
+}
+```
 
 > [!NOTE]
-> `hakka.trime.yaml` 采用了 **v5.1 极简结构**：内置的常见键盘（12 键、9 键、26 键、英文、数字、符号、编辑面板）和默认颜色回退链都由 App 自动兜底。你**只需要改你关心的那几行**，不用面对几千行天书！
-
----
-
-## 二、5 分钟上手：调整键盘大小、圆角与字号
-
-打开 `hakka.trime.yaml`，最上面就是外观参数，每一行后面的 `#` 都有中文说明，直接改数字就行：
-
-```yaml
-keyboard:
-  height: 250               # 竖屏键盘总高度（数字越大键盘越高，建议 220~290）
-  height_land: 200          # 横屏键盘总高度（建议 180~230）
-  horizontal_gap: 4         # 按键左右间距（0 = 紧贴无留白）
-  vertical_gap: 8           # 按键上下间距
-  round_corner: 12          # 按键圆角弧度（0 = 直角，12 = 苹果风圆角）
-  text_size: 24             # 按键主字符字号（嫌字小可以改 26 或 28）
-  long_text_size: 18        # 按键多字标签字号（比如“空格”“回车”）
-  symbol_text_size: 10      # 按键右上角长按小符号字号
-
-candidate:
-  height: 28                # 顶部候选栏高度
-  text_size: 22             # 候选词字号
-  padding: 5                # 每个候选词左右的留白
-  spacing: 0.5              # 候选词之间的间距
-  comment_text_size: 20     # 注音字号
-  comment_height: 20        # 注音区域高度
-  comment_on_top: true      # 注音是否显示在候选词上方（false 则在右侧）
-```
+> **空格键显示方案名**：可在 **设置 → 键盘 → 空格键显示方案名** 随时开关（默认开启，自动缩放字号、过长省略号截断，关闭后为空白极简空格键）。
 
 ---
 
 ## 三、零门槛做一套自己的配色方案
 
-### 1. 先学会看颜色代码：`0xffRRGGBB`
+### 1. 直接写标准 `#RRGGBB` 色号（再也不用转 `0xff`！）
 
-hkrime 里的颜色写法固定是 **`0xff` + 6 位十六进制颜色码**（网上的任意在线取色器都会给你 `#RRGGBB`，只要把 `#` 换成 `0xff` 就行！）：
+网上任意取色器复制出来的 `#RRGGBB`（或带透明度的 `#AARRGGBB`）都可以直接填进 JSON：
 
-| 网上取色器给的色号 | 填进 `hakka.trime.yaml` 的写法 | 对应颜色 |
+| 颜色 | 写法 | 说明 |
 |---|---|---|
-| `#FFFFFF` | `0xffffffff` | 纯白 |
-| `#000000` | `0xff000000` | 纯黑 |
-| `#1A73E8` | `0xff1a73e8` | 科技蓝 |
-| `#2E7D64` | `0xff2e7d64` | 墨绿 |
-| `#FAF7F0` | `0xfffaf7f0` | 暖纸米白 |
-| `#1B1B1F` | `0xff1b1b1f` | 深夜灰黑 |
+| 纯白 | `#FFFFFF` | 浅色普通键帽 |
+| Classic Apple 浅灰底板 | `#D1D5DB` | 浅色键盘底板 |
+| Classic Apple 深灰底板 | `#1C1C1E` | 深色键盘底板 |
+| iOS 系统蓝 | `#007AFF` / `#0A84FF` | 浅/深色回车键与首候选高亮 |
 
-> [!TIP]
-> 想要**完全透明**（比如隐形留白键），直接写 `0` 或 `0x00000000`。
+### 2. 只需定义 10 个核心语义色，其余自动派生
 
-### 2. 复制一段配色块，改名字和颜色
+在 `/sdcard/hkrime/theme.json` 的 `schemes` 里加一段，或单独存为 `/sdcard/hkrime/themes/sakura.json`：
 
-在 `hakka.trime.yaml` 的 `colors:` 下面，已经内置了 `default`（简约浅色）、`dark`（简约深色）、`classic`（暖纸护眼）。  
-你可以直接在 `classic:` 下面**另起一段**新增自己的配色（注意缩进与 `classic:` 保持完全对齐，都是 2 个空格）：
-
-```yaml
-colors:
-  # ... 原有的 default / dark / classic ...
-
-  sakura:                           # 配色英文代号（不能和上面的重复）
-    name: 樱花浅粉                   # 在配色列表里显示的中文名字
-    light_scheme: sakura            # 系统处于浅色模式时用哪套
-    dark_scheme: dark               # 系统切到深色模式时自动跟随哪套
-    keyboard_back_color: 0xfffceef2 # 整个键盘底板背景色
-    back_color: 0xffffffff          # 候选栏 / 浮窗背景色
-    border_color: 0xfff0cfd9        # 边框与分隔线颜色
-    key_back_color: 0xffffffff      # 普通字母按键背景色
-    key_text_color: 0xff3a242b      # 普通字母按键文字色
-    key_symbol_color: 0xff9e7482    # 按键角落长按小字颜色
-    off_key_back_color: 0xfff7dce4  # 功能键（退格/回车/切数字等）背景色
-    off_key_text_color: 0xff3a242b  # 功能键文字色
-    hilited_key_back_color: 0xffd85c84      # 按键按下时的高亮底色（同时也是主强调色）
-    hilited_key_text_color: 0xffffffff      # 按键按下时的文字色
-    candidate_text_color: 0xff3a242b        # 候选词普通文字色
-    hilited_candidate_text_color: 0xffc23b68 # 首位/高亮候选词文字色
-    comment_text_color: 0xff9e7482          # 候选词注音颜色
+```json
+{
+  "id": "sakura",
+  "name": "樱花浅粉",
+  "lightScheme": "sakura",
+  "darkScheme": "dark",
+  "palette": {
+    "canvas": "#FCEEF2",       // 键盘底板背景色
+    "bar": "#FDF5F7",          // 顶部候选栏 / 工具栏底色
+    "preedit": "#FFFFFF",      // 左下角直角悬浮编码条底色
+    "border": "#F0CFD9",       // 极细分割线颜色
+    "key": "#FFFFFF",          // 普通字符/音素键帽底色
+    "functional": "#F5D9E2",   // 功能键（退格/符号/123/标点列）底色
+    "accent": "#D85C84",       // 主强调色（回车键、首位候选、选中态）
+    "accentInk": "#FFFFFF",    // 强调键上的文字/图标色
+    "ink": "#3A242B",          // 主文字与 SF 图标颜色
+    "secondaryInk": "#9E7482"  // 候选读音注释与长按小字颜色
+  }
+}
 ```
 
-保存后打开输入法快捷面板 → **配色**，就能看到你刚做的「樱花浅粉」并一键切换！（外设物理键盘的悬浮候选窗和光标「中/英」胶囊也会**自动同步**你的新配色。）
+保存后打开输入法快捷面板 → **配色**，就能看到「樱花浅粉」并一键切换！按键的按压反馈色、1dp 底部键帽立体投影、0.5dp 顶部高光以及展开面板/编辑/符号/剪切板/快捷面板配色都会**全部自动派生同步**。
 
 ---
 
-## 四、进阶玩法：自定义键盘布局（12 键 / 9 键 / 26 键）
+## 四、进阶玩法：行式 JSON 自定义键盘布局
 
-如果你想把某些按键换个位置，或者设计自己的方言多键布局，可以在 `hakka.trime.yaml` 底部取消注释并添加 `keyboards:` 区块。
+告别旧版 Trime 一维数组手算 `width` 凑 100% 和插假 `spacer` 撑行距！  
+现在只需在 `/sdcard/hkrime/keyboards/<布局ID>.json` 按 **`rows`（行）** 写按键，**每行权重自动归一化为 100%**（完整模板见 [keyboard.sample.json](../../app/src/main/assets/app/keyboard.sample.json)）：
 
-### 1. 先记住 3 个关键词（别混淆！）
+### 1. 全部支持的键盘类型（`type` 完整清单）
 
-每个按键写在 `- { ... }` 里，最核心的属性只有 3 个：
+每个自定义布局都必须声明 `type`，系统按 `type` 严格匹配对应方案（严禁跨类型混选）：
 
-| 属性 | 作用 | 示例 |
+| `type` 取值 | 类别 | 默认内置 ID | 说明与规范 |
+|---|---|---|---|
+| `12key` | 打字键盘 | `hakka_12key`（旧别名 `jiugong_simp`） | 12 键多键音码（如客语），按键必须写 `atoms`，配套方案须 `multi_key: true` |
+| `9key` | 打字键盘 | `pinyin_9key` | 9 键 T9 多键拼音，按键必须写 `atoms`，配套方案须 `multi_key: true` |
+| `qwerty` | 打字键盘 | `letter` | 26 键全键盘（全拼、双拼、通用方案默认类型） |
+| `wubi` | 打字键盘 | `wubi_qwerty` | 五笔 26 键形码键盘 |
+| `stroke` | 打字键盘 | `stroke_9key` | 五笔画键盘（横竖撇捺折 + 通配） |
+| `bopomofo` | 打字键盘 | `bopomofo_kbd` | 注音大千键位（41 键 + 底行） |
+| `english` | 工具键盘 | `english`（保护不可覆写） | 自建英文键盘须新起 ID（如 `my_en`），系统自动锁定 `asciiMode: 1` 与 `resetAsciiMode: true` |
+| `number` | 工具键盘 | `number`（保护不可覆写） | 自建数字键盘须新起 ID（如 `my_num`），系统自动锁定 `asciiMode: 1` 与 `resetAsciiMode: true` |
+| `<自定义type>` | 自定义 | 无（如 `chord`、`cangjie`） | 可自由发明新类型名，只需与配套 `*.schema.yaml` 的 `keyboard/type` 一致即可自动匹配 |
+
+### 2. 布局文件顶层字段完整参考
+
+| 字段 | 必填 | 默认值 | 说明 |
+|---|---|---|---|
+| `id` | 是 | — | 布局唯一英文 ID（不可与内置 `english`/`number` 重名），注册后自动生成切换键 `Keyboard_<id>` |
+| `name` | 否 | 同 `id` | 在快捷面板「键盘布局」里显示的中文名称 |
+| `type` | 是 | — | 见上表 9 类 `type` 取值 |
+| `rows` | 是 | — | 二维数组（每项为一行按键数组，或 `{ "heightWeight": 1, "keys": [...] }`） |
+| `asciiMode` | 否 | `0` | `0` = 中文组字模式，`1` = 英文/数字直出模式 |
+| `resetAsciiMode` | 否 | `true` | 切到此键盘时是否重置中英文状态 |
+| `asciiKeyboard` | 否 | `"english"` | 中文盘按中英切换键时跳往的英文键盘 ID |
+| `fullShape` | 否 | `0` | `0` = 半角，`1` = 全角 |
+| `horizontalGap` | 否 | 跟随主题 | 覆盖当前键盘按键左右间距（dp） |
+| `verticalGap` | 否 | 跟随主题 | 覆盖当前键盘按键上下间距（dp） |
+| `roundCorner` | 否 | 跟随主题 | 覆盖当前键盘按键圆角半径（dp） |
+
+### 3. 单个按键字段完整参考
+
+| 字段 | 作用 | 示例 |
 |---|---|---|
-| `label` | **按钮表面画给用户看的字**（只管显示，不管输入什么） | `label: abc`、`label: ng` |
-| `atoms` | **按下后真正发给引擎的拼音/音素列表**（多键布局核心） | `atoms: [a, b, c]`、`atoms: [ng]` |
-| `click` | **按下后执行的功能键或直接上屏的标点** | `click: BackSpace`、`click: "，"` |
+| `label` | 按钮表面显示的文字 | `"abc"`、`"ng"` |
+| `atoms` | **多键音素集合**（`12key`/`9key` 必填，严禁数字占位） | `["a", "b", "c"]` 或 `"a,b,c"` |
+| `click` | 功能键名或直出标点（单字符可直接简写为字符串 `"q"`） | `"BackSpace"`、`"，"` |
+| `long`（或 `longClick`） | 长按动作或符号 | `"！"`、`"paste"` |
+| `composing` | 仅在输入编码中生效的动作（空闲态走 `click`） | `"delimiter"` |
+| `hint` | 底部辅助提示小字 | `"1"` |
+| `role` | 键帽语义外观角色（默认 `primary`） | `"primary"` / `"functional"` / `"accent"` / `"ghost"` / `"spacer"` |
+| `weight` | 同行相对宽度权重（默认 `1`，自动归一化为 100%） | `15`、`17`、`34` |
+| `textSize` | 单独覆盖该按键文字字号（sp） | `20` |
+| `sendBindings` | 是否向引擎发送修饰键绑定（Shift 键常用 `false`） | `false` |
 
-此外还有两个常用可选属性：
-- `long_click`：长按触发什么（比如 `long_click: "！"`、`long_click: paste`）
-- `width`：这个按键占整行宽度的**百分比**（一整行所有按键的 `width` 加起来应该正好等于 **`100`**！）
+### 4. 示例：客语 · 十二键（`hakka_12key` Classic Apple 方案 B）
 
-> [!CAUTION]
-> **严禁使用老式写法！**  
-> 在老版 Trime 主题里常见 `send: "2"`、`click: "5"` 这种拿数字冒充字母的写法。hkrime 已经全面升级为**原生 Token-Set（`atoms`）规范**，旧式数字占位键会被直接拦截拒绝。多键输入键请一律写 `atoms: [...]`！
-
-### 2. 一眼看懂：一行按键是怎么排版的
-
-假设你要排 12 键的第一行（6 个键：左侧标点 + 4 个拼音键 + 右侧退格键）：
-
-- 左侧标点键：`width: 16`
-- 中间 4 个拼音键：继承键盘默认 `width: 17`（`17 × 4 = 68`）
-- 右侧退格键：`width: 16`
-- 合计：`16 + 68 + 16 = 100` → 刚好铺满一整行！
-
-对应写成 YAML 就是：
-
-```yaml
-keyboards:
-  my_custom_12key:
-    name: 我的自定义12键
-    type: 12key                 # 必须与方案的 keyboard/type 或 compatible_types 匹配
-    ascii_mode: 0
-    reset_ascii_mode: true
-    ascii_keyboard: english
-    full_shape: 0
-    width: 17                   # 每个按键的默认宽度百分比
-    height: 55                  # 每行按键高度
-    horizontal_gap: 5
-    vertical_gap: 0
-    keys:
-      # 顶部留白行（透明占位，width: 100 独占一行）
-      - { key_back_color: 0, width: 100, height: 7 }
-      # 第 1 行：， | nz | qt | abc | def | 退格
-      - { click: "，", long_click: "-", key_back_color: 0, width: 16 }
-      - { label: nz, atoms: [nz], long_click: "@" }
-      - { label: qt, atoms: [q, t], long_click: "`" }
-      - { label: abc, atoms: [a, b, c], long_click: Keyboard_edit }
-      - { label: def, atoms: [d, e, f], long_click: "~" }
-      - { click: BackSpace, width: 16, key_back_color: off_key_back_color, key_text_color: off_key_text_color }
-      # ... 其余行同理（完整 12 键和 9 键模板见 hakka.trime.yaml 底部注释）
+```json
+{
+  "id": "custom_hakka_12key",
+  "name": "客语 · 自定义十二键",
+  "type": "12key",
+  "horizontalGap": 5,
+  "verticalGap": 7,
+  "rows": [
+    [
+      { "click": "，", "long": "-", "role": "functional", "weight": 15 },
+      { "label": "nz", "atoms": ["nz"], "long": "@", "weight": 17 },
+      { "label": "qt", "atoms": ["q", "t"], "long": "`", "weight": 17 },
+      { "label": "abc", "atoms": ["a", "b", "c"], "long": "Keyboard_edit", "weight": 17 },
+      { "label": "def", "atoms": ["d", "e", "f"], "long": "~", "weight": 17 },
+      { "click": "BackSpace", "role": "functional", "weight": 17 }
+    ],
+    [
+      { "click": "。", "long": "#", "role": "functional", "weight": 15 },
+      { "label": "ng", "atoms": ["ng"], "long": "'", "weight": 17 },
+      { "label": "ghi", "atoms": ["g", "h", "i"], "long": "=", "weight": 17 },
+      { "label": "kl", "atoms": ["k", "l"], "long": "_", "weight": 17 },
+      { "label": "mno", "atoms": ["m", "n", "o"], "long": "*", "weight": 17 },
+      { "click": "！", "long": "/", "role": "functional", "weight": 17 }
+    ],
+    [
+      { "click": "？", "long": "：", "role": "functional", "weight": 15 },
+      { "label": "th", "atoms": ["th"], "long": "copy", "weight": 17 },
+      { "label": "ps", "atoms": ["p", "s"], "long": "paste", "weight": 17 },
+      { "label": "vur", "atoms": ["v", "u", "r"], "long": "cut", "weight": 17 },
+      { "label": "zj", "atoms": ["z", "j"], "long": "[]{Left}", "weight": 17 },
+      { "click": "、", "role": "functional", "weight": 17 }
+    ],
+    [
+      { "click": "Keyboard_bqrw", "long": "Menu", "role": "functional", "weight": 15 },
+      { "click": "Keyboard_number", "role": "functional", "weight": 17 },
+      { "click": "space", "weight": 34 },
+      { "click": "Keyboard_en", "composing": "delimiter", "long": "IME_switch", "role": "functional", "weight": 17 },
+      { "click": "Return", "role": "accent", "weight": 17 }
+    ]
+  ]
+}
 ```
 
-> [!TIP]
-> 在 [hakka.trime.yaml](../../app/src/main/assets/rime/hakka.trime.yaml#L133-L247) 的文件下半部分，已经为你准备好了**完整的 12 键布局模板**和**完整的 9 键布局模板**，把行首的 `# ` 删掉就能直接改！
+> [!CAUTION]
+> **内置英文 / 数字保护与 `type` 规范**：
+> - `12key`/`9key` 多键布局必须使用 `atoms`，严禁旧式 `send: "2"` 数字占位写法。
+> - 内置 `english` / `number` 不允许同名覆写；如需自定义，请新建 ID（如 `my_num`、`my_en`）并声明 `"type": "number"` 或 `"type": "english"`，通过 `Keyboard_my_num` 调用。
 
-### 3. 全部内置功能键名速查表（填在 `click:` 或 `long_click:` 后）
+---
+
+## 五、全部内置功能键名速查表（填在 `click` 或 `long`）
 
 #### A. 核心打字与翻页键
 
-| 键名 | 默认标签 | 功能说明 |
+| 键名 | 显示样式 | 功能说明 |
 |---|---|---|
-| `space` | 空格 | 上屏首选词或输入空格 |
-| `BackSpace` | 退格 | 删除前一个字符或编码（支持长按连删） |
-| `Return` | 回车 | 换行、搜索、确认或发送 |
-| `Shift_L` | 锁定 | 大小写切换 / 锁定 |
-| `Escape` | 取消 | 清空当前未上屏的编码（常改 `label: 重输`） |
-| `delimiter` | 分词 | 插入分词符 `'`（也可写在普通键的 `composing: delimiter` 中，仅输入中生效） |
-| `Page_Up` | 上页 | 候选翻上一页 |
-| `Page_Down` | 下页 | 候选翻下一页 |
-| `Tab1` | Tab | 发送制表符（Tab） |
-| `num_0` ～ `num_9` | `0` ～ `9` | 数字键盘专用直出数字键（绕过引擎直接上屏，验证码框必用） |
+| `space` | 方案名 / 留白 | 上屏首选词或输入空格（可在设置中开关显示方案名） |
+| `BackSpace` | SF 退格图标 | 删除前一个字符或编码（支持长按连删） |
+| `Return` | SF 回车图标 / 动作文字 | 换行、搜索、确认或发送（`accent` 角色自动高亮蓝色） |
+| `Shift_L` | SF Shift 图标（三态） | 大小写切换 / 锁定 |
+| `Escape` | 重输 | 清空当前未上屏编码 |
+| `delimiter` | 分词 | 插入分词符 `'`（也可写在 `composing: "delimiter"`） |
+| `num_0` ～ `num_9` | `0` ～ `9` | 数字键盘专用直出数字键（绕过引擎直接上屏） |
 
 #### B. 光标与剪贴板编辑键
 
-| 键名 | 默认标签 | 功能说明 |
-|---|---|---|
-| `Left` | ← | 光标左移（支持长按连移） |
-| `Right` | → | 光标右移（支持长按连移） |
-| `Up` | ↑ | 光标上移 |
-| `Down` | ↓ | 光标下移 |
-| `Home` | 行首 | 跳到行首 |
-| `End` | 行尾 | 跳到行尾 |
-| `select_all` | 全选 | 全选输入框文字（`Ctrl+A`） |
-| `copy` | 复制 | 复制选中文字（`Ctrl+C`） |
-| `cut` | 剪切 | 剪切选中文字（`Ctrl+X`） |
-| `paste` | 粘贴 | 粘贴剪贴板文字（`Ctrl+V`） |
-| `undo` | 撤销 | 撤销上一步编辑（`Ctrl+Z`） |
-| `redo` | 重做 | 重做编辑（`Ctrl+Y`） |
+| 键名 | 功能说明 |
+|---|---|
+| `Left` / `Right` / `Up` / `Down` | 光标方向移动（左右支持长按连移） |
+| `Home` / `End` | 跳到行首 / 行尾 |
+| `select_all` / `copy` / `cut` / `paste` / `undo` / `redo` | 全选 / 复制 / 剪切 / 粘贴 / 撤销 / 重做 |
 
 #### C. 键盘、面板与模式切换键
 
-| 键名 | 默认标签 | 功能说明 |
+| 键名 | 显示样式 | 功能说明 |
 |---|---|---|
-| `Keyboard_default` | 返回 | 返回当前方案的默认主键盘 |
-| `Keyboard_last` | 后退 | 返回上一个使用过的键盘 |
-| `Keyboard_cn_en` | 中文 / 英文 | **中英双态切换键**（主键盘 ↔ 英文键盘来回切换，自动显示另一个标签；只允许修改 `label1`/`label2`，最多 4 字） |
-| `Keyboard_en` | 英文 | 中英切换键（同 `Keyboard_cn_en`，只允许修改 `label`，最多 4 字） |
-| `Keyboard_cn` | 中文 | 中英切换键（同 `Keyboard_cn_en`，只允许修改 `label`，最多 4 字） |
-| `Keyboard_number` | 123 | 切换到内置九宫格数字键盘 |
-| `Keyboard_edit` | 编辑 | 打开内置文字编辑面板（方向键、全选、复制粘贴） |
+| `Keyboard_default` / `Keyboard_last` | 返回 / 后退 | 返回主键盘 / 上一个键盘 |
+| `Keyboard_cn_en` / `Keyboard_en` / `Keyboard_cn` | SF 地球图标 | 中英双态切换（输入态若设 `composing: "delimiter"` 自动切「分词」） |
+| `Keyboard_number` | 123 | 切换到内置数字键盘 |
+| `Keyboard_edit` | 编辑 | 打开内置文字编辑面板 |
 | `Keyboard_clipboard` | 剪贴板 | 打开剪贴板历史面板 |
-| `Keyboard_<xxx>` | 自动取键盘名 | **调用任意用户自建键盘**（在 `keyboards:` 新建 `xxx` 后自动生成 `Keyboard_xxx`） |
-| `Mode_switch` | 中文/英文 | 切换引擎 `ascii_mode` 中英文状态 |
-| `IME_switch` | ime | 弹出系统输入法切换器 |
-| `Menu` | 菜单 | 打开内置快捷菜单（方案、布局、开关、配色） |
-| `Color_switch` | 配色 | 直接弹出配色切换面板 |
-
-#### E. 自定义双态键盘切换键（`keyboard1` ↔ `keyboard2`）
-
-如果你想做一个按钮在**两个键盘布局之间来回切换**（例如「12 键 ↔ 26 键」或「主键盘 ↔ 自建数字键盘」），可以在 `preset_keys:` 中定义：
-
-```yaml
-preset_keys:
-  # 示例 1：在 12 键客语与 26 键之间来回切换
-  my_layout_toggle:
-    keyboard1: jiugong_simp   # 键盘 1（也可写 ".default" 代表当前方案主键盘）
-    keyboard2: letter         # 键盘 2（任意内置或自建键盘 ID）
-    label1: "12键"            # 切回键盘 1 时显示的标签（最多 4 个字，超长自动截断）
-    label2: "26键"            # 切到键盘 2 时显示的标签（最多 4 个字，超长自动截断）
-
-  # 示例 2：修改中英切换键的显示文字（中英切换是双态键的特殊形式，仅允许改标签，不可改目标）
-  Keyboard_cn_en:
-    label1: "客语"
-    label2: "EN"
-```
-
-- **自动反向显示**：当前在 `keyboard1` 时，按键自动显示 `label2`（提示点一下切去 `keyboard2`）；切到 `keyboard2` 后，按键自动变成 `label1`。
-- **字数与字号**：标签最多支持 **4 个字**（超出自动截断），按键绘制时会按按键宽度自动缩小字号，绝不溢出边框。
-- **内置英文/数字键盘保护与 `type` 规范**：
-  - 内置 `english` 与 `number` 键盘**不接受在 `keyboards:` 中覆写布局**（只支持 `preset_keys` 按键重置与主题色覆盖）。
-  - 如果你想完全重排数字或英文键盘，请在 `keyboards:` 下起一个新名字（例如 `my_num`、`my_en`），并且**必须写明 `type: number` 或 `type: english`**（系统会自动锁定 `ascii_mode: 1` 与 `reset_ascii_mode: true`，防止数字/英文按键被 Rime 引擎误拦截组字），然后用 `click: Keyboard_my_num` / `click: Keyboard_my_en` 调用即可。
-  - 符号表情面板为原生内置组件，**不开放**自定义键盘布局，直接用 `Keyboard_bcfh`（或别名 `Keyboard_bqfh`）呼出即可。
-
-#### D. 符号 / 表情 / 颜文字面板键
-
-| 键名 | 默认标签 | 功能说明 |
-|---|---|---|
-| `Keyboard_bcfh` | 符 | **标准符号表情键**：打开内置符号表情面板 |
-| `Keyboard_bqfh` | 符 | **`Keyboard_bcfh` 别名**：打开内置符号表情面板 |
-| `Keyboard_symbols` | 符 | 打开内置符号表情面板（英文语义名） |
-| `Keyboard_symbolsnum` | 符号 | 打开内置符号表情面板（数字键盘用“符号”标签） |
-| `Keyboard_emoji` | 🙂 | 直接打开符号面板并定位到 **Emoji 表情**页签 |
-| `Keyboard_kaomoji` | `^_^` | 直接打开符号面板并定位到 **颜文字**页签 |
-| `Keyboard_bqrw` | 符 | 历史兼容键名（同 `Keyboard_bcfh`） |
+| `Keyboard_bcfh` / `Keyboard_symbols` / `Keyboard_bqrw` | SF 表情符号图标 | 打开内置符号/表情面板 |
+| `Keyboard_emoji` / `Keyboard_kaomoji` | 🙂 / `^_^` | 打开符号面板并直达 Emoji / 颜文字页签 |
+| `Keyboard_<xxx>` | 自动取布局名 | 切换到用户在 `keyboards/<xxx>.json` 新建的自定义键盘 |
+| `Menu` / `Color_switch` / `IME_switch` | 菜单 / 配色 / 切输入法 | 呼出快捷面板 / 配色面板 / 系统输入法切换器 |
 
 ---
 
-## 五、常见问题排查
+## 六、常见问题排查
 
 | 现象 | 原因 | 解决办法 |
 |---|---|---|
-| 改完 `hakka.trime.yaml` 键盘没任何变化 | 没有刷新主题，或改错目录（改了安装包外别的文件夹） | 确认改的是 `/sdcard/hkrime/hakka.trime.yaml`，保存后重新切换配色或重启输入法 |
-| 配色列表里没出现新配色 | 缩进不对，或者颜色代码漏了 `0xff`（写成了 `#ffffff`） | 确保配色块在 `colors:` 下缩进 2 格，所有色号都是 `0xff` 开头 |
-| 自定义键盘按键挤成一团或掉到下一行 | 这一行所有按键的 `width` 加起来超过了 `100` | 把每行按键的 `width` 算一遍，加起来等于 `100` 即可 |
-| 自己新建的布局没有生效 | 布局的 `type` 与方案不匹配，或没在快捷面板选中 | 确认布局 `type`（如 `12key`）与方案兼容，并在快捷面板 → 布局里选中它 |
+| 改完 `theme.json` 没变化 | 放错目录或 JSON 括号未闭合 | 确认路径为 `/sdcard/hkrime/theme.json`，保存后重选配色或重启输入法 |
+| 配色列表里没出现新配色 | 色号格式不对或放在 `themes/` 下但后缀不是 `.json` | 确认色号为 `#RRGGBB` / `#AARRGGBB`，文件后缀为 `.json` |
+| 自定义布局没有出现在布局列表 | 缺少 `id` / `type` / `rows`，或 `type` 与当前方案不匹配 | 确认 JSON 顶层含 `id`、`type`（如 `"12key"`）和 `rows` 数组，并在快捷面板 → 布局里选中 |
+| 老版本里的 `hakka.trime.yaml` 改了无效 | v6 已彻底迁移到 JSON 主题与 Kotlin DSL | 请改用 `/sdcard/hkrime/theme.json` 与 `/sdcard/hkrime/keyboards/*.json` |

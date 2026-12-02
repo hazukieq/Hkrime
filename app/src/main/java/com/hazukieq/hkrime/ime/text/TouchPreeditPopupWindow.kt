@@ -168,8 +168,27 @@ class TouchPreeditPopupWindow(private val appContext: Context) {
     fun applyTheme(config: Config) {
         val win = popupWindow
         if (win != null) {
-            val bg = config.getDrawable_("text_back_color")
-                ?: GradientDrawable().apply { setColor(Color.WHITE) }
+            val fillColor = config.getColor("text_back_color") ?: config.getColor("back_color") ?: Color.WHITE
+            val borderColor = config.getColor("border_color")
+                ?: ColorUtils.setAlphaComponent(
+                    if (ColorUtils.calculateLuminance(fillColor) < 0.4) Color.WHITE else Color.BLACK,
+                    36,
+                )
+            val density = appContext.resources.displayMetrics.density.let { if (it > 0f) it else 1f }
+            val strokePx = (0.75f * density).roundToInt().coerceAtLeast(1)
+            val bg = android.graphics.drawable.LayerDrawable(
+                arrayOf(
+                    GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = 0f
+                        setColor(fillColor)
+                        setStroke(strokePx, borderColor)
+                    },
+                ),
+            ).apply {
+                // 紧贴左边缘与候选栏上沿：隐藏左/下边框，仅保留上/右极细分割线
+                setLayerInset(0, -strokePx, 0, 0, -strokePx)
+            }
             win.setBackgroundDrawable(bg)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                 win.elevation = 0f
@@ -274,10 +293,10 @@ class TouchPreeditPopupWindow(private val appContext: Context) {
 
     companion object {
         private const val FIXED_TEXT_SIZE_SP = 14f
-        private const val FIXED_LETTER_SPACING = 0.12f
-        private const val FIXED_PADDING_H_DP = 5
-        private const val FIXED_PADDING_V_DP = 5
-        private const val FIXED_EDGE_MARGIN_DP = 3
+        private const val FIXED_LETTER_SPACING = 0.04f
+        private const val FIXED_PADDING_H_DP = 10
+        private const val FIXED_PADDING_V_DP = 4
+        private const val FIXED_EDGE_MARGIN_DP = 0
         private const val FIXED_BOTTOM_GAP_DP = 0
         private const val LIMIT_NOTICE_DURATION_MS = 1600L
 

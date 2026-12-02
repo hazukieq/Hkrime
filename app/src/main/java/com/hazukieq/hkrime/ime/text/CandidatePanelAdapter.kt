@@ -77,9 +77,9 @@ class CandidatePanelAdapter(
     private var rippleColor: Int = withAlpha(ink, 0.12f)
     private var wordTypeface: Typeface = Typeface.DEFAULT
 
-    private val padH = dp(12f)
-    private val padV = dp(6f)
-    private val radius = dp(10f)
+    private val padH = dp(11f)
+    private val padV = dp(5f)
+    private val radius = dp(8f)
     private val borderWidth = dp(1f).coerceAtLeast(1)
     private val openccDashWidth = dp(4f).toFloat().coerceAtLeast(2f)
     private val openccDashGap = dp(2.5f).toFloat().coerceAtLeast(1.5f)

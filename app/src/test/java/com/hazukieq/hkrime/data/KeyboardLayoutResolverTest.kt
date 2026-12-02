@@ -12,7 +12,7 @@ class KeyboardLayoutResolverTest {
         val defaults = ThemeDefaults.systemStyleDefaults()["keyboard_defaults"] as Map<*, *>
 
         assertEquals(
-            "jiugong_simp",
+            "hakka_12key",
             KeyboardLayoutResolver.resolveDefaultLayout("12key", null, null, defaults, emptyMap()),
         )
         assertEquals(
@@ -54,8 +54,9 @@ class KeyboardLayoutResolverTest {
             themeDefaults = null,
             customKeyboards = null,
         )
-        assertEquals("jiugong_simp", resolved)
+        assertEquals("hakka_12key", resolved)
         assertFalse(KeyboardLayoutResolver.isCompatible("letter", "12key", null))
+        assertTrue(KeyboardLayoutResolver.isCompatible("hakka_12key", "12key", null))
         assertTrue(KeyboardLayoutResolver.isCompatible("jiugong_simp", "12key", null))
     }
 
@@ -87,7 +88,7 @@ class KeyboardLayoutResolverTest {
         assertTrue(result.rejectedReasons.any { it.contains("number") })
 
         val twelveKey = KeyboardLayoutResolver.availableLayouts("12key", filtered)
-        assertEquals(listOf("jiugong_simp", "my_12key"), twelveKey.map { it.id })
+        assertEquals(listOf("hakka_12key", "my_12key"), twelveKey.map { it.id })
 
         val chord = KeyboardLayoutResolver.availableLayouts("chord", filtered)
         assertEquals(listOf("my_chord"), chord.map { it.id })
@@ -127,11 +128,11 @@ class KeyboardLayoutResolverTest {
     @Test
     fun customKeyboardCanOverrideBuiltinSameIdAndKeepType() {
         val custom: Map<String, Map<String, Any>> = linkedMapOf(
-            "jiugong_simp" to mapOf("name" to "12键·自定义版", "type" to "12key"),
+            "hakka_12key" to mapOf("name" to "12键·自定义版", "type" to "12key"),
         )
         val twelveKey = KeyboardLayoutResolver.availableLayouts("12key", custom)
         assertEquals(1, twelveKey.size)
-        assertEquals("jiugong_simp", twelveKey[0].id)
+        assertEquals("hakka_12key", twelveKey[0].id)
         assertEquals("12键·自定义版", twelveKey[0].name)
     }
 

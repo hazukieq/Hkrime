@@ -1,0 +1,42 @@
+{
+  // 复制到 /sdcard/hkrime/keyboards/<id>.json 即可新增或自定义行式键盘布局
+  // 每一行的按键权重会自动归一化为 100%，无需手算百分比或插空行 spacer
+  "id": "custom_hakka_12key",
+  "name": "客语 · 自定义十二键",
+  "type": "12key",
+  "horizontalGap": 5,
+  "verticalGap": 7,
+  "rows": [
+    [
+      { "click": "，", "long": "-", "role": "functional", "weight": 15 },
+      { "label": "nz", "atoms": ["nz"], "long": "@", "weight": 17 },
+      { "label": "qt", "atoms": ["q", "t"], "long": "`", "weight": 17 },
+      { "label": "abc", "atoms": ["a", "b", "c"], "long": "Keyboard_edit", "weight": 17 },
+      { "label": "def", "atoms": ["d", "e", "f"], "long": "~", "weight": 17 },
+      { "click": "BackSpace", "role": "functional", "weight": 17 }
+    ],
+    [
+      { "click": "。", "long": "#", "role": "functional", "weight": 15 },
+      { "label": "ng", "atoms": ["ng"], "long": "'", "weight": 17 },
+      { "label": "ghi", "atoms": ["g", "h", "i"], "long": "=", "weight": 17 },
+      { "label": "kl", "atoms": ["k", "l"], "long": "_", "weight": 17 },
+      { "label": "mno", "atoms": ["m", "n", "o"], "long": "*", "weight": 17 },
+      { "click": "！", "long": "/", "role": "functional", "weight": 17 }
+    ],
+    [
+      { "click": "？", "long": "：", "role": "functional", "weight": 15 },
+      { "label": "th", "atoms": ["th"], "long": "copy", "weight": 17 },
+      { "label": "ps", "atoms": ["p", "s"], "long": "paste", "weight": 17 },
+      { "label": "vur", "atoms": ["v", "u", "r"], "long": "cut", "weight": 17 },
+      { "label": "zj", "atoms": ["z", "j"], "long": "[]{Left}", "weight": 17 },
+      { "click": "、", "role": "functional", "weight": 17 }
+    ],
+    [
+      { "click": "Keyboard_bqrw", "long": "Menu", "role": "functional", "weight": 15 },
+      { "click": "Keyboard_number", "role": "functional", "weight": 17 },
+      { "click": "space", "weight": 34 },
+      { "click": "Keyboard_en", "composing": "delimiter", "long": "IME_switch", "role": "functional", "weight": 17 },
+      { "click": "Return", "role": "accent", "weight": 17 }
+    ]
+  ]
+}

@@ -1,0 +1,2336 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>hkrime 配置工坊 · 方案与主题可视化生成器</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --surface: #ffffff;
+    --surface-2: #f8f9fb;
+    --border: #e2e6ee;
+    --ink: #1c1e24;
+    --ink-2: #5f6675;
+    --accent: #1a73e8;
+    --accent-soft: #e8f0fe;
+    --ok: #1e8e3e;
+    --ok-soft: #e6f4ea;
+    --warn: #b06000;
+    --warn-soft: #fef7e0;
+    --err: #d93025;
+    --err-soft: #fce8e6;
+    --radius: 14px;
+    --radius-sm: 9px;
+    --shadow: 0 2px 10px rgba(20, 26, 40, 0.05);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand-badge {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #1a73e8, #2e7d64);
+    color: #fff;
+    font-weight: 700;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .brand h1 { margin: 0; font-size: 17px; font-weight: 700; }
+  .brand p { margin: 0; font-size: 12px; color: var(--ink-2); }
+  .tabs {
+    display: inline-flex;
+    background: var(--bg);
+    padding: 4px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+  }
+  .tab-btn {
+    border: none;
+    background: transparent;
+    padding: 8px 18px;
+    border-radius: 9px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink-2);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .tab-btn.active {
+    background: var(--surface);
+    color: var(--accent);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  }
+  .spec-pill {
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--ok-soft);
+    color: var(--ok);
+    font-weight: 600;
+  }
+  main {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 20px 24px 48px;
+  }
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(380px, 1.05fr) minmax(380px, 0.95fr);
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 1024px) {
+    .workspace { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+  .sticky-right {
+    position: sticky;
+    top: 76px;
+  }
+  .panel-title {
+    margin: 0 0 12px;
+    font-size: 15px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .panel-sub {
+    font-size: 12px;
+    color: var(--ink-2);
+    font-weight: 400;
+  }
+  .preset-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .chip {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--ink);
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .chip:hover { border-color: var(--accent); color: var(--accent); }
+  .chip.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+  @media (max-width: 640px) {
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  }
+  .field { margin-bottom: 12px; }
+  .field label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 5px;
+  }
+  .field label span.hint {
+    font-weight: 400;
+    color: var(--ink-2);
+    font-size: 11.5px;
+  }
+  input[type="text"], input[type="number"], select, textarea {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 13.5px;
+    color: var(--ink);
+    background: #fff;
+    outline: none;
+    transition: border-color 0.15s;
+    font-family: inherit;
+  }
+  input[type="text"]:focus, input[type="number"]:focus, select:focus, textarea:focus {
+    border-color: var(--accent);
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  .check-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+  }
+  .check-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .check-item input { accent-color: var(--accent); width: 15px; height: 15px; }
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    padding: 8px 14px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover { background: #155ec2; color: #fff; }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+  .btn-danger { color: var(--err); }
+  .btn-danger:hover { border-color: var(--err); background: var(--err-soft); color: var(--err); }
+  .alert {
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 12.5px;
+    margin-bottom: 12px;
+  }
+  .alert-ok { background: var(--ok-soft); color: var(--ok); }
+  .alert-warn { background: var(--warn-soft); color: var(--warn); }
+  .alert-err { background: var(--err-soft); color: var(--err); }
+  .code-box {
+    background: #14171f;
+    color: #e6edf3;
+    border-radius: 10px;
+    padding: 14px;
+    font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+    font-size: 12.5px;
+    line-height: 1.55;
+    overflow: auto;
+    max-height: 460px;
+    white-space: pre;
+    margin: 0;
+  }
+  .action-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .color-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  @media (max-width: 560px) { .color-grid { grid-template-columns: 1fr; } }
+  .color-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--surface-2);
+  }
+  .color-item input[type="color"] {
+    width: 30px;
+    height: 30px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    padding: 0;
+  }
+  .color-meta { flex: 1; min-width: 0; }
+  .color-meta .cname { font-size: 12px; font-weight: 600; }
+  .color-meta .chex { font-size: 11px; color: var(--ink-2); font-family: monospace; }
+
+  /* Phone Keyboard Live Preview */
+  .phone-frame {
+    width: 100%;
+    max-width: 420px;
+    margin: 0 auto 12px;
+    border-radius: 22px;
+    border: 6px solid #222630;
+    overflow: hidden;
+    background: #fff;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+  }
+  .phone-screen-top {
+    padding: 10px 0 0 0;
+    background: #f9fafb;
+    font-size: 13px;
+    color: #374151;
+    min-height: 54px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .preedit-pill {
+    display: inline-block;
+    font-size: 12.5px;
+    padding: 4px 12px;
+    border-radius: 0;
+    font-weight: 600;
+    align-self: flex-start;
+    margin: 0;
+  }
+  .cand-bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    border-bottom: 1px solid transparent;
+    overflow: hidden;
+  }
+  .cand-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .cand-item .cmt { opacity: 0.85; }
+  .kbd-body {
+    padding: 6px 4px 8px;
+    display: flex;
+    flex-direction: column;
+    user-select: none;
+  }
+  .kbd-row {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+  }
+  .kbd-key {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.06s, filter 0.08s;
+    overflow: hidden;
+    text-align: center;
+    font-weight: 500;
+    border: 1px solid transparent;
+  }
+  .kbd-key:active, .kbd-key.pressed {
+    transform: scale(0.96);
+  }
+  .kbd-key.selected-edit {
+    outline: 2px solid #f59e0b;
+    outline-offset: -2px;
+  }
+  .kbd-key .sym {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    line-height: 1;
+    pointer-events: none;
+  }
+  .kbd-key .lbl {
+    line-height: 1.1;
+    white-space: nowrap;
+    padding: 0 2px;
+    pointer-events: none;
+  }
+  .key-editor-box {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    margin-top: 10px;
+  }
+  .toggle-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 10px;
+    background: var(--surface-2);
+  }
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: #1c1e24;
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.2s;
+    z-index: 99;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .hidden { display: none !important; }
+  .dp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(115px, 1fr));
+    gap: 8px;
+    max-height: 220px;
+    overflow-y: auto;
+    padding: 4px;
+  }
+  .dp-cell {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px 8px;
+  }
+  .dp-cell b {
+    width: 18px;
+    text-align: center;
+    color: var(--accent);
+    font-family: monospace;
+  }
+  .dp-cell input {
+    padding: 4px 6px;
+    font-size: 12px;
+  }
+  /* SF Symbols SVG & Apple Key Popover & Expanded Panel Preview */
+  .kbd-key {
+    position: relative;
+    user-select: none;
+    transition: background 0.07s ease, transform 0.05s ease;
+  }
+  .kbd-key svg, .bar-icon-btn svg, .panel-del-btn svg {
+    width: 19px;
+    height: 19px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.85;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    display: block;
+  }
+  .key-pop-bubble {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 6px);
+    transform: translateX(-50%) scale(0.92);
+    min-width: 44px;
+    height: 46px;
+    padding: 0 11px;
+    border-radius: 10px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: 500;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.07s ease, transform 0.07s ease;
+    z-index: 30;
+  }
+  .kbd-key.popping .key-pop-bubble {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+  .bar-icon-btn {
+    width: 36px;
+    height: 34px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex: 0 0 auto;
+  }
+  .bar-icon-btn:hover { background: rgba(120,120,128,0.14); }
+  .opencc-dot {
+    position: absolute;
+    top: 5px;
+    right: 4px;
+    width: 4.5px;
+    height: 4.5px;
+    border-radius: 50%;
+    background: #ff9f0a;
+  }
+  .pv-expanded-panel {
+    display: flex;
+    width: 100%;
+    overflow: hidden;
+  }
+  .pv-panel-rail {
+    width: 72px;
+    padding: 6px 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .pv-rail-item {
+    height: 30px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .pv-panel-right {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 8px 8px 6px 9px;
+  }
+  .pv-panel-grid {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-content: flex-start;
+    overflow-y: auto;
+  }
+  .pv-panel-cell {
+    position: relative;
+    min-width: 48px;
+    padding: 4px 9px 3px;
+    border-radius: 8px;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    cursor: pointer;
+  }
+  .pv-panel-footer {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 5px;
+  }
+  .panel-del-btn {
+    width: 58px;
+    height: 34px;
+    border-radius: 7px;
+    border: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 1px 0 rgba(0,0,0,0.25);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-badge">客</div>
+    <div>
+      <h1>hkrime 配置工坊</h1>
+      <p>零代码可视化编辑、实时预览与一键导出（Theme v6 JSON · Layout JSON · Schema v2）</p>
+    </div>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" id="tab-theme-btn" onclick="switchTab('theme')">主题与配色</button>
+    <button class="tab-btn" id="tab-layout-btn" onclick="switchTab('layout')">键盘布局制作</button>
+    <button class="tab-btn" id="tab-schema-btn" onclick="switchTab('schema')">输入方案 (v2)</button>
+  </div>
+  <div class="spec-pill">v6 纯 JSON · SF 矢量图标</div>
+</header>
+
+<main>
+  <!-- ==================== TAB 1: THEME STUDIO ==================== -->
+  <section id="view-theme" class="workspace">
+    <div>
+      <!-- 1. 预设配色与尺寸 -->
+      <div class="panel">
+        <h2 class="panel-title">
+          <span>1. 外观尺寸与预设配色</span>
+          <span class="panel-sub">拖动滑块右侧实时生效</span>
+        </h2>
+        <div class="preset-row" id="theme-presets">
+          <button class="chip active" onclick="loadColorPreset('default', this)">苹果浅色</button>
+          <button class="chip" onclick="loadColorPreset('dark', this)">苹果深色</button>
+          <button class="chip" onclick="loadColorPreset('classic', this)">暖纸护眼</button>
+          <button class="chip" onclick="loadColorPreset('sakura', this)">樱花浅粉</button>
+          <button class="chip" onclick="loadColorPreset('matcha', this)">抹茶青绿</button>
+          <button class="chip" onclick="loadColorPreset('md3', this)">MD3 主题色</button>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>当前配色代号 <span class="hint">英文/下划线</span></label>
+            <input type="text" id="t-scheme-id" value="default" oninput="renderTheme()" />
+          </div>
+          <div class="field">
+            <label>配色中文名</label>
+            <input type="text" id="t-scheme-name" value="苹果浅色" oninput="renderTheme()" />
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label>竖屏高度 <span class="hint" id="v-height">250</span></label>
+            <input type="range" id="t-height" min="200" max="320" value="250" oninput="renderTheme()" />
+          </div>
+          <div class="field">
+            <label>横屏高度 <span class="hint" id="v-height-land">200</span></label>
+            <input type="range" id="t-height-land" min="160" max="260" value="200" oninput="renderTheme()" />
+          </div>
+          <div class="field">
+            <label>按键圆角 <span class="hint" id="v-round">7</span></label>
+            <input type="range" id="t-round" min="0" max="22" value="7" oninput="renderTheme()" />
+          </div>
+          <div class="field">
+            <label>左右键距 <span class="hint" id="v-hgap">4</span></label>
+            <input type="range" id="t-hgap" min="0" max="12" value="4" oninput="renderTheme()" />
+          </div>
+          <div class="field">
+            <label>上下键距 <span class="hint" id="v-vgap">7</span></label>
+            <input type="range" id="t-vgap" min="0" max="16" value="7" oninput="renderTheme()" />
+          </div>
+          <div class="field">
+            <label>主字符字号 <span class="hint" id="v-tsize">24</span></label>
+            <input type="range" id="t-tsize" min="16" max="32" value="24" oninput="renderTheme()" />
+          </div>
+          <div class="field">
+            <label>多字标签字号 <span class="hint" id="v-lsize">18</span></label>
+            <input type="range" id="t-lsize" min="12" max="24" value="18" oninput="renderTheme()" />
+          </div>
+          <div class="field">
+            <label>上标小字号 <span class="hint" id="v-ssize">10</span></label>
+            <input type="range" id="t-ssize" min="8" max="15" value="10" oninput="renderTheme()" />
+          </div>
+          <div class="field">
+            <label>候选栏高度 <span class="hint" id="v-cheight">28</span></label>
+            <input type="range" id="t-cheight" min="22" max="44" value="28" oninput="renderTheme()" />
+          </div>
+        </div>
+        <div class="grid-3">
+          <div class="field">
+            <label>候选字号 <span class="hint" id="v-ctsize">22</span></label>
+            <input type="range" id="t-ctsize" min="14" max="28" value="22" oninput="renderTheme()" />
+          </div>
+          <div class="field">
+            <label>注音字号 <span class="hint" id="v-cmtsize">20</span></label>
+            <input type="range" id="t-cmtsize" min="10" max="24" value="20" oninput="renderTheme()" />
+          </div>
+          <div class="field" style="display:flex;align-items:flex-end;padding-bottom:6px;">
+            <label class="check-item">
+              <input type="checkbox" id="t-cmttop" checked onchange="renderTheme()" />
+              注音在候选上方
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 语义配色编辑 -->
+      <div class="panel">
+        <h2 class="panel-title">
+          <span>2. 核心语义配色（10 色标准 #RRGGBB）</span>
+          <span class="panel-sub">按压色、1dp 键帽投影、0.5dp 高光与自动深色全自动派生</span>
+        </h2>
+        <div class="color-grid" id="color-pickers"></div>
+      </div>
+    </div>
+
+    <!-- 右侧：独立主题测试手机预览 + theme.json 输出 -->
+    <div class="sticky-right">
+      <div class="panel">
+        <h2 class="panel-title">
+          <span>主题手感与配色测试（点击按键可测试按压与弹泡）</span>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;">
+            <button class="chip active" id="pv-btn-12" onclick="setPreviewLayout('12key')">12键</button>
+            <button class="chip" id="pv-btn-9" onclick="setPreviewLayout('9key')">9键</button>
+            <button class="chip" id="pv-btn-26" onclick="setPreviewLayout('qwerty')">26键</button>
+            <button class="chip" id="pv-btn-en" onclick="setPreviewLayout('english')">英文</button>
+          </div>
+        </h2>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;margin-bottom:10px;">
+          <div style="display:flex;gap:5px;">
+            <button class="chip active" id="pv-state-composing" onclick="setPreviewState('composing')">输入态</button>
+            <button class="chip" id="pv-state-idle" onclick="setPreviewState('idle')">空闲工具栏</button>
+            <button class="chip" id="pv-state-panel" onclick="setPreviewState('panel')">展开面板</button>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;font-size:12px;">
+            <label class="check-item"><input type="checkbox" id="pv-space-label" checked onchange="renderTheme()" />空格方案名</label>
+            <label class="check-item"><input type="checkbox" id="pv-auto-dark" onchange="renderTheme()" />自动深色预览</label>
+          </div>
+        </div>
+        <div class="phone-frame" id="phone-frame">
+          <div class="phone-screen-top" id="pv-screen-top">
+            <div style="font-size:11px;color:#9ca3af;padding:0 14px;" id="pv-typing-echo">模拟输入框 · 点按下方键盘测试配色与按键反馈</div>
+            <div class="preedit-pill" id="pv-preedit">pin'ban</div>
+          </div>
+          <div class="cand-bar" id="pv-cand-bar"></div>
+          <div class="kbd-body" id="pv-kbd-body"></div>
+        </div>
+        <div id="theme-validation-box"></div>
+      </div>
+
+      <div class="panel">
+        <h2 class="panel-title">
+          <span>生成的主题文件：<code>theme.json</code></span>
+          <span class="panel-sub">放置于 /sdcard/hkrime/theme.json</span>
+        </h2>
+        <div class="action-bar">
+          <button class="btn btn-primary" onclick="copyText('theme-yaml')">复制 theme.json</button>
+          <button class="btn" onclick="downloadFile('theme.json', document.getElementById('theme-yaml').textContent)">下载 theme.json</button>
+        </div>
+        <pre class="code-box" id="theme-yaml"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 2: KEYBOARD LAYOUT STUDIO ==================== -->
+  <section id="view-layout" class="workspace hidden">
+    <div>
+      <!-- 1. 布局基本信息 -->
+      <div class="panel">
+        <h2 class="panel-title">
+          <span>1. 自定义键盘基本信息（v6 行式 JSON · Token-Set atoms）</span>
+          <span class="panel-sub">独立于主题，按行自动归一化权重</span>
+        </h2>
+        <div class="alert alert-warn" style="margin-bottom:10px;">
+          <b>规范保护：</b>内置 <code>english</code> 与 <code>number</code> 不接受同名覆写；如需自建英文/数字键盘，请起新名（如 <code>my_num</code> / <code>my_en</code>）并选 <code>type: number</code> 或 <code>type: english</code>，通过 <code>Keyboard_xxx</code> 调用。
+        </div>
+        <div class="grid-3">
+          <div class="field">
+            <label>键盘 ID <span class="hint">不可为 english/number</span></label>
+            <input type="text" id="ck-id" value="custom_hakka_12key" oninput="renderLayoutStudio()" />
+          </div>
+          <div class="field">
+            <label>显示名称</label>
+            <input type="text" id="ck-name" value="客语 · 自定义十二键" oninput="renderLayoutStudio()" />
+          </div>
+          <div class="field">
+            <label>键盘类型 (type)</label>
+            <select id="ck-type" onchange="onCustomKbdTypeChange()">
+              <option value="12key">12key（12键多键）</option>
+              <option value="9key">9key（9键多键）</option>
+              <option value="qwerty">qwerty（26键拼音）</option>
+              <option value="english">english（自建英文·自动ascii）</option>
+              <option value="number">number（自建数字·自动ascii）</option>
+              <option value="wubi">wubi（五笔）</option>
+              <option value="stroke">stroke（笔画）</option>
+              <option value="bopomofo">bopomofo（注音大千）</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;margin-top:4px;">
+          <span style="font-size:12px;color:var(--ink-2);">点击右侧布局预览中的任意按键，即可在下方编辑属性与位置：</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-sm" onclick="addCustomRow()">+ 新增一行</button>
+            <button class="btn btn-sm" onclick="resetCustomRowsToType()">重置为当前类型模板</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 按键属性编辑器 -->
+      <div class="panel">
+        <h2 class="panel-title">
+          <span>2. 按键属性与结构编辑</span>
+          <span class="panel-sub" id="ke-pos">请先点击右侧预览中的任意按键</span>
+        </h2>
+        <div id="key-editor-empty" style="font-size:13px;color:var(--ink-2);padding:12px 0;">
+          在右侧键盘预览中点击任意按键，即可修改它的 <code>label</code>、<code>role</code>、<code>weight</code>、<code>atoms</code>、<code>click</code>、<code>long</code> 与 <code>composing</code>，或执行左右移动、插入与删除。
+        </div>
+        <div id="key-editor" class="hidden">
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
+            <button class="btn btn-sm" onclick="moveSelectedKey(-1)">← 左移</button>
+            <button class="btn btn-sm" onclick="moveSelectedKey(1)">右移 →</button>
+            <button class="btn btn-sm" onclick="insertKeyAfterSelected()">+ 右侧加键</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteSelectedKey()">删此键</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteSelectedRow()">删整行</button>
+          </div>
+          <div class="grid-3">
+            <div class="field">
+              <label>显示标签 (label)</label>
+              <input type="text" id="ke-label" oninput="applyKeyEdit()" />
+            </div>
+            <div class="field">
+              <label>按键角色 (role)</label>
+              <select id="ke-role" onchange="applyKeyEdit()">
+                <option value="primary">primary（普通键帽）</option>
+                <option value="functional">functional（功能灰键）</option>
+                <option value="accent">accent（强调蓝键）</option>
+                <option value="ghost">ghost（透明无底）</option>
+                <option value="spacer">spacer（留白占位）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>行内权重 (weight) <span class="hint">自动归一化</span></label>
+              <input type="number" id="ke-width" step="0.5" min="1" max="100" oninput="applyKeyEdit()" />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>多键音素集 (atoms) <span class="hint">逗号分隔，如 a,b,c</span></label>
+              <input type="text" id="ke-atoms" placeholder="功能键留空" oninput="applyKeyEdit()" />
+            </div>
+            <div class="field">
+              <label>点击功能/标点 (click)</label>
+              <input type="text" id="ke-click" list="builtin-keys-list" placeholder="有 atoms 时可留空" oninput="applyKeyEdit()" />
+            </div>
+            <div class="field">
+              <label>长按动作 (long)</label>
+              <input type="text" id="ke-long" list="builtin-keys-list" oninput="applyKeyEdit()" />
+            </div>
+            <div class="field">
+              <label>输入中动作 (composing)</label>
+              <input type="text" id="ke-comp" placeholder="如 delimiter" oninput="applyKeyEdit()" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧：专属布局编辑预览 + keyboards/<id>.json 输出 -->
+    <div class="sticky-right">
+      <div class="panel">
+        <h2 class="panel-title">
+          <span>可视化布局画布（点击选中编辑 · 行尾可 +键）</span>
+          <span class="panel-sub">实时跟随当前配色</span>
+        </h2>
+        <div class="phone-frame" id="layout-phone-frame">
+          <div class="kbd-body" id="layout-kbd-canvas" style="padding:8px 6px;"></div>
+        </div>
+        <div id="layout-validation-box"></div>
+      </div>
+
+      <div class="panel">
+        <h2 class="panel-title">
+          <span>生成的行式布局文件：<code id="custom-kbd-filename">keyboards/custom_hakka_12key.json</code></span>
+          <span class="panel-sub">放置于 /sdcard/hkrime/keyboards/</span>
+        </h2>
+        <div class="action-bar">
+          <button class="btn btn-primary" onclick="copyText('custom-kbd-json')">复制布局 JSON</button>
+          <button class="btn" onclick="downloadCustomKeyboardJson()">下载布局 JSON</button>
+        </div>
+        <pre class="code-box" id="custom-kbd-json"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 2: SCHEMA STUDIO ==================== -->
+  <section id="view-schema" class="workspace hidden">
+    <div>
+      <div class="panel">
+        <h2 class="panel-title">
+          <span>1. 选择模板与基本信息（Schema v2 声明式）</span>
+          <span class="panel-sub">零 speller / 零 engine / 零正则</span>
+        </h2>
+        <div class="preset-row" id="schema-presets">
+          <button class="chip active" onclick="loadSchemaPreset('hakka', this)">高峰客语 (12/26键)</button>
+          <button class="chip" onclick="loadSchemaPreset('rime_ice', this)">雾凇拼音 (26/9键)</button>
+          <button class="chip" onclick="loadSchemaPreset('double_pinyin', this)">小鹤双拼</button>
+          <button class="chip" onclick="loadSchemaPreset('wubi', this)">五笔形码</button>
+          <button class="chip" onclick="loadSchemaPreset('stroke', this)">五笔画</button>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>方案 ID (schema_id) <span class="hint">英文/数字/下划线</span></label>
+            <input type="text" id="s-id" value="hakka" oninput="renderSchema()" />
+          </div>
+          <div class="field">
+            <label>方案中文名 (name)</label>
+            <input type="text" id="s-name" value="高峰客语" oninput="renderSchema()" />
+          </div>
+          <div class="field">
+            <label>版本号</label>
+            <input type="text" id="s-ver" value="2.0.0" oninput="renderSchema()" />
+          </div>
+          <div class="field">
+            <label>作者 <span class="hint">逗号分隔多人</span></label>
+            <input type="text" id="s-author" value="叶月绘梨依, Uncle光" oninput="renderSchema()" />
+          </div>
+        </div>
+        <div class="field">
+          <label>方案简介 (description)</label>
+          <input type="text" id="s-desc" value="高峰客家话音码方案（ONCT 音位槽原生解码，兼容 12 键 / 26 键）" oninput="renderSchema()" />
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2 class="panel-title">
+          <span>2. 键盘适配（一语言一方案）</span>
+          <span id="hw-badge" class="spec-pill">支持外设物理键盘</span>
+        </h2>
+        <div class="grid-3">
+          <div class="field">
+            <label>方案范式</label>
+            <select id="s-paradigm" onchange="onParadigmChange()">
+              <option value="phonology">音码 (phonology)</option>
+              <option value="double_pinyin">双拼 (double_pinyin)</option>
+              <option value="table">形码/笔画 (table)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>默认键盘类型 (type)</label>
+            <select id="s-kb-type" onchange="renderSchema()">
+              <option value="12key">12key (12键)</option>
+              <option value="qwerty">qwerty (26键)</option>
+              <option value="9key">9key (9键)</option>
+              <option value="wubi">wubi (五笔)</option>
+              <option value="stroke">stroke (笔画)</option>
+              <option value="bopomofo">bopomofo (注音)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>默认布局名 (可选)</label>
+            <input type="text" id="s-kb-default" value="hakka_12key" placeholder="留空自动匹配" oninput="renderSchema()" />
+          </div>
+        </div>
+        <div class="field">
+          <label>兼容键盘类型 (compatible_types) <span class="hint">包含 qwerty/wubi 即自动支持外设键盘</span></label>
+          <div class="check-row" id="s-compat-row">
+            <label class="check-item"><input type="checkbox" value="12key" checked onchange="renderSchema()"> 12key</label>
+            <label class="check-item"><input type="checkbox" value="qwerty" checked onchange="renderSchema()"> qwerty</label>
+            <label class="check-item"><input type="checkbox" value="9key" onchange="renderSchema()"> 9key</label>
+            <label class="check-item"><input type="checkbox" value="wubi" onchange="renderSchema()"> wubi</label>
+            <label class="check-item"><input type="checkbox" value="stroke" onchange="renderSchema()"> stroke</label>
+            <label class="check-item"><input type="checkbox" value="bopomofo" onchange="renderSchema()"> bopomofo</label>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3A. Phonology -->
+      <div class="panel" id="sec-phonology">
+        <h2 class="panel-title"><span>3. 语音学规格（phonology）</span><span class="panel-sub">逗号分隔，自动去重</span></h2>
+        <div class="grid-2">
+          <div class="field">
+            <label>多字母声母 (multigraphs) <span class="hint">整体不拆分</span></label>
+            <input type="text" id="p-multi" value="th, nz, ng" oninput="renderSchema()" />
+          </div>
+          <div class="field">
+            <label>单字母声母 (singles)</label>
+            <input type="text" id="p-singles" value="b, c, d, f, g, h, j, k, l, m, n, p, q, s, t, v, z" oninput="renderSchema()" />
+          </div>
+          <div class="field">
+            <label>零声母元音 (zero_vowels)</label>
+            <input type="text" id="p-zvw" value="a, e, i, o, u" oninput="renderSchema()" />
+          </div>
+          <div class="field">
+            <label>全部元音 (vowels)</label>
+            <input type="text" id="p-vowels" value="a, e, i, o, u" oninput="renderSchema()" />
+          </div>
+          <div class="field">
+            <label>成音节鼻音 (syllabic_consonants)</label>
+            <input type="text" id="p-syll" value="m, ng" oninput="renderSchema()" />
+          </div>
+          <div class="field">
+            <label>词尾后缀 (suffix_only)</label>
+            <input type="text" id="p-suf" value="r" oninput="renderSchema()" />
+          </div>
+          <div class="field">
+            <label>韵尾 (codas)</label>
+            <input type="text" id="p-codas" value="m, n, ng, p, t, k" oninput="renderSchema()" />
+          </div>
+          <div class="field">
+            <label>声调模式 (tones.mode)</label>
+            <select id="p-tone-mode" onchange="renderSchema()">
+              <option value="none">none（不打声调）</option>
+              <option value="optional">optional（声调可选）</option>
+              <option value="required">required（必须打声调）</option>
+            </select>
+          </div>
+        </div>
+        <div class="field" id="p-tones-wrap" style="display:none;">
+          <label>声调列表 <span class="hint">格式：1, 2, 3, 4（自动生成 tone1..N）</span></label>
+          <input type="text" id="p-tones" value="1, 2, 3, 4" oninput="renderSchema()" />
+        </div>
+        <div class="check-row">
+          <label class="check-item"><input type="checkbox" id="p-abbrev" checked onchange="renderSchema()"> 允许声母简拼</label>
+          <label class="check-item"><input type="checkbox" id="p-abbrev-zv" onchange="renderSchema()"> 零声母参与简拼</label>
+        </div>
+      </div>
+
+      <!-- 3B. Double Pinyin -->
+      <div class="panel hidden" id="sec-double-pinyin">
+        <h2 class="panel-title"><span>3. 双拼映射（double_pinyin）</span><span class="panel-sub">自动编译双拼 preedit 与 prism</span></h2>
+        <div class="grid-2">
+          <div class="field">
+            <label>零声母引导键 (zero_initial_key)</label>
+            <input type="text" id="dp-zero" value="o" maxlength="1" oninput="renderSchema()" />
+          </div>
+          <div class="field">
+            <label>翘舌声母映射 (u / i / v)</label>
+            <input type="text" id="dp-init" value="u:sh, i:ch, v:zh" oninput="renderSchema()" />
+          </div>
+        </div>
+        <div class="field">
+          <label>26 键韵母映射 <span class="hint">每格用逗号分隔多个韵母</span></label>
+          <div class="dp-grid" id="dp-finals-grid"></div>
+        </div>
+      </div>
+
+      <!-- 3C. Table -->
+      <div class="panel hidden" id="sec-table">
+        <h2 class="panel-title"><span>3. 形码 / 笔画设置（table）</span></h2>
+        <div class="grid-2">
+          <div class="field">
+            <label>编码字母表 (alphabet)</label>
+            <input type="text" id="tb-alpha" value="abcdefghijklmnopqrstuvwxy" oninput="renderSchema()" />
+          </div>
+          <div class="field">
+            <label>最大码长 (max_code_length) <span class="hint">0=不限</span></label>
+            <input type="number" id="tb-maxlen" value="4" min="0" max="16" oninput="renderSchema()" />
+          </div>
+          <div class="field">
+            <label>预览字符转写原串 (display_xlit.from)</label>
+            <input type="text" id="tb-xfrom" value="" placeholder="笔画可填 hspnz" oninput="renderSchema()" />
+          </div>
+          <div class="field">
+            <label>预览字符转写目标 (display_xlit.to)</label>
+            <input type="text" id="tb-xto" value="" placeholder="笔画可填 一丨丿丶乙" oninput="renderSchema()" />
+          </div>
+        </div>
+        <div class="check-row">
+          <label class="check-item"><input type="checkbox" id="tb-auto" onchange="renderSchema()"> 满码唯一自动上屏</label>
+          <label class="check-item"><input type="checkbox" id="tb-comp" checked onchange="renderSchema()"> 开启编码补全</label>
+        </div>
+      </div>
+
+      <!-- 4. Lexicon -->
+      <div class="panel">
+        <h2 class="panel-title"><span>4. 词典与语言模型（lexicon）</span></h2>
+        <div class="grid-3">
+          <div class="field">
+            <label>词典名 (dictionary)</label>
+            <input type="text" id="l-dict" value="hakka" oninput="renderSchema()" />
+          </div>
+          <div class="field">
+            <label>词典底字 (script)</label>
+            <select id="l-script" onchange="renderSchema()">
+              <option value="hans">hans（简体）</option>
+              <option value="hant">hant（繁体）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>同音字上限 (max_homophones)</label>
+            <input type="number" id="l-homo" value="7" min="1" max="20" oninput="renderSchema()" />
+          </div>
+        </div>
+        <div class="field">
+          <label>语法模型 (grammar，可选) <span class="hint">不含 .gram 后缀</span></label>
+          <input type="text" id="l-gram" value="hakka-zh-hans" placeholder="留空不挂载" oninput="renderSchema()" />
+        </div>
+        <div class="check-row">
+          <label class="check-item"><input type="checkbox" id="l-userdict" checked onchange="renderSchema()"> 开启用户词库学习</label>
+          <label class="check-item"><input type="checkbox" id="l-sentence" checked onchange="renderSchema()"> 开启整句联想</label>
+          <label class="check-item"><input type="checkbox" id="l-wordcomp" onchange="renderSchema()"> 词组补全</label>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧：校验 + YAML 输出 -->
+    <div class="sticky-right">
+      <div class="panel">
+        <h2 class="panel-title"><span>规范合规实时校验</span></h2>
+        <div id="schema-validation-box"></div>
+      </div>
+      <div class="panel">
+        <h2 class="panel-title">
+          <span>生成的方案文件：<code id="schema-filename">hakka.schema.yaml</code></span>
+        </h2>
+        <div class="action-bar">
+          <button class="btn btn-primary" onclick="copyText('schema-yaml')">复制方案 YAML</button>
+          <button class="btn" onclick="downloadSchema()">下载 *.schema.yaml</button>
+          <button class="btn" onclick="downloadDictTemplate()">下载配套 *.dict.yaml 模板</button>
+        </div>
+        <pre class="code-box" id="schema-yaml"></pre>
+      </div>
+    </div>
+  </section>
+</main>
+
+<datalist id="builtin-keys-list">
+  <option value="space">空格</option>
+  <option value="BackSpace">退格</option>
+  <option value="Return">回车</option>
+  <option value="Shift_L">大小写锁定</option>
+  <option value="Escape">清空编码</option>
+  <option value="delimiter">分词符</option>
+  <option value="Page_Up">上页</option>
+  <option value="Page_Down">下页</option>
+  <option value="Tab1">Tab</option>
+  <option value="Left">光标左移</option>
+  <option value="Right">光标右移</option>
+  <option value="Up">光标上移</option>
+  <option value="Down">光标下移</option>
+  <option value="Home">行首</option>
+  <option value="End">行尾</option>
+  <option value="select_all">全选</option>
+  <option value="copy">复制</option>
+  <option value="cut">剪切</option>
+  <option value="paste">粘贴</option>
+  <option value="undo">撤销</option>
+  <option value="redo">重做</option>
+  <option value="Keyboard_default">返回主键盘</option>
+  <option value="Keyboard_last">返回上一键盘</option>
+  <option value="Keyboard_cn_en">中英双态切换键</option>
+  <option value="Keyboard_en">英文切换键</option>
+  <option value="Keyboard_cn">中文切换键</option>
+  <option value="Keyboard_number">123数字键盘</option>
+  <option value="Keyboard_edit">编辑面板</option>
+  <option value="Keyboard_clipboard">剪贴板面板</option>
+  <option value="Keyboard_bcfh">符号表情面板（标准）</option>
+  <option value="Keyboard_bqfh">符号表情面板（别名）</option>
+  <option value="Keyboard_symbols">符号面板</option>
+  <option value="Keyboard_emoji">Emoji页签</option>
+  <option value="Keyboard_kaomoji">颜文字页签</option>
+  <option value="Mode_switch">中英选项切换</option>
+  <option value="IME_switch">切换系统输入法</option>
+  <option value="Menu">快捷菜单</option>
+  <option value="Color_switch">配色面板</option>
+</datalist>
+
+<div class="toast" id="toast">已复制到剪贴板</div>
+
+<script>
+// ==================== UTILITIES ====================
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.remove('show'), 1800);
+}
+function copyText(id) {
+  const text = document.getElementById(id).textContent;
+  navigator.clipboard.writeText(text).then(() => showToast('已复制到剪贴板！'));
+}
+function downloadFile(filename, content) {
+  const mime = filename.endsWith('.json') ? 'application/json;charset=utf-8' : 'text/yaml;charset=utf-8';
+  const blob = new Blob([content], { type: mime });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast('已开始下载 ' + filename);
+}
+function downloadCustomKeyboardJson() {
+  const ckId = (document.getElementById('ck-id').value.trim() || 'custom_12key').replace(/[^a-zA-Z0-9_]/g, '_');
+  downloadFile(ckId + '.json', document.getElementById('custom-kbd-json').textContent);
+}
+function clamp4(str) {
+  return Array.from((str || '').trim()).slice(0, 4).join('');
+}
+function toRimeHex(hex) {
+  return '0xff' + hex.replace('#', '').toLowerCase();
+}
+function splitCsv(str) {
+  return Array.from(new Set((str || '').split(/[,，\s]+/).map(s => s.trim()).filter(Boolean)));
+}
+function switchTab(tab) {
+  ['theme', 'layout', 'schema'].forEach(t => {
+    document.getElementById('view-' + t).classList.toggle('hidden', tab !== t);
+    document.getElementById('tab-' + t + '-btn').classList.toggle('active', tab === t);
+  });
+  if (tab === 'layout') renderLayoutStudio();
+  if (tab === 'theme') renderTheme();
+}
+
+// ==================== SF SYMBOLS INLINE SVGS ====================
+const SF_ICONS = {
+  backspace: '<svg viewBox="0 0 24 24"><path d="M9.5 6.5h9.5a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9.5l-5.5-5.5 5.5-5.5z"/><path d="M12.5 10l4 4M16.5 10l-4 4"/></svg>',
+  ret: '<svg viewBox="0 0 24 24"><path d="M18.5 7.5v4a3 3 0 0 1-3 3H6.5"/><path d="M10 11l-3.5 3.5L10 18"/></svg>',
+  shift: '<svg viewBox="0 0 24 24"><path d="M12 5.5L5.5 13h4v5.5h5V13h4L12 5.5z"/></svg>',
+  globe: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.8" ry="8.5"/><path d="M4 12h16M5.5 8.2h13M5.5 15.8h13"/></svg>',
+  symbols: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="9.2" cy="10.2" r="0.9" fill="currentColor" stroke="none"/><circle cx="14.8" cy="10.2" r="0.9" fill="currentColor" stroke="none"/><path d="M8.8 14.3c.8 1.3 2 2 3.2 2s2.4-.7 3.2-2"/></svg>',
+  sliders: '<svg viewBox="0 0 24 24"><path d="M4.5 7h15M4.5 12h15M4.5 17h15"/><circle cx="9" cy="7" r="1.8" fill="var(--pv-bar-bg, #dcdfe5)"/><circle cx="15" cy="12" r="1.8" fill="var(--pv-bar-bg, #dcdfe5)"/><circle cx="10.5" cy="17" r="1.8" fill="var(--pv-bar-bg, #dcdfe5)"/></svg>',
+  clipboard: '<svg viewBox="0 0 24 24"><rect x="6" y="5.5" width="12" height="14.5" rx="2.5"/><path d="M9.5 5.5V4.8A1.3 1.3 0 0 1 10.8 3.5h2.4a1.3 1.3 0 0 1 1.3 1.3v.7"/><path d="M9.2 11h5.6M9.2 14.8h4"/></svg>',
+  keyboard: '<svg viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="12" rx="2.6"/><path d="M7 10h.01M10.3 10h.01M13.7 10h.01M17 10h.01M7 13.5h.01M17 13.5h.01"/><path d="M9.5 14.5h5"/></svg>',
+  contrast: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/></svg>',
+  chevronDown: '<svg viewBox="0 0 24 24"><path d="M6.5 9.5L12 15l5.5-5.5"/></svg>',
+  chevronUp: '<svg viewBox="0 0 24 24"><path d="M6.5 14.5L12 9l5.5 5.5"/></svg>',
+};
+
+function keySvgFor(k, stateMode) {
+  if (k.click === 'BackSpace') return SF_ICONS.backspace;
+  if (k.click === 'Shift_L') return SF_ICONS.shift;
+  if (k.click === 'Return') return SF_ICONS.ret;
+  if (['Keyboard_bcfh', 'Keyboard_bqfh', 'Keyboard_symbols', 'Keyboard_bqrw'].includes(k.click)) return SF_ICONS.symbols;
+  if (k.isCnEn && !(stateMode === 'composing' && k.composing === 'delimiter')) return SF_ICONS.globe;
+  return null;
+}
+
+// ==================== PURE JS HSL AUTO-DARK DERIVATION (MATCHES ThemeTokens.kt) ====================
+function hexToRgb(hex) {
+  const h = (hex || '#000000').replace('#', '');
+  return [parseInt(h.slice(0,2), 16) || 0, parseInt(h.slice(2,4), 16) || 0, parseInt(h.slice(4,6), 16) || 0];
+}
+function rgbToHex(r, g, b) {
+  const toH = v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+  return '#' + toH(r) + toH(g) + toH(b);
+}
+function relLuminance(hex) {
+  const [r, g, b] = hexToRgb(hex).map(v => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function rgbToHsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  const l = (max + min) / 2;
+  let h = 0, s = 0;
+  if (d !== 0) {
+    s = d / (1 - Math.abs(2 * l - 1));
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+    else if (max === g) h = ((b - r) / d + 2) * 60;
+    else h = ((r - g) / d + 4) * 60;
+  }
+  return [h, s, l];
+}
+function hslToHex(h, s, l) {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  let r1 = 0, g1 = 0, b1 = 0;
+  if (h < 60) [r1, g1, b1] = [c, x, 0];
+  else if (h < 120) [r1, g1, b1] = [x, c, 0];
+  else if (h < 180) [r1, g1, b1] = [0, c, x];
+  else if (h < 240) [r1, g1, b1] = [0, x, c];
+  else if (h < 300) [r1, g1, b1] = [x, 0, c];
+  else [r1, g1, b1] = [c, 0, x];
+  return rgbToHex((r1 + m) * 255, (g1 + m) * 255, (b1 + m) * 255).toUpperCase();
+}
+function deriveDarkPaletteJs(p) {
+  if (relLuminance(p.canvas) < 0.4) return p;
+  const [hue, sat, l] = rgbToHsl(...hexToRgb(p.accent));
+  const tintSat = Math.max(0.04, Math.min(0.16, sat * 0.24));
+  const darkAccent = hslToHex(hue, Math.max(0.35, Math.min(0.85, sat * 0.92)), Math.max(0.60, Math.min(0.72, l)));
+  return {
+    canvas: hslToHex(hue, tintSat, 0.11),
+    bar: hslToHex(hue, tintSat, 0.14),
+    preedit: hslToHex(hue, Math.min(0.18, tintSat * 1.1), 0.17),
+    border: hslToHex(hue, tintSat, 0.25),
+    key: hslToHex(hue, tintSat, 0.31),
+    functional: hslToHex(hue, Math.min(0.19, tintSat * 1.15), 0.21),
+    accent: darkAccent,
+    accentInk: relLuminance(darkAccent) > 0.55 ? '#141416' : '#FFFFFF',
+    ink: '#F5F5F7',
+    secondaryInk: '#98989D',
+  };
+}
+
+// ==================== THEME STUDIO STATE (v6 JSON / Classic Apple) ====================
+const COLOR_FIELDS = [
+  ['canvas', '键盘底板色'],
+  ['bar', '候选栏/工具栏底色'],
+  ['preedit', '悬浮编码条底色'],
+  ['border', '边框与分隔线'],
+  ['key', '普通键帽底色'],
+  ['functional', '功能键帽底色'],
+  ['accent', '主强调色 / 回车键'],
+  ['accentInk', '强调键文字/图标'],
+  ['ink', '主文字与 SF 图标'],
+  ['secondaryInk', '注音与上标小字'],
+];
+
+const COLOR_PRESETS = {
+  default: {
+    id: 'default', name: '苹果浅色', light: 'default', dark: 'dark',
+    c: {
+      canvas: '#D1D5DB', bar: '#DCDFE5', preedit: '#F7F8FA', border: '#C3C7CF',
+      key: '#FFFFFF', functional: '#ACB3BF', accent: '#007AFF', accentInk: '#FFFFFF',
+      ink: '#000000', secondaryInk: '#6E6E73',
+    }
+  },
+  dark: {
+    id: 'dark', name: '苹果深色', light: 'default', dark: 'dark',
+    c: {
+      canvas: '#1C1C1E', bar: '#232326', preedit: '#2C2C2E', border: '#38383A',
+      key: '#545458', functional: '#363639', accent: '#0A84FF', accentInk: '#FFFFFF',
+      ink: '#FFFFFF', secondaryInk: '#98989D',
+    }
+  },
+  classic: {
+    id: 'classic', name: '暖纸护眼', light: 'classic', dark: '',
+    c: {
+      canvas: '#EAE6DC', bar: '#F3EFE6', preedit: '#FAF7F0', border: '#D5CFC2',
+      key: '#FAF7F0', functional: '#D6CFC0', accent: '#2E7D64', accentInk: '#FFFFFF',
+      ink: '#2C2924', secondaryInk: '#7A7468',
+    }
+  },
+  sakura: {
+    id: 'sakura', name: '樱花浅粉', light: 'sakura', dark: '',
+    c: {
+      canvas: '#FCEEF2', bar: '#FDF5F7', preedit: '#FFFFFF', border: '#F0CFD9',
+      key: '#FFFFFF', functional: '#F5D9E2', accent: '#D85C84', accentInk: '#FFFFFF',
+      ink: '#3A242B', secondaryInk: '#9E7482',
+    }
+  },
+  matcha: {
+    id: 'matcha', name: '抹茶青绿', light: 'matcha', dark: '',
+    c: {
+      canvas: '#E8F0E8', bar: '#F2F7F2', preedit: '#FFFFFF', border: '#CADBC9',
+      key: '#FFFFFF', functional: '#D6E5D6', accent: '#3D8B55', accentInk: '#FFFFFF',
+      ink: '#1F3322', secondaryInk: '#5F7A63',
+    }
+  },
+  md3: {
+    id: 'md3', name: 'MD3 主题色', light: 'md3', dark: '',
+    c: {
+      canvas: '#ECEFF6', bar: '#F4F6FB', preedit: '#FFFFFF', border: '#D5DCE8',
+      key: '#FFFFFF', functional: '#DCE3F0', accent: '#3B608F', accentInk: '#FFFFFF',
+      ink: '#1A1C20', secondaryInk: '#5A6170',
+    }
+  }
+};
+
+let currentColors = { ...COLOR_PRESETS.default.c };
+let previewLayoutMode = '12key';
+let previewStateMode = 'composing'; // 'composing' | 'idle' | 'panel'
+let testTypedBuffer = '';
+
+const LAYOUT_TEMPLATES = {
+  '12key': [
+    [
+      { label: '，', click: '，', long_click: '-', width: 15, role: 'functional' },
+      { label: 'nz', atoms: ['nz'], long_click: '@', width: 17, role: 'primary' },
+      { label: 'qt', atoms: ['q', 't'], long_click: '`', width: 17, role: 'primary' },
+      { label: 'abc', atoms: ['a', 'b', 'c'], long_click: 'Keyboard_edit', width: 17, role: 'primary' },
+      { label: 'def', atoms: ['d', 'e', 'f'], long_click: '~', width: 17, role: 'primary' },
+      { label: '退格', click: 'BackSpace', width: 17, role: 'functional' },
+    ],
+    [
+      { label: '。', click: '。', long_click: '#', width: 15, role: 'functional' },
+      { label: 'ng', atoms: ['ng'], long_click: "'", width: 17, role: 'primary' },
+      { label: 'ghi', atoms: ['g', 'h', 'i'], long_click: '=', width: 17, role: 'primary' },
+      { label: 'kl', atoms: ['k', 'l'], long_click: '_', width: 17, role: 'primary' },
+      { label: 'mno', atoms: ['m', 'n', 'o'], long_click: '*', width: 17, role: 'primary' },
+      { label: '！', click: '！', long_click: '/', width: 17, role: 'functional' },
+    ],
+    [
+      { label: '？', click: '？', long_click: '：', width: 15, role: 'functional' },
+      { label: 'th', atoms: ['th'], long_click: 'copy', width: 17, role: 'primary' },
+      { label: 'ps', atoms: ['p', 's'], long_click: 'paste', width: 17, role: 'primary' },
+      { label: 'vur', atoms: ['v', 'u', 'r'], long_click: 'cut', width: 17, role: 'primary' },
+      { label: 'zj', atoms: ['z', 'j'], long_click: '[]{Left}', width: 17, role: 'primary' },
+      { label: '、', click: '、', width: 17, role: 'functional' },
+    ],
+    [
+      { label: '符', click: 'Keyboard_bcfh', long_click: 'Menu', width: 15, role: 'functional' },
+      { label: '123', click: 'Keyboard_number', width: 17, role: 'functional' },
+      { label: '客语拼音', click: 'space', width: 34, role: 'primary' },
+      { label: '分词', click: 'Keyboard_cn_en', composing: 'delimiter', long_click: 'IME_switch', width: 17, role: 'functional', isCnEn: true },
+      { label: '回车', click: 'Return', width: 17, role: 'accent' },
+    ]
+  ],
+  '9key': [
+    [
+      { label: '，', click: '，', long_click: '-', width: 15, role: 'functional' },
+      { label: '@分词', click: 't9_1', composing: 'delimiter', long_click: '1', width: 23, role: 'primary' },
+      { label: 'ABC', atoms: ['a', 'b', 'c'], long_click: '2', width: 23, role: 'primary' },
+      { label: 'DEF', atoms: ['d', 'e', 'f'], long_click: '3', width: 23, role: 'primary' },
+      { label: '退格', click: 'BackSpace', width: 16, role: 'functional' },
+    ],
+    [
+      { label: '。', click: '。', long_click: '#', width: 15, role: 'functional' },
+      { label: 'GHI', atoms: ['g', 'h', 'i'], long_click: '4', width: 23, role: 'primary' },
+      { label: 'JKL', atoms: ['j', 'k', 'l'], long_click: 'Keyboard_edit', width: 23, role: 'primary' },
+      { label: 'MNO', atoms: ['m', 'n', 'o'], long_click: '6', width: 23, role: 'primary' },
+      { label: '重输', click: 'Escape', width: 16, role: 'functional' },
+    ],
+    [
+      { label: '？', click: '？', long_click: '！', width: 15, role: 'functional' },
+      { label: 'PQRS', atoms: ['p', 'q', 'r', 's'], long_click: '7', width: 23, role: 'primary' },
+      { label: 'TUV', atoms: ['t', 'u', 'v'], long_click: '8', width: 23, role: 'primary' },
+      { label: 'WXYZ', atoms: ['w', 'x', 'y', 'z'], long_click: '9', width: 23, role: 'primary' },
+      { label: '、', click: '、', width: 16, role: 'functional' },
+    ],
+    [
+      { label: '符', click: 'Keyboard_bcfh', long_click: 'Menu', width: 15, role: 'functional' },
+      { label: '123', click: 'Keyboard_number', width: 17, role: 'functional' },
+      { label: '雾凇拼音', click: 'space', width: 35, role: 'primary' },
+      { label: '中英', click: 'Keyboard_cn_en', long_click: 'IME_switch', width: 17, role: 'functional', isCnEn: true },
+      { label: '回车', click: 'Return', width: 16, role: 'accent' },
+    ]
+  ],
+  'qwerty': [
+    'qwertyuiop'.split('').map(k => ({ label: k, click: k, width: 10, role: 'primary' })),
+    [{ width: 5, role: 'spacer' }, ...'asdfghjkl'.split('').map(k => ({ label: k, click: k, width: 10, role: 'primary' })), { width: 5, role: 'spacer' }],
+    [{ label: 'Shift', click: 'Shift_L', width: 13, role: 'functional' }, ...'zxcvbnm'.split('').map(k => ({ label: k, click: k, width: 10, role: 'primary' })), { label: '退格', click: 'BackSpace', width: 17, role: 'functional' }],
+    [
+      { label: '123', click: 'Keyboard_number', long_click: 'Keyboard_bcfh', width: 14, role: 'functional' },
+      { label: ',', click: ',', long_click: 'Keyboard_edit', width: 10, role: 'primary' },
+      { label: '雾凇拼音', click: 'space', width: 35, role: 'primary' },
+      { label: '.', click: '.', long_click: '>', width: 10, role: 'primary' },
+      { label: '中英', click: 'Keyboard_cn_en', long_click: 'Menu', width: 14, role: 'functional', isCnEn: true },
+      { label: '回车', click: 'Return', width: 17, role: 'accent' },
+    ]
+  ],
+  'english': [
+    'qwertyuiop'.split('').map(k => ({ label: k, click: k, width: 10, role: 'primary' })),
+    [{ width: 5, role: 'spacer' }, ...'asdfghjkl'.split('').map(k => ({ label: k, click: k, width: 10, role: 'primary' })), { width: 5, role: 'spacer' }],
+    [{ label: 'Shift', click: 'Shift_L', width: 13, role: 'functional' }, ...'zxcvbnm'.split('').map(k => ({ label: k, click: k, width: 10, role: 'primary' })), { label: '退格', click: 'BackSpace', width: 17, role: 'functional' }],
+    [
+      { label: '123', click: 'Keyboard_number', long_click: 'Keyboard_bcfh', width: 14, role: 'functional' },
+      { label: ',', click: ',', long_click: 'Keyboard_edit', width: 10, role: 'primary' },
+      { label: 'English', click: 'space', width: 35, role: 'primary' },
+      { label: '.', click: '.', long_click: '>', width: 10, role: 'primary' },
+      { label: '中英', click: 'Keyboard_cn_en', long_click: 'Menu', width: 14, role: 'functional', isCnEn: true },
+      { label: '回车', click: 'Return', width: 17, role: 'accent' },
+    ]
+  ],
+};
+
+let customRows = JSON.parse(JSON.stringify(LAYOUT_TEMPLATES['12key']));
+let selectedKeyPos = null;
+
+function initColorPickers() {
+  const host = document.getElementById('color-pickers');
+  host.innerHTML = '';
+  for (const [key, label] of COLOR_FIELDS) {
+    const div = document.createElement('div');
+    div.className = 'color-item';
+    div.innerHTML = `
+      <input type="color" id="cp-${key}" value="${currentColors[key]}" oninput="onColorChange('${key}', this.value)" />
+      <div class="color-meta">
+        <div class="cname">${label}</div>
+        <div class="chex" id="chex-${key}">${currentColors[key].toUpperCase()}</div>
+      </div>
+    `;
+    host.appendChild(div);
+  }
+}
+
+function onColorChange(key, val) {
+  currentColors[key] = val.toUpperCase();
+  document.getElementById('chex-' + key).textContent = val.toUpperCase();
+  renderTheme();
+  if (!document.getElementById('view-layout').classList.contains('hidden')) renderLayoutStudio();
+}
+
+function loadColorPreset(id, btn) {
+  const p = COLOR_PRESETS[id];
+  if (!p) return;
+  document.querySelectorAll('#theme-presets .chip').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  document.getElementById('t-scheme-id').value = p.id;
+  document.getElementById('t-scheme-name').value = p.name;
+  currentColors = { ...p.c };
+  for (const [key] of COLOR_FIELDS) {
+    const el = document.getElementById('cp-' + key);
+    if (el) el.value = currentColors[key];
+    const hx = document.getElementById('chex-' + key);
+    if (hx) hx.textContent = currentColors[key].toUpperCase();
+  }
+  renderTheme();
+}
+
+function setPreviewLayout(mode) {
+  previewLayoutMode = mode;
+  ['12', '9', '26', 'en'].forEach(k => document.getElementById('pv-btn-' + k).classList.remove('active'));
+  const map = { '12key': '12', '9key': '9', 'qwerty': '26', 'english': 'en' };
+  document.getElementById('pv-btn-' + map[mode]).classList.add('active');
+  renderTheme();
+}
+
+function setPreviewState(st) {
+  previewStateMode = st;
+  ['composing', 'idle', 'panel'].forEach(k => {
+    document.getElementById('pv-state-' + k).classList.toggle('active', k === st);
+  });
+  renderTheme();
+}
+
+function inferKeyRole(k) {
+  if (k.role) return k.role;
+  if (k.spacer) return 'spacer';
+  if (k.transparent) return 'ghost';
+  if (k.accent) return 'accent';
+  if (k.func) return 'functional';
+  return 'primary';
+}
+
+// ==================== TAB 1: INDEPENDENT THEME PREVIEW & theme.json ====================
+function renderTheme() {
+  const height = +document.getElementById('t-height').value;
+  const heightLand = +document.getElementById('t-height-land').value;
+  const round = +document.getElementById('t-round').value;
+  const hgap = +document.getElementById('t-hgap').value;
+  const vgap = +document.getElementById('t-vgap').value;
+  const tsize = +document.getElementById('t-tsize').value;
+  const lsize = +document.getElementById('t-lsize').value;
+  const ssize = +document.getElementById('t-ssize').value;
+  const cheight = +document.getElementById('t-cheight').value;
+  const ctsize = +document.getElementById('t-ctsize').value;
+  const cmtsize = +document.getElementById('t-cmtsize').value;
+  const cmttop = document.getElementById('t-cmttop').checked;
+  const showSpaceLabel = document.getElementById('pv-space-label').checked;
+  const autoDark = document.getElementById('pv-auto-dark').checked;
+
+  document.getElementById('v-height').textContent = height;
+  document.getElementById('v-height-land').textContent = heightLand;
+  document.getElementById('v-round').textContent = round;
+  document.getElementById('v-hgap').textContent = hgap;
+  document.getElementById('v-vgap').textContent = vgap;
+  document.getElementById('v-tsize').textContent = tsize;
+  document.getElementById('v-lsize').textContent = lsize;
+  document.getElementById('v-ssize').textContent = ssize;
+  document.getElementById('v-cheight').textContent = cheight;
+  document.getElementById('v-ctsize').textContent = ctsize;
+  document.getElementById('v-cmtsize').textContent = cmtsize;
+
+  const pal = autoDark ? deriveDarkPaletteJs(currentColors) : currentColors;
+  const isDark = relLuminance(pal.canvas) < 0.4;
+  const lipShadow = isDark ? '0 1px 0 rgba(0,0,0,0.65)' : '0 1px 0 rgba(0,0,0,0.28)';
+  const topHi = isDark ? 'inset 0 0.5px 0 rgba(255,255,255,0.14)' : 'inset 0 0.5px 0 rgba(255,255,255,0.92)';
+
+  const phoneFrame = document.getElementById('phone-frame');
+  phoneFrame.style.setProperty('--pv-bar-bg', pal.bar);
+
+  // Flush-left square Preedit strip (shown in composing & panel states)
+  const preeditEl = document.getElementById('pv-preedit');
+  if (previewStateMode === 'idle') {
+    preeditEl.style.visibility = 'hidden';
+  } else {
+    preeditEl.style.visibility = 'visible';
+    preeditEl.style.background = pal.preedit;
+    preeditEl.style.color = pal.accent;
+    preeditEl.style.borderRadius = '0px';
+    preeditEl.style.borderTop = `1px solid ${pal.border}`;
+    preeditEl.style.borderRight = `1px solid ${pal.border}`;
+    preeditEl.style.borderLeft = 'none';
+    preeditEl.style.borderBottom = 'none';
+    preeditEl.textContent = testTypedBuffer || "pin'ban";
+  }
+
+  // Top Bar: Idle Toolbar (left 3 + right 2) vs Composing Bar (comment only on 1st candidate + chevron)
+  const candBar = document.getElementById('pv-cand-bar');
+  candBar.style.background = pal.bar;
+  candBar.style.borderBottomColor = pal.border;
+  candBar.style.color = pal.ink;
+  candBar.style.minHeight = Math.max(36, cheight + (previewStateMode !== 'idle' && cmttop ? cmtsize * 0.75 : 8)) + 'px';
+
+  if (previewStateMode === 'idle') {
+    candBar.innerHTML = `
+      <div style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:0 4px;">
+        <div style="display:flex;align-items:center;gap:2px;">
+          <button class="bar-icon-btn" style="color:${pal.ink};" title="菜单">${SF_ICONS.sliders}</button>
+          <button class="bar-icon-btn" style="color:${pal.ink};" title="剪切板">${SF_ICONS.clipboard}</button>
+          <button class="bar-icon-btn" style="color:${pal.ink};" title="布局">${SF_ICONS.keyboard}</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:2px;">
+          <button class="bar-icon-btn" style="color:${pal.ink};" title="配色">${SF_ICONS.contrast}</button>
+          <button class="bar-icon-btn" style="color:${pal.ink};" title="收起键盘">${SF_ICONS.chevronDown}</button>
+        </div>
+      </div>
+    `;
+  } else {
+    const sampleCands = [
+      { t: '平板', c: 'pin ban', hi: true },
+      { t: '品', c: '' },
+      { t: '平', c: '' },
+      { t: '拼', c: '', opencc: true },
+      { t: '貧', c: '' },
+    ];
+    const itemsHtml = sampleCands.map((item, idx) => `
+      <div class="cand-item" style="position:relative;padding:2px 10px;flex-direction:${cmttop ? 'column' : 'row'};gap:${cmttop ? '1px' : '4px'};border-left:${idx > 0 ? '1px solid ' + pal.border : 'none'};">
+        ${cmttop ? `<span class="cmt" style="font-size:${Math.round(cmtsize * 0.5)}px;color:${pal.secondaryInk};min-height:11px;">${idx === 0 ? item.c : '&nbsp;'}</span>` : ''}
+        <span style="font-size:${Math.round(ctsize * 0.74)}px;font-weight:${item.hi ? 600 : 400};color:${item.hi ? pal.accent : pal.ink};">${item.t}</span>
+        ${item.opencc ? '<span class="opencc-dot" title="OpenCC"></span>' : ''}
+      </div>
+    `).join('');
+    const chevron = previewStateMode === 'panel' ? SF_ICONS.chevronUp : SF_ICONS.chevronDown;
+    const toggleTarget = previewStateMode === 'panel' ? 'composing' : 'panel';
+    candBar.innerHTML = `
+      <div style="flex:1;display:flex;align-items:center;overflow:hidden;">${itemsHtml}</div>
+      <button class="bar-icon-btn" style="color:${pal.ink};" title="展开/收起面板" onclick="setPreviewState('${toggleTarget}')">${chevron}</button>
+    `;
+  }
+
+  const kbdBody = document.getElementById('pv-kbd-body');
+  kbdBody.style.background = pal.canvas;
+  kbdBody.style.height = Math.round(height * 0.92) + 'px';
+
+  // Expanded Candidate Panel Preview
+  if (previewStateMode === 'panel') {
+    kbdBody.style.padding = '0';
+    kbdBody.style.gap = '0';
+    const railBg = pal.functional;
+    const activePillBg = isDark ? '#3A3A3C' : pal.key;
+    const cells = [
+      { w: '平板', c: 'pin ban', first: true },
+      { w: '拼版', c: 'pin ban' },
+      { w: '品', c: 'pin' },
+      { w: '平', c: 'pin' },
+      { w: '拼', c: 'pin', opencc: true },
+      { w: '貧', c: 'pin' },
+      { w: '頻', c: 'pin' },
+      { w: '聘', c: 'pin' },
+      { w: '瓶', c: 'pin' },
+    ];
+    kbdBody.innerHTML = `
+      <div class="pv-expanded-panel" style="height:100%;">
+        <div class="pv-panel-rail" style="background:${railBg};border-right:1px solid ${pal.border};">
+          <div class="pv-rail-item" style="background:${activePillBg};color:${pal.accent};font-weight:600;">推荐</div>
+          <div class="pv-rail-item" style="color:${pal.ink};">pin</div>
+          <div class="pv-rail-item" style="color:${pal.ink};">sin</div>
+          <div class="pv-rail-item" style="color:${pal.secondaryInk};font-size:12px;">p</div>
+          <div class="pv-rail-item" style="color:${pal.secondaryInk};font-size:12px;">s</div>
+        </div>
+        <div class="pv-panel-right">
+          <div class="pv-panel-grid">
+            ${cells.map(cell => `
+              <div class="pv-panel-cell" style="background:${pal.key};border:${cell.opencc ? '1px dashed #ff9f0a' : '1px solid ' + pal.border};">
+                ${cell.opencc ? '<span class="opencc-dot"></span>' : ''}
+                <span style="font-size:16px;font-weight:${cell.first ? 600 : 400};color:${cell.first ? pal.accent : pal.ink};line-height:1.15;">${cell.w}</span>
+                <span style="font-size:9.5px;color:${pal.secondaryInk};line-height:1.1;">${cell.c}</span>
+              </div>
+            `).join('')}
+          </div>
+          <div class="pv-panel-footer">
+            <button class="panel-del-btn" style="background:${pal.functional};color:${pal.ink};" title="退格" onclick="showToast('点击了展开面板退格键')">${SF_ICONS.backspace}</button>
+          </div>
+        </div>
+      </div>
+    `;
+  } else {
+    // Independent Interactive Keyboard Test Preview
+    kbdBody.style.padding = '7px 5px 8px';
+    kbdBody.style.gap = Math.round(vgap * 0.75) + 'px';
+    const rows = LAYOUT_TEMPLATES[previewLayoutMode];
+    kbdBody.innerHTML = '';
+    rows.forEach((row) => {
+      const totalWeight = row.reduce((acc, k) => acc + (k.width || 1), 0) || 100;
+      const rowEl = document.createElement('div');
+      rowEl.className = 'kbd-row';
+      rowEl.style.gap = Math.round(hgap * 0.8) + 'px';
+      rowEl.style.flex = '1';
+      row.forEach((k) => {
+        const role = inferKeyRole(k);
+        const btn = document.createElement('div');
+        btn.className = 'kbd-key';
+        const pct = ((k.width || 1) / totalWeight) * 100;
+        btn.style.flex = `0 0 calc(${pct.toFixed(3)}% - ${Math.round(hgap * 0.8 * (row.length - 1) / row.length)}px)`;
+        btn.style.borderRadius = round + 'px';
+
+        if (role === 'spacer') {
+          btn.style.background = 'transparent';
+          btn.style.pointerEvents = 'none';
+          rowEl.appendChild(btn);
+          return;
+        }
+        const normalBg = role === 'accent' ? pal.accent : role === 'functional' ? pal.functional : role === 'ghost' ? 'transparent' : pal.key;
+        const normalFg = role === 'accent' ? pal.accentInk : pal.ink;
+        btn.style.background = normalBg;
+        btn.style.color = normalFg;
+        btn.style.boxShadow = role === 'ghost' ? 'none' : (role === 'accent' ? lipShadow : `${lipShadow}, ${topHi}`);
+
+        const svg = keySvgFor(k, previewStateMode);
+        let displayLbl = k.label || '';
+        if (k.click === 'space') {
+          displayLbl = showSpaceLabel ? displayLbl : '';
+        } else if (k.isCnEn && previewStateMode === 'composing' && k.composing === 'delimiter') {
+          displayLbl = '分词';
+        }
+
+        if (svg) {
+          btn.innerHTML = svg;
+        } else {
+          const charLen = Array.from(displayLbl).length;
+          let fontPx = charLen > 1 ? Math.round(lsize * 0.78) : Math.round(tsize * 0.78);
+          if (k.click === 'space') fontPx = Math.min(13, fontPx);
+          else if (charLen >= 3) fontPx = Math.max(10, Math.round(fontPx * (charLen === 3 ? 0.85 : 0.72)));
+          btn.innerHTML = `
+            ${k.long_click && k.long_click.length <= 2 ? `<span class="sym" style="font-size:${Math.round(ssize * 0.85)}px;color:${pal.secondaryInk};">${k.long_click}</span>` : ''}
+            <span class="lbl" style="font-size:${fontPx}px;${k.click === 'space' ? 'opacity:0.78;' : ''}">${displayLbl}</span>
+          `;
+        }
+
+        // Apple Key Popover & Press Feedback (independent test interaction!)
+        const popText = !svg && role === 'primary' && k.click !== 'space' ? displayLbl : null;
+        if (popText) {
+          const pop = document.createElement('div');
+          pop.className = 'key-pop-bubble';
+          pop.style.background = isDark ? '#636366' : '#FFFFFF';
+          pop.style.color = pal.ink;
+          pop.textContent = popText;
+          btn.appendChild(pop);
+        }
+
+        const pressDown = () => {
+          btn.style.transform = 'translateY(0.5px)';
+          if (role === 'primary') btn.style.background = isDark ? '#6E6E73' : '#E5E7EB';
+          else if (role === 'functional') btn.style.background = isDark ? pal.key : '#FFFFFF';
+          else if (role === 'accent') btn.style.filter = 'brightness(0.88)';
+          if (popText) btn.classList.add('popping');
+        };
+        const pressUp = () => {
+          btn.style.transform = '';
+          btn.style.background = normalBg;
+          btn.style.filter = '';
+          if (popText) setTimeout(() => btn.classList.remove('popping'), 90);
+        };
+        btn.addEventListener('pointerdown', pressDown);
+        btn.addEventListener('pointerup', pressUp);
+        btn.addEventListener('pointerleave', pressUp);
+        btn.addEventListener('pointercancel', pressUp);
+        btn.addEventListener('click', () => {
+          const echo = document.getElementById('pv-typing-echo');
+          if (k.click === 'BackSpace') {
+            testTypedBuffer = testTypedBuffer.slice(0, -1);
+          } else if (k.click === 'Return') {
+            testTypedBuffer = '';
+            echo.textContent = '模拟输入框 · 已触发发送/回车';
+            return;
+          } else if (k.isCnEn && previewStateMode !== 'composing') {
+            setPreviewLayout(previewLayoutMode === 'english' ? '12key' : 'english');
+            return;
+          } else if (k.atoms && k.atoms.length) {
+            testTypedBuffer = (testTypedBuffer ? testTypedBuffer + "'" : '') + k.atoms[0];
+          } else if (k.click && k.click.length === 1) {
+            testTypedBuffer += k.click;
+          }
+          echo.textContent = `配色测试 · 按下「${k.label || k.click || '键'}」`;
+          if (previewStateMode !== 'idle') {
+            preeditEl.textContent = testTypedBuffer || "pin'ban";
+          }
+        });
+        rowEl.appendChild(btn);
+      });
+      kbdBody.appendChild(rowEl);
+    });
+  }
+
+  document.getElementById('theme-validation-box').innerHTML =
+    `<div class="alert alert-ok">✓ 符合 hkrime v6 纯 JSON 主题规范${autoDark ? '（当前为自动深色派生预览）' : ''}</div>`;
+
+  // Generate v6 theme.json
+  const schemeId = (document.getElementById('t-scheme-id').value.trim() || 'default').replace(/[^a-zA-Z0-9_]/g, '_');
+  const schemeName = document.getElementById('t-scheme-name').value.trim() || '自定义配色';
+  const themeObj = {
+    defaultScheme: schemeId,
+    metrics: {
+      heightPortrait: height,
+      heightLandscape: heightLand,
+      gapX: hgap,
+      gapY: vgap,
+      cornerRadius: round,
+      keyTextSize: tsize,
+      longTextSize: lsize,
+      symbolTextSize: ssize,
+      candidateHeight: cheight,
+      candidateTextSize: ctsize,
+      commentTextSize: cmtsize,
+      commentHeight: cmtsize,
+      commentOnTop: cmttop,
+    },
+    schemes: {
+      [schemeId]: {
+        name: schemeName,
+        lightScheme: schemeId,
+        darkScheme: schemeId === 'default' ? 'dark' : '',
+        palette: { ...currentColors },
+      },
+    },
+  };
+  document.getElementById('theme-yaml').textContent = JSON.stringify(themeObj, null, 2);
+}
+
+// ==================== TAB 2: DEDICATED KEYBOARD LAYOUT STUDIO ====================
+function onCustomKbdTypeChange() {
+  const t = document.getElementById('ck-type').value;
+  if (LAYOUT_TEMPLATES[t]) {
+    customRows = JSON.parse(JSON.stringify(LAYOUT_TEMPLATES[t]));
+    selectedKeyPos = null;
+    updateKeyEditorVisibility();
+  }
+  renderLayoutStudio();
+}
+
+function addCustomRow() {
+  customRows.push([
+    { label: '新键1', click: 'a', width: 25, role: 'primary' },
+    { label: '新键2', click: 'b', width: 25, role: 'primary' },
+    { label: '新键3', click: 'c', width: 25, role: 'primary' },
+    { label: '退格', click: 'BackSpace', width: 25, role: 'functional' },
+  ]);
+  openKeyEditor(customRows.length - 1, 0);
+}
+
+function resetCustomRowsToType() {
+  const t = document.getElementById('ck-type').value;
+  customRows = JSON.parse(JSON.stringify(LAYOUT_TEMPLATES[t] || LAYOUT_TEMPLATES['12key']));
+  selectedKeyPos = null;
+  updateKeyEditorVisibility();
+  renderLayoutStudio();
+  showToast('已重置为 ' + t + ' 默认模板');
+}
+
+function updateKeyEditorVisibility() {
+  const hasSel = selectedKeyPos && customRows[selectedKeyPos.rIdx] && customRows[selectedKeyPos.rIdx][selectedKeyPos.cIdx];
+  document.getElementById('key-editor').classList.toggle('hidden', !hasSel);
+  document.getElementById('key-editor-empty').classList.toggle('hidden', !!hasSel);
+  if (!hasSel) {
+    document.getElementById('ke-pos').textContent = '请先点击右侧预览中的任意按键';
+  }
+}
+
+function openKeyEditor(rIdx, cIdx) {
+  if (!customRows[rIdx] || !customRows[rIdx][cIdx]) return;
+  selectedKeyPos = { rIdx, cIdx };
+  const ck = customRows[rIdx][cIdx];
+  const role = inferKeyRole(ck);
+  document.getElementById('ke-pos').textContent = `已选中：第 ${rIdx + 1} 行 第 ${cIdx + 1} 键`;
+  document.getElementById('ke-label').value = ck.label || '';
+  document.getElementById('ke-role').value = role;
+  document.getElementById('ke-width').value = ck.width || 17;
+  document.getElementById('ke-atoms').value = (ck.atoms || []).join(', ');
+  document.getElementById('ke-click').value = ck.click || '';
+  document.getElementById('ke-long').value = ck.long_click || '';
+  document.getElementById('ke-comp').value = ck.composing || '';
+  updateKeyEditorVisibility();
+  renderLayoutStudio();
+}
+
+function applyKeyEdit() {
+  if (!selectedKeyPos) return;
+  const k = customRows[selectedKeyPos.rIdx][selectedKeyPos.cIdx];
+  k.role = document.getElementById('ke-role').value || 'primary';
+  k.label = document.getElementById('ke-label').value;
+  k.width = parseFloat(document.getElementById('ke-width').value) || 17;
+  const atoms = splitCsv(document.getElementById('ke-atoms').value);
+  k.atoms = atoms.length ? atoms : undefined;
+  k.click = document.getElementById('ke-click').value.trim() || undefined;
+  k.long_click = document.getElementById('ke-long').value.trim() || undefined;
+  k.composing = document.getElementById('ke-comp').value.trim() || undefined;
+  renderLayoutStudio();
+}
+
+function moveSelectedKey(delta) {
+  if (!selectedKeyPos) return;
+  const { rIdx, cIdx } = selectedKeyPos;
+  const row = customRows[rIdx];
+  const next = cIdx + delta;
+  if (next < 0 || next >= row.length) return;
+  [row[cIdx], row[next]] = [row[next], row[cIdx]];
+  openKeyEditor(rIdx, next);
+}
+
+function insertKeyAfterSelected() {
+  if (!selectedKeyPos) return;
+  const { rIdx, cIdx } = selectedKeyPos;
+  customRows[rIdx].splice(cIdx + 1, 0, { label: '新键', click: 'a', width: 17, role: 'primary' });
+  openKeyEditor(rIdx, cIdx + 1);
+}
+
+function deleteSelectedKey() {
+  if (!selectedKeyPos) return;
+  const { rIdx, cIdx } = selectedKeyPos;
+  if (customRows[rIdx].length <= 1) { deleteSelectedRow(); return; }
+  customRows[rIdx].splice(cIdx, 1);
+  openKeyEditor(rIdx, Math.min(cIdx, customRows[rIdx].length - 1));
+}
+
+function deleteSelectedRow() {
+  if (!selectedKeyPos) return;
+  if (customRows.length <= 1) { showToast('至少保留 1 行按键'); return; }
+  customRows.splice(selectedKeyPos.rIdx, 1);
+  selectedKeyPos = null;
+  updateKeyEditorVisibility();
+  renderLayoutStudio();
+}
+
+function renderLayoutStudio() {
+  const pal = currentColors;
+  const isDark = relLuminance(pal.canvas) < 0.4;
+  const lipShadow = isDark ? '0 1px 0 rgba(0,0,0,0.65)' : '0 1px 0 rgba(0,0,0,0.28)';
+  const round = +document.getElementById('t-round').value || 7;
+  const hgap = +document.getElementById('t-hgap').value || 4;
+  const vgap = +document.getElementById('t-vgap').value || 7;
+
+  const host = document.getElementById('layout-kbd-canvas');
+  host.style.background = pal.canvas;
+  host.style.gap = Math.round(vgap * 0.8) + 'px';
+  host.innerHTML = '';
+
+  customRows.forEach((row, rIdx) => {
+    const rowOuter = document.createElement('div');
+    rowOuter.style.cssText = 'display:flex;align-items:center;gap:4px;';
+
+    const keysRow = document.createElement('div');
+    keysRow.className = 'kbd-row';
+    keysRow.style.cssText = `flex:1;gap:${Math.round(hgap * 0.8)}px;`;
+    const totalW = row.reduce((acc, k) => acc + (k.width || 1), 0) || 1;
+
+    row.forEach((k, cIdx) => {
+      const role = inferKeyRole(k);
+      const btn = document.createElement('div');
+      btn.className = 'kbd-key';
+      const isSel = selectedKeyPos && selectedKeyPos.rIdx === rIdx && selectedKeyPos.cIdx === cIdx;
+      const pct = ((k.width || 1) / totalW) * 100;
+      btn.style.flex = `0 0 calc(${pct.toFixed(3)}% - ${(Math.round(hgap * 0.8) * (row.length - 1) / row.length).toFixed(2)}px)`;
+      btn.style.height = '44px';
+      btn.style.borderRadius = round + 'px';
+      btn.style.cursor = 'pointer';
+
+      if (role === 'spacer') {
+        btn.style.background = 'repeating-linear-gradient(45deg,rgba(120,120,128,0.12) 0 4px,transparent 4px 8px)';
+        btn.style.color = pal.secondaryInk;
+        btn.style.border = isSel ? '2px solid #007aff' : '1px dashed rgba(120,120,128,0.45)';
+        btn.innerHTML = '<span style="font-size:10px;">留白</span>';
+      } else {
+        btn.style.background = role === 'accent' ? pal.accent : role === 'functional' ? pal.functional : role === 'ghost' ? 'transparent' : pal.key;
+        btn.style.color = role === 'accent' ? pal.accentInk : pal.ink;
+        btn.style.boxShadow = isSel ? '0 0 0 2.5px #007aff' : (role === 'ghost' ? 'none' : lipShadow);
+        if (role === 'ghost' && !isSel) btn.style.border = '1px dashed rgba(120,120,128,0.4)';
+        const svg = keySvgFor(k, 'idle');
+        if (svg) {
+          btn.innerHTML = svg;
+        } else {
+          const lbl = k.label || k.click || (k.atoms ? k.atoms.join('') : '空');
+          btn.innerHTML = `
+            ${k.long_click && k.long_click.length <= 2 ? `<span class="sym" style="font-size:9px;color:${pal.secondaryInk};">${k.long_click}</span>` : ''}
+            <span class="lbl" style="font-size:${lbl.length > 2 ? 12 : 15}px;">${lbl}</span>
+          `;
+        }
+      }
+      btn.onclick = () => openKeyEditor(rIdx, cIdx);
+      keysRow.appendChild(btn);
+    });
+
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'btn btn-sm';
+    addBtn.style.cssText = 'padding:4px 6px;font-size:11px;flex:0 0 auto;';
+    addBtn.textContent = '+键';
+    addBtn.title = `在第 ${rIdx + 1} 行末尾新增按键`;
+    addBtn.onclick = () => {
+      customRows[rIdx].push({ label: '新键', click: 'a', width: 17, role: 'primary' });
+      openKeyEditor(rIdx, customRows[rIdx].length - 1);
+    };
+
+    rowOuter.appendChild(keysRow);
+    rowOuter.appendChild(addBtn);
+    host.appendChild(rowOuter);
+  });
+
+  // Validation
+  const errors = [];
+  const ckId = document.getElementById('ck-id').value.trim();
+  const ckType = document.getElementById('ck-type').value;
+  if (!ckId || !/^[a-z0-9_]+$/i.test(ckId)) errors.push('键盘 ID 只能包含英文字母、数字和下划线。');
+  if (['english', 'number', 'qwerty_cn2en'].includes(ckId.toLowerCase())) {
+    errors.push(`禁止覆写内置工具键盘 "${ckId}"！请改用新名称（如 my_num / my_en），再通过 Keyboard_${ckId} 调用。`);
+  }
+  if (ckType === '12key' || ckType === '9key') {
+    customRows.forEach((row, ri) => row.forEach((k, ci) => {
+      if (!k.atoms && k.click && /^[0-9;]$/.test(k.click)) {
+        errors.push(`第 ${ri + 1} 行第 ${ci + 1} 键使用了禁止的旧式数字占位 click: "${k.click}"，请改用 atoms。`);
+      }
+    }));
+  }
+  const valBox = document.getElementById('layout-validation-box');
+  valBox.innerHTML = errors.length
+    ? `<div class="alert alert-err"><b>规范校验未通过：</b><br>${errors.join('<br>')}</div>`
+    : `<div class="alert alert-ok">✓ 符合 hkrime v6 行式 JSON 与 Token-Set (atoms) 规范</div>`;
+
+  document.getElementById('custom-kbd-filename').textContent = `keyboards/${ckId || 'custom'}.json`;
+  const isUtilType = ckType === 'english' || ckType === 'number';
+  const kbObj = {
+    id: ckId || 'custom_layout',
+    name: document.getElementById('ck-name').value.trim() || ckId || '自定义键盘',
+    type: ckType,
+    asciiMode: isUtilType ? 1 : 0,
+    resetAsciiMode: true,
+    ...(isUtilType ? {} : { asciiKeyboard: 'english' }),
+    horizontalGap: hgap,
+    verticalGap: vgap,
+    rows: customRows.map(row => row.map(k => {
+      const role = inferKeyRole(k);
+      if (role === 'spacer') return { role: 'spacer', weight: k.width || 5 };
+      const item = {};
+      if (k.atoms && k.atoms.length) {
+        item.label = k.label || k.atoms.join('');
+        item.atoms = k.atoms;
+      } else if (k.click) {
+        item.click = k.click;
+        if (k.label && k.label !== k.click && !k.isCnEn && !['BackSpace','space','Return','Keyboard_bcfh','Keyboard_number'].includes(k.click)) {
+          item.label = k.label;
+        }
+      }
+      if (k.composing) item.composing = k.composing;
+      if (k.long_click) item.long = k.long_click;
+      if (role !== 'primary') item.role = role;
+      if (k.width) item.weight = k.width;
+      return item;
+    })),
+  };
+  document.getElementById('custom-kbd-json').textContent = JSON.stringify(kbObj, null, 2);
+}
+
+// ==================== SCHEMA STUDIO STATE ====================
+const DP_XIAOHE_FINALS = {
+  q:'iu', w:'ei', e:'e', r:'uan', t:'ue, ve', y:'un', u:'u', i:'i', o:'o, uo', p:'ie',
+  a:'a', s:'ong, iong', d:'ai', f:'en', g:'eng', h:'ang', j:'an', k:'ing, uai', l:'iang, uang',
+  z:'ou', x:'ia, ua', c:'ao', v:'ui, v', b:'in', n:'iao', m:'ian'
+};
+let dpFinals = { ...DP_XIAOHE_FINALS };
+
+function initDpGrid() {
+  const host = document.getElementById('dp-finals-grid');
+  host.innerHTML = '';
+  'qwertyuiopasdfghjklzxcvbnm'.split('').forEach(ch => {
+    const div = document.createElement('div');
+    div.className = 'dp-cell';
+    div.innerHTML = `<b>${ch}</b><input type="text" id="dpf-${ch}" value="${dpFinals[ch] || ''}" oninput="dpFinals['${ch}']=this.value;renderSchema()" />`;
+    host.appendChild(div);
+  });
+}
+
+function setCompatChecks(types) {
+  document.querySelectorAll('#s-compat-row input[type="checkbox"]').forEach(cb => {
+    cb.checked = types.includes(cb.value);
+  });
+}
+
+function onParadigmChange() {
+  const p = document.getElementById('s-paradigm').value;
+  document.getElementById('sec-phonology').classList.toggle('hidden', p !== 'phonology');
+  document.getElementById('sec-double-pinyin').classList.toggle('hidden', p !== 'double_pinyin');
+  document.getElementById('sec-table').classList.toggle('hidden', p !== 'table');
+  renderSchema();
+}
+
+function loadSchemaPreset(name, btn) {
+  document.querySelectorAll('#schema-presets .chip').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  if (name === 'hakka') {
+    document.getElementById('s-id').value = 'hakka';
+    document.getElementById('s-name').value = '高峰客语';
+    document.getElementById('s-ver').value = '2.0.0';
+    document.getElementById('s-author').value = '叶月绘梨依, Uncle光';
+    document.getElementById('s-desc').value = '高峰客家话音码方案（ONCT 音位槽原生解码，兼容 12 键 / 26 键）';
+    document.getElementById('s-paradigm').value = 'phonology';
+    document.getElementById('s-kb-type').value = '12key';
+    document.getElementById('s-kb-default').value = 'hakka_12key';
+    setCompatChecks(['12key', 'qwerty']);
+    document.getElementById('p-multi').value = 'th, nz, ng';
+    document.getElementById('p-singles').value = 'b, c, d, f, g, h, j, k, l, m, n, p, q, s, t, v, z';
+    document.getElementById('p-zvw').value = 'a, e, i, o, u';
+    document.getElementById('p-vowels').value = 'a, e, i, o, u';
+    document.getElementById('p-syll').value = 'm, ng';
+    document.getElementById('p-suf').value = 'r';
+    document.getElementById('p-codas').value = 'm, n, ng, p, t, k';
+    document.getElementById('p-tone-mode').value = 'none';
+    document.getElementById('p-abbrev').checked = true;
+    document.getElementById('p-abbrev-zv').checked = false;
+    document.getElementById('l-dict').value = 'hakka';
+    document.getElementById('l-script').value = 'hans';
+    document.getElementById('l-homo').value = 7;
+    document.getElementById('l-gram').value = 'hakka-zh-hans';
+    document.getElementById('l-userdict').checked = true;
+    document.getElementById('l-sentence').checked = true;
+    document.getElementById('l-wordcomp').checked = false;
+  } else if (name === 'rime_ice') {
+    document.getElementById('s-id').value = 'rime_ice';
+    document.getElementById('s-name').value = '雾凇拼音';
+    document.getElementById('s-ver').value = '2.0.0';
+    document.getElementById('s-author').value = 'Dvel';
+    document.getElementById('s-desc').value = '雾凇拼音·普通话音码方案（ONCT 音位槽原生解码，兼容 26 键 / 9 键）';
+    document.getElementById('s-paradigm').value = 'phonology';
+    document.getElementById('s-kb-type').value = 'qwerty';
+    document.getElementById('s-kb-default').value = '';
+    setCompatChecks(['qwerty', '9key']);
+    document.getElementById('p-multi').value = 'zh, ch, sh';
+    document.getElementById('p-singles').value = 'b, p, m, f, d, t, n, l, g, k, h, j, q, x, r, z, c, s, y, w';
+    document.getElementById('p-zvw').value = 'a, e, o';
+    document.getElementById('p-vowels').value = 'a, e, i, o, u, v';
+    document.getElementById('p-syll').value = '';
+    document.getElementById('p-suf').value = '';
+    document.getElementById('p-codas').value = 'n, ng, r';
+    document.getElementById('p-tone-mode').value = 'none';
+    document.getElementById('p-abbrev').checked = true;
+    document.getElementById('p-abbrev-zv').checked = true;
+    document.getElementById('l-dict').value = 'rime_ice';
+    document.getElementById('l-script').value = 'hans';
+    document.getElementById('l-homo').value = 7;
+    document.getElementById('l-gram').value = '';
+    document.getElementById('l-userdict').checked = true;
+    document.getElementById('l-sentence').checked = true;
+    document.getElementById('l-wordcomp').checked = true;
+  } else if (name === 'double_pinyin') {
+    document.getElementById('s-id').value = 'xiaohe_sp';
+    document.getElementById('s-name').value = '小鹤双拼';
+    document.getElementById('s-ver').value = '2.0.0';
+    document.getElementById('s-author').value = '自定义作者';
+    document.getElementById('s-desc').value = '声明式小鹤双拼方案（原生 preedit 展开与 prism 编译）';
+    document.getElementById('s-paradigm').value = 'double_pinyin';
+    document.getElementById('s-kb-type').value = 'qwerty';
+    document.getElementById('s-kb-default').value = '';
+    setCompatChecks(['qwerty']);
+    dpFinals = { ...DP_XIAOHE_FINALS };
+    initDpGrid();
+    document.getElementById('l-dict').value = 'rime_ice';
+    document.getElementById('l-gram').value = '';
+    document.getElementById('l-sentence').checked = true;
+  } else if (name === 'wubi') {
+    document.getElementById('s-id').value = 'my_wubi';
+    document.getElementById('s-name').value = '五笔86';
+    document.getElementById('s-ver').value = '2.0.0';
+    document.getElementById('s-author').value = '自定义作者';
+    document.getElementById('s-desc').value = '声明式五笔形码方案';
+    document.getElementById('s-paradigm').value = 'table';
+    document.getElementById('s-kb-type').value = 'wubi';
+    document.getElementById('s-kb-default').value = '';
+    setCompatChecks(['wubi']);
+    document.getElementById('tb-alpha').value = 'abcdefghijklmnopqrstuvwxy';
+    document.getElementById('tb-maxlen').value = 4;
+    document.getElementById('tb-xfrom').value = '';
+    document.getElementById('tb-xto').value = '';
+    document.getElementById('tb-auto').checked = false;
+    document.getElementById('tb-comp').checked = true;
+    document.getElementById('l-dict').value = 'my_wubi';
+    document.getElementById('l-gram').value = '';
+    document.getElementById('l-sentence').checked = false;
+  } else if (name === 'stroke') {
+    document.getElementById('s-id').value = 'my_stroke';
+    document.getElementById('s-name').value = '五笔画';
+    document.getElementById('s-ver').value = '2.0.0';
+    document.getElementById('s-author').value = '自定义作者';
+    document.getElementById('s-desc').value = '声明式五笔画方案（横竖撇捺折）';
+    document.getElementById('s-paradigm').value = 'table';
+    document.getElementById('s-kb-type').value = 'stroke';
+    document.getElementById('s-kb-default').value = 'stroke_9key';
+    setCompatChecks(['stroke']);
+    document.getElementById('tb-alpha').value = 'hspnz';
+    document.getElementById('tb-maxlen').value = 0;
+    document.getElementById('tb-xfrom').value = 'hspnz';
+    document.getElementById('tb-xto').value = '一丨丿丶乙';
+    document.getElementById('tb-auto').checked = false;
+    document.getElementById('tb-comp').checked = true;
+    document.getElementById('l-dict').value = 'my_stroke';
+    document.getElementById('l-gram').value = '';
+    document.getElementById('l-sentence').checked = false;
+  }
+  onParadigmChange();
+}
+
+function renderSchema() {
+  const sid = document.getElementById('s-id').value.trim();
+  const sname = document.getElementById('s-name').value.trim();
+  const sver = document.getElementById('s-ver').value.trim() || '2.0.0';
+  const sauthors = splitCsv(document.getElementById('s-author').value);
+  const sdesc = document.getElementById('s-desc').value.trim();
+  const paradigm = document.getElementById('s-paradigm').value;
+  const kbType = document.getElementById('s-kb-type').value;
+  const kbDefault = document.getElementById('s-kb-default').value.trim();
+  const compat = Array.from(document.querySelectorAll('#s-compat-row input:checked')).map(c => c.value);
+  if (!compat.includes(kbType)) compat.unshift(kbType);
+
+  const hwSupported = compat.includes('qwerty') || compat.includes('wubi');
+  const hwBadge = document.getElementById('hw-badge');
+  hwBadge.textContent = hwSupported ? '✓ 支持外设物理键盘' : '仅触屏模式（不含 qwerty/wubi）';
+  hwBadge.style.background = hwSupported ? 'var(--ok-soft)' : 'var(--warn-soft)';
+  hwBadge.style.color = hwSupported ? 'var(--ok)' : 'var(--warn)';
+
+  const toneMode = document.getElementById('p-tone-mode').value;
+  document.getElementById('p-tones-wrap').style.display = toneMode === 'none' ? 'none' : 'block';
+
+  const dict = document.getElementById('l-dict').value.trim();
+  const script = document.getElementById('l-script').value;
+  const homo = +document.getElementById('l-homo').value || 7;
+  const gram = document.getElementById('l-gram').value.trim();
+  const userdict = document.getElementById('l-userdict').checked;
+  const sentence = document.getElementById('l-sentence').checked;
+  const wordcomp = document.getElementById('l-wordcomp').checked;
+
+  // Validate
+  const errors = [];
+  if (!sid || !/^[a-z0-9_]+$/.test(sid)) errors.push('schema_id 必须为小写英文字母、数字或下划线（如 my_hakka）。');
+  if (!sname) errors.push('请填写方案中文名 (name)。');
+  if (!dict) errors.push('请填写词典名 (lexicon.dictionary)。');
+  if (paradigm === 'phonology' && splitCsv(document.getElementById('p-vowels').value).length === 0) {
+    errors.push('音码方案必须至少填写一个元音 (finals.vowels)。');
+  }
+  if (paradigm === 'table' && !document.getElementById('tb-alpha').value.trim()) {
+    errors.push('形码方案必须填写编码字母表 (table.alphabet)。');
+  }
+
+  const valBox = document.getElementById('schema-validation-box');
+  if (errors.length) {
+    valBox.innerHTML = `<div class="alert alert-err"><b>校验未通过：</b><br>${errors.join('<br>')}</div>`;
+  } else {
+    valBox.innerHTML = `<div class="alert alert-ok">✓ 符合 hkrime v2 声明式方案规范（零 speller / 零 engine / 零正则）</div>`;
+  }
+
+  document.getElementById('schema-filename').textContent = (sid || 'my_schema') + '.schema.yaml';
+
+  let y = `# hkrime v2 声明式方案（由 hkrime 配置工坊自动生成，零 speller、零 engine、零正则）
+# encoding: utf-8
+
+schema:
+  schema_id: ${sid || 'my_schema'}
+  name: ${sname || '未命名方案'}
+  version: "${sver}"
+`;
+  if (sauthors.length) {
+    y += `  author:\n` + sauthors.map(a => `    - ${a}`).join('\n') + '\n';
+  }
+  if (sdesc) y += `  description: ${sdesc}\n`;
+
+  y += `\nkeyboard:\n  type: ${kbType}\n`;
+  if (kbDefault) y += `  default: ${kbDefault}\n`;
+  y += `  compatible_types: [${compat.join(', ')}]\n`;
+
+  if (paradigm === 'phonology') {
+    const multi = splitCsv(document.getElementById('p-multi').value);
+    const singles = splitCsv(document.getElementById('p-singles').value);
+    const zvw = splitCsv(document.getElementById('p-zvw').value);
+    const vowels = splitCsv(document.getElementById('p-vowels').value);
+    const syll = splitCsv(document.getElementById('p-syll').value);
+    const suf = splitCsv(document.getElementById('p-suf').value);
+    const codas = splitCsv(document.getElementById('p-codas').value);
+    const abbrev = document.getElementById('p-abbrev').checked;
+    const abbrevZv = document.getElementById('p-abbrev-zv').checked;
+    const tones = toneMode === 'none' ? [] : splitCsv(document.getElementById('p-tones').value);
+
+    y += `\nphonology:\n  initials:\n`;
+    y += `    multigraphs: [${multi.join(', ')}]\n`;
+    y += `    singles: [${singles.join(', ')}]\n`;
+    y += `    zero_vowels: [${zvw.join(', ')}]\n`;
+    y += `  finals:\n`;
+    y += `    vowels: [${vowels.join(', ')}]\n`;
+    y += `    syllabic_consonants: [${syll.join(', ')}]\n`;
+    y += `    suffix_only: [${suf.join(', ')}]\n`;
+    y += `    codas: [${codas.join(', ')}]\n`;
+    y += `  tones:\n    mode: ${toneMode}\n    representation: suffix\n`;
+    if (tones.length === 0) {
+      y += `    symbols: []\n`;
+    } else {
+      y += `    symbols:\n`;
+      tones.forEach((t, i) => {
+        y += `      - { id: tone${i + 1}, mark: "${t}", input: "${t}" }\n`;
+      });
+    }
+    y += `  abbrev:\n    enabled: ${abbrev}\n    mode: initial\n    include_zero_vowels: ${abbrevZv}\n    exclude: [${suf.join(', ')}]\n`;
+    y += `  constraints:\n    initial_only_tokens: auto\n`;
+  } else if (paradigm === 'double_pinyin') {
+    const zero = document.getElementById('dp-zero').value.trim() || 'o';
+    const inits = splitCsv(document.getElementById('dp-init').value);
+    y += `\ndouble_pinyin:\n  zero_initial_key: ${zero}\n  initials:\n`;
+    inits.forEach(pair => {
+      const [k, v] = pair.split(':').map(s => s.trim());
+      if (k && v) y += `    ${k}: ${v}\n`;
+    });
+    y += `  finals:\n`;
+    'qwertyuiopasdfghjklzxcvbnm'.split('').forEach(ch => {
+      const vals = splitCsv(dpFinals[ch]);
+      if (vals.length) y += `    ${ch}: [${vals.join(', ')}]\n`;
+    });
+  } else if (paradigm === 'table') {
+    const alpha = document.getElementById('tb-alpha').value.trim();
+    const maxlen = +document.getElementById('tb-maxlen').value || 0;
+    const xfrom = document.getElementById('tb-xfrom').value.trim();
+    const xto = document.getElementById('tb-xto').value.trim();
+    const auto = document.getElementById('tb-auto').checked;
+    const comp = document.getElementById('tb-comp').checked;
+    y += `\ntable:\n  alphabet: "${alpha}"\n  max_code_length: ${maxlen}\n  auto_select: ${auto}\n  enable_completion: ${comp}\n`;
+    if (xfrom && xto) {
+      y += `  display_xlit:\n    from: "${xfrom}"\n    to: "${xto}"\n`;
+    }
+  }
+
+  y += `\nlexicon:\n  dictionary: ${dict || 'my_dict'}\n  script: ${script}\n  user_dict: ${userdict}\n  sentence: ${sentence}\n`;
+  if (wordcomp) y += `  word_completion: true\n`;
+  if (paradigm !== 'table') y += `  max_homophones: ${homo}\n`;
+  if (gram) y += `  grammar: ${gram}\n`;
+
+  document.getElementById('schema-yaml').textContent = y;
+}
+
+function downloadSchema() {
+  const fn = document.getElementById('schema-filename').textContent;
+  downloadFile(fn, document.getElementById('schema-yaml').textContent);
+}
+
+function downloadDictTemplate() {
+  const dict = document.getElementById('l-dict').value.trim() || 'my_dict';
+  const content = `# encoding: utf-8
+---
+name: ${dict}
+version: "1.0"
+sort: by_weight
+use_preset_vocabulary: false
+...
+
+你\tngi\t1000
+好\tho\t1000
+你好\tngi ho\t1200
+`;
+  downloadFile(dict + '.dict.yaml', content);
+}
+
+// ==================== BOOT ====================
+initColorPickers();
+initDpGrid();
+renderTheme();
+renderLayoutStudio();
+renderSchema();
+</script>
+</body>
+</html>

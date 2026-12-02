@@ -84,8 +84,8 @@ class SymbolRepositoryTest {
     @Test
     fun bundledEmojiAndKaomojiFilesHaveCompleteMeaningBadges() {
         val assetsDir = listOf(
-            File("src/main/assets/rime/symbols"),
-            File("app/src/main/assets/rime/symbols"),
+            File("src/main/assets/app/symbols"),
+            File("app/src/main/assets/app/symbols"),
         ).first { it.isDirectory }
 
         for ((name, expectedCount) in listOf("07_表情.txt" to 1220, "08_颜文.txt" to 240)) {

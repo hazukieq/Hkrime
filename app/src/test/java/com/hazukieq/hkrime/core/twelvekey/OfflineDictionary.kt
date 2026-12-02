@@ -10,8 +10,12 @@ internal object OfflineDictionary {
     var runtimeSyllables: Set<String> = emptySet()
         private set
     fun load(root: File = File("src/main/assets/rime")) {
+        val appAssets = File("src/main/assets/app")
         val fallback = File("src/main/assets/rime")
-        fun source(name: String) = File(root, name).takeIf { it.isFile } ?: File(fallback, name)
+        fun source(name: String) =
+            File(root, name).takeIf { it.isFile }
+                ?: File(appAssets, name).takeIf { it.isFile }
+                ?: File(fallback, name)
         val standard = source("hakka_syllables.txt")
         TwelveKeyPreedit.updateTokenBindings(emptyMap())
         TwelveKeyPreedit.clearWordDataForTest()

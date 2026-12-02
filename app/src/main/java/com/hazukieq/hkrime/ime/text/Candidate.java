@@ -26,6 +26,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.PaintDrawable;
 import android.text.TextPaint;
 import android.text.TextUtils;
@@ -33,9 +34,12 @@ import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.ViewConfiguration;
 import android.view.View;
+import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
+import com.hazukieq.hkrime.R;
 import com.hazukieq.hkrime.core.Rime;
 import com.hazukieq.hkrime.data.AppPrefs;
 import com.hazukieq.hkrime.data.Config;
@@ -134,9 +138,27 @@ public class Candidate extends View {
    * 只在當前候選確實含 comment 時預留註釋行，避免空註釋增加候選條高度。
    */
   private boolean showCommentRow = false;
+  @Nullable private Drawable iconSliders;
+  @Nullable private Drawable iconClipboard;
+  @Nullable private Drawable iconKeyboard;
+  @Nullable private Drawable iconContrast;
+  @Nullable private Drawable iconChevronDown;
+  @Nullable private Drawable iconChevronUp;
+
+  @Nullable
+  private static Drawable loadIcon(Context context, @DrawableRes int resId) {
+    Drawable d = ContextCompat.getDrawable(context, resId);
+    return d != null ? d.mutate() : null;
+  }
 
   public void reset(Context context) {
     Config config = Config.get(context);
+    iconSliders = loadIcon(context, R.drawable.ic_sf_sliders);
+    iconClipboard = loadIcon(context, R.drawable.ic_sf_clipboard);
+    iconKeyboard = loadIcon(context, R.drawable.ic_sf_keyboard);
+    iconContrast = loadIcon(context, R.drawable.ic_sf_contrast);
+    iconChevronDown = loadIcon(context, R.drawable.ic_sf_chevron_down);
+    iconChevronUp = loadIcon(context, R.drawable.ic_sf_chevron_up);
     candidateHighlight = new PaintDrawable(config.getColor("hilited_candidate_back_color"));
     candidateHighlight.setCornerRadius(0f);
     separatorPaint.setColor(config.getColor("candidate_separator_color"));
@@ -416,13 +438,15 @@ public class Candidate extends View {
           canvas.drawText(arrow, arrowX, arrowY, symbolPaint);
         }
       }
-      // Draw separators
-      if (i + 1 < computedCandidates.size()) {
+      // Draw separators (only between candidate words; keep idle toolbar clean)
+      if (computedCandidate instanceof ComputedCandidate.Word
+          && i + 1 < computedCandidates.size()
+          && computedCandidates.get(i + 1) instanceof ComputedCandidate.Word) {
         canvas.drawRect(
             computedCandidate.getGeometry().right - candidateSpacing,
-            computedCandidate.getGeometry().height() * 0.2f,
+            computedCandidate.getGeometry().height() * 0.22f,
             computedCandidate.getGeometry().right + candidateSpacing,
-            computedCandidate.getGeometry().height() * 0.8f,
+            computedCandidate.getGeometry().height() * 0.78f,
             separatorPaint);
       }
     }
@@ -485,121 +509,41 @@ public class Candidate extends View {
     return getResources().getDisplayMetrics().density;
   }
 
-  /** 菜單：三條等長橫線。 */
+  /** 統一繪製 SF Symbols 風格矢量圖標（光學尺寸 22dp，顏色與候選文字一致）。 */
+  private void drawVectorIcon(Canvas canvas, Rect rect, @Nullable Drawable icon) {
+    if (icon == null) return;
+    final int size = Math.round(22f * dp());
+    final int cx = rect.centerX();
+    final int cy = Math.round(iconCenterY(rect));
+    final int half = size / 2;
+    icon.setTint(symbolPaint.getColor());
+    icon.setBounds(cx - half, cy - half, cx + half, cy + half);
+    icon.draw(canvas);
+  }
+
+  /** 菜單：SF sliders 圖標。 */
   private void drawMenuIcon(Canvas canvas, Rect rect) {
-    final float halfW = 9.5f * dp();
-    final float gap = 5.4f * dp();
-    final float cx = rect.centerX();
-    final float cy = iconCenterY(rect);
-    symbolPaint.setStyle(Paint.Style.STROKE);
-    symbolPaint.setStrokeWidth(ICON_STROKE_DP * dp());
-    symbolPaint.setStrokeCap(Paint.Cap.ROUND);
-    canvas.drawLine(cx - halfW, cy - gap, cx + halfW, cy - gap, symbolPaint);
-    canvas.drawLine(cx - halfW, cy, cx + halfW, cy, symbolPaint);
-    canvas.drawLine(cx - halfW, cy + gap, cx + halfW, cy + gap, symbolPaint);
-    symbolPaint.setStrokeCap(Paint.Cap.BUTT);
-    symbolPaint.setStyle(Paint.Style.FILL);
+    drawVectorIcon(canvas, rect, iconSliders);
   }
 
-  /** 剪切板：與菜單/配色同線寬（2.2dp 圓角描邊）的簡潔剪貼板圖標。 */
+  /** 剪切板：SF clipboard 圖標。 */
   private void drawClipboardIcon(Canvas canvas, Rect rect) {
-    final float d = dp();
-    final float cx = rect.centerX();
-    final float cy = iconCenterY(rect);
-    final float halfW = 7.4f * d;
-    final float top = cy - 7.8f * d;
-    final float bottom = cy + 9.2f * d;
-    final float r = 2.4f * d;
-    final float clipHalfW = 3.6f * d;
-    final float clipTop = cy - 9.8f * d;
-    final float clipBottom = cy - 5.8f * d;
-
-    symbolPaint.setStyle(Paint.Style.STROKE);
-    symbolPaint.setStrokeWidth(ICON_STROKE_DP * d);
-    symbolPaint.setStrokeCap(Paint.Cap.ROUND);
-    symbolPaint.setStrokeJoin(Paint.Join.ROUND);
-
-    // 頂部夾子（小圓角矩形）
-    canvas.drawRoundRect(
-        cx - clipHalfW, clipTop, cx + clipHalfW, clipBottom, 1.4f * d, 1.4f * d, symbolPaint);
-    // 主板外框
-    canvas.drawRoundRect(cx - halfW, top, cx + halfW, bottom, r, r, symbolPaint);
-    // 兩條簡短文字線條
-    canvas.drawLine(cx - 3.6f * d, cy + 0.6f * d, cx + 3.6f * d, cy + 0.6f * d, symbolPaint);
-    canvas.drawLine(cx - 3.6f * d, cy + 4.4f * d, cx + 1.8f * d, cy + 4.4f * d, symbolPaint);
-
-    symbolPaint.setStrokeCap(Paint.Cap.BUTT);
-    symbolPaint.setStyle(Paint.Style.FILL);
+    drawVectorIcon(canvas, rect, iconClipboard);
   }
 
-  /** 鍵盤布局：簡潔圓角鍵盤外框 + 2x3 鍵帽點陣，與剪貼板/配色圖標同線寬同尺寸。 */
+  /** 鍵盤布局：SF keyboard 圖標。 */
   private void drawLayoutIcon(Canvas canvas, Rect rect) {
-    final float d = dp();
-    final float cx = rect.centerX();
-    final float cy = iconCenterY(rect);
-    final float halfW = 10.2f * d;
-    final float halfH = 7.4f * d;
-    final float r = 2.4f * d;
-
-    symbolPaint.setStyle(Paint.Style.STROKE);
-    symbolPaint.setStrokeWidth(ICON_STROKE_DP * d);
-    symbolPaint.setStrokeCap(Paint.Cap.ROUND);
-    symbolPaint.setStrokeJoin(Paint.Join.ROUND);
-    canvas.drawRoundRect(cx - halfW, cy - halfH, cx + halfW, cy + halfH, r, r, symbolPaint);
-
-    // 上排 3 個小鍵點 + 下排空格長條
-    symbolPaint.setStyle(Paint.Style.FILL);
-    final float dotR = 1.25f * d;
-    final float topY = cy - 2.3f * d;
-    canvas.drawCircle(cx - 5.2f * d, topY, dotR, symbolPaint);
-    canvas.drawCircle(cx, topY, dotR, symbolPaint);
-    canvas.drawCircle(cx + 5.2f * d, topY, dotR, symbolPaint);
-
-    symbolPaint.setStyle(Paint.Style.STROKE);
-    final float barY = cy + 3.0f * d;
-    canvas.drawLine(cx - 4.8f * d, barY, cx + 4.8f * d, barY, symbolPaint);
-
-    symbolPaint.setStrokeCap(Paint.Cap.BUTT);
-    symbolPaint.setStyle(Paint.Style.FILL);
+    drawVectorIcon(canvas, rect, iconKeyboard);
   }
 
-  /** 配色：半填充圓（明暗/主題的通用符號），乾淨且與文字同色。 */
+  /** 配色：SF contrast 半填充圓圖標。 */
   private void drawPaletteIcon(Canvas canvas, Rect rect) {
-    final float r = 9.6f * dp();
-    final float cx = rect.centerX();
-    final float cy = iconCenterY(rect);
-    symbolPaint.setStyle(Paint.Style.FILL);
-    symbolPaint.setStrokeWidth(ICON_STROKE_DP * dp());
-    // 左半實心 + 整體描邊
-    canvas.drawArc(cx - r, cy - r, cx + r, cy + r, 90f, 180f, true, symbolPaint);
-    symbolPaint.setStyle(Paint.Style.STROKE);
-    canvas.drawCircle(cx, cy, r, symbolPaint);
-    symbolPaint.setStyle(Paint.Style.FILL);
+    drawVectorIcon(canvas, rect, iconContrast);
   }
 
-  /** 展開/收起/收起鍵盤共用同一個「線條箭頭」，與其它圖標同線寬。 */
+  /** 展開/收起/收起鍵盤共用 SF chevron 折線圖標。 */
   private void drawChevron(Canvas canvas, Rect rect, boolean up) {
-    final float halfW = 8.0f * dp();
-    final float halfH = 4.8f * dp();
-    final float cx = rect.centerX();
-    final float cy = iconCenterY(rect);
-    chevronPath.reset();
-    if (up) {
-      chevronPath.moveTo(cx - halfW, cy + halfH);
-      chevronPath.lineTo(cx, cy - halfH);
-      chevronPath.lineTo(cx + halfW, cy + halfH);
-    } else {
-      chevronPath.moveTo(cx - halfW, cy - halfH);
-      chevronPath.lineTo(cx, cy + halfH);
-      chevronPath.lineTo(cx + halfW, cy - halfH);
-    }
-    symbolPaint.setStyle(Paint.Style.STROKE);
-    symbolPaint.setStrokeWidth(ICON_STROKE_DP * dp());
-    symbolPaint.setStrokeCap(Paint.Cap.ROUND);
-    symbolPaint.setStrokeJoin(Paint.Join.ROUND);
-    canvas.drawPath(chevronPath, symbolPaint);
-    symbolPaint.setStrokeCap(Paint.Cap.BUTT);
-    symbolPaint.setStyle(Paint.Style.FILL);
+    drawVectorIcon(canvas, rect, up ? iconChevronUp : iconChevronDown);
   }
 
   /**

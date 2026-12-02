@@ -75,8 +75,8 @@
                         android:paddingTop="8dp"
                         android:paddingBottom="4dp" />
 
-                    <!-- 底部緊湊退格區：不遮擋候選格，與鍵盤退格鍵風格統一 -->
-                    <TextView
+                    <!-- 底部緊湊退格區：不遮擋候選格，與鍵盤退格鍵風格統一（SF Symbols 矢量圖標） -->
+                    <ImageView
                         android:id="@+id/panel_backspace"
                         android:layout_width="64dp"
                         android:layout_height="38dp"
@@ -89,10 +89,9 @@
                         android:contentDescription="@string/backspace"
                         android:elevation="0dp"
                         android:focusable="true"
-                        android:gravity="center"
-                        android:text="⌫"
-                        android:textColor="@color/panel_backspace_ink_fallback"
-                        android:textSize="20sp" />
+                        android:padding="8dp"
+                        android:scaleType="centerInside"
+                        android:src="@drawable/ic_sf_delete_left" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
