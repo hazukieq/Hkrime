@@ -1,0 +1,183 @@
+# 零基础主题与配色自定义指南
+
+> 本文面向**无编程基础**的用户。想把键盘调高一点、字号调大一点、换一套自己喜欢的护眼配色，甚至把 12 键/9 键改成自己顺手的键位顺序，照着本文改几行数字和文字就能搞定。
+
+---
+
+## 一、主题文件在哪？改完怎么生效？
+
+- **文件路径**：`/sdcard/hkrime/hakka.trime.yaml`
+- **生效方式**：保存文件后，在输入法的快捷面板里重新点一下配色，或在系统设置中重启输入法，新的高度、字号、圆角、配色和键位就会立刻生效。
+- **备份习惯**：改之前先复制一份 `hakka.trime.yaml.bak`，万一改错随时还原。
+
+> [!NOTE]
+> `hakka.trime.yaml` 采用了 **v5.1 极简结构**：内置的常见键盘（12 键、9 键、26 键、英文、数字、符号、编辑面板）和默认颜色回退链都由 App 自动兜底。你**只需要改你关心的那几行**，不用面对几千行天书！
+
+---
+
+## 二、5 分钟上手：调整键盘大小、圆角与字号
+
+打开 `hakka.trime.yaml`，最上面就是外观参数，每一行后面的 `#` 都有中文说明，直接改数字就行：
+
+```yaml
+keyboard:
+  height: 250               # 竖屏键盘总高度（数字越大键盘越高，建议 220~290）
+  height_land: 200          # 横屏键盘总高度（建议 180~230）
+  horizontal_gap: 4         # 按键左右间距（0 = 紧贴无留白）
+  vertical_gap: 8           # 按键上下间距
+  round_corner: 12          # 按键圆角弧度（0 = 直角，12 = 苹果风圆角）
+  text_size: 24             # 按键主字符字号（嫌字小可以改 26 或 28）
+  long_text_size: 18        # 按键多字标签字号（比如“空格”“回车”）
+  symbol_text_size: 10      # 按键右上角长按小符号字号
+
+candidate:
+  height: 28                # 顶部候选栏高度
+  text_size: 22             # 候选词字号
+  padding: 5                # 每个候选词左右的留白
+  spacing: 0.5              # 候选词之间的间距
+  comment_text_size: 20     # 注音字号
+  comment_height: 20        # 注音区域高度
+  comment_on_top: true      # 注音是否显示在候选词上方（false 则在右侧）
+```
+
+---
+
+## 三、零门槛做一套自己的配色方案
+
+### 1. 先学会看颜色代码：`0xffRRGGBB`
+
+hkrime 里的颜色写法固定是 **`0xff` + 6 位十六进制颜色码**（网上的任意在线取色器都会给你 `#RRGGBB`，只要把 `#` 换成 `0xff` 就行！）：
+
+| 网上取色器给的色号 | 填进 `hakka.trime.yaml` 的写法 | 对应颜色 |
+|---|---|---|
+| `#FFFFFF` | `0xffffffff` | 纯白 |
+| `#000000` | `0xff000000` | 纯黑 |
+| `#1A73E8` | `0xff1a73e8` | 科技蓝 |
+| `#2E7D64` | `0xff2e7d64` | 墨绿 |
+| `#FAF7F0` | `0xfffaf7f0` | 暖纸米白 |
+| `#1B1B1F` | `0xff1b1b1f` | 深夜灰黑 |
+
+> [!TIP]
+> 想要**完全透明**（比如隐形留白键），直接写 `0` 或 `0x00000000`。
+
+### 2. 复制一段配色块，改名字和颜色
+
+在 `hakka.trime.yaml` 的 `colors:` 下面，已经内置了 `default`（简约浅色）、`dark`（简约深色）、`classic`（暖纸护眼）。  
+你可以直接在 `classic:` 下面**另起一段**新增自己的配色（注意缩进与 `classic:` 保持完全对齐，都是 2 个空格）：
+
+```yaml
+colors:
+  # ... 原有的 default / dark / classic ...
+
+  sakura:                           # 配色英文代号（不能和上面的重复）
+    name: 樱花浅粉                   # 在配色列表里显示的中文名字
+    light_scheme: sakura            # 系统处于浅色模式时用哪套
+    dark_scheme: dark               # 系统切到深色模式时自动跟随哪套
+    keyboard_back_color: 0xfffceef2 # 整个键盘底板背景色
+    back_color: 0xffffffff          # 候选栏 / 浮窗背景色
+    border_color: 0xfff0cfd9        # 边框与分隔线颜色
+    key_back_color: 0xffffffff      # 普通字母按键背景色
+    key_text_color: 0xff3a242b      # 普通字母按键文字色
+    key_symbol_color: 0xff9e7482    # 按键角落长按小字颜色
+    off_key_back_color: 0xfff7dce4  # 功能键（退格/回车/切数字等）背景色
+    off_key_text_color: 0xff3a242b  # 功能键文字色
+    hilited_key_back_color: 0xffd85c84      # 按键按下时的高亮底色（同时也是主强调色）
+    hilited_key_text_color: 0xffffffff      # 按键按下时的文字色
+    candidate_text_color: 0xff3a242b        # 候选词普通文字色
+    hilited_candidate_text_color: 0xffc23b68 # 首位/高亮候选词文字色
+    comment_text_color: 0xff9e7482          # 候选词注音颜色
+```
+
+保存后打开输入法快捷面板 → **配色**，就能看到你刚做的「樱花浅粉」并一键切换！（外设物理键盘的悬浮候选窗和光标「中/英」胶囊也会**自动同步**你的新配色。）
+
+---
+
+## 四、进阶玩法：自定义键盘布局（12 键 / 9 键 / 26 键）
+
+如果你想把某些按键换个位置，或者设计自己的方言多键布局，可以在 `hakka.trime.yaml` 底部取消注释并添加 `keyboards:` 区块。
+
+### 1. 先记住 3 个关键词（别混淆！）
+
+每个按键写在 `- { ... }` 里，最核心的属性只有 3 个：
+
+| 属性 | 作用 | 示例 |
+|---|---|---|
+| `label` | **按钮表面画给用户看的字**（只管显示，不管输入什么） | `label: abc`、`label: ng` |
+| `atoms` | **按下后真正发给引擎的拼音/音素列表**（多键布局核心） | `atoms: [a, b, c]`、`atoms: [ng]` |
+| `click` | **按下后执行的功能键或直接上屏的标点** | `click: BackSpace`、`click: "，"` |
+
+此外还有两个常用可选属性：
+- `long_click`：长按触发什么（比如 `long_click: "！"`、`long_click: paste`）
+- `width`：这个按键占整行宽度的**百分比**（一整行所有按键的 `width` 加起来应该正好等于 **`100`**！）
+
+> [!CAUTION]
+> **严禁使用老式写法！**  
+> 在老版 Trime 主题里常见 `send: "2"`、`click: "5"` 这种拿数字冒充字母的写法。hkrime 已经全面升级为**原生 Token-Set（`atoms`）规范**，旧式数字占位键会被直接拦截拒绝。多键输入键请一律写 `atoms: [...]`！
+
+### 2. 一眼看懂：一行按键是怎么排版的
+
+假设你要排 12 键的第一行（6 个键：左侧标点 + 4 个拼音键 + 右侧退格键）：
+
+- 左侧标点键：`width: 16`
+- 中间 4 个拼音键：继承键盘默认 `width: 17`（`17 × 4 = 68`）
+- 右侧退格键：`width: 16`
+- 合计：`16 + 68 + 16 = 100` → 刚好铺满一整行！
+
+对应写成 YAML 就是：
+
+```yaml
+keyboards:
+  my_custom_12key:
+    name: 我的自定义12键
+    type: 12key                 # 必须与方案的 keyboard/type 或 compatible_types 匹配
+    ascii_mode: 0
+    reset_ascii_mode: true
+    ascii_keyboard: english
+    full_shape: 0
+    width: 17                   # 每个按键的默认宽度百分比
+    height: 55                  # 每行按键高度
+    horizontal_gap: 5
+    vertical_gap: 0
+    keys:
+      # 顶部留白行（透明占位，width: 100 独占一行）
+      - { key_back_color: 0, width: 100, height: 7 }
+      # 第 1 行：， | nz | qt | abc | def | 退格
+      - { click: "，", long_click: "-", key_back_color: 0, width: 16 }
+      - { label: nz, atoms: [nz], long_click: "@" }
+      - { label: qt, atoms: [q, t], long_click: "`" }
+      - { label: abc, atoms: [a, b, c], long_click: Keyboard_edit }
+      - { label: def, atoms: [d, e, f], long_click: "~" }
+      - { click: BackSpace, width: 16, key_back_color: off_key_back_color, key_text_color: off_key_text_color }
+      # ... 其余行同理（完整 12 键和 9 键模板见 hakka.trime.yaml 底部注释）
+```
+
+> [!TIP]
+> 在 [hakka.trime.yaml](../../app/src/main/assets/rime/hakka.trime.yaml#L133-L247) 的文件下半部分，已经为你准备好了**完整的 12 键布局模板**和**完整的 9 键布局模板**，把行首的 `# ` 删掉就能直接改！
+
+### 3. 常用功能键名速查表（填在 `click:` 或 `long_click:` 后）
+
+| 功能 | 填写名称 | 说明 |
+|---|---|---|
+| 退格删除 | `BackSpace` | 删除前一个字符或编码 |
+| 空格 | `space` | 上屏首选词或输入空格 |
+| 回车/发送 | `Return` | 换行、搜索或发送 |
+| 清空当前编码 | `Escape` | 常配 `label: 重输` |
+| 分词键 | `composing: delimiter` | 写在按键里表示“正在打字时按它分词”（闲置时仍执行 `click`） |
+| 切到英文键盘 | `Keyboard_en` | 切入 26 键英文模式 |
+| 切到数字键盘 | `Keyboard_number` | 切入九宫格数字键盘 |
+| 切到符号面板 | `Keyboard_symbols` 或 `Keyboard_bqrw` | 打开表情/标点符号面板 |
+| 打开文字编辑面板 | `Keyboard_edit` | 方向移动、全选、复制、粘贴 |
+| 复制 / 粘贴 / 剪切 | `copy` / `paste` / `cut` | 常放在按键的 `long_click` 里 |
+| 切换系统输入法 | `IME_switch` | 弹出系统输入法选择器 |
+| 打开快捷菜单 | `Menu` | 切换方案、配色、开/关 |
+
+---
+
+## 五、常见问题排查
+
+| 现象 | 原因 | 解决办法 |
+|---|---|---|
+| 改完 `hakka.trime.yaml` 键盘没任何变化 | 没有刷新主题，或改错目录（改了安装包外别的文件夹） | 确认改的是 `/sdcard/hkrime/hakka.trime.yaml`，保存后重新切换配色或重启输入法 |
+| 配色列表里没出现新配色 | 缩进不对，或者颜色代码漏了 `0xff`（写成了 `#ffffff`） | 确保配色块在 `colors:` 下缩进 2 格，所有色号都是 `0xff` 开头 |
+| 自定义键盘按键挤成一团或掉到下一行 | 这一行所有按键的 `width` 加起来超过了 `100` | 把每行按键的 `width` 算一遍，加起来等于 `100` 即可 |
+| 自己新建的布局没有生效 | 布局的 `type` 与方案不匹配，或没在快捷面板选中 | 确认布局 `type`（如 `12key`）与方案兼容，并在快捷面板 → 布局里选中它 |
