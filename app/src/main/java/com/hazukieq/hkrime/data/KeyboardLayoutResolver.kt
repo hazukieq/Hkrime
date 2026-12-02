@@ -19,6 +19,10 @@ object KeyboardLayoutResolver {
     const val TYPE_WUBI = "wubi"
     const val TYPE_STROKE = "stroke"
     const val TYPE_BOPOMOFO = "bopomofo"
+    const val TYPE_ENGLISH = "english"
+    const val TYPE_NUMBER = "number"
+
+    private val UTILITY_TYPES = setOf(TYPE_ENGLISH, TYPE_NUMBER)
 
     /** 單個可選主鍵盤布局的輕量描述。 */
     data class LayoutInfo(
@@ -205,14 +209,22 @@ object KeyboardLayoutResolver {
                     rejected.add("keyboards.$rawId 缺少显式 type 声明")
                     continue
                 }
-                if (declaredType != null && declaredType in MULTI_KEY_TYPES) {
+                if (declaredType in MULTI_KEY_TYPES) {
                     val violation = findMultiKeyLayoutViolation(def, validPresets)
                     if (violation != null) {
                         rejected.add("keyboards.$rawId($declaredType) $violation")
                         continue
                     }
                 }
-                validKeyboards[id] = def
+                if (declaredType in UTILITY_TYPES) {
+                    // 自建英文/數字鍵盤強制鎖定 ascii_mode=1、reset_ascii_mode=true，防止誤觸發 Rime 引擎組字
+                    val enforced = LinkedHashMap<String, Any?>(def)
+                    enforced["ascii_mode"] = 1
+                    enforced["reset_ascii_mode"] = true
+                    validKeyboards[id] = enforced
+                } else {
+                    validKeyboards[id] = def
+                }
             }
         }
         return ThemeValidationResult(validKeyboards, validPresets, rejected)

@@ -65,7 +65,8 @@ class KeyboardLayoutResolverTest {
             "messy_no_type" to mapOf("name" to "无类型杂乱键盘"),
             "english" to mapOf("name" to "自定义英文"),
             "number" to mapOf("name" to "自定义数字"),
-            "my_en" to mapOf("name" to "自建英文", "type" to "english"),
+            "my_en" to mapOf("name" to "自建英文", "type" to "english", "ascii_mode" to 0),
+            "my_num" to mapOf("name" to "自建数字", "type" to "number"),
             "my_12key" to mapOf("name" to "自定义12键", "type" to "12key"),
             "my_chord" to mapOf("name" to "自创并击", "type" to "chord"),
         )
@@ -75,6 +76,11 @@ class KeyboardLayoutResolverTest {
         assertFalse(filtered.containsKey("english"))
         assertFalse(filtered.containsKey("number"))
         assertTrue(filtered.containsKey("my_en"))
+        assertTrue(filtered.containsKey("my_num"))
+        assertEquals(1, filtered["my_en"]?.get("ascii_mode"))
+        assertEquals(true, filtered["my_en"]?.get("reset_ascii_mode"))
+        assertEquals(1, filtered["my_num"]?.get("ascii_mode"))
+        assertEquals(true, filtered["my_num"]?.get("reset_ascii_mode"))
         assertTrue(filtered.containsKey("my_12key"))
         assertTrue(filtered.containsKey("my_chord"))
         assertTrue(result.rejectedReasons.any { it.contains("english") })

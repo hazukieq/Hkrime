@@ -227,7 +227,10 @@ preset_keys:
 
 - **自动反向显示**：当前在 `keyboard1` 时，按键自动显示 `label2`（提示点一下切去 `keyboard2`）；切到 `keyboard2` 后，按键自动变成 `label1`。
 - **字数与字号**：标签最多支持 **4 个字**（超出自动截断），按键绘制时会按按键宽度自动缩小字号，绝不溢出边框。
-- **内置英文/数字键盘保护**：内置 `english` 与 `number` 键盘**不接受在 `keyboards:` 中覆写布局**（只支持 `preset_keys` 按键重置与主题色覆盖）。如果你想完全重排数字或英文键盘，请在 `keyboards:` 下起一个新名字（例如 `my_num`、`my_en`），然后直接用 `click: Keyboard_my_num` 调用即可！
+- **内置英文/数字键盘保护与 `type` 规范**：
+  - 内置 `english` 与 `number` 键盘**不接受在 `keyboards:` 中覆写布局**（只支持 `preset_keys` 按键重置与主题色覆盖）。
+  - 如果你想完全重排数字或英文键盘，请在 `keyboards:` 下起一个新名字（例如 `my_num`、`my_en`），并且**必须写明 `type: number` 或 `type: english`**（系统会自动锁定 `ascii_mode: 1` 与 `reset_ascii_mode: true`，防止数字/英文按键被 Rime 引擎误拦截组字），然后用 `click: Keyboard_my_num` / `click: Keyboard_my_en` 调用即可。
+  - 符号表情面板为原生内置组件，**不开放**自定义键盘布局，直接用 `Keyboard_bcfh`（或别名 `Keyboard_bqfh`）呼出即可。
 
 #### D. 符号 / 表情 / 颜文字面板键
 
