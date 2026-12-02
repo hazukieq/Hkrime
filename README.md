@@ -19,9 +19,8 @@ hkrime 是基于 Trime v3.2.7 的 Android 客家话输入法，包名与 namespa
 
 面向**无编程基础**用户的配置指南，直接套用模板即可加词、写方言/双拼/形码方案或自定义主题配色：
 
-- [用户 Wiki 首页](docs/wiki/README.md)（文件位置、编辑方法、YAML 三条铁律）
-- [零基础方案与词典编写指南](docs/wiki/schema-guide.md)（加词、v2 声明式音码/双拼/形码模板、常见排错）
-- [零基础主题与配色自定义指南](docs/wiki/theme-guide.md)（尺寸字号、配色色号、12 键/9 键自定义键位）
+- **在线完整版**：[GitHub Wiki（零基础完整指南）](https://github.com/hazukieq/Hkrime/wiki)
+- 仓库内分章版：[用户 Wiki 首页](docs/wiki/README.md) · [方案与词典编写指南](docs/wiki/schema-guide.md) · [主题与配色自定义指南](docs/wiki/theme-guide.md)
 
 ## 构建与安装
 
