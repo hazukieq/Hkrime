@@ -116,6 +116,20 @@ object KeyboardLayoutResolver {
     }
 
     private val MULTI_KEY_TYPES = setOf(TYPE_12KEY, TYPE_9KEY)
+    private val CN_EN_TOGGLE_KEYS = setOf("Keyboard_en", "Keyboard_cn", "Keyboard_cn_en")
+    const val TOGGLE_LABEL_MAX_CHARS = 4
+
+    /** 將切換鍵標籤按 Unicode 字元（code point）安全截斷至最多 4 個字元。 */
+    @JvmStatic
+    @JvmOverloads
+    fun clampToggleLabel(raw: String?, maxChars: Int = TOGGLE_LABEL_MAX_CHARS): String {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty() || maxChars <= 0) return ""
+        val count = trimmed.codePointCount(0, trimmed.length)
+        if (count <= maxChars) return trimmed
+        val endOffset = trimmed.offsetByCodePoints(0, maxChars)
+        return trimmed.substring(0, endOffset)
+    }
 
     /** 主題多鍵布局與 preset_keys 校驗結果。 */
     data class ThemeValidationResult(
@@ -126,7 +140,11 @@ object KeyboardLayoutResolver {
 
     /**
      * 校驗並過濾主題自定義的 `keyboards:` 與 `preset_keys:`：
-     * - 必須顯式聲明 `type`（除非覆蓋內置工具鍵盤 `english` / `number`）；
+     * - 內置英文（`english` / `qwerty_cn2en`）與數字（`number`）鍵盤不接受布局覆寫
+     *   （僅允許 `preset_keys` 按鍵重置與主題色覆蓋；自定義需新建獨立鍵盤並用 `Keyboard_xxx` 調用）；
+     * - 其他自定義鍵盤必須顯式聲明 `type`；
+     * - 中英切換鍵（`Keyboard_en` / `Keyboard_cn` / `Keyboard_cn_en`）僅允許修改 label（最多 4 字），
+     *   不得竄改其切換目標；
      * - 多鍵方案按鍵（`letter_*` / `t9_2..9` 覆蓋，以及 `12key`/`9key` 布局內編碼鍵）
      *   必須使用原生 `atoms`，拒絕舊版 `send: "2"` / 裸數字 / `';'` 佔位寫法。
      */
@@ -143,6 +161,32 @@ object KeyboardLayoutResolver {
                     rejected.add("preset_keys.$keyId 禁止旧版 send 占位写法，必须使用 atoms")
                     continue
                 }
+                if (keyId in CN_EN_TOGGLE_KEYS) {
+                    // 中英切換鍵為雙態切換鍵的特殊形式：只接受修改 label（最多 4 字），禁止篡改目標
+                    val sanitized = LinkedHashMap<String, Any>()
+                    def["label"]?.toString()?.let {
+                        val c = clampToggleLabel(it)
+                        if (c.isNotEmpty()) sanitized["label"] = c
+                    }
+                    def["label1"]?.toString()?.let {
+                        val c = clampToggleLabel(it)
+                        if (c.isNotEmpty()) sanitized["label1"] = c
+                    }
+                    def["label2"]?.toString()?.let {
+                        val c = clampToggleLabel(it)
+                        if (c.isNotEmpty()) sanitized["label2"] = c
+                    }
+                    validPresets[keyId] = sanitized
+                    continue
+                }
+                val hasK1 = !def["keyboard1"]?.toString()?.trim().isNullOrEmpty()
+                val hasK2 = !def["keyboard2"]?.toString()?.trim().isNullOrEmpty()
+                if (hasK1 || hasK2) {
+                    if (!hasK1 || !hasK2) {
+                        rejected.add("preset_keys.$keyId 双态切换键必须同时指定 keyboard1 与 keyboard2")
+                        continue
+                    }
+                }
                 validPresets[keyId] = def
             }
         }
@@ -152,8 +196,12 @@ object KeyboardLayoutResolver {
             for ((rawId, def) in rawKeyboards) {
                 val id = BuiltinKeyboards.canonicalName(rawId)
                 val isUtilityOverride = BuiltinKeyboards.isUtility(id)
+                if (isUtilityOverride) {
+                    rejected.add("keyboards.$rawId 内置英文/数字键盘不接受布局更改（请新建独立键盘名并用 Keyboard_xxx 调用）")
+                    continue
+                }
                 val declaredType = declaredTypeOf(def)
-                if (declaredType == null && !isUtilityOverride) {
+                if (declaredType == null) {
                     rejected.add("keyboards.$rawId 缺少显式 type 声明")
                     continue
                 }

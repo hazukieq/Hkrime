@@ -325,10 +325,10 @@ public class Config {
       for (Map.Entry<String, Map<String, ?>> entry : themeCheck.getPresetKeys().entrySet()) {
         mergedPresetKeys.put(entry.getKey(), (Map<String, String>) (Map<?, ?>) entry.getValue());
       }
-      BuiltinKeyboards.registerPresetKeys(mergedPresetKeys);
-      Key.presetKeys = mergedPresetKeys;
-
       customKeyboards = themeCheck.getKeyboards();
+      BuiltinKeyboards.registerPresetKeys(mergedPresetKeys);
+      BuiltinKeyboards.registerCustomKeyboardTriggers(mergedPresetKeys, customKeyboards);
+      Key.presetKeys = mergedPresetKeys;
       if (!themeCheck.getRejectedReasons().isEmpty()) {
         final String msg =
             "拒绝加载旧规范主题配置："
@@ -517,13 +517,19 @@ public class Config {
 
   /**
    * 當前方案的鍵盤列表：第 0 項固定為當前方案解析出的默認主打字布局，
-   * 其後按需懶加載內置工具鍵盤（`english`、`number`）。
+   * 其後按需懶加載內置工具鍵盤（`english`、`number`）以及主題中自建的鍵盤（供 `Keyboard_xxx` 調用）。
    */
   public List<String> getKeyboardNames() {
     final List<String> keyboards = new ArrayList<>();
     keyboards.add(getResolvedDefaultLayoutId());
     for (String util : BuiltinKeyboards.utilityNames()) {
       if (!keyboards.contains(util)) keyboards.add(util);
+    }
+    if (customKeyboards != null) {
+      for (String customId : customKeyboards.keySet()) {
+        final String canonical = BuiltinKeyboards.canonicalName(customId);
+        if (!keyboards.contains(canonical)) keyboards.add(canonical);
+      }
     }
     return keyboards;
   }

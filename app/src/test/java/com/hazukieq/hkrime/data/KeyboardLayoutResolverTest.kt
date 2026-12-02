@@ -60,18 +60,25 @@ class KeyboardLayoutResolverTest {
     }
 
     @Test
-    fun filterCustomKeyboardsRejectsUntypedMessyLayoutsAndAllowsTypedOrUtilityOverrides() {
+    fun filterCustomKeyboardsRejectsUntypedAndUtilityOverridesAndAllowsCustomTypedLayouts() {
         val raw: Map<String, Map<String, Any>> = linkedMapOf(
             "messy_no_type" to mapOf("name" to "无类型杂乱键盘"),
             "english" to mapOf("name" to "自定义英文"),
+            "number" to mapOf("name" to "自定义数字"),
+            "my_en" to mapOf("name" to "自建英文", "type" to "english"),
             "my_12key" to mapOf("name" to "自定义12键", "type" to "12key"),
             "my_chord" to mapOf("name" to "自创并击", "type" to "chord"),
         )
-        val filtered = KeyboardLayoutResolver.filterCustomKeyboards(raw)
+        val result = KeyboardLayoutResolver.validateAndFilterTheme(raw, null)
+        val filtered = result.keyboards
         assertFalse(filtered.containsKey("messy_no_type"))
-        assertTrue(filtered.containsKey("english"))
+        assertFalse(filtered.containsKey("english"))
+        assertFalse(filtered.containsKey("number"))
+        assertTrue(filtered.containsKey("my_en"))
         assertTrue(filtered.containsKey("my_12key"))
         assertTrue(filtered.containsKey("my_chord"))
+        assertTrue(result.rejectedReasons.any { it.contains("english") })
+        assertTrue(result.rejectedReasons.any { it.contains("number") })
 
         val twelveKey = KeyboardLayoutResolver.availableLayouts("12key", filtered)
         assertEquals(listOf("jiugong_simp", "my_12key"), twelveKey.map { it.id })
@@ -82,6 +89,33 @@ class KeyboardLayoutResolverTest {
             "my_chord",
             KeyboardLayoutResolver.resolveDefaultLayout("chord", null, null, null, filtered),
         )
+    }
+
+    @Test
+    fun cnEnToggleOnlyAcceptsLabelOverrideAndClampsToFourChars() {
+        val rawPresets: Map<String, Map<String, Any>> = linkedMapOf(
+            "Keyboard_en" to mapOf(
+                "label" to "英文超长标签",
+                "select" to "number",
+                "keyboard1" to "number",
+                "keyboard2" to "letter",
+            ),
+            "Keyboard_cn_en" to mapOf(
+                "label1" to "客语主键盘",
+                "label2" to "English",
+                "select" to "hacked",
+            ),
+            "bad_half_toggle" to mapOf(
+                "keyboard1" to "jiugong_simp",
+            ),
+        )
+        val res = KeyboardLayoutResolver.validateAndFilterTheme(null, rawPresets)
+        assertEquals(mapOf("label" to "英文超长"), res.presetKeys["Keyboard_en"])
+        assertEquals(mapOf("label1" to "客语主键", "label2" to "Engl"), res.presetKeys["Keyboard_cn_en"])
+        assertFalse(res.presetKeys.containsKey("bad_half_toggle"))
+        assertTrue(res.rejectedReasons.any { it.contains("bad_half_toggle") })
+        assertEquals("12键客", KeyboardLayoutResolver.clampToggleLabel("12键客语键盘"))
+        assertEquals("EN", KeyboardLayoutResolver.clampToggleLabel("  EN  "))
     }
 
     @Test

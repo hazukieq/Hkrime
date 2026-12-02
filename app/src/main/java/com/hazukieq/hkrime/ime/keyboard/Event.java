@@ -45,6 +45,10 @@ public class Event {
   private String command;
   private String option;
   private String select;
+  private String keyboard1;
+  private String keyboard2;
+  private String toggleLabel1;
+  private String toggleLabel2;
   private String toggle;
   private String commit;
   private List<String> atoms;
@@ -76,12 +80,33 @@ public class Event {
       command = ConfigGetter.getString(presetKey, "command", "");
       option = ConfigGetter.getString(presetKey, "option", "");
       select = ConfigGetter.getString(presetKey, "select", "");
+      keyboard1 = ConfigGetter.getString(presetKey, "keyboard1", "").trim();
+      keyboard2 = ConfigGetter.getString(presetKey, "keyboard2", "").trim();
       toggle = ConfigGetter.getString(presetKey, "toggle", "");
       label = ConfigGetter.getString(presetKey, "label", "");
       preview = ConfigGetter.getString(presetKey, "preview", "");
       shiftLock = ConfigGetter.getString(presetKey, "shift_lock", "");
       commit = ConfigGetter.getString(presetKey, "commit", "");
       String send = ConfigGetter.getString(presetKey, "send", "");
+      if (isKeyboardToggle()) {
+        if (TextUtils.isEmpty(send)) send = "Eisu_toggle";
+        String rawL1 = ConfigGetter.getString(presetKey, "label1", "");
+        String rawL2 = ConfigGetter.getString(presetKey, "label2", "");
+        Object rawLabels = presetKey.containsKey("labels") ? presetKey.get("labels") : presetKey.get("states");
+        if ((TextUtils.isEmpty(rawL1) || TextUtils.isEmpty(rawL2)) && rawLabels instanceof List<?>) {
+          List<?> list = (List<?>) rawLabels;
+          if (TextUtils.isEmpty(rawL1) && list.size() >= 1 && list.get(0) != null) {
+            rawL1 = list.get(0).toString();
+          }
+          if (TextUtils.isEmpty(rawL2) && list.size() >= 2 && list.get(1) != null) {
+            rawL2 = list.get(1).toString();
+          }
+        }
+        toggleLabel1 = com.hazukieq.hkrime.data.KeyboardLayoutResolver.clampToggleLabel(
+            TextUtils.isEmpty(rawL1) ? keyboard1 : rawL1);
+        toggleLabel2 = com.hazukieq.hkrime.data.KeyboardLayoutResolver.clampToggleLabel(
+            TextUtils.isEmpty(rawL2) ? keyboard2 : rawL2);
+      }
       if (presetKey.containsKey("atoms")) {
         atoms = parseAtoms(presetKey.get("atoms"));
       }
@@ -209,7 +234,60 @@ public class Event {
     return s;
   }
 
+  public boolean isKeyboardToggle() {
+    return !TextUtils.isEmpty(keyboard1) && !TextUtils.isEmpty(keyboard2);
+  }
+
+  private static String normalizeToggleId(String raw, String defaultKeyboardName) {
+    if (TextUtils.isEmpty(raw)) return "";
+    if (".default".equals(raw)) {
+      return TextUtils.isEmpty(defaultKeyboardName) ? "" : BuiltinKeyboards.canonicalName(defaultKeyboardName);
+    }
+    return BuiltinKeyboards.canonicalName(raw);
+  }
+
+  /** 雙態切換鍵：根據當前鍵盤名決定下一次切換目標（僅在 keyboard1 與 keyboard2 之間來回切換）。 */
+  @NonNull
+  public String resolveToggleTarget(String currentKeyboardName, String defaultKeyboardName) {
+    if (!isKeyboardToggle()) return select != null ? select : "";
+    String cur = normalizeToggleId(currentKeyboardName, defaultKeyboardName);
+    String k1 = normalizeToggleId(keyboard1, defaultKeyboardName);
+    String k2 = normalizeToggleId(keyboard2, defaultKeyboardName);
+    if (!cur.isEmpty() && cur.equals(k1)) {
+      return keyboard2;
+    }
+    if (!cur.isEmpty() && cur.equals(k2)) {
+      return keyboard1;
+    }
+    return keyboard1;
+  }
+
+  /** 雙態切換鍵：切換完鍵盤布局後自動顯示「另一個鍵盤」對應的 label（最多 4 字）。 */
+  @NonNull
+  public String resolveToggleLabel(String currentKeyboardName, String defaultKeyboardName) {
+    if (!isKeyboardToggle()) return label != null ? label : "";
+    String cur = normalizeToggleId(currentKeyboardName, defaultKeyboardName);
+    String k1 = normalizeToggleId(keyboard1, defaultKeyboardName);
+    String k2 = normalizeToggleId(keyboard2, defaultKeyboardName);
+    if (!cur.isEmpty() && cur.equals(k1)) {
+      return toggleLabel2 != null ? toggleLabel2 : "";
+    }
+    if (!cur.isEmpty() && cur.equals(k2)) {
+      return toggleLabel1 != null ? toggleLabel1 : "";
+    }
+    return toggleLabel1 != null ? toggleLabel1 : "";
+  }
+
   public String getLabel() {
+    if (isKeyboardToggle()) {
+      com.hazukieq.hkrime.ime.core.Trime trime = com.hazukieq.hkrime.ime.core.Trime.getServiceOrNull();
+      if (trime != null && trime.keyboardSwitcher != null && !trime.keyboardSwitcher.keyboardNames.isEmpty()) {
+        String cur = trime.keyboardSwitcher.getCurrentKeyboardName();
+        String def = trime.keyboardSwitcher.keyboardNames.get(0);
+        return resolveToggleLabel(cur, def);
+      }
+      return toggleLabel2 != null ? toggleLabel2 : "";
+    }
     if (!TextUtils.isEmpty(toggle)) return (String) states.get(Rime.getOption(toggle) ? 1 : 0);
     return adjustCase(label);
   }

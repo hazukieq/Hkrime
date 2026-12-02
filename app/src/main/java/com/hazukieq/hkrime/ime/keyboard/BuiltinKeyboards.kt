@@ -172,10 +172,26 @@ object BuiltinKeyboards {
         putIfAbsent("redo", "label" to "重做", "send" to "Control+y", "functional" to "false")
 
         // 6) Keyboard & mode switching keys
+        fun putCnEnToggle(id: String, defaultLabel1: String, defaultLabel2: String) {
+            val existing = target[id]
+            val l1 = KeyboardLayoutResolver.clampToggleLabel(existing?.get("label1")?.takeIf { it.isNotBlank() } ?: defaultLabel1)
+            val l2 = KeyboardLayoutResolver.clampToggleLabel(existing?.get("label2")?.takeIf { it.isNotBlank() } ?: defaultLabel2)
+            val singleLabel = KeyboardLayoutResolver.clampToggleLabel(existing?.get("label"))
+            val map = linkedMapOf(
+                "send" to "Eisu_toggle",
+                "keyboard1" to ".default",
+                "keyboard2" to "english",
+                "label1" to (if (id == "Keyboard_cn" && singleLabel.isNotEmpty()) singleLabel else l1),
+                "label2" to (if (id == "Keyboard_en" && singleLabel.isNotEmpty()) singleLabel else l2),
+                "functional" to "false",
+            )
+            target[id] = map
+        }
         putSwitch("Keyboard_default", "返回", ".default")
         putSwitch("Keyboard_last", "后退", ".last")
-        putSwitch("Keyboard_en", "英文", "english")
-        putSwitch("Keyboard_cn", "中文", ".default")
+        putCnEnToggle("Keyboard_cn_en", "中文", "英文")
+        putCnEnToggle("Keyboard_en", "中文", "英文")
+        putCnEnToggle("Keyboard_cn", "中文", "英文")
         putSwitch("Keyboard_number", "123", "number")
         putSwitch("Keyboard_edit", "编辑", "edit")
         putSwitch("Keyboard_clipboard", "剪贴板", "clipboard")
@@ -199,6 +215,31 @@ object BuiltinKeyboards {
             putIfAbsent("num_$d", "label" to d.toString(), "commit" to d.toString(), "functional" to "false")
         }
         putIfAbsent("Tab1", "label" to "Tab", "send" to "Tab", "functional" to "false")
+    }
+
+    /**
+     * 為主題中用戶自建的每個鍵盤 `keyboards.<id>` 自動註冊 `Keyboard_<id>` 觸發鍵，
+     * 讓用戶可以直接在按鍵裡寫 `click: Keyboard_<id>` 切換至自建鍵盤（不覆蓋已手動定義的同名 preset_keys）。
+     */
+    @JvmStatic
+    fun registerCustomKeyboardTriggers(
+        target: MutableMap<String, Map<String, String>>,
+        customKeyboards: Map<String, Map<String, *>>?,
+    ) {
+        if (customKeyboards.isNullOrEmpty()) return
+        for ((rawId, def) in customKeyboards) {
+            val id = canonicalName(rawId)
+            if (isUtility(id)) continue
+            val triggerName = "Keyboard_$id"
+            if (target.containsKey(triggerName)) continue
+            val displayName = def["name"]?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: id
+            target[triggerName] = linkedMapOf(
+                "label" to KeyboardLayoutResolver.clampToggleLabel(displayName),
+                "send" to "Eisu_toggle",
+                "select" to id,
+                "functional" to "false",
+            )
+        }
     }
 
     /**

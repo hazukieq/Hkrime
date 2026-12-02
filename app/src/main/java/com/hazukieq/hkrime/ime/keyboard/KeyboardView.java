@@ -794,10 +794,20 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
 
       if (!TextUtils.isEmpty(label)) {
         // For characters, use large font. For labels like "Done", use small font.
-        if (key.getKey_text_size() != null && key.getKey_text_size() > 0) {
-          paint.setTextSize(key.getKey_text_size());
-        } else {
-          paint.setTextSize(label.length() > 1 ? mLabelTextSize : mKeyTextSize);
+        // 多字標籤（如 2~4 字切換鍵）依按鍵可用寬度自適應縮放字號，絕不溢出按鍵邊界。
+        float baseSize =
+            (key.getKey_text_size() != null && key.getKey_text_size() > 0)
+                ? key.getKey_text_size()
+                : (label.length() > 1 ? mLabelTextSize : mKeyTextSize);
+        paint.setTextSize(baseSize);
+        float availW = key.getWidth() - padding.left - padding.right - mSymbolSize * 0.4f;
+        if (availW > 0f) {
+          float measuredW = paint.measureText(label);
+          if (measuredW > availW) {
+            float minSize = Math.max(mSymbolSize * 0.85f, 10f);
+            float scaled = Math.max(minSize, baseSize * (availW / measuredW));
+            paint.setTextSize(scaled);
+          }
         }
         // Draw a drop shadow for the text
         paint.setShadowLayer(mShadowRadius, 0, 0, mShadowColor);

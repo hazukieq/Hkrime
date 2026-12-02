@@ -194,15 +194,40 @@ keyboards:
 |---|---|---|
 | `Keyboard_default` | 返回 | 返回当前方案的默认主键盘 |
 | `Keyboard_last` | 后退 | 返回上一个使用过的键盘 |
-| `Keyboard_en` | 英文 | 切换到内置 26 键英文键盘 |
-| `Keyboard_cn` | 中文 | 从英文键盘切回默认中文键盘 |
+| `Keyboard_cn_en` | 中文 / 英文 | **中英双态切换键**（主键盘 ↔ 英文键盘来回切换，自动显示另一个标签；只允许修改 `label1`/`label2`，最多 4 字） |
+| `Keyboard_en` | 英文 | 中英切换键（同 `Keyboard_cn_en`，只允许修改 `label`，最多 4 字） |
+| `Keyboard_cn` | 中文 | 中英切换键（同 `Keyboard_cn_en`，只允许修改 `label`，最多 4 字） |
 | `Keyboard_number` | 123 | 切换到内置九宫格数字键盘 |
 | `Keyboard_edit` | 编辑 | 打开内置文字编辑面板（方向键、全选、复制粘贴） |
 | `Keyboard_clipboard` | 剪贴板 | 打开剪贴板历史面板 |
+| `Keyboard_<xxx>` | 自动取键盘名 | **调用任意用户自建键盘**（在 `keyboards:` 新建 `xxx` 后自动生成 `Keyboard_xxx`） |
 | `Mode_switch` | 中文/英文 | 切换引擎 `ascii_mode` 中英文状态 |
 | `IME_switch` | ime | 弹出系统输入法切换器 |
 | `Menu` | 菜单 | 打开内置快捷菜单（方案、布局、开关、配色） |
 | `Color_switch` | 配色 | 直接弹出配色切换面板 |
+
+#### E. 自定义双态键盘切换键（`keyboard1` ↔ `keyboard2`）
+
+如果你想做一个按钮在**两个键盘布局之间来回切换**（例如「12 键 ↔ 26 键」或「主键盘 ↔ 自建数字键盘」），可以在 `preset_keys:` 中定义：
+
+```yaml
+preset_keys:
+  # 示例 1：在 12 键客语与 26 键之间来回切换
+  my_layout_toggle:
+    keyboard1: jiugong_simp   # 键盘 1（也可写 ".default" 代表当前方案主键盘）
+    keyboard2: letter         # 键盘 2（任意内置或自建键盘 ID）
+    label1: "12键"            # 切回键盘 1 时显示的标签（最多 4 个字，超长自动截断）
+    label2: "26键"            # 切到键盘 2 时显示的标签（最多 4 个字，超长自动截断）
+
+  # 示例 2：修改中英切换键的显示文字（中英切换是双态键的特殊形式，仅允许改标签，不可改目标）
+  Keyboard_cn_en:
+    label1: "客语"
+    label2: "EN"
+```
+
+- **自动反向显示**：当前在 `keyboard1` 时，按键自动显示 `label2`（提示点一下切去 `keyboard2`）；切到 `keyboard2` 后，按键自动变成 `label1`。
+- **字数与字号**：标签最多支持 **4 个字**（超出自动截断），按键绘制时会按按键宽度自动缩小字号，绝不溢出边框。
+- **内置英文/数字键盘保护**：内置 `english` 与 `number` 键盘**不接受在 `keyboards:` 中覆写布局**（只支持 `preset_keys` 按键重置与主题色覆盖）。如果你想完全重排数字或英文键盘，请在 `keyboards:` 下起一个新名字（例如 `my_num`、`my_en`），然后直接用 `click: Keyboard_my_num` 调用即可！
 
 #### D. 符号 / 表情 / 颜文字面板键
 

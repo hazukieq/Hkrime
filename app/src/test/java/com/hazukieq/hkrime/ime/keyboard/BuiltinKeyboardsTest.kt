@@ -46,9 +46,14 @@ class BuiltinKeyboardsTest {
         BuiltinKeyboards.registerPresetKeys(custom)
 
         assertEquals("自定义123", custom["Keyboard_number"]?.get("label"))
-        assertEquals("english", custom["Keyboard_en"]?.get("select"))
+        assertEquals(".default", custom["Keyboard_en"]?.get("keyboard1"))
+        assertEquals("english", custom["Keyboard_en"]?.get("keyboard2"))
+        assertEquals(".default", custom["Keyboard_cn_en"]?.get("keyboard1"))
+        assertEquals("english", custom["Keyboard_cn_en"]?.get("keyboard2"))
         assertEquals("edit", custom["Keyboard_edit"]?.get("select"))
         assertEquals("symbols", custom["Keyboard_symbols"]?.get("select"))
+        assertEquals("symbols", custom["Keyboard_bcfh"]?.get("select"))
+        assertEquals("symbols", custom["Keyboard_bqfh"]?.get("select"))
         assertEquals("ng", custom["letter_1"]?.get("label"))
         assertEquals("ABC", custom["t9_2"]?.get("label"))
         assertEquals("一", custom["stroke_h"]?.get("label"))
@@ -56,6 +61,11 @@ class BuiltinKeyboardsTest {
             assertEquals(d.toString(), custom["num_$d"]?.get("commit"))
             assertEquals(null, custom["num_$d"]?.get("send"))
         }
+
+        val customKbs = mapOf("my_num" to mapOf("name" to "自定义超长数字", "type" to "number"))
+        BuiltinKeyboards.registerCustomKeyboardTriggers(custom, customKbs)
+        assertEquals("my_num", custom["Keyboard_my_num"]?.get("select"))
+        assertEquals("自定义超", custom["Keyboard_my_num"]?.get("label"))
     }
 
     @Test

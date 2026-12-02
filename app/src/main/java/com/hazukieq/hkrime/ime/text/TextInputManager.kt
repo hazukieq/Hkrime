@@ -1617,11 +1617,19 @@ class TextInputManager private constructor() :
                     symbolPanelController?.show(symbolTab)
                     return
                 }
+                val targetSelect = if (event.isKeyboardToggle) {
+                    event.resolveToggleTarget(
+                        keyboardSwitcher.getCurrentKeyboardName(),
+                        keyboardSwitcher.keyboardNames.firstOrNull().orEmpty(),
+                    )
+                } else {
+                    event.select
+                }
                 symbolPanelController?.hide()
                 editPanelController?.hide()
                 clipboardPanelController?.hide()
-        quickSheetPanelController?.hide()
-                keyboardSwitcher.switchToKeyboard(event.select)
+                quickSheetPanelController?.hide()
+                keyboardSwitcher.switchToKeyboard(targetSelect)
                 if (!isTwelveKeyMode() && composition.active) {
                     cancelTwelveKeyComposition()
                 }
