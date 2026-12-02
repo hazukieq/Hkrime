@@ -185,6 +185,8 @@ object BuiltinKeyboards {
         putIfAbsent("Color_switch", "label" to "配色", "send" to "PROG_RED", "functional" to "false")
 
         // 7) Native SymbolPanel triggers (intercepted by TextInputManager → SymbolPanelController)
+        putSwitch("Keyboard_bcfh", "符", "symbols")
+        putSwitch("Keyboard_bqfh", "符", "symbols")
         putSwitch("Keyboard_symbols", "符", "symbols")
         putSwitch("Keyboard_symbolsnum", "符号", "symbols")
         putSwitch("Keyboard_emoji", "🙂", "emoji")
