@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -35,8 +36,78 @@ class CandidatePanelAdapter(
 ) : RecyclerView.Adapter<CandidatePanelAdapter.VH>() {
 
     private var items: List<Item> = emptyList()
+    private var attachedRecyclerView: RecyclerView? = null
+    private var isScrolling: Boolean = false
+
+    private val scrollListener = object : RecyclerView.OnScrollListener() {
+        override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+            val scrollingNow = newState != RecyclerView.SCROLL_STATE_IDLE
+            if (scrollingNow == isScrolling) return
+            isScrolling = scrollingNow
+            updateVisibleMarqueeState(recyclerView, !scrollingNow)
+        }
+    }
 
     override fun getItemCount(): Int = items.size
+
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        super.onAttachedToRecyclerView(recyclerView)
+        attachedRecyclerView = recyclerView
+        recyclerView.addOnScrollListener(scrollListener)
+    }
+
+    override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
+        recyclerView.removeOnScrollListener(scrollListener)
+        updateVisibleMarqueeState(recyclerView, active = false)
+        if (attachedRecyclerView === recyclerView) attachedRecyclerView = null
+        isScrolling = false
+        super.onDetachedFromRecyclerView(recyclerView)
+    }
+
+    override fun onViewAttachedToWindow(holder: VH) {
+        super.onViewAttachedToWindow(holder)
+        val rv = attachedRecyclerView ?: return
+        if (!isScrolling && (holder.wordOverflow || holder.commentOverflow)) {
+            rv.post {
+                val cur = attachedRecyclerView
+                if (cur != null && !isScrolling) updateVisibleMarqueeState(cur, active = true)
+            }
+        }
+    }
+
+    override fun onViewDetachedFromWindow(holder: VH) {
+        holder.word.isSelected = false
+        holder.comment.isSelected = false
+        super.onViewDetachedFromWindow(holder)
+    }
+
+    /**
+     * 嚴格限流：僅在列表靜止且視口真正可見時啟用跑馬燈，同屏最多 [MAX_ACTIVE_MARQUEE] 張卡片同時滾動，
+     * 離屏/預取/滾動中一律強制關閉，保證 120fps 零卡頓。
+     */
+    private fun updateVisibleMarqueeState(rv: RecyclerView, active: Boolean) {
+        val visible = active && rv.isShown && rv.height > 0
+        var activeCards = 0
+        for (i in 0 until rv.childCount) {
+            val child = rv.getChildAt(i)
+            val vh = rv.getChildViewHolder(child) as? VH ?: continue
+            val inViewport = visible && child.bottom > 0 && child.top < rv.height
+            val allow = inViewport && (vh.wordOverflow || vh.commentOverflow) && activeCards < MAX_ACTIVE_MARQUEE
+            vh.word.isSelected = allow && vh.wordOverflow
+            vh.comment.isSelected = allow && vh.commentOverflow
+            if (allow) activeCards++
+        }
+    }
+
+    private fun resolveMaxTileWidth(): Int {
+        val rv = attachedRecyclerView ?: return 0
+        val w = rv.width - rv.paddingStart - rv.paddingEnd - gap
+        return if (w > minTileWidth) w else 0
+    }
+
+    companion object {
+        private const val MAX_ACTIVE_MARQUEE = 2
+    }
 
     var onLoadAll: (() -> Unit)? = null
 
@@ -141,6 +212,8 @@ class CandidatePanelAdapter(
         val dotShape: GradientDrawable,
         val shape: GradientDrawable,
         val ripple: RippleDrawable,
+        var wordOverflow: Boolean = false,
+        var commentOverflow: Boolean = false,
     ) : RecyclerView.ViewHolder(box)
 
     /**
@@ -218,17 +291,27 @@ class CandidatePanelAdapter(
             setPadding(padH, padV, padH, padV)
         }
         val word = TextView(context).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
             setTextSize(TypedValue.COMPLEX_UNIT_PX, wordSize)
             setTextColor(wordColor)
             gravity = Gravity.CENTER
             isSingleLine = true
+            marqueeRepeatLimit = -1
             includeFontPadding = false
             typeface = wordTypeface
         }
         val comment = TextView(context).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
             setTextColor(subColor)
             gravity = Gravity.CENTER
             isSingleLine = true
+            marqueeRepeatLimit = -1
             includeFontPadding = false
             setTextSize(TypedValue.COMPLEX_UNIT_PX, commentSize)
             setPadding(0, dp(2f), 0, 0)
@@ -268,6 +351,13 @@ class CandidatePanelAdapter(
         // 複用的 ViewHolder 也必須同步最新配色與狀態，避免切換主題色或按鈕複用殘留舊態。
         if (item.isLoadAll) {
             holder.dot.visibility = View.GONE
+            holder.wordOverflow = false
+            holder.commentOverflow = false
+            holder.word.ellipsize = null
+            holder.word.gravity = Gravity.CENTER
+            holder.word.isSelected = false
+            holder.comment.ellipsize = null
+            holder.comment.isSelected = false
             val actionBg = androidx.core.graphics.ColorUtils.blendARGB(tileColor, ink, 0.08f)
             val actionBorder = withAlpha(ink, 0.24f)
             holder.shape.setColor(actionBg)
@@ -327,10 +417,20 @@ class CandidatePanelAdapter(
         } else {
             0f
         }
-        val tileWidth = maxOf(
+        val rawWidth = maxOf(
             maxOf(wordWidth, commentWidth).toInt() + padH * 2,
             minTileWidth,
         )
+        val maxTileW = resolveMaxTileWidth()
+        val tileWidth = if (maxTileW > 0) minOf(rawWidth, maxTileW) else rawWidth
+        val innerAvailW = (tileWidth - padH * 2).coerceAtLeast(1)
+        val wordOverflow = wordWidth > innerAvailW + 1f
+        holder.wordOverflow = wordOverflow
+        holder.word.ellipsize = if (wordOverflow) TextUtils.TruncateAt.MARQUEE else null
+        holder.word.gravity = if (wordOverflow) Gravity.START or Gravity.CENTER_VERTICAL else Gravity.CENTER
+        // 綁定階段一律靜止，交由 onViewAttachedToWindow / SCROLL_STATE_IDLE 按視口可見與配額統一授權
+        holder.word.isSelected = false
+
         val lp = holder.box.layoutParams
         if (lp is FlexboxLayoutManager.LayoutParams) {
             lp.width = tileWidth
@@ -348,13 +448,24 @@ class CandidatePanelAdapter(
         }
         if (hideComment || !showComment || !listHasAnyComment) {
             holder.comment.visibility = View.GONE
+            holder.commentOverflow = false
+            holder.comment.ellipsize = null
+            holder.comment.isSelected = false
         } else if (item.comment.isEmpty()) {
             // 同頁其它候選帶注腳時，無注腳項保留同等行高，避免同排卡片高低不齊
             holder.comment.visibility = View.INVISIBLE
             holder.comment.text = " "
+            holder.commentOverflow = false
+            holder.comment.ellipsize = null
+            holder.comment.isSelected = false
         } else {
             holder.comment.visibility = View.VISIBLE
             holder.comment.text = item.comment
+            val commentOverflow = commentWidth > innerAvailW + 1f
+            holder.commentOverflow = commentOverflow
+            holder.comment.ellipsize = if (commentOverflow) TextUtils.TruncateAt.MARQUEE else null
+            holder.comment.gravity = if (commentOverflow) Gravity.START or Gravity.CENTER_VERTICAL else Gravity.CENTER
+            holder.comment.isSelected = false
         }
         holder.box.setOnClickListener { onPick(item) }
     }
