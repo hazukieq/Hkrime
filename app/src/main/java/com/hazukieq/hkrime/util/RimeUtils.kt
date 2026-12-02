@@ -36,6 +36,7 @@ object RimeUtils {
         // 用戶查「改了詞典為什麼不生效」時拿不到；這裡把這次部署的 logcat 整段落盤。
         val session = DeployLog.begin(context, full)
         var failure: Throwable? = null
+        Rime.setDeploying(true)
         try {
             val t0 = System.nanoTime()
             Rime.destroy()
@@ -50,6 +51,7 @@ object RimeUtils {
             failure = t
             throw t
         } finally {
+            Rime.setDeploying(false)
             DeployLog.end(context, session, failure)
             Timber.i("deploy log: %s", session.file?.path ?: "(unavailable)")
         }

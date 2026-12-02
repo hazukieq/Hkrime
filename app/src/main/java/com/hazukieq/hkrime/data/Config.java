@@ -38,7 +38,6 @@ import androidx.annotation.Nullable;
 import com.hazukieq.hkrime.core.Rime;
 import com.hazukieq.hkrime.ime.keyboard.BuiltinKeyboards;
 import com.hazukieq.hkrime.ime.keyboard.Key;
-import com.hazukieq.hkrime.ime.keyboard.Sound;
 import com.hazukieq.hkrime.util.AppVersionUtils;
 import com.hazukieq.hkrime.util.ConfigGetter;
 import java.io.File;
@@ -76,7 +75,7 @@ public class Config {
   }
 
   private Map<?, ?> mStyle, mDefaultStyle;
-  private String themeName, soundPackageName, currentSound;
+  private String themeName;
   private static final String defaultName = "hakka.trime";
   private static final String FALLBACK_COLORS_CONFIG = "fallback_colors";
   private String schema_id, colorID;
@@ -102,30 +101,18 @@ public class Config {
     if (!defaultName.equals(appPrefs.getLooks().getSelectedTheme())) {
       appPrefs.getLooks().setSelectedTheme(defaultName);
     }
-    soundPackageName = appPrefs.getKeyboard().getSoundPackage();
 
     Timber.d("%sprepareRime", methodName);
     prepareRime(context);
 
-    //    正常逻辑不应该部署全部主题，init()方法已经做过当前主题的部署
-    //    Timber.d(methodName + "deployTheme");
-    //    deployTheme();
-
     Timber.d("%sinit", methodName);
     init(true);
-
-    Timber.d("%ssetSoundFromColor", methodName);
-    setSoundFromColor();
 
     Timber.d("%sfinish", methodName);
   }
 
   public String getTheme() {
     return themeName;
-  }
-
-  public String getSoundPackage() {
-    return soundPackageName;
   }
 
   public void prepareRime(Context context) {
@@ -223,14 +210,6 @@ public class Config {
     return new String[] {};
   }
 
-  public static String[] getSoundPackages() {
-    File d = new File(userDataDir, "sound");
-    FilenameFilter trimeFilter = (dir, filename) -> filename.endsWith(".sound.yaml");
-    String[] list = d.list(trimeFilter);
-    if (list != null) return list;
-    return new String[] {};
-  }
-
   public static String[] getYamlFileNames(String[] keys) {
     if (keys == null) return null;
     final int n = keys.length;
@@ -299,65 +278,8 @@ public class Config {
     init(false);
   }
 
-  // 设置音效包
-  public void setSoundPackage(String name) {
-    soundPackageName = name;
-    String path = userDataDir + File.separator + "sound" + File.separator + name + ".sound.yaml";
-    File file = new File(path);
-    if (file.exists()) {
-      applySoundPackage(file, name);
-    }
-    appPrefs.getKeyboard().setSoundPackage(soundPackageName);
-  }
-
-  // 应用音效包
-  private void applySoundPackage(File file, String name) {
-    // copy soundpackage yaml file from sound folder to build folder
-    try {
-      InputStream in = new FileInputStream(file);
-      OutputStream out =
-          new FileOutputStream(
-              userDataDir + File.separator + "build" + File.separator + name + ".sound.yaml");
-
-      byte[] buffer = new byte[1024];
-      int len;
-      while ((len = in.read(buffer)) > 0) {
-        out.write(buffer, 0, len);
-      }
-      in.close();
-      out.close();
-      Timber.i("applySoundPackage = %s", name);
-    } catch (Exception e) {
-      e.printStackTrace();
-    }
-    Sound.get(name);
-    currentSound = name;
-  }
-
   public Map<String, String> getColorScheme(String key) {
     return presetColorSchemes != null ? presetColorSchemes.get(key) : null;
-  }
-
-  // 配色指定音效时自动切换音效效果（不会自动修改设置）。
-  public void setSoundFromColor() {
-    final Map<String, ?> m = (Map<String, ?>) presetColorSchemes.get(colorID);
-    assert m != null;
-    if (m.containsKey("sound")) {
-      String sound = (String) m.get("sound");
-      if (!Objects.equals(sound, currentSound)) {
-        String path =
-            userDataDir + File.separator + "sound" + File.separator + sound + ".sound.yaml";
-        File file = new File(path);
-        if (file.exists()) {
-          applySoundPackage(file, sound);
-          return;
-        }
-      }
-    }
-
-    if (!Objects.equals(currentSound, soundPackageName)) {
-      setSoundPackage(soundPackageName);
-    }
   }
 
   private void init(boolean skip_delopy) {
@@ -438,8 +360,16 @@ public class Config {
 
   public void reset() {
     Timber.d("reset()");
-    schema_id = Rime.getSchemaId();
-    if (schema_id != null) mStyle = (Map<?, ?>) Rime.getSchemaValueCached(schema_id, "style");
+    String live = Rime.getSchemaId();
+    if ((live == null || live.isEmpty() || ".default".equals(live)) && Rime.isMaintenancePending()) {
+      String saved = appPrefs.getGeneral().getLastActiveSchemaId();
+      schema_id = (saved != null && !saved.isEmpty()) ? saved : live;
+    } else {
+      schema_id = live;
+    }
+    if (schema_id != null && !Rime.isMaintenancePending()) {
+      mStyle = (Map<?, ?>) Rime.getSchemaValueCached(schema_id, "style");
+    }
   }
 
   @Nullable
@@ -505,13 +435,23 @@ public class Config {
     return schema_id;
   }
 
-  /** 當前方案聲明的鍵盤類型（缺省 qwerty）。 */
+  /** 當前方案聲明的鍵盤類型（缺省 qwerty）。冷啟動維護中回退上次持久化類型，避免閃出 26 鍵。 */
   public String getCurrentSchemaKeyboardType() {
+    if (Rime.isMaintenancePending()) {
+      String savedType = appPrefs.getGeneral().getLastActiveKeyboardType();
+      if (savedType != null && !savedType.isEmpty()) return savedType;
+    }
     return Rime.getSchemaKeyboardType(schema_id);
   }
 
   /** 按「用戶覆蓋 → 方案推薦 → 主題 keyboard.defaults → 同類型首項」解析當前方案默認布局（支持 compatible_types）。 */
   public String getResolvedDefaultLayoutId() {
+    if (Rime.isMaintenancePending()) {
+      String savedLayout = appPrefs.getGeneral().getLastActiveLayoutId();
+      if (savedLayout != null && !savedLayout.isEmpty()) {
+        return savedLayout;
+      }
+    }
     final String schemaType = getCurrentSchemaKeyboardType();
     final List<String> compatTypes = Rime.getSchemaCompatibleKeyboardTypes(schema_id);
     final Object schemaDefObj =
@@ -520,13 +460,22 @@ public class Config {
     final String userSelected = appPrefs.getLooks().selectedKeyboardLayout(schema_id);
     final Object themeDefsObj = getValue("keyboard_defaults");
     final Map<?, ?> themeDefs = themeDefsObj instanceof Map ? (Map<?, ?>) themeDefsObj : null;
-    return KeyboardLayoutResolver.resolveDefaultLayout(
+    final String resolved = KeyboardLayoutResolver.resolveDefaultLayout(
         schemaType,
         schemaDef,
         userSelected,
         themeDefs,
         customKeyboards,
         compatTypes);
+    if (!Rime.isMaintenancePending()
+        && schema_id != null
+        && !schema_id.isEmpty()
+        && !".default".equals(schema_id)
+        && resolved != null
+        && !resolved.equals(appPrefs.getGeneral().getLastActiveLayoutId())) {
+      appPrefs.getGeneral().setLastActiveLayoutId(resolved);
+    }
+    return resolved;
   }
 
   /** 列出當前可用（內置 + 主題自定義）且與指定方案 compatible_types 匹配的所有主鍵盤布局。 */
@@ -977,17 +926,7 @@ public class Config {
   }
 
   public int getRepeatInterval() {
-    int progress = appPrefs.getKeyboard().getRepeatInterval();
-    if (progress > 9) progress = 9;
-    return progress * 10 + 10;
-  }
-
-  public static int getDeleteCandidateTimeout() {
-    return appPrefs.getKeyboard().getDeleteCandidateTimeout();
-  }
-
-  public static boolean getShouldLongClickDeleteCandidate() {
-    return appPrefs.getKeyboard().getShouldLongClickDeleteCandidate();
+    return 50;
   }
 
   // 获取当前色彩 Config 2.0

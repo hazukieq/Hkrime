@@ -20,7 +20,6 @@ import com.hazukieq.hkrime.ime.core.Trime
 import com.hazukieq.hkrime.ime.dialog.ModernListDialog
 import com.hazukieq.hkrime.settings.components.OnctCustomRule
 import com.hazukieq.hkrime.settings.components.OnctCustomRulesDialog
-import com.hazukieq.hkrime.settings.components.SoundPickerDialog
 
 class KeyboardFragment :
     PreferenceFragmentCompat(),
@@ -113,10 +112,6 @@ class KeyboardFragment :
 
     override fun onPreferenceTreeClick(preference: Preference): Boolean {
         return when (preference.key) {
-            "keyboard__key_sound_package" -> {
-                SoundPickerDialog(requireContext()).show()
-                true
-            }
             AppPrefs.Keyboard.ONCT_CUSTOM_RULES -> {
                 OnctCustomRulesDialog(requireContext()) {
                     refreshOnctCustomRulesSummary()

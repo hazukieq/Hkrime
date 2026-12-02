@@ -222,11 +222,13 @@ class TwelveKeyController(
         // 按鍵到候選條落地可以少 1 幀左右（實測 30ms 級）。
         refreshJob = scope.launch(Dispatchers.Default) {
             if (!immediate) delay(DEBOUNCE_MS)
+            TwelveKeyPreedit.awaitCoreReady()
             val result = run {
                 var offLockFetch: Triple<EngineLocalState, String, String>? = null
                 var offLockLimit = 0
                 var offLockRaw: List<Array<String>>? = null
                 var offLockPrefix = ""
+                var offLockConfirmed: List<PhoneticSelection> = emptyList()
 
                 val immediateResult = synchronized(ENGINE_LOCK) {
                     runCatching {
@@ -262,43 +264,9 @@ class TwelveKeyController(
                             if (cached != null) {
                                 Timber.i("twelvekey:build %s cached=true ms=0.0", key)
                                 Triple(local, cached, true)
-                            } else if (confirmed.isNotEmpty()) {
-                                val t0 = System.nanoTime()
-                                val profile = MultiKeyProfile.active
-                                val built = if (profile == MultiKeyProfile.Hakka12Key) {
-                                    TwelveKeySnapshotBuilder.build(
-                                        local,
-                                        limit,
-                                        segmentAnchor = segmentAnchor,
-                                        segmented = segmentMode,
-                                        wantGroups = full,
-                                        initial = null,
-                                        appRankingEnabled = rankingEnabled,
-                                        phonetics = confirmed,
-                                    )
-                                } else {
-                                    MultiKeySnapshotBuilder.build(
-                                        local = local,
-                                        maxCandidates = limit,
-                                        wantGroups = full,
-                                        appRankingEnabled = rankingEnabled,
-                                        phonetics = confirmed,
-                                        profile = profile,
-                                    )
-                                }
-                                Timber.i(
-                                    "twelvekey:build %s cached=false ms=%.1f",
-                                    key,
-                                    (System.nanoTime() - t0) / 1e6,
-                                )
-                                if (built.hasCandidates) {
-                                    cachePut(key, built)
-                                    cachePut(fKey, built)
-                                }
-                                Triple(local, built, true)
                             } else {
-                                // 僅在鎖內讀取原生候選快照與前綴（~1ms），隨即釋放 ENGINE_LOCK，
-                                // 避免後續 Kotlin 分組/绑定阻塞主線程下一次按鍵進鎖。
+                                // 無論是否帶 confirmed，都僅在鎖內讀取原生候選快照與前綴（~1ms），隨即釋放 ENGINE_LOCK，
+                                // 避免後續 Kotlin 分組/綁定/全量 600~1000 構圖阻塞主線程下一次按鍵進鎖。
                                 val probeMore = full && confirmed.isNotEmpty() &&
                                     limit >= TwelveKeyTuning.CONFIRM_RECOMMEND_LIMIT &&
                                     limit < TwelveKeyTuning.CONFIRM_ALL_LIMIT
@@ -306,6 +274,7 @@ class TwelveKeyController(
                                 offLockRaw = runCatching { Rime.candidatesSnapshot(fetchLimit) }.getOrNull()
                                 offLockPrefix = runCatching { Rime.getCompositionPrefix() }.getOrDefault("")
                                 offLockLimit = limit
+                                offLockConfirmed = confirmed
                                 offLockFetch = Triple(local, key, fKey)
                                 null
                             }
@@ -318,13 +287,17 @@ class TwelveKeyController(
                     val (local, key, fKey) = offLockFetch!!
                     if (gen != generation) {
                         // 快打取消前已取到原生快照：順手記下全碼真實首選，避免快打連敲時漏記中間成句里程碑。
-                        if (rankingEnabled && offLockRaw != null && local.remaining.length >= 3) {
+                        if (rankingEnabled && offLockConfirmed.isEmpty() && offLockRaw != null && local.remaining.length >= 3) {
                             recordPrefixFromRaw(local, offLockRaw!!)
                         }
                         return@launch
                     }
                     val t0 = System.nanoTime()
-                    val prefixes = if (rankingEnabled) collectPrefixCandidates(local.remaining) else emptyList()
+                    val prefixes = if (rankingEnabled && offLockConfirmed.isEmpty()) {
+                        collectPrefixCandidates(local.remaining)
+                    } else {
+                        emptyList()
+                    }
                     val profile = MultiKeyProfile.active
                     val built = if (profile == MultiKeyProfile.Hakka12Key) {
                         TwelveKeySnapshotBuilder.build(
@@ -335,7 +308,7 @@ class TwelveKeyController(
                             wantGroups = full,
                             initial = null,
                             appRankingEnabled = rankingEnabled,
-                            phonetics = emptyList(),
+                            phonetics = offLockConfirmed,
                             preFetchedSnapshot = offLockRaw,
                             preFetchedInlinePrefix = offLockPrefix,
                             prefixCandidates = prefixes,
@@ -346,7 +319,7 @@ class TwelveKeyController(
                             maxCandidates = offLockLimit,
                             wantGroups = full,
                             appRankingEnabled = rankingEnabled,
-                            phonetics = emptyList(),
+                            phonetics = offLockConfirmed,
                             preFetchedSnapshot = offLockRaw,
                             preFetchedInlinePrefix = offLockPrefix,
                             prefixCandidates = prefixes,

@@ -44,6 +44,10 @@ class TrimeApplication : Application() {
             // 進程標記供性能門禁隔離當前進程的按鍵延遲樣本。
             Timber.i("perfgate: process-start t=%d", System.currentTimeMillis())
             runCatching { com.hazukieq.hkrime.util.LogFileTree.flushNow() }
+            // 僅觸屏模式才在背景預載 12 鍵字表；外設物理鍵盤模式徹底隔離觸屏鏈路，零多餘 I/O。
+            if (!com.hazukieq.hkrime.ime.hardware.HardwareKeyboardController.isHardwareModeLikelyAtLaunch(this@TrimeApplication)) {
+                com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.initAsync(this@TrimeApplication)
+            }
             // 把本進程啟動前後的 logcat 也抓一段寫進文件（release 包同樣有效）。
             Thread {
                 runCatching { logTree.dumpCurrentLogcat() }

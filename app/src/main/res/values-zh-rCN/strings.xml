@@ -71,8 +71,6 @@
     <string name="keyboard__key_vibration_duration_title">按键振动时长</string>
     <string name="keyboard__key_vibration_amplitude_title">按键振动强度</string>
     <string name="unit__time_ms">" 毫秒"</string>
-    <string name="keyboard__speak_key_press_title">按键时朗读字符</string>
-    <string name="keyboard__speak_key_commit_title">上屏时朗读字符</string>
     <string name="keyboard__long_press_timeout_title">长按延迟</string>
     <string name="keyboard__key_repeat_interval_title">重复按键的重复间隔</string>
     <string name="keyboard__delete_candidate_timeout_title">长按删除候选词的延迟时间</string>

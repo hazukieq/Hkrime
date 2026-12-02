@@ -297,11 +297,7 @@ public class Candidate extends View {
       if (candidate != null) {
         if (candidate instanceof ComputedCandidate.Word) {
           if (listener.get() != null) {
-            if (isLongClick && Config.getShouldLongClickDeleteCandidate()) {
-              listener.get().onCandidateLongClicked(index + startNum);
-            } else {
-              listener.get().onCandidatePressed(index + startNum);
-            }
+            listener.get().onCandidatePressed(index + startNum);
           }
         }
         if (candidate instanceof ComputedCandidate.Symbol) {
@@ -762,7 +758,7 @@ public class Candidate extends View {
         long durationMs = timeMove - timeDown;
         setPressed(false);
         if (me.getActionMasked() == MotionEvent.ACTION_UP && !dragged) {
-          onCandidateClick(highlightIndex, durationMs >= Config.getDeleteCandidateTimeout());
+          onCandidateClick(highlightIndex, false);
         }
         highlightIndex = -1;
         dragged = false;

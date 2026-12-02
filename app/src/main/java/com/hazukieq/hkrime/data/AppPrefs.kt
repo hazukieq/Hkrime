@@ -7,7 +7,6 @@ import androidx.core.os.UserManagerCompat
 import androidx.preference.PreferenceManager
 import com.hazukieq.hkrime.R
 import com.hazukieq.hkrime.ime.enums.InlineModeType
-import com.hazukieq.hkrime.ime.landscapeinput.LandscapeInputUIMode
 import com.hazukieq.hkrime.util.appContext
 import java.lang.ref.WeakReference
 
@@ -153,6 +152,10 @@ class AppPrefs(
         companion object {
             const val LAST_VERSION_NAME = "general__last_version_name"
             const val PID = "general__pid"
+            const val LAST_ACTIVE_SCHEMA_ID = "general__last_active_schema_id"
+            const val LAST_ACTIVE_KEYBOARD_TYPE = "general__last_active_keyboard_type"
+            const val LAST_ACTIVE_LAYOUT_ID = "general__last_active_layout_id"
+            const val LAST_ACTIVE_HW_SUPPORTED = "general__last_active_hw_supported"
         }
         var lastVersionName: String
             get() = prefs.getPref(LAST_VERSION_NAME, "")
@@ -160,6 +163,18 @@ class AppPrefs(
         var pid: Int
             get() = prefs.getPref(PID, 0)
             set(v) = prefs.setPref(PID, v)
+        var lastActiveSchemaId: String
+            get() = prefs.getPref(LAST_ACTIVE_SCHEMA_ID, "")
+            set(v) = prefs.setPref(LAST_ACTIVE_SCHEMA_ID, v)
+        var lastActiveKeyboardType: String
+            get() = prefs.getPref(LAST_ACTIVE_KEYBOARD_TYPE, "")
+            set(v) = prefs.setPref(LAST_ACTIVE_KEYBOARD_TYPE, v)
+        var lastActiveLayoutId: String
+            get() = prefs.getPref(LAST_ACTIVE_LAYOUT_ID, "")
+            set(v) = prefs.setPref(LAST_ACTIVE_LAYOUT_ID, v)
+        var lastActiveHardwareSupported: Boolean
+            get() = prefs.getPref(LAST_ACTIVE_HW_SUPPORTED, true)
+            set(v) = prefs.setPref(LAST_ACTIVE_HW_SUPPORTED, v)
     }
 
     /**
@@ -168,9 +183,7 @@ class AppPrefs(
     class Keyboard(private val prefs: AppPrefs) {
         companion object {
             const val INLINE_PREEDIT_MODE = "keyboard__inline_preedit"
-            const val SOFT_CURSOR_ENABLED = "keyboard__soft_cursor"
             const val FLOATING_WINDOW_ENABLED = "keyboard__show_window"
-            const val FULLSCREEN_MODE = "keyboard__fullscreen_mode"
             const val CANDIDATE_ALGORITHM_ENABLED = "keyboard__candidate_algorithm"
             const val RECORD_SENTENCES_ENABLED = "keyboard__record_sentences"
             const val GLOBAL_TRADITIONAL = "keyboard__global_traditional"
@@ -190,19 +203,10 @@ class AppPrefs(
 
             const val SOUND_ENABLED = "keyboard__key_sound"
             const val SOUND_VOLUME = "keyboard__key_sound_volume"
-            const val SOUND_PACKAGE = "keyboard__key_sound_package"
 
             const val VIBRATION_ENABLED = "keyboard__key_vibration"
-            const val VIBRATION_DURATION = "keyboard__key_vibration_duration"
-            const val VIBRATION_AMPLITUDE = "keyboard__key_vibration_amplitude"
-
-            const val SPEAK_KEY_PRESS_ENABLED = "keyboard__speak_key_press"
-            const val SPEAK_COMMIT_ENABLED = "keyboard__speak_commit"
 
             const val LONG_PRESS_TIMEOUT = "keyboard__key_long_press_timeout"
-            const val REPEAT_INTERVAL = "keyboard__key_repeat_interval"
-            const val DELETE_CANDIDATE_TIMEOUT = "keyboard__key_delete_candidate_timeout"
-            const val SHOULD_LONG_CLICK_DELETE_CANDIDATE = "keyboard__long_click_delete_candidate"
         }
         var inlinePreedit: InlineModeType
             get() = InlineModeType.fromString(prefs.getPref(INLINE_PREEDIT_MODE, "none"))
@@ -253,53 +257,22 @@ class AppPrefs(
         var hwInlinePreeditRaw: String
             get() = prefs.getPref(HW_INLINE_PREEDIT, "preview")
             set(v) = prefs.setPref(HW_INLINE_PREEDIT, v)
-        var fullscreenMode: LandscapeInputUIMode
-            get() = LandscapeInputUIMode.fromString(prefs.getPref(FULLSCREEN_MODE, "auto_show"))
-            set(v) = prefs.setPref(FULLSCREEN_MODE, v)
-        var softCursorEnabled: Boolean = false
-            get() = prefs.getPref(SOFT_CURSOR_ENABLED, true)
-            private set
         var popupWindowEnabled: Boolean = false
             get() = prefs.getPref(FLOATING_WINDOW_ENABLED, true)
             private set
 
-
         var soundEnabled: Boolean = false
             get() = prefs.getPref(SOUND_ENABLED, false)
             private set
-        var soundPackage: String
-            get() = prefs.getPref(SOUND_PACKAGE, "")
-            set(v) = prefs.setPref(SOUND_PACKAGE, v)
         var soundVolume: Int = 0
             get() = prefs.getPref(SOUND_VOLUME, 100)
             private set
         var vibrationEnabled: Boolean = false
             get() = prefs.getPref(VIBRATION_ENABLED, false)
             private set
-        var vibrationDuration: Int = 0
-            get() = prefs.getPref(VIBRATION_DURATION, 10)
-            private set
-        var vibrationAmplitude: Int = 0
-            get() = prefs.getPref(VIBRATION_AMPLITUDE, -1)
-            private set
         var longPressTimeout: Int = 0
             get() = prefs.getPref(LONG_PRESS_TIMEOUT, 20)
             private set
-        var repeatInterval: Int = 0
-            get() = prefs.getPref(REPEAT_INTERVAL, 4)
-            private set
-        var deleteCandidateTimeout: Int = 0
-            get() = prefs.getPref(DELETE_CANDIDATE_TIMEOUT, 2000)
-            private set
-        var shouldLongClickDeleteCandidate: Boolean = false
-            get() = prefs.getPref(SHOULD_LONG_CLICK_DELETE_CANDIDATE, false)
-            private set
-        var isSpeakKey: Boolean
-            get() = prefs.getPref(SPEAK_KEY_PRESS_ENABLED, false)
-            set(v) = prefs.setPref(SPEAK_KEY_PRESS_ENABLED, v)
-        var isSpeakCommit: Boolean
-            get() = prefs.getPref(SPEAK_COMMIT_ENABLED, false)
-            set(v) = prefs.setPref(SPEAK_COMMIT_ENABLED, v)
     }
 
     /**
@@ -313,7 +286,6 @@ class AppPrefs(
             const val SYMBOL_TAB_ORDER = "looks__symbol_tab_order"
             const val SYMBOL_TAB_HIDDEN = "looks__symbol_tab_hidden"
             const val AUTO_DARK = "looks__auto_dark"
-            const val USE_MINI_KEYBOARD = "looks__use_mini_keyboard"
         }
         var selectedTheme: String
             get() = prefs.getPref(SELECTED_THEME, "hakka.trime")
@@ -345,9 +317,6 @@ class AppPrefs(
         var autoDark: Boolean = false
             get() = prefs.getPref(AUTO_DARK, false)
             private set
-        var useMiniKeyboard: Boolean = false
-            get() = prefs.getPref(USE_MINI_KEYBOARD, false)
-            private set
     }
 
     /**
@@ -357,7 +326,6 @@ class AppPrefs(
         companion object {
             const val SHARED_DATA_DIR = "conf__shared_data_dir"
             const val USER_DATA_DIR = "conf__user_data_dir"
-            const val SYNC_BACKGROUND_ENABLED = "conf__sync_background"
             const val LAST_SYNC_STATUS = "conf__last_sync_status"
             const val LAST_BACKGROUND_SYNC = "conf__last_background_sync"
             val EXTERNAL_PATH_PREFIX: String = appContext.getExternalFilesDir(null)!!.absolutePath
@@ -395,9 +363,6 @@ class AppPrefs(
         var userDataDir: String
             get() = dirPref(USER_DATA_DIR, "/sdcard/$DEFAULT_DIR_NAME")
             set(v) = prefs.setPref(USER_DATA_DIR, v)
-        var syncBackgroundEnabled: Boolean
-            get() = prefs.getPref(SYNC_BACKGROUND_ENABLED, false)
-            set(v) = prefs.setPref(SYNC_BACKGROUND_ENABLED, v)
         var lastSyncStatus: Boolean
             get() = prefs.getPref(LAST_SYNC_STATUS, false)
             set(v) = prefs.setPref(LAST_SYNC_STATUS, v)
@@ -413,7 +378,6 @@ class AppPrefs(
         companion object {
             const val UI_MODE = "other__ui_mode"
             const val SHOW_APP_ICON = "other__show_app_icon"
-            const val SHOW_STATUS_BAR_ICON = "other__show_status_bar_icon"
             const val DESTROY_ON_QUIT = "other__destroy_on_quit"
         }
         var uiMode: String
@@ -422,9 +386,6 @@ class AppPrefs(
         var showAppIcon: Boolean
             get() = prefs.getPref(SHOW_APP_ICON, true)
             set(v) = prefs.setPref(SHOW_APP_ICON, v)
-        var showStatusBarIcon: Boolean = false
-            get() = prefs.getPref(SHOW_STATUS_BAR_ICON, false)
-            private set
         var destroyOnQuit: Boolean = false
             get() = prefs.getPref(DESTROY_ON_QUIT, false)
             private set

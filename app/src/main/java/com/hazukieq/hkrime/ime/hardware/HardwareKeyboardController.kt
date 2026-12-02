@@ -44,9 +44,23 @@ class HardwareKeyboardController(
     private val cursorRect = RectF()
     private val consumedDownKeys = HashSet<Int>()
 
-    private val clipboardStore = ClipboardStore.create(service)
+    private val clipboardStoreLazy = lazy(LazyThreadSafetyMode.NONE) { ClipboardStore.create(service) }
+    private val clipboardStore: ClipboardStore get() = clipboardStoreLazy.value
+    private var clipboardListenerRegistered: Boolean = false
     private val clipboardListener = ClipboardManager.OnPrimaryClipChangedListener {
-        clipboardStore.syncFromSystem(service)
+        if (clipboardStoreLazy.isInitialized()) {
+            clipboardStore.syncFromSystem(service)
+        }
+    }
+
+    private fun ensureClipboardTracking() {
+        if (clipboardListenerRegistered) return
+        clipboardListenerRegistered = true
+        runCatching {
+            val cm = service.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            cm?.addPrimaryClipChangedListener(clipboardListener)
+            clipboardStore.syncFromSystem(service)
+        }
     }
 
     private val candidateOverlay = HardwareCandidateOverlay(service).apply {
@@ -55,35 +69,54 @@ class HardwareKeyboardController(
         setOnBoundsChanged { immediate -> requestRecomputeInsets(immediate) }
     }
     private val modeIndicatorOverlay = HardwareModeIndicatorOverlay(service)
-    private val symbolOverlay = HardwareSymbolOverlay(service).apply {
-        onCommitSymbol = { sym -> service.activeEditorInstance.commitText(sym, false) }
-        onDismissed = { hideAnchorIfIdle() }
-        setOnBoundsChanged { requestRecomputeInsets(true) }
-    }
-    private val clipboardOverlay = HardwareClipboardOverlay(service, clipboardStore).apply {
-        onCommitText = { text -> service.activeEditorInstance.commitText(text, false) }
-        onDismissed = { hideAnchorIfIdle() }
-        setOnBoundsChanged { requestRecomputeInsets(true) }
-    }
-    private val menuOverlay = HardwareMenuOverlay(
-        context = service,
-        isSchemaSupported = { sid -> isSchemaSupportedForHardware(sid) },
-    ).apply {
-        onSwitchSchema = { schemaId -> selectHardwareSchemaById(schemaId) }
-        onToggleSchemaEnabled = { schemaId, enable, switchAfter, onDone ->
-            toggleHardwareSchemaEnabled(schemaId, enable, switchAfter, onDone)
+    private val symbolOverlayLazy = lazy(LazyThreadSafetyMode.NONE) {
+        HardwareSymbolOverlay(service).apply {
+            onCommitSymbol = { sym -> service.activeEditorInstance.commitText(sym, false) }
+            onDismissed = { hideAnchorIfIdle() }
+            setOnBoundsChanged { requestRecomputeInsets(true) }
         }
-        onToggleSwitch = { switchIndex -> toggleHardwareSwitch(switchIndex) }
-        onSelectColor = { colorKey -> selectHardwareColor(colorKey) }
-        onDismissed = { hideAnchorIfIdle() }
-        setOnBoundsChanged { requestRecomputeInsets(true) }
     }
+    private val symbolOverlay: HardwareSymbolOverlay get() = symbolOverlayLazy.value
+
+    private val clipboardOverlayLazy = lazy(LazyThreadSafetyMode.NONE) {
+        ensureClipboardTracking()
+        HardwareClipboardOverlay(service, clipboardStore).apply {
+            onCommitText = { text -> service.activeEditorInstance.commitText(text, false) }
+            onDismissed = { hideAnchorIfIdle() }
+            setOnBoundsChanged { requestRecomputeInsets(true) }
+        }
+    }
+    private val clipboardOverlay: HardwareClipboardOverlay get() = clipboardOverlayLazy.value
+
+    private val menuOverlayLazy = lazy(LazyThreadSafetyMode.NONE) {
+        HardwareMenuOverlay(
+            context = service,
+            isSchemaSupported = { sid -> isSchemaSupportedForHardware(sid) },
+        ).apply {
+            onSwitchSchema = { schemaId -> selectHardwareSchemaById(schemaId) }
+            onToggleSchemaEnabled = { schemaId, enable, switchAfter, onDone ->
+                toggleHardwareSchemaEnabled(schemaId, enable, switchAfter, onDone)
+            }
+            onToggleSwitch = { switchIndex -> toggleHardwareSwitch(switchIndex) }
+            onSelectColor = { colorKey -> selectHardwareColor(colorKey) }
+            onDismissed = { hideAnchorIfIdle() }
+            setOnBoundsChanged { requestRecomputeInsets(true) }
+        }
+    }
+    private val menuOverlay: HardwareMenuOverlay get() = menuOverlayLazy.value
+
+    private val isSymbolShowing: Boolean get() = symbolOverlayLazy.isInitialized() && symbolOverlay.isShowing
+    private val isClipboardShowing: Boolean get() = clipboardOverlayLazy.isInitialized() && clipboardOverlay.isShowing
+    private val isMenuShowing: Boolean get() = menuOverlayLazy.isInitialized() && menuOverlay.isShowing
 
     private var canvasView: android.widget.FrameLayout? = null
     private var anchorView: View? = null
     private val tmpRect = android.graphics.Rect()
     private var composable: Boolean = true
     private var pendingModeIndicatorAscii: Boolean? = null
+    private var indicatorShownForCurrentInput: Boolean = false
+    private var lastKeyEventUptimeMs: Long = 0L
+    private var lastCursorUpdateUptimeMs: Long = 0L
     private var pendingToolOverlay: PendingOverlayTool? = null
     private val codeLimitNoticeGate = CompositionInput.LimitNoticeGate(CompositionInput.LIMIT_NOTICE_COOLDOWN_MS)
     private var transparentWindowKey: Long = 0L
@@ -99,7 +132,7 @@ class HardwareKeyboardController(
     // 防止 Tab / 方向鍵被 DecorView 的 FocusFinder 在 ACTION_DOWN 吞掉導致僅剩下 ACTION_UP。
     private val windowKeyListener = android.content.DialogInterface.OnKeyListener { _, keyCode, event ->
         if (!isActive() || !composable) return@OnKeyListener false
-        if (!symbolOverlay.isShowing && !clipboardOverlay.isShowing && !menuOverlay.isShowing) {
+        if (!isSymbolShowing && !isClipboardShowing && !isMenuShowing) {
             return@OnKeyListener false
         }
         if (Key.isTrimeModifierKey(keyCode)) return@OnKeyListener false
@@ -114,18 +147,10 @@ class HardwareKeyboardController(
         runCatching { service.window?.setOnKeyListener(windowKeyListener) }
     }
 
-    init {
-        runCatching {
-            val cm = service.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-            cm?.addPrimaryClipChangedListener(clipboardListener)
-            clipboardStore.syncFromSystem(service)
-        }
-    }
-
     private val retryShowRunnable = Runnable { refreshComposing(service.currentInputConnection) }
     private val retryIndicatorRunnable = Runnable {
         val ascii = pendingModeIndicatorAscii ?: return@Runnable
-        showModeIndicatorNow(ascii)
+        showModeIndicatorNow(ascii, allowFallbackPosition = true)
     }
     private val retryToolRunnable = Runnable {
         val tool = pendingToolOverlay ?: return@Runnable
@@ -138,19 +163,31 @@ class HardwareKeyboardController(
             cfg.hardKeyboardHidden != Configuration.HARDKEYBOARDHIDDEN_YES
     }
 
-    fun isActive(): Boolean =
-        AppPrefs.defaultInstance().keyboard.hwKeyboardMode &&
-            hasHardwareKeyboard() &&
-            isSchemaSupportedForHardware(Rime.getSchemaId())
+    fun isActive(): Boolean {
+        val prefs = AppPrefs.defaultInstance()
+        if (!prefs.keyboard.hwKeyboardMode || !hasHardwareKeyboard()) return false
+        val liveSchema = Rime.getSchemaId()
+        if (liveSchema.isNullOrBlank() || liveSchema == ".default") {
+            if (Rime.isMaintenancePending()) {
+                // 冷啟動維護尚未完成時，沿用上次持久化的外設兼容狀態（支持統一方案如 hakka: [12key, qwerty]），
+                // 避免在已接外設鍵盤的平板上先閃出整張觸屏軟鍵盤再隱藏切換。
+                return prefs.general.lastActiveHardwareSupported
+            }
+            return false
+        }
+        return isSchemaSupportedForHardware(liveSchema)
+    }
 
     /**
-     * 物理鍵盤接手模式僅支援 26 鍵方案（qwerty / wubi）；
-     * 拒絕 12 鍵、9 鍵、筆畫、注音等非 26 鍵方案進入外設接手模式。
+     * 物理鍵盤接手模式支援所有聲明兼容 26 鍵（qwerty / wubi）的方案（含一語言一方案如 hakka: [12key, qwerty]）；
+     * 拒絕純 12 鍵/純 9 鍵/純筆畫等不兼容 26 鍵的方案進入外設接手模式。
      */
     fun isSchemaSupportedForHardware(schemaId: String?): Boolean {
         if (schemaId.isNullOrBlank() || schemaId == ".default") return false
-        val type = Rime.getSchemaKeyboardType(schemaId)
-        return type == KeyboardLayoutResolver.TYPE_QWERTY || type == KeyboardLayoutResolver.TYPE_WUBI
+        val compat = Rime.getSchemaCompatibleKeyboardTypes(schemaId)
+        return compat.any {
+            it == KeyboardLayoutResolver.TYPE_QWERTY || it == KeyboardLayoutResolver.TYPE_WUBI
+        }
     }
 
     /**
@@ -163,6 +200,7 @@ class HardwareKeyboardController(
     fun createCanvasView(): android.widget.FrameLayout {
         val existing = canvasView
         if (existing != null) {
+            (existing.parent as? ViewGroup)?.removeView(existing)
             existing.requestLayout()
             return existing
         }
@@ -212,6 +250,13 @@ class HardwareKeyboardController(
                 }
                 false
             }
+            addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                if (v.isAttachedToWindow && v.isShown && v.width > 0 && v.height > 0 &&
+                    (pendingModeIndicatorAscii != null || pendingToolOverlay != null)
+                ) {
+                    handler.post { onHostWindowReady() }
+                }
+            }
         }.also { canvasView = it }.also { syncWindowKeyInterceptor() }
     }
 
@@ -231,11 +276,12 @@ class HardwareKeyboardController(
         consumedDownKeys.clear()
         candidateOverlay.detach()
         modeIndicatorOverlay.dismiss()
-        symbolOverlay.dismiss()
-        clipboardOverlay.dismiss()
-        menuOverlay.dismiss()
+        if (symbolOverlayLazy.isInitialized()) symbolOverlay.dismiss()
+        if (clipboardOverlayLazy.isInitialized()) clipboardOverlay.dismiss()
+        if (menuOverlayLazy.isInitialized()) menuOverlay.dismiss()
         val win = service.window?.window ?: return
         runCatching {
+            win.setWindowAnimations(android.R.style.Animation_InputMethod)
             WindowCompat.setDecorFitsSystemWindows(win, true)
             win.decorView.findViewById<View>(android.R.id.navigationBarBackground)?.alpha = 1f
         }
@@ -245,9 +291,9 @@ class HardwareKeyboardController(
     fun dismissOverlaysOnly() {
         if (candidateOverlay.isShowing) candidateOverlay.dismiss()
         if (modeIndicatorOverlay.isShowing) modeIndicatorOverlay.dismiss()
-        if (symbolOverlay.isShowing) symbolOverlay.dismiss()
-        if (clipboardOverlay.isShowing) clipboardOverlay.dismiss()
-        if (menuOverlay.isShowing) menuOverlay.dismiss()
+        if (isSymbolShowing) symbolOverlay.dismiss()
+        if (isClipboardShowing) clipboardOverlay.dismiss()
+        if (isMenuShowing) menuOverlay.dismiss()
     }
 
     /** 螢幕方向或顯示配置變化時清掉舊光標座標並收起懸浮層，避免殘留於旋轉前座標。 */
@@ -269,9 +315,9 @@ class HardwareKeyboardController(
         outInsets.touchableInsets = InputMethodService.Insets.TOUCHABLE_INSETS_REGION
         outInsets.touchableRegion.setEmpty()
         if (candidateOverlay.copyTouchableRect(tmpRect)) outInsets.touchableRegion.union(tmpRect)
-        if (symbolOverlay.copyTouchableRect(tmpRect)) outInsets.touchableRegion.union(tmpRect)
-        if (clipboardOverlay.copyTouchableRect(tmpRect)) outInsets.touchableRegion.union(tmpRect)
-        if (menuOverlay.copyTouchableRect(tmpRect)) outInsets.touchableRegion.union(tmpRect)
+        if (symbolOverlayLazy.isInitialized() && symbolOverlay.copyTouchableRect(tmpRect)) outInsets.touchableRegion.union(tmpRect)
+        if (clipboardOverlayLazy.isInitialized() && clipboardOverlay.copyTouchableRect(tmpRect)) outInsets.touchableRegion.union(tmpRect)
+        if (menuOverlayLazy.isInitialized() && menuOverlay.copyTouchableRect(tmpRect)) outInsets.touchableRegion.union(tmpRect)
     }
 
     private fun requestRecomputeInsets(immediate: Boolean = true) {
@@ -287,9 +333,9 @@ class HardwareKeyboardController(
 
     fun applyTheme() {
         candidateOverlay.applyTheme()
-        symbolOverlay.applyTheme()
-        clipboardOverlay.applyTheme()
-        menuOverlay.applyTheme()
+        if (symbolOverlayLazy.isInitialized()) symbolOverlay.applyTheme()
+        if (clipboardOverlayLazy.isInitialized()) clipboardOverlay.applyTheme()
+        if (menuOverlayLazy.isInitialized()) menuOverlay.applyTheme()
     }
 
     fun applyTransparentHostWindow() {
@@ -300,6 +346,9 @@ class HardwareKeyboardController(
         if (key == transparentWindowKey) return
         transparentWindowKey = key
         runCatching {
+            // 關閉 InputMethod 窗口自帶的 200ms 底部滑出動畫（Animation.InputMethod），
+            // 讓透明畫布內的光標膠囊與懸浮候選窗在光標處即時出現，不從屏幕底部拖曳滑上來。
+            win.setWindowAnimations(0)
             WindowCompat.setDecorFitsSystemWindows(win, false)
             win.navigationBarColor = Color.TRANSPARENT
             win.statusBarColor = Color.TRANSPARENT
@@ -314,10 +363,28 @@ class HardwareKeyboardController(
         }
     }
 
+    /**
+     * 統一向宿主應用訂閱游標座標：
+     * - Android 13+ (API 33+) 優先使用雙參數 `requestCursorUpdates(mode, filter)`，
+     *   顯式請求 `INSERTION_MARKER | CHARACTER_BOUNDS | EDITOR_BOUNDS`（適配 Compose / WebView / 現代編輯器）；
+     * - 若宿主回傳 `false` 或低版本系統，回退單參數 `requestCursorUpdates(IMMEDIATE | MONITOR)`。
+     */
+    private fun requestCursorAnchorUpdates(ic: InputConnection?) {
+        if (ic == null) return
+        val mode = InputConnection.CURSOR_UPDATE_IMMEDIATE or InputConnection.CURSOR_UPDATE_MONITOR
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val filter = InputConnection.CURSOR_UPDATE_FILTER_INSERTION_MARKER or
+                InputConnection.CURSOR_UPDATE_FILTER_CHARACTER_BOUNDS or
+                InputConnection.CURSOR_UPDATE_FILTER_EDITOR_BOUNDS
+            val accepted = runCatching { ic.requestCursorUpdates(mode, filter) }.getOrDefault(false)
+            if (accepted) return
+        }
+        runCatching { ic.requestCursorUpdates(mode) }
+    }
+
     fun onStartInput(info: EditorInfo?, ic: InputConnection?) {
         Rime.get(service)
         syncWindowKeyInterceptor()
-        symbolOverlay.prewarm()
         service.activeEditorInstance.resetInlineComposingCache()
         applyTransparentHostWindow()
         consumedDownKeys.clear()
@@ -325,14 +392,13 @@ class HardwareKeyboardController(
         handler.removeCallbacks(retryShowRunnable)
         handler.removeCallbacks(retryIndicatorRunnable)
         pendingModeIndicatorAscii = null
+        indicatorShownForCurrentInput = false
         codeLimitNoticeGate.reset()
         candidateOverlay.dismiss()
         modeIndicatorOverlay.dismiss()
         service.setCandidatesViewShown(false)
 
-        ic?.requestCursorUpdates(
-            InputConnection.CURSOR_UPDATE_IMMEDIATE or InputConnection.CURSOR_UPDATE_MONITOR,
-        )
+        requestCursorAnchorUpdates(ic)
         composable = resolveComposable(info)
         service.textInputManager?.isComposable = composable
 
@@ -351,6 +417,57 @@ class HardwareKeyboardController(
         }
     }
 
+    /**
+     * `onStartInputView` 在宿主實際顯示 IME 窗口或重複點擊同一輸入框時觸發：
+     * 補發一次 `requestCursorAnchorUpdates`（不少宿主在 `onStartInput` 時尚未完成焦點佈局，
+     * 到 `onStartInputView` 才響應游標請求），並喚醒尚未顯示的狀態膠囊。
+     */
+    fun onStartInputView(info: EditorInfo?, ic: InputConnection?, restarting: Boolean) {
+        applyTransparentHostWindow()
+        syncWindowKeyInterceptor()
+        composable = resolveComposable(info)
+        service.textInputManager?.isComposable = composable
+        if (cursorRect.isEmpty) {
+            requestCursorAnchorUpdates(ic)
+        }
+        if (composable && !Rime.isComposing()) {
+            val pending = pendingModeIndicatorAscii
+            if (pending != null) {
+                onHostWindowReady()
+            } else if (!modeIndicatorOverlay.isShowing && (restarting || !indicatorShownForCurrentInput)) {
+                showModeIndicator(Rime.isAsciiMode())
+            }
+        }
+    }
+
+    /** `InputMethod` 窗口實際上屏（`onWindowShown`）後立即事件驅動沖刷待顯示浮窗，零輪詢空等。 */
+    fun onHostWindowShown() {
+        applyTransparentHostWindow()
+        syncWindowKeyInterceptor()
+        if (cursorRect.isEmpty) {
+            requestCursorAnchorUpdates(service.currentInputConnection)
+        }
+        onHostWindowReady()
+    }
+
+    fun onHostWindowHidden() {
+        indicatorShownForCurrentInput = false
+        modeIndicatorOverlay.dismiss()
+    }
+
+    private fun onHostWindowReady() {
+        val pendingAscii = pendingModeIndicatorAscii
+        if (pendingAscii != null && !modeIndicatorOverlay.isShowing) {
+            handler.removeCallbacks(retryIndicatorRunnable)
+            showModeIndicatorNow(pendingAscii, allowFallbackPosition = false)
+        }
+        val pendingTool = pendingToolOverlay
+        if (pendingTool != null) {
+            handler.removeCallbacks(retryToolRunnable)
+            showToolOverlayNow(pendingTool)
+        }
+    }
+
     /** 引擎透過 OptionEvent（如 Shift / CapsLock / Ctrl+Shift+2）切換中英文時彈出 macOS 狀態膠囊。 */
     fun onAsciiModeChanged(asciiMode: Boolean) {
         if (!isActive() || !composable || Rime.isComposing()) return
@@ -362,14 +479,15 @@ class HardwareKeyboardController(
         handler.removeCallbacks(retryIndicatorRunnable)
         handler.removeCallbacks(retryToolRunnable)
         pendingModeIndicatorAscii = null
+        indicatorShownForCurrentInput = false
         pendingToolOverlay = null
         codeLimitNoticeGate.reset()
         consumedDownKeys.clear()
         candidateOverlay.dismiss()
         modeIndicatorOverlay.dismiss()
-        symbolOverlay.dismiss()
-        clipboardOverlay.dismiss()
-        menuOverlay.dismiss()
+        if (isSymbolShowing) symbolOverlay.dismiss()
+        if (isClipboardShowing) clipboardOverlay.dismiss()
+        if (isMenuShowing) menuOverlay.dismiss()
         service.setCandidatesViewShown(false)
     }
 
@@ -385,15 +503,18 @@ class HardwareKeyboardController(
         pendingToolOverlay = null
         codeLimitNoticeGate.reset()
         consumedDownKeys.clear()
-        runCatching {
-            val cm = service.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-            cm?.removePrimaryClipChangedListener(clipboardListener)
+        if (clipboardListenerRegistered) {
+            clipboardListenerRegistered = false
+            runCatching {
+                val cm = service.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                cm?.removePrimaryClipChangedListener(clipboardListener)
+            }
         }
         candidateOverlay.detach()
         modeIndicatorOverlay.dismiss()
-        symbolOverlay.dismiss()
-        clipboardOverlay.dismiss()
-        menuOverlay.dismiss()
+        if (symbolOverlayLazy.isInitialized()) symbolOverlay.dismiss()
+        if (clipboardOverlayLazy.isInitialized()) clipboardOverlay.dismiss()
+        if (menuOverlayLazy.isInitialized()) menuOverlay.dismiss()
         canvasView = null
         anchorView = null
     }
@@ -430,6 +551,13 @@ class HardwareKeyboardController(
                 populated = true
             }
         }
+        if (!populated && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val eb = info.editorBoundsInfo?.editorBounds
+            if (eb != null && !eb.isEmpty && eb.left.isFinite() && eb.top.isFinite() && eb.bottom.isFinite()) {
+                tmp.set(eb.left, eb.top, eb.left, eb.bottom)
+                populated = true
+            }
+        }
         if (!populated) return
         info.matrix.mapRect(tmp)
         val dm = service.resources.displayMetrics
@@ -440,22 +568,59 @@ class HardwareKeyboardController(
             tmp.bottom > 0f && tmp.top < dm.heightPixels
         if (!valid) return
 
-        // 過濾亞像素 / 2px 內的游標抖動，避免單次按鍵觸發多次重複重算與重排
-        if (!cursorRect.isEmpty &&
+        // 過濾亞像素 / 2px 內的游標抖動，避免單次按鍵觸發多次重複重算與重排；
+        // 但若仍有待顯示的狀態膠囊（pendingModeIndicatorAscii），不得因抖動過濾而吞掉彈出！
+        val jitterOnly = !cursorRect.isEmpty &&
             kotlin.math.abs(cursorRect.left - tmp.left) < 2f &&
             kotlin.math.abs(cursorRect.top - tmp.top) < 2f &&
             kotlin.math.abs(cursorRect.bottom - tmp.bottom) < 2f
-        ) {
-            return
+        if (!jitterOnly) {
+            cursorRect.set(tmp)
+            lastCursorUpdateUptimeMs = SystemClock.uptimeMillis()
+            val anchor = resolveAttachedAnchor()
+            candidateOverlay.updateCursorPosition(anchor, cursorRect)
+            modeIndicatorOverlay.updateCursorPosition(anchor, cursorRect)
+            if (symbolOverlayLazy.isInitialized()) symbolOverlay.updateCursorPosition(anchor, cursorRect)
+            if (clipboardOverlayLazy.isInitialized()) clipboardOverlay.updateCursorPosition(anchor, cursorRect)
+            if (menuOverlayLazy.isInitialized()) menuOverlay.updateCursorPosition(anchor, cursorRect)
         }
+        // 若冷啟動/剛進輸入框時因尚未收到游標回調而延後顯示狀態膠囊，拿到真實游標後立即於游標下方彈出
+        val pendingAscii = pendingModeIndicatorAscii
+        if (pendingAscii != null && !modeIndicatorOverlay.isShowing) {
+            handler.removeCallbacks(retryIndicatorRunnable)
+            showModeIndicatorNow(pendingAscii, allowFallbackPosition = false)
+        }
+    }
 
-        cursorRect.set(tmp)
-        val anchor = resolveAttachedAnchor()
-        candidateOverlay.updateCursorPosition(anchor, cursorRect)
-        modeIndicatorOverlay.updateCursorPosition(anchor, cursorRect)
-        symbolOverlay.updateCursorPosition(anchor, cursorRect)
-        clipboardOverlay.updateCursorPosition(anchor, cursorRect)
-        menuOverlay.updateCursorPosition(anchor, cursorRect)
+    /**
+     * 仿 macOS Sonoma / Sequoia：在同一編輯器（如 Obsidian / WebView / 筆記）內點擊移動光標時，
+     * 即使 Android 不再重發 `onStartInput` / `onStartInputView`，也於新光標處彈出「中 / 英」膠囊。
+     * - 鍵盤打字 / 方向鍵 / 退格 / 回車導致的選區變化（300ms 內）不彈出；
+     * - 拖選文字（`newSelStart != newSelEnd`）不彈出，避免遮擋選區手柄；
+     * - 純滾動頁面不觸發 `onUpdateSelection`，不誤彈。
+     */
+    fun onSelectionChanged(
+        oldSelStart: Int,
+        oldSelEnd: Int,
+        newSelStart: Int,
+        newSelEnd: Int,
+    ) {
+        if (!isActive() || !composable || Rime.isComposing()) return
+        if (isSymbolShowing || isClipboardShowing || isMenuShowing) return
+        if (newSelStart != newSelEnd) return
+        if (newSelStart == oldSelStart && newSelEnd == oldSelEnd) return
+        val now = SystemClock.uptimeMillis()
+        if (now - lastKeyEventUptimeMs < KEY_CURSOR_SUPPRESS_MS) return
+
+        if (now - lastCursorUpdateUptimeMs <= RECENT_CURSOR_WINDOW_MS && !cursorRect.isEmpty) {
+            // 游標座標剛於數毫秒前抵達：直接於新光標下方彈出
+            showModeIndicator(Rime.isAsciiMode())
+        } else {
+            // 先清空舊座標並主動向宿主補要一次最新游標，待 onUpdateCursorAnchorInfo 到達後精準彈出
+            cursorRect.setEmpty()
+            requestCursorAnchorUpdates(service.currentInputConnection)
+            showModeIndicator(Rime.isAsciiMode())
+        }
     }
 
     /**
@@ -499,17 +664,17 @@ class HardwareKeyboardController(
         }
 
         // 若符號、剪切板或方案/開關懸浮層打開，優先由懸浮層獨佔鍵盤導航（修飾鍵放行以維持 meta 狀態）
-        if (symbolOverlay.isShowing) {
+        if (isSymbolShowing) {
             if (Key.isTrimeModifierKey(keyCode)) return false
             consumedDownKeys.add(keyCode)
             return symbolOverlay.handleKeyDown(event)
         }
-        if (clipboardOverlay.isShowing) {
+        if (isClipboardShowing) {
             if (Key.isTrimeModifierKey(keyCode)) return false
             consumedDownKeys.add(keyCode)
             return clipboardOverlay.handleKeyDown(event)
         }
-        if (menuOverlay.isShowing) {
+        if (isMenuShowing) {
             if (Key.isTrimeModifierKey(keyCode)) return false
             consumedDownKeys.add(keyCode)
             return menuOverlay.handleKeyDown(event)
@@ -523,6 +688,9 @@ class HardwareKeyboardController(
             }
             return false
         }
+
+        // 記錄非修飾鍵按鍵時間，供 onSelectionChanged 區分「打字/方向鍵移動光標」與「手指/鼠標點擊光標」
+        lastKeyEventUptimeMs = SystemClock.uptimeMillis()
 
         // 未組字時，導航/刪除/回車/返回鍵直接交給宿主應用
         if (!Rime.isComposing() && isHostPassThroughWhenIdle(keyCode) && !hasCtrlOrAlt(event)) {
@@ -570,6 +738,7 @@ class HardwareKeyboardController(
         }
 
         if (consumedDownKeys.remove(keyCode)) {
+            lastKeyEventUptimeMs = SystemClock.uptimeMillis()
             return true
         }
         val activeOverlay = symbolOverlay.isShowing || clipboardOverlay.isShowing || menuOverlay.isShowing
@@ -746,7 +915,7 @@ class HardwareKeyboardController(
         }
     }
 
-    private fun showModeIndicatorNow(asciiMode: Boolean) {
+    private fun showModeIndicatorNow(asciiMode: Boolean, allowFallbackPosition: Boolean = false) {
         if (!isActive() || Rime.isComposing()) {
             pendingModeIndicatorAscii = null
             return
@@ -757,16 +926,34 @@ class HardwareKeyboardController(
         syncWindowKeyInterceptor()
         applyTransparentHostWindow()
         val anchor = resolveAttachedAnchor()
-        pendingModeIndicatorAscii = null
-        modeIndicatorOverlay.show(
+        // 1. IME 透明畫布窗口尚未真正顯示（decorView 仍為 GONE 或未完成佈局）時，
+        //    絕不把膠囊掛到不可見窗口上空耗 800ms 倒數；保留 pending 由 onHostWindowShown()
+        //    與 canvasView OnLayoutChangeListener 在上屏首幀事件驅動立即彈出（兜底 250ms 防失聯）。
+        if (anchor == null && !allowFallbackPosition) {
+            pendingModeIndicatorAscii = asciiMode
+            handler.removeCallbacks(retryIndicatorRunnable)
+            handler.postDelayed(retryIndicatorRunnable, 250L)
+            return
+        }
+        // 2. 剛進入輸入框時游標回調（onUpdateCursorAnchorInfo）為異步 IPC：
+        //    若 cursorRect 尚未到達，先等真實游標到達再彈出（兜底 180ms），避免狀態膠囊錯位閃在默認位置。
+        if (cursorRect.isEmpty && !allowFallbackPosition) {
+            pendingModeIndicatorAscii = asciiMode
+            handler.removeCallbacks(retryIndicatorRunnable)
+            handler.postDelayed(retryIndicatorRunnable, 180L)
+            return
+        }
+        val shown = modeIndicatorOverlay.show(
             anchorView = anchor,
             cursorRect = cursorRect,
             isAsciiMode = asciiMode,
             onHidden = { hideAnchorIfIdle() },
         )
-        if (!modeIndicatorOverlay.isShowing && anchor == null) {
+        if (shown) {
+            pendingModeIndicatorAscii = null
+            indicatorShownForCurrentInput = true
+        } else {
             pendingModeIndicatorAscii = asciiMode
-            handler.postDelayed(retryIndicatorRunnable, 24L)
         }
     }
 
@@ -780,9 +967,9 @@ class HardwareKeyboardController(
             candidateOverlay.dismiss()
             service.activeEditorInstance.updateComposingText()
         }
-        if (tool != PendingOverlayTool.SYMBOL) symbolOverlay.dismiss()
-        if (tool != PendingOverlayTool.CLIPBOARD) clipboardOverlay.dismiss()
-        if (tool != PendingOverlayTool.MENU) menuOverlay.dismiss()
+        if (tool != PendingOverlayTool.SYMBOL && isSymbolShowing) symbolOverlay.dismiss()
+        if (tool != PendingOverlayTool.CLIPBOARD && isClipboardShowing) clipboardOverlay.dismiss()
+        if (tool != PendingOverlayTool.MENU && isMenuShowing) menuOverlay.dismiss()
 
         pendingToolOverlay = tool
         showToolOverlayNow(tool)
@@ -934,17 +1121,39 @@ class HardwareKeyboardController(
 
     private fun resolveAttachedAnchor(): View? {
         val decor = service.window?.window?.decorView
-        if (decor is android.widget.FrameLayout && decor.isAttachedToWindow && decor.width > 0 && decor.height > 0) {
+        if (decor is android.widget.FrameLayout &&
+            decor.isAttachedToWindow &&
+            decor.isShown &&
+            decor.width > 0 &&
+            decor.height > 0
+        ) {
             decor.clipChildren = false
             decor.clipToPadding = false
             return decor
         }
-        canvasView?.let { if (it.isAttachedToWindow) return it }
+        canvasView?.let {
+            if (it.isAttachedToWindow && it.isShown && it.width > 0 && it.height > 0) return it
+        }
         return null
     }
 
+    /** 背景維護/引擎就緒後補刷外設可組字狀態與引擎選項，避免冷啟動維護期間 onStartInput 把 composable 鎖死為 false。 */
+    fun refreshAfterEngineReady(info: EditorInfo?, ic: InputConnection?) {
+        composable = resolveComposable(info)
+        service.textInputManager?.isComposable = composable
+        synchronized(Rime.ENGINE_LOCK) {
+            Rime.setOption("_horizontal", false)
+        }
+        Rime.applyHardwarePageSize(AppPrefs.defaultInstance().keyboard.hwCandidateCount)
+        if (composable && !Rime.isComposing()) {
+            requestCursorAnchorUpdates(ic)
+            showModeIndicator(Rime.isAsciiMode())
+        }
+    }
+
     private fun resolveComposable(info: EditorInfo?): Boolean {
-        if (info == null || Rime.isEmpty()) return false
+        if (info == null) return false
+        if (Rime.isEmpty() && !Rime.isMaintenancePending()) return false
         val cls = info.inputType and InputType.TYPE_MASK_CLASS
         if (cls != InputType.TYPE_CLASS_TEXT) return false
         val variation = info.inputType and InputType.TYPE_MASK_VARIATION
@@ -995,6 +1204,23 @@ class HardwareKeyboardController(
         const val TOOL_SYMBOL = "SYMBOL"
         const val TOOL_CLIPBOARD = "CLIPBOARD"
         const val TOOL_MENU = "MENU"
+        private const val KEY_CURSOR_SUPPRESS_MS = 300L
+        private const val RECENT_CURSOR_WINDOW_MS = 120L
+
+        /**
+         * 冷啟動極速判定：僅讀系統 Configuration 與持久化 Prefs（零 Rime/YAML 開銷），
+         * 用於在 Application.onCreate / Trime.onCreate 階段徹底隔離觸屏 12 鍵字表與軟鍵盤構建鏈路。
+         */
+        @JvmStatic
+        fun isHardwareModeLikelyAtLaunch(context: Context): Boolean {
+            val prefs = runCatching { AppPrefs.defaultInstance() }.getOrNull() ?: return false
+            if (!prefs.keyboard.hwKeyboardMode) return false
+            val cfg = context.resources.configuration ?: return false
+            val hasHw = cfg.keyboard != Configuration.KEYBOARD_NOKEYS &&
+                cfg.hardKeyboardHidden != Configuration.HARDKEYBOARDHIDDEN_YES
+            if (!hasHw) return false
+            return prefs.general.lastActiveHardwareSupported
+        }
 
         /**
          * 解析外設浮窗工具快捷鍵（連續三鍵，棄用易與富文本編輯器衝突的 Ctrl+Shift+E/V/M）：

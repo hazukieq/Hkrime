@@ -14,6 +14,7 @@ import java.util.Locale
 object DiagLog {
 
     const val ENABLED = true
+    private const val MAX_FILE_BYTES = 2L * 1024 * 1024
 
     /** 逐鍵/逐次渲染的調試日誌（dbgpre 等）；默認關，排查時改 true 再重編。 */
     @Volatile
@@ -66,6 +67,11 @@ object DiagLog {
                             drained++
                         }
                         val file = runCatching { logDir()?.resolve("diag.log") }.getOrNull() ?: continue
+                        if (file.length() >= MAX_FILE_BYTES) {
+                            val backup = File(file.parentFile, "diag.log.1")
+                            runCatching { backup.delete() }
+                            runCatching { file.renameTo(backup) }
+                        }
                         runCatching { file.appendText(batch.toString()) }
                     } catch (_: Throwable) {
                     }

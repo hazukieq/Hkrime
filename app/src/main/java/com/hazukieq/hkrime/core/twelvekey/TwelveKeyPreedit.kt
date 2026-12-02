@@ -362,16 +362,203 @@ object TwelveKeyPreedit {
     /** 單次 `syllablesForSegment` 的默認總上限（集中在 [TwelveKeyTuning.MAX_SYLLABLES_TOTAL]）。 */
     private const val MAX_SYLLABLES_TOTAL = TwelveKeyTuning.MAX_SYLLABLES_TOTAL
 
-    private var loaded = false
+    private val initStarted = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile
+    var isCoreReady: Boolean = false
+        private set
+    private val coreLatch = java.util.concurrent.CountDownLatch(1)
 
-    fun init(context: Context) {
-        if (loaded) return
-        loaded = true
-        runCatching { load(context) }
-            .onFailure { Timber.w(it, "TwelveKeyPreedit: load dict failed") }
+    /** 異步在後台線程載入字表與聯想索引，絕不阻塞主線程冷啟動（實測主線程節省 ~540ms）。 */
+    fun initAsync(context: Context) {
+        if (!initStarted.compareAndSet(false, true)) return
+        val appContext = context.applicationContext
+        Thread({
+            try {
+                runCatching { loadCore(appContext) }
+                    .onFailure { Timber.w(it, "TwelveKeyPreedit: load dict failed") }
+            } finally {
+                isCoreReady = true
+                coreLatch.countDown()
+            }
+            loadAssoc(appContext)
+        }, "twelvekey-init").apply {
+            isDaemon = true
+            start()
+        }
     }
 
-    private fun load(context: Context) {
+    /** 同步載入（僅供明確需要同步就緒的調用方或測試使用）。 */
+    fun init(context: Context) {
+        if (!initStarted.compareAndSet(false, true)) return
+        val appContext = context.applicationContext
+        try {
+            runCatching { loadCore(appContext) }
+                .onFailure { Timber.w(it, "TwelveKeyPreedit: load dict failed") }
+        } finally {
+            isCoreReady = true
+            coreLatch.countDown()
+        }
+        Thread({ loadAssoc(appContext) }, "twelvekey-assoc").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    /** 後台候選構建線程調用：若字表仍在異步載入中則短暫等待完成，避免並發讀到半初始化表。 */
+    fun awaitCoreReady(timeoutMs: Long = 1500L) {
+        if (isCoreReady || !initStarted.get()) return
+        runCatching {
+            coreLatch.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+        }
+    }
+
+    private const val CORE_CACHE_FILE = "twelvekey_core_v1.bin"
+    private const val CORE_CACHE_MAGIC = 0x484B5043 // "HKPC"
+    private const val CORE_CACHE_VERSION = 1
+
+    private fun coreCacheFingerprint(context: Context): String {
+        val sb = StringBuilder(256)
+        sb.append("v").append(CORE_CACHE_VERSION).append('|')
+        sb.append(RimeDictSource.describe(context, MAIN_DICT)).append('|')
+        val prefs = runCatching { com.hazukieq.hkrime.data.AppPrefs.defaultInstance().conf }.getOrNull()
+        val dirs = listOfNotNull(prefs?.userDataDir, prefs?.sharedDataDir).distinct()
+        val names = listOf(
+            "$MAIN_DICT.dict.yaml",
+            "hakka_char_freq.txt",
+            "hakka_char_rank.txt",
+            "hakka_syllables.txt",
+            "hakka_zon.dict.yaml",
+        )
+        for (name in names) {
+            var matched = false
+            for (dir in dirs) {
+                val f = java.io.File(dir, name)
+                if (f.isFile) {
+                    sb.append(name).append(':').append(f.length()).append(':').append(f.lastModified()).append('|')
+                    matched = true
+                    break
+                }
+            }
+            if (!matched) sb.append(name).append(":asset|")
+        }
+        return sb.toString()
+    }
+
+    private fun tryLoadCoreCache(context: Context, fingerprint: String): HashMap<String, Int>? {
+        val cacheFile = java.io.File(context.cacheDir, CORE_CACHE_FILE)
+        if (!cacheFile.isFile) return null
+        val t0 = System.nanoTime()
+        return try {
+            java.io.DataInputStream(java.io.BufferedInputStream(java.io.FileInputStream(cacheFile), 32768)).use { dis ->
+                if (dis.readInt() != CORE_CACHE_MAGIC || dis.readInt() != CORE_CACHE_VERSION) return null
+                if (dis.readUTF() != fingerprint) return null
+                val countsSize = dis.readInt()
+                val counts = HashMap<String, Int>((countsSize * 4) / 3 + 1)
+                repeat(countsSize) {
+                    counts[dis.readUTF()] = dis.readInt()
+                }
+                val s2cSize = dis.readInt()
+                syllableToChars.clear()
+                repeat(s2cSize) {
+                    val syl = dis.readUTF()
+                    val n = dis.readInt()
+                    val list = ArrayList<String>(n)
+                    repeat(n) { list.add(dis.readUTF()) }
+                    syllableToChars[syl] = list
+                }
+                val ctSize = dis.readInt()
+                charTable.clear()
+                repeat(ctSize) {
+                    charTable[dis.readUTF()] = dis.readUTF()
+                }
+                val cfSize = dis.readInt()
+                charFreq.clear()
+                repeat(cfSize) {
+                    charFreq[dis.readUTF()] = dis.readInt()
+                }
+                val crSize = dis.readInt()
+                charRank.clear()
+                repeat(crSize) {
+                    charRank[dis.readInt()] = dis.readInt()
+                }
+                val ssSize = dis.readInt()
+                standardSyllables.clear()
+                repeat(ssSize) {
+                    standardSyllables.add(dis.readUTF())
+                }
+                Timber.i(
+                    "TwelveKeyPreedit: binary cache hit (%d KB) in %dms",
+                    cacheFile.length() / 1024,
+                    (System.nanoTime() - t0) / 1_000_000,
+                )
+                counts
+            }
+        } catch (t: Throwable) {
+            Timber.w(t, "TwelveKeyPreedit: binary cache corrupt, rebuilding")
+            syllableToChars.clear()
+            charTable.clear()
+            charFreq.clear()
+            charRank.clear()
+            standardSyllables.clear()
+            runCatching { cacheFile.delete() }
+            null
+        }
+    }
+
+    private fun saveCoreCache(context: Context, fingerprint: String, counts: Map<String, Int>) {
+        val cacheFile = java.io.File(context.cacheDir, CORE_CACHE_FILE)
+        val tmpFile = java.io.File(context.cacheDir, "$CORE_CACHE_FILE.tmp")
+        runCatching {
+            java.io.DataOutputStream(java.io.BufferedOutputStream(java.io.FileOutputStream(tmpFile), 32768)).use { dos ->
+                dos.writeInt(CORE_CACHE_MAGIC)
+                dos.writeInt(CORE_CACHE_VERSION)
+                dos.writeUTF(fingerprint)
+                dos.writeInt(counts.size)
+                for ((k, v) in counts) {
+                    dos.writeUTF(k)
+                    dos.writeInt(v)
+                }
+                dos.writeInt(syllableToChars.size)
+                for ((syl, list) in syllableToChars) {
+                    dos.writeUTF(syl)
+                    dos.writeInt(list.size)
+                    for (ch in list) dos.writeUTF(ch)
+                }
+                dos.writeInt(charTable.size)
+                for ((k, v) in charTable) {
+                    dos.writeUTF(k)
+                    dos.writeUTF(v)
+                }
+                dos.writeInt(charFreq.size)
+                for ((k, v) in charFreq) {
+                    dos.writeUTF(k)
+                    dos.writeInt(v)
+                }
+                dos.writeInt(charRank.size)
+                for ((k, v) in charRank) {
+                    dos.writeInt(k)
+                    dos.writeInt(v)
+                }
+                dos.writeInt(standardSyllables.size)
+                for (s in standardSyllables) dos.writeUTF(s)
+            }
+            if (!tmpFile.renameTo(cacheFile)) {
+                tmpFile.copyTo(cacheFile, overwrite = true)
+                tmpFile.delete()
+            }
+        }.onFailure {
+            runCatching { tmpFile.delete() }
+            Timber.w(it, "TwelveKeyPreedit: save binary cache failed")
+        }
+    }
+
+    private fun loadCore(context: Context) {
+        val fingerprint = coreCacheFingerprint(context)
+        val cachedCounts = tryLoadCoreCache(context, fingerprint)
+        if (cachedCounts != null && cachedCounts.isNotEmpty()) {
+            finishLoading(cachedCounts)
+            return
+        }
         // 主詞典優先從實際用戶目錄讀取，缺失時回退 assets。
         val t0 = System.nanoTime()
         var counts = loadDictLines(RimeDictSource.body(context, MAIN_DICT).asSequence())
@@ -437,38 +624,37 @@ object TwelveKeyPreedit {
             Timber.i("TwelveKeyPreedit: merged imports=%d/%d", merged, names.size)
         }.onFailure { Timber.w(it, "TwelveKeyPreedit: merge import dicts failed") }
         finishLoading(counts)
-
-        // 詞表與聯想索引在後台流式載入，嚴格受字節與全局條目預算約束，大詞表完全交給原生 librime。
-        val appContext = context.applicationContext
-        Thread({
-            val t0 = System.nanoTime()
-            runCatching {
-                val names = RimeDictSource.namesWithImports(appContext, MAIN_DICT)
-                    .filter { it != MAIN_DICT }
-                    .ifEmpty { DEFAULT_WORD_LISTS }
-                var remainingBudget = MAX_APP_WORD_LINES
-                val loadedNames = ArrayList<String>()
-                for (name in names) {
-                    if (remainingBudget <= 0) break
-                    val consumed = RimeDictSource.useBodyLines(appContext, name, maxBytes = MAX_IMPORT_DICT_BYTES) { seq ->
-                        var count = 0
-                        loadWordLines(seq.take(remainingBudget).onEach { count++ })
-                        count
-                    } ?: continue
-                    remainingBudget -= consumed
-                    loadedNames.add(name)
-                }
-                finishWordIndex()
-                Timber.i(
-                    "TwelveKeyPreedit: assoc keys=%d byFirst=%d lists=%s load=%dms",
-                    assocWords.size, assocByFirst.size, loadedNames.joinToString(","),
-                    (System.nanoTime() - t0) / 1_000_000,
-                )
-            }.onFailure { Timber.w(it, "TwelveKeyPreedit: load word lists failed") }
-        }, "twelvekey-assoc").apply {
-            isDaemon = true
-            start()
+        if (counts.isNotEmpty()) {
+            saveCoreCache(context, fingerprint, counts)
         }
+    }
+
+    private fun loadAssoc(appContext: Context) {
+        // 詞表與聯想索引在後台流式載入，嚴格受字節與全局條目預算約束，大詞表完全交給原生 librime。
+        val t0 = System.nanoTime()
+        runCatching {
+            val names = RimeDictSource.namesWithImports(appContext, MAIN_DICT)
+                .filter { it != MAIN_DICT }
+                .ifEmpty { DEFAULT_WORD_LISTS }
+            var remainingBudget = MAX_APP_WORD_LINES
+            val loadedNames = ArrayList<String>()
+            for (name in names) {
+                if (remainingBudget <= 0) break
+                val consumed = RimeDictSource.useBodyLines(appContext, name, maxBytes = MAX_IMPORT_DICT_BYTES) { seq ->
+                    var count = 0
+                    loadWordLines(seq.take(remainingBudget).onEach { count++ })
+                    count
+                } ?: continue
+                remainingBudget -= consumed
+                loadedNames.add(name)
+            }
+            finishWordIndex()
+            Timber.i(
+                "TwelveKeyPreedit: assoc keys=%d byFirst=%d lists=%s load=%dms",
+                assocWords.size, assocByFirst.size, loadedNames.joinToString(","),
+                (System.nanoTime() - t0) / 1_000_000,
+            )
+        }.onFailure { Timber.w(it, "TwelveKeyPreedit: load word lists failed") }
     }
 
     /** 主詞典名（`hakka.dict.yaml`）；它自己的 `import_tables` 決定聯想詞要讀哪些詞表。 */

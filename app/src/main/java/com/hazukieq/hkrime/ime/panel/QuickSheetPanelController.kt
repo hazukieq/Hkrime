@@ -30,6 +30,7 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -153,6 +154,11 @@ class QuickSheetPanelController(
         }
         keyboardView.visibility = View.GONE
         panelRoot.visibility = View.VISIBLE
+    }
+
+    fun destroy() {
+        ioScope.cancel()
+        onDismissed = null
     }
 
     fun hide() {
@@ -385,7 +391,7 @@ class QuickSheetPanelController(
                     if (check.valid) validIds.add(id) else rejected.add(check.formatMessage())
                 }
                 if (validIds.isNotEmpty()) {
-                    Rime.select_schemas(validIds.toTypedArray())
+                    Rime.selectSchemas(validIds.toTypedArray())
                     RimeUtils.deploy(context)
                 }
             }

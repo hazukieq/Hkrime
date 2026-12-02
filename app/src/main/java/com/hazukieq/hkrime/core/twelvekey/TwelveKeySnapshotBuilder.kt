@@ -514,7 +514,9 @@ object TwelveKeySnapshotBuilder {
                 emptyList()
             } else {
                 runCatching {
-                    Rime.query_syllable_chars(syllable, perSyllableLimit)?.toList()
+                    synchronized(Rime.ENGINE_LOCK) {
+                        Rime.query_syllable_chars(syllable, perSyllableLimit)?.toList()
+                    }
                 }.getOrNull().orEmpty()
             }
             val list = if (nativeChars.isNotEmpty()) {

@@ -72,14 +72,12 @@ import com.hazukieq.hkrime.ime.keyboard.Key;
 import com.hazukieq.hkrime.ime.keyboard.Keyboard;
 import com.hazukieq.hkrime.ime.keyboard.KeyboardSwitcher;
 import com.hazukieq.hkrime.ime.keyboard.KeyboardView;
-import com.hazukieq.hkrime.ime.keyboard.Sound;
 import com.hazukieq.hkrime.ime.lifecycle.LifecycleInputMethodService;
 import com.hazukieq.hkrime.ime.text.Candidate;
 import com.hazukieq.hkrime.ime.text.TextInputManager;
 import com.hazukieq.hkrime.ime.text.TouchPreeditPopupWindow;
 import com.hazukieq.hkrime.settings.PrefMainActivity;
 import com.hazukieq.hkrime.settings.components.SchemaPickerDialog;
-import com.hazukieq.hkrime.settings.components.SoundPickerDialog;
 import com.hazukieq.hkrime.settings.components.ThemePickerDialog;
 import com.hazukieq.hkrime.util.ShortcutUtils;
 import com.hazukieq.hkrime.util.StringUtils;
@@ -102,7 +100,7 @@ public class Trime extends LifecycleInputMethodService {
 
   /** 輸入視圖（鍵盤控件）是否已建好；背景維護後重綁鍵盤要等它。 */
   public boolean isInputViewReady() {
-    return inputRootBinding != null;
+    return inputRootBinding != null || showingHardwareCanvas;
   }
 
   /** 输入法配置 */
@@ -173,16 +171,6 @@ public class Trime extends LifecycleInputMethodService {
     return self;
   }
 
-  private static final Handler syncBackgroundHandler =
-      new Handler(
-          msg -> {
-            if (!((Trime) msg.obj).isShowInputRequested()) { // 若当前没有输入面板，则后台同步。防止面板关闭后5秒内再次打开
-              ShortcutUtils.INSTANCE.syncInBackground((Trime) msg.obj);
-              ((Trime) msg.obj).loadConfig();
-            }
-            return false;
-          });
-
   public Trime() {
     try {
       self = this;
@@ -203,14 +191,10 @@ public class Trime extends LifecycleInputMethodService {
     }
     isWindowShown = true;
     if (isHardwareKeyboardModeActive()) {
-      getHardwareController().applyTransparentHostWindow();
+      getHardwareController().onHostWindowShown();
     }
 
     updateComposing();
-
-    for (EventListener listener : eventListeners) {
-      if (listener != null) listener.onWindowShown();
-    }
   }
 
   @Override
@@ -227,16 +211,8 @@ public class Trime extends LifecycleInputMethodService {
       Timber.i("onWindowHidden...");
     }
     isWindowShown = false;
-
-    if (getPrefs().getConf().getSyncBackgroundEnabled()) {
-      final Message msg = new Message();
-      msg.obj = this;
-      syncBackgroundHandler.sendMessageDelayed(msg, 5000); // 输入面板隐藏5秒后，开始后台同步
-    }
-
-    Timber.d("%seventListeners", methodName);
-    for (EventListener listener : eventListeners) {
-      if (listener != null) listener.onWindowHidden();
+    if (hardwareKeyboardController != null) {
+      hardwareKeyboardController.onHostWindowHidden();
     }
   }
 
@@ -254,7 +230,7 @@ public class Trime extends LifecycleInputMethodService {
   private boolean updateRimeOption() {
     try {
       if (textInputManager.getShouldUpdateRimeOption()) {
-        Rime.setOption("soft_cursor", getPrefs().getKeyboard().getSoftCursorEnabled()); // 軟光標
+        Rime.setOption("soft_cursor", true); // 軟光標
         Rime.setOption(
             "_horizontal",
             !isHardwareKeyboardModeActive() && getImeConfig().getBoolean("horizontal")); // 水平模式（外設模式固定關閉）
@@ -267,9 +243,20 @@ public class Trime extends LifecycleInputMethodService {
     return true;
   }
 
+  public KeyboardSwitcher ensureKeyboardSwitcher() {
+    if (keyboardSwitcher == null) {
+      keyboardSwitcher = new KeyboardSwitcher();
+    }
+    return keyboardSwitcher;
+  }
+
   @Override
   public void onCreate() {
-    com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.INSTANCE.init(this);
+    final boolean hardwareLaunch =
+        com.hazukieq.hkrime.ime.hardware.HardwareKeyboardController.isHardwareModeLikelyAtLaunch(this);
+    if (!hardwareLaunch) {
+      com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.INSTANCE.initAsync(this);
+    }
 
     StrictMode.setVmPolicy(
         new StrictMode.VmPolicy.Builder(StrictMode.getVmPolicy())
@@ -291,9 +278,13 @@ public class Trime extends LifecycleInputMethodService {
         Timber.d("%sInputFeedbackManager", methodName);
         inputFeedbackManager = new InputFeedbackManager(this);
 
-        Timber.d("%skeyboardSwitcher", methodName);
-
-        keyboardSwitcher = new KeyboardSwitcher();
+        if (hardwareLaunch) {
+          // 外設物理鍵盤模式徹底隔離觸屏軟鍵盤鏈路：只啟動 Rime 引擎，跳過觸屏 KeyboardSwitcher/軟鍵盤解析。
+          Rime.get(this);
+        } else {
+          Timber.d("%skeyboardSwitcher", methodName);
+          keyboardSwitcher = new KeyboardSwitcher();
+        }
 
       } catch (Exception e) {
         e.printStackTrace();
@@ -405,7 +396,6 @@ public class Trime extends LifecycleInputMethodService {
   public void resetCandidate() {
     if (mCandidateRoot != null) {
       loadBackground();
-      setShowComment(!Rime.getOption("_hide_comment"));
       mCandidateRoot.setVisibility(!Rime.getOption("_hide_candidate") ? View.VISIBLE : View.GONE);
       mCandidate.reset(this);
       if (touchPreeditPopupWindow != null) {
@@ -420,7 +410,6 @@ public class Trime extends LifecycleInputMethodService {
     getImeConfig().reset();
     loadConfig();
     getImeConfig().initCurrentColors();
-    getImeConfig().setSoundFromColor();
     if (keyboardSwitcher != null) keyboardSwitcher.newOrReset();
     resetCandidate();
     hideCompositionView();
@@ -429,11 +418,23 @@ public class Trime extends LifecycleInputMethodService {
 
   /** Must be called on the UI thread */
   public void initKeyboard() {
+    if (isHardwareKeyboardModeActive() && inputRootBinding == null) {
+      getImeConfig().reset();
+      getImeConfig().initCurrentColors();
+      ensureHardwareCanvasIfActive();
+      getHardwareController().applyTheme();
+      getHardwareController().refreshAfterEngineReady(getCurrentInputEditorInfo(), getCurrentInputConnection());
+      updateComposing();
+      return;
+    }
     reset();
     getImeConfig().initCurrentColors();
     setNavBarColor();
     textInputManager.setShouldUpdateRimeOption(true); // 不能在Rime.onMessage中調用set_option，會卡死
     bindKeyboardToInputView();
+    if (mainKeyboardView != null && mainKeyboardView.getVisibility() == View.INVISIBLE) {
+      mainKeyboardView.setVisibility(View.VISIBLE);
+    }
     if (hardwareKeyboardController != null) {
       hardwareKeyboardController.applyTheme();
     }
@@ -446,8 +447,7 @@ public class Trime extends LifecycleInputMethodService {
       getImeConfig().reset();
       loadConfig();
       getImeConfig().initCurrentColors(darkMode);
-      getImeConfig().setSoundFromColor();
-      if (keyboardSwitcher != null) keyboardSwitcher.newOrReset();
+        if (keyboardSwitcher != null) keyboardSwitcher.newOrReset();
       resetCandidate();
       hideCompositionView();
       resetKeyboard();
@@ -570,10 +570,11 @@ public class Trime extends LifecycleInputMethodService {
     return getHardwareController().isActive();
   }
 
-  /** 物理鍵盤模式下中英文狀態切換通知（例如按 Shift），於光標旁短暫彈出 macOS 風格狀態膠囊。 */
-  public void onHardwareAsciiModeChanged(boolean asciiMode) {
-    if (isHardwareKeyboardModeActive()) {
-      getHardwareController().onAsciiModeChanged(asciiMode);
+  /** 物理鍵盤模式下引擎選項變更通知（徹底與觸屏 TextInputManager 隔離）。 */
+  public void onHardwareOptionChanged(String option, boolean value) {
+    if (!isHardwareKeyboardModeActive()) return;
+    if ("ascii_mode".equals(option)) {
+      getHardwareController().onAsciiModeChanged(value);
     }
   }
 
@@ -616,6 +617,10 @@ public class Trime extends LifecycleInputMethodService {
       int candidatesEnd) {
     super.onUpdateSelection(
         oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd);
+    if (isHardwareKeyboardModeActive()) {
+      getHardwareController()
+          .onSelectionChanged(oldSelStart, oldSelEnd, newSelStart, newSelEnd);
+    }
     if ((candidatesEnd != -1) && ((newSelStart != candidatesEnd) || (newSelEnd != candidatesEnd))) {
       // 移動光標時，更新候選區
       if ((newSelEnd < candidatesEnd) && (newSelEnd >= candidatesStart)) {
@@ -662,7 +667,7 @@ public class Trime extends LifecycleInputMethodService {
 
   @Override
   public View onCreateInputView() {
-    Timber.e("onCreateInputView()");
+    Timber.i("onCreateInputView()");
     // 初始化键盘布局
     super.onCreateInputView();
     Rime.get(this);
@@ -675,6 +680,12 @@ public class Trime extends LifecycleInputMethodService {
 
   private View createTouchInputView() {
     showingHardwareCanvas = false;
+    com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.INSTANCE.initAsync(this);
+    if (!Rime.isEmpty()) {
+      com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updatePhonology(
+          com.hazukieq.hkrime.core.multikey.PhonologySpec.fromJson(Rime.getPhonologySpecJson()));
+    }
+    ensureKeyboardSwitcher();
     // 適配 android12 以後的懸浮窗：window context 只建一次並複用（見 obtainWindowContext）。
     final Context mwcontext = obtainWindowContext();
 
@@ -699,28 +710,30 @@ public class Trime extends LifecycleInputMethodService {
     }
     getImeConfig().initCurrentColors();
     loadBackground();
+    boolean needKeyboardReset = false;
     if (com.hazukieq.hkrime.core.Rime.consumeKeyboardRebindPending()) {
-      // 背景維護在控件建好之前結束：那時的 initKeyboard() 因 inputRootBinding == null
-      // 直接 return，鍵盤會停在 default 布局（26 鍵）。等本方法把控件布局完再補一次重綁。
-      mainKeyboardView.post(() -> {
-        try {
-          getImeConfig().reset();
-          initKeyboard();
-          Timber.i("Trime: applied deferred keyboard rebind after view created");
-        } catch (Throwable e) {
-          Timber.w(e, "Trime: deferred keyboard rebind failed");
-        }
-      });
+      // 背景維護在控件建好之前結束：同步重算配置，確保首幀就綁定真實方案鍵盤，絕不閃渲染 26 鍵。
+      getImeConfig().reset();
+      needKeyboardReset = true;
+      Timber.i("Trime: applied synchronous keyboard rebind before first frame");
     }
 
-    if (keyboardSwitcher != null) keyboardSwitcher.newOrReset();
+    if (keyboardSwitcher != null
+        && (needKeyboardReset
+            || !keyboardSwitcher.getKeyboardNames().equals(getImeConfig().getKeyboardNames()))) {
+      keyboardSwitcher.newOrReset();
+    }
+    // 僅在「首次全新安裝尚未持久化上次方案 且 後台維護仍在跑」時先隱藏鍵盤內容（保留高度不跳動），
+    // 待維護完成 initKeyboard() 拿到真實方案後再顯示，絕不先閃出錯誤的 QWERTY 鍵盤。
+    boolean waitUnknownFirstSchema =
+        com.hazukieq.hkrime.core.Rime.isMaintenancePending()
+            && getPrefs().getGeneral().getLastActiveLayoutId().isEmpty();
+    if (mainKeyboardView != null) {
+      mainKeyboardView.setVisibility(waitUnknownFirstSchema ? View.INVISIBLE : View.VISIBLE);
+    }
     Timber.i("onCreateInputView() finish");
 
     return inputRootBinding.inputRoot;
-  }
-
-  public void setShowComment(boolean show_comment) {
-    // 保留空實現供選項回調調用；候選欄與 preedit 註釋由各自控制器控制。
   }
 
   @Override
@@ -729,6 +742,7 @@ public class Trime extends LifecycleInputMethodService {
     Rime.get(this);
     if (isHardwareKeyboardModeActive()) {
       ensureHardwareCanvasIfActive();
+      getHardwareController().onStartInputView(attribute, getCurrentInputConnection(), restarting);
       return;
     }
     if (showingHardwareCanvas || inputRootBinding == null) {
@@ -767,12 +781,8 @@ public class Trime extends LifecycleInputMethodService {
       Timber.i("auto dark off");
     }
 
-    Sound.resetProgress();
     for (EventListener listener : eventListeners) {
       if (listener != null) listener.onStartInputView(activeEditorInstance, restarting);
-    }
-    if (getPrefs().getOther().getShowStatusBarIcon()) {
-      showStatusIcon(R.drawable.ic_trime_status); // 狀態欄圖標
     }
     bindKeyboardToInputView();
     if (!restarting) setNavBarColor();
@@ -861,21 +871,25 @@ public class Trime extends LifecycleInputMethodService {
     // 鍵盤收起時把內存裡的日誌與個人語句緩衝刷盤。
     com.hazukieq.hkrime.util.SentenceCorpusRecorder.onEditorBoundary();
     com.hazukieq.hkrime.util.LogFileTree.flushNow();
-    textInputManager.cancelTwelveKeyComposition();
+    if (isHardwareKeyboardModeActive()) {
+      super.onFinishInputView(finishingInput);
+      performEscape();
+      if (hardwareKeyboardController != null) {
+        hardwareKeyboardController.dismissOverlaysOnly();
+      }
+      return;
+    }
+    if (textInputManager != null) textInputManager.cancelTwelveKeyComposition();
     super.onFinishInputView(finishingInput);
     // Dismiss any pop-ups when the input-view is being finished and hidden.
     if (mainKeyboardView != null) {
       mainKeyboardView.closing();
     }
     performEscape();
-    if (!isHardwareKeyboardModeActive()) {
-      try {
-        hideCompositionView();
-      } catch (Exception e) {
-        Timber.e(e, "Failed to dismiss TouchPreeditPopupWindow.");
-      }
-    } else if (hardwareKeyboardController != null) {
-      hardwareKeyboardController.dismissOverlaysOnly();
+    try {
+      hideCompositionView();
+    } catch (Exception e) {
+      Timber.e(e, "Failed to dismiss TouchPreeditPopupWindow.");
     }
   }
 
@@ -1332,11 +1346,6 @@ public class Trime extends LifecycleInputMethodService {
     showPickerActivity(com.hazukieq.hkrime.settings.PickerHostActivity.KIND_THEME);
   }
 
-  /** 彈出{@link SoundPickerDialog 音效包对话框} */
-  public void showSoundDialog() {
-    showPickerActivity(com.hazukieq.hkrime.settings.PickerHostActivity.KIND_SOUND);
-  }
-
   /** Hides the IME and launches {@link PrefMainActivity}. */
   public void launchSettings() {
     requestHideSelf(0);
@@ -1398,22 +1407,9 @@ public class Trime extends LifecycleInputMethodService {
   public boolean onEvaluateFullscreenMode() {
     if (isHardwareKeyboardModeActive()) return false;
     final Configuration config = getResources().getConfiguration();
-    if (config != null) {
-      if (config.orientation != Configuration.ORIENTATION_LANDSCAPE) {
-        return false;
-      } else {
-        switch (getPrefs().getKeyboard().getFullscreenMode()) {
-          case AUTO_SHOW:
-            final EditorInfo ei = getCurrentInputEditorInfo();
-            if (ei != null && (ei.imeOptions & EditorInfo.IME_FLAG_NO_FULLSCREEN) != 0) {
-              return false;
-            }
-          case ALWAYS_SHOW:
-            return true;
-          case NEVER_SHOW:
-            return false;
-        }
-      }
+    if (config != null && config.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+      final EditorInfo ei = getCurrentInputEditorInfo();
+      return ei == null || (ei.imeOptions & EditorInfo.IME_FLAG_NO_FULLSCREEN) == 0;
     }
     return false;
   }
@@ -1477,14 +1473,6 @@ public class Trime extends LifecycleInputMethodService {
     default void onDestroy() {}
 
     default void onStartInputView(@NonNull EditorInstance instance, boolean restarting) {}
-
-    default void osFinishInputView(boolean finishingInput) {}
-
-    default void onWindowShown() {}
-
-    default void onWindowHidden() {}
-
-    default void onUpdateSelection() {}
   }
 
   private boolean candidateExPage = false;

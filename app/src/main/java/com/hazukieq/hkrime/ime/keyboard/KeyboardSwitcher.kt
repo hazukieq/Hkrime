@@ -76,18 +76,7 @@ class KeyboardSwitcher {
      * Switch to a certain keyboard by given [name].
      */
     fun startKeyboard(name: String?) {
-        var i = resolveTargetId(name)
-
-        if (i == 0 && keyboardNames.contains("mini")) {
-            if (AppPrefs.defaultInstance().looks.useMiniKeyboard) {
-                val realkeyboard = appContext.resources.configuration.keyboard
-                if (realkeyboard != Configuration.KEYBOARD_NOKEYS) {
-                    Timber.i("onStartInputView() configuration.keyboard=" + realkeyboard + ", keyboardType=" + i)
-                    i = keyboardNames.indexOf("mini")
-                }
-            }
-        }
-
+        val i = resolveTargetId(name)
         setKeyboard(i)
     }
 

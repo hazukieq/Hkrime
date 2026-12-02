@@ -12,7 +12,6 @@ import androidx.appcompat.app.AppCompatActivity
 import com.hazukieq.hkrime.ime.dialog.ImePickerDialogs
 import com.hazukieq.hkrime.settings.components.ColorPickerDialog
 import com.hazukieq.hkrime.settings.components.SchemaPickerDialog
-import com.hazukieq.hkrime.settings.components.SoundPickerDialog
 import com.hazukieq.hkrime.settings.components.ThemePickerDialog
 
 /**
@@ -43,7 +42,6 @@ class PickerHostActivity : AppCompatActivity() {
             KIND_THEME -> ThemePickerDialog(this).apply { onDismiss = done }.show()
             KIND_COLOR -> ColorPickerDialog(this).apply { onDismiss = done }.show()
             KIND_SCHEMA -> SchemaPickerDialog(this).apply { onDismiss = done }.show()
-            KIND_SOUND -> SoundPickerDialog(this).apply { onDismiss = done }.show()
             KIND_SCHEMA_SWITCH -> ImePickerDialogs.showSchemaSwitch(this, done)
             KIND_SCHEMA_MENU -> ImePickerDialogs.showSchemaMenu(this, done)
             KIND_OPTIONS -> ImePickerDialogs.showOptions(this, done)
@@ -72,7 +70,6 @@ class PickerHostActivity : AppCompatActivity() {
         const val KIND_THEME = "theme"
         const val KIND_COLOR = "color"
         const val KIND_SCHEMA = "schema"
-        const val KIND_SOUND = "sound"
         const val KIND_SCHEMA_SWITCH = "schema_switch"
         const val KIND_SCHEMA_MENU = "schema_menu"
         const val KIND_OPTIONS = "options"

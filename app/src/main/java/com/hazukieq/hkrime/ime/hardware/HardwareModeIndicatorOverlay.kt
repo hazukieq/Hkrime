@@ -58,7 +58,7 @@ class HardwareModeIndicatorOverlay(
         isAsciiMode: Boolean,
         durationMs: Long = DEFAULT_DURATION_MS,
         onHidden: (() -> Unit)? = null,
-    ) {
+    ): Boolean {
         handler.removeCallbacks(hideRunnable)
         onAutoHidden = onHidden
         ensurePopup()
@@ -100,7 +100,7 @@ class HardwareModeIndicatorOverlay(
             ColorUtils.setAlphaComponent(inkColor, 48)
         }
 
-        val pill = pillView ?: return
+        val pill = pillView ?: return false
         pill.animate().cancel()
         pill.alpha = 0f
         pill.text = if (isAsciiMode) "英" else "中"
@@ -121,9 +121,14 @@ class HardwareModeIndicatorOverlay(
             }
         }
 
-        positionPopup(anchorView, cursorRect)
+        val shown = positionPopup(anchorView, cursorRect)
+        if (!shown) {
+            return false
+        }
+        shadowWrapper?.bringToFront()
         pill.animate().alpha(1f).setDuration(FADE_IN_MS).start()
         handler.postDelayed(hideRunnable, durationMs)
+        return true
     }
 
     fun updateCursorPosition(anchorView: View?, cursorRect: RectF) {
@@ -170,8 +175,8 @@ class HardwareModeIndicatorOverlay(
         pillView = tv
     }
 
-    private fun positionPopup(anchorView: View?, cursorRect: RectF) {
-        val wrapper = shadowWrapper ?: return
+    private fun positionPopup(anchorView: View?, cursorRect: RectF): Boolean {
+        val wrapper = shadowWrapper ?: return false
 
         val dm = context.resources.displayMetrics
         val screenW = dm.widthPixels
@@ -210,7 +215,7 @@ class HardwareModeIndicatorOverlay(
         val x = cardX - pad
         val y = cardY - pad
 
-        overlay.showOrUpdate(wrapper, anchorView, x, y, w, h)
+        return overlay.showOrUpdate(wrapper, anchorView, x, y, w, h)
     }
 
     private fun dp(value: Int): Int =
@@ -221,8 +226,8 @@ class HardwareModeIndicatorOverlay(
         ).toInt()
 
     companion object {
-        const val DEFAULT_DURATION_MS = 700L
-        private const val FADE_IN_MS = 60L
+        const val DEFAULT_DURATION_MS = 800L
+        private const val FADE_IN_MS = 40L
         private const val FADE_OUT_MS = 100L
         private const val SHADOW_PAD_DP = 8
     }

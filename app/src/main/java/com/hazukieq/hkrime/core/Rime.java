@@ -217,11 +217,8 @@ public class Rime {
         candidates[i].text = states.get(value).toString();
 
         String kRightArrow = "→ ";
-        if (showSwitchArrow)
-          candidates[i].comment =
-              o.containsKey("options") ? "" : kRightArrow + states.get(1 - value).toString();
-        else
-          candidates[i].comment = o.containsKey("options") ? "" : states.get(1 - value).toString();
+        candidates[i].comment =
+            o.containsKey("options") ? "" : kRightArrow + states.get(1 - value).toString();
         i++;
       }
       return candidates;
@@ -349,40 +346,59 @@ public class Rime {
     }
   }
 
-  private static Rime self;
+  private static volatile Rime self;
 
   /**
    * 主線程不等待維護：先標記 pending，交背景 join，完成後建立 session、讀方案並重綁鍵盤。
    */
   private static volatile boolean maintenancePending = false;
 
+  public static boolean isMaintenancePending() {
+    return maintenancePending;
+  }
+
+  /** 是否正在執行部署（destroy + reinit）：期間主線程按鍵直接 fast-fail 丟棄，絕不阻塞等 ENGINE_LOCK。 */
+  private static volatile boolean deploying = false;
+
+  public static void setDeploying(boolean value) {
+    deploying = value;
+  }
+
+  public static boolean isDeploying() {
+    return deploying;
+  }
+
   /** 背景維護完成後需要重綁鍵盤；由 Trime.onCreateInputView() 消費（此時控件才建好）。 */
   private static volatile boolean keyboardRebindPending = false;
-  private static Context appContext;
+  private static volatile Context appContext;
 
-  private static final RimeCommit mCommit = new RimeCommit();
-  private static final RimeContext mContext = new RimeContext();
+  private static volatile RimeCommit mCommit = new RimeCommit();
+  private static volatile RimeContext mContext = new RimeContext();
   /**
    * librime session 非線程安全：後台枚舉、UI 按鍵、release 事件都必須串行。
    * Kotlin 側 TwelveKeyController.ENGINE_LOCK 直接引用這一顆鎖。
    */
   public static final Object ENGINE_LOCK = new Object();
 
-  private static final RimeStatus mStatus = new RimeStatus();
-  private static RimeSchema mSchema;
+  private static volatile RimeStatus mStatus = new RimeStatus();
+  private static volatile RimeSchema mSchema;
 
   /**
    * 引擎是否可用于 UI 交互。
    *
-   * 維護被延後（{@code maintenancePending}）時 init() 直接 return，session/schema 都還沒建；
-   * 這期間輸入法 UI 已經顯示、用戶可能已經在敲鍵，native 調用會拿到 null schema。
-   * 所有入口先看這個，未就緒就當作「無輸入」丟棄，等後台維護完成 initSchema() 後自然恢復。
+   * 維護被延後（{@code maintenancePending}）或正在部署（{@code deploying}）時，session/schema 不可用；
+   * 所有入口先看這個，未就緒就當作「無輸入」丟棄，等後台維護/部署完成後自然恢復。
    */
   private static boolean isEngineReady() {
-    return mSchema != null && mSchemaList != null;
+    return !deploying && !maintenancePending && mSchema != null && mSchemaList != null;
   }
-  private static List<?> mSchemaList;
-  private static boolean mOnMessage;
+  private static volatile List<?> mSchemaList;
+  private static final ThreadLocal<Boolean> mOnMessage =
+      ThreadLocal.withInitial(() -> Boolean.FALSE);
+
+  private static boolean isOnMessage() {
+    return Boolean.TRUE.equals(mOnMessage.get());
+  }
 
   static {
     System.loadLibrary("rime_jni");
@@ -401,40 +417,46 @@ public class Rime {
 
   public static int META_RELEASE_ON = get_modifier_by_name("Release");
   private static boolean showSwitches = true;
-  private static boolean showSwitchArrow = false;
 
   public static void setShowSwitches(boolean show) {
     showSwitches = show;
   }
 
-  public static void setShowSwitchArrow(boolean show) {
-    showSwitchArrow = show;
-  }
-
   public static boolean hasMenu() {
-    return isComposing() && mContext.menu.num_candidates != 0;
+    RimeContext ctx = mContext;
+    return isComposing() && ctx != null && ctx.menu != null && ctx.menu.num_candidates != 0;
   }
 
   public static int getMenuPageNo() {
-    return hasMenu() ? mContext.menu.page_no : 0;
+    RimeContext ctx = mContext;
+    return (isComposing() && ctx != null && ctx.menu != null && ctx.menu.num_candidates != 0)
+        ? ctx.menu.page_no
+        : 0;
   }
 
   public static int getMenuPageSize() {
-    return (mContext != null && mContext.menu != null && mContext.menu.page_size > 0)
-        ? mContext.menu.page_size
+    RimeContext ctx = mContext;
+    return (ctx != null && ctx.menu != null && ctx.menu.page_size > 0)
+        ? ctx.menu.page_size
         : 5;
   }
 
   public static boolean isMenuLastPage() {
-    return !hasMenu() || mContext.menu.is_last_page;
+    RimeContext ctx = mContext;
+    return !isComposing() || ctx == null || ctx.menu == null
+        || ctx.menu.num_candidates == 0 || ctx.menu.is_last_page;
   }
 
   public static boolean hasLeft() {
-    return hasMenu() && mContext.menu.page_no != 0;
+    RimeContext ctx = mContext;
+    return isComposing() && ctx != null && ctx.menu != null
+        && ctx.menu.num_candidates != 0 && ctx.menu.page_no != 0;
   }
 
   public static boolean hasRight() {
-    return hasMenu() && !mContext.menu.is_last_page;
+    RimeContext ctx = mContext;
+    return isComposing() && ctx != null && ctx.menu != null
+        && ctx.menu.num_candidates != 0 && !ctx.menu.is_last_page;
   }
 
   public static boolean isPaging() {
@@ -442,20 +464,24 @@ public class Rime {
   }
 
   public static boolean isComposing() {
-    return mStatus.is_composing;
+    RimeStatus st = mStatus;
+    return st != null && st.is_composing;
   }
 
   public static boolean isAsciiMode() {
-    return mStatus.is_ascii_mode;
+    RimeStatus st = mStatus;
+    return st != null && st.is_ascii_mode;
   }
 
   public static String getRawPreedit() {
-    return mContext == null || mContext.composition == null ? "" : mContext.composition.preedit;
+    RimeContext ctx = mContext;
+    return ctx == null || ctx.composition == null ? "" : ctx.composition.preedit;
   }
 
   public static RimeComposition getComposition() {
-    if (mContext == null) return null;
-    RimeComposition composition = mContext.composition;
+    RimeContext ctx = mContext;
+    if (ctx == null) return null;
+    RimeComposition composition = ctx.composition;
     // 12 鍵方案的 preedit 是「鍵碼」，schema 的 preedit_format 反推拼音不可靠
     // （一個碼對應多個字母），這裡改用字典反查音節，切不出來就維持原樣。
     if (composition != null
@@ -464,7 +490,7 @@ public class Rime {
       // 12 鍵 preedit 的顯示規則在 PreeditPresentation（綁定快照 + 緩存），
       // 解碼/改寫在 TwelveKeyPreedit；讀音取「候選條第一條」優先、引擎 menu 第一條兜底，
       // 保留已選文字與前綴、尾部碼段轉拼音、按下的鍵全部顯示。
-      RimeCandidate[] cs = mContext.getCandidates();
+      RimeCandidate[] cs = ctx.getCandidates();
       String engineText = (cs != null && cs.length > 0) ? cs[0].text : null;
       String engineComment = (cs != null && cs.length > 0) ? cs[0].comment : null;
       String decoded = com.hazukieq.hkrime.core.multikey.PreeditPresentation.INSTANCE.render(
@@ -507,8 +533,9 @@ public class Rime {
    * preedit 呈 `已選字 + 剩餘碼`。嵌入式預覽要把這段前綴也顯示出來，否則選中的字會「消失」。
    */
   public static String getCompositionPrefix() {
-    if (mContext == null || mContext.composition == null) return "";
-    return TwelveKeyPreedit.INSTANCE.compositionPrefix(mContext.composition.preedit);
+    RimeContext ctx = mContext;
+    if (ctx == null || ctx.composition == null) return "";
+    return TwelveKeyPreedit.INSTANCE.compositionPrefix(ctx.composition.preedit);
   }
 
   public static String getCompositionText() {
@@ -517,14 +544,16 @@ public class Rime {
   }
 
   public static String getComposingText() {
-    if (mContext.commit_text_preview == null) return "";
-    return mContext.commit_text_preview;
+    RimeContext ctx = mContext;
+    if (ctx == null || ctx.commit_text_preview == null) return "";
+    return ctx.commit_text_preview;
   }
 
   public Rime(Context context, boolean full_check) {
     appContext = context == null ? null : context.getApplicationContext();
-    init(full_check);
+    // 必須在 init() 之前發布 self，防止 init() 內部的 Notification 回調重入 Rime.get() 造成無限遞歸。
     self = this;
+    init(full_check);
   }
 
   private static void notifyRejectedSchema(@NonNull String message) {
@@ -565,9 +594,31 @@ public class Rime {
     }
     Timber.d("initSchema() RimeSchema");
     mSchema = new RimeSchema(schema_id);
-    com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updatePhonology(
-        com.hazukieq.hkrime.core.multikey.PhonologySpec.fromJson(get_phonology_spec()));
-    if (mOnMessage) {
+    if (schema_id != null && !schema_id.isEmpty() && !".default".equals(schema_id)) {
+      try {
+        AppPrefs.General general = AppPrefs.defaultInstance().getGeneral();
+        if (!schema_id.equals(general.getLastActiveSchemaId())) {
+          general.setLastActiveSchemaId(schema_id);
+        }
+        String kbType = getSchemaKeyboardType(schema_id);
+        if (kbType != null && !kbType.equals(general.getLastActiveKeyboardType())) {
+          general.setLastActiveKeyboardType(kbType);
+        }
+        List<String> compatTypes = getSchemaCompatibleKeyboardTypes(schema_id);
+        boolean hwSupported =
+            compatTypes.contains(com.hazukieq.hkrime.data.KeyboardLayoutResolver.TYPE_QWERTY)
+                || compatTypes.contains(com.hazukieq.hkrime.data.KeyboardLayoutResolver.TYPE_WUBI);
+        if (hwSupported != general.getLastActiveHardwareSupported()) {
+          general.setLastActiveHardwareSupported(hwSupported);
+        }
+      } catch (Throwable ignored) {
+      }
+    }
+    if (!isHardwareModeActive()) {
+      com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updatePhonology(
+          com.hazukieq.hkrime.core.multikey.PhonologySpec.fromJson(get_phonology_spec()));
+    }
+    if (isOnMessage()) {
       // 正在 librime Service::Notify 回調內（持有非遞歸 Service::mutex_）：
       // 同步調用 set_option 會再次觸發 Service::Notify 造成主線程自死鎖，延後到主線程下一幀執行。
       new android.os.Handler(android.os.Looper.getMainLooper()).post(Rime::syncGlobalSwitches);
@@ -588,6 +639,12 @@ public class Rime {
     }
   }
 
+  private static void setOptionIfChanged(String name, boolean want) {
+    if (get_option(name) != want) {
+      set_option(name, want);
+    }
+  }
+
   private static void syncGlobalSwitchesLocked(String schemaId) {
     try {
       com.hazukieq.hkrime.data.AppPrefs.Keyboard kb =
@@ -597,16 +654,20 @@ public class Rime {
       String dictScript = scriptObj != null ? scriptObj.toString().trim() : "hans";
       boolean dictIsHant = "hant".equalsIgnoreCase(dictScript);
       boolean needScriptConvert = (wantTrad && !dictIsHant) || (!wantTrad && dictIsHant);
-      set_option("global_script_convert", needScriptConvert);
-      set_option("global_emoji", kb.getGlobalEmojiEnabled());
-      set_option("global_ywz", kb.getGlobalYwzEnabled());
-      set_option("global_custom_phrase", kb.getGlobalCustomPhraseEnabled());
-      set_option("onct_fuzzy_m_n", kb.getOnctFuzzyMN());
-      set_option("onct_fuzzy_p_t", kb.getOnctFuzzyPT());
-      set_option("onct_fuzzy_n_ng", kb.getOnctFuzzyNNg());
-      set_option("onct_corrections", kb.getOnctCorrections());
+      setOptionIfChanged("global_script_convert", needScriptConvert);
+      setOptionIfChanged("global_emoji", kb.getGlobalEmojiEnabled());
+      setOptionIfChanged("global_ywz", kb.getGlobalYwzEnabled());
+      setOptionIfChanged("global_custom_phrase", kb.getGlobalCustomPhraseEnabled());
+      setOptionIfChanged("onct_fuzzy_m_n", kb.getOnctFuzzyMN());
+      setOptionIfChanged("onct_fuzzy_p_t", kb.getOnctFuzzyPT());
+      setOptionIfChanged("onct_fuzzy_n_ng", kb.getOnctFuzzyNNg());
+      setOptionIfChanged("onct_corrections", kb.getOnctCorrections());
       String customRules = kb.getOnctCustomRules();
-      set_property("onct_custom_rules", customRules != null ? customRules : "");
+      String wantRules = customRules != null ? customRules : "";
+      String curRules = get_property("onct_custom_rules");
+      if (!wantRules.equals(curRules != null ? curRules : "")) {
+        set_property("onct_custom_rules", wantRules);
+      }
     } catch (Throwable t) {
       Timber.w(t, "syncGlobalSwitchesLocked skipped");
     }
@@ -614,9 +675,17 @@ public class Rime {
 
   @SuppressWarnings("UnusedReturnValue")
   private static boolean getStatus() {
-    if (!isEngineReady()) return false;
-    mSchema.getValue();
-    return get_status(mStatus);
+    synchronized (ENGINE_LOCK) {
+      RimeSchema schema = mSchema;
+      if (schema == null || mSchemaList == null) return false;
+      schema.getValue();
+      RimeStatus next = new RimeStatus();
+      boolean ok = get_status(next);
+      if (ok) {
+        mStatus = next;
+      }
+      return ok;
+    }
   }
 
   private static void init(boolean full_check) {
@@ -624,7 +693,7 @@ public class Rime {
     String methodName =
         "\t<TrimeInit>\t" + Thread.currentThread().getStackTrace()[2].getMethodName() + "\t";
     Timber.d(methodName);
-    mOnMessage = false;
+    mOnMessage.set(Boolean.FALSE);
     final AppPrefs appPrefs = AppPrefs.defaultInstance();
     final String sharedDataDir = appPrefs.getConf().getSharedDataDir();
     final String userDataDir = appPrefs.getConf().getUserDataDir();
@@ -664,10 +733,31 @@ public class Rime {
   private static volatile String sWarmedSchema = null;
 
   /**
-   * 后台预热引擎：提前触发词典/棱镜页入与 UserDictionary 快速索引构建，
-   * 避免冷启动或首次安装后的首键在主线程卡顿。
+   * 后台真预热引擎：通过主线程 MessageQueue.IdleHandler 在首帧/启动消息队列空闲的精准时刻触发
+   * （无固定 sleep 魔法数，快机零空等、慢机绝不与主线程抢 ENGINE_LOCK）。
+   * 按当前方案真实输入路径（多键走 push_token_key，26 键走 process_key）先触发
+   * enumerate_candidates_packed(64) + get_context() 完成 Translator / ONCT / table.bin /
+   * userdb / .gram / OpenCC 全部惰性冷加载，最后再 clear_composition()，彻底消除首键卡顿。
    */
   public static void warmupEngineAsync() {
+    final android.os.Looper mainLooper = android.os.Looper.getMainLooper();
+    if (mainLooper == null) {
+      startWarmupThread();
+      return;
+    }
+    final Runnable registerIdle = () ->
+        android.os.Looper.myQueue().addIdleHandler(() -> {
+          startWarmupThread();
+          return false; // 僅觸發一次即自動移除
+        });
+    if (android.os.Looper.myLooper() == mainLooper) {
+      registerIdle.run();
+    } else {
+      new android.os.Handler(mainLooper).post(registerIdle);
+    }
+  }
+
+  private static void startWarmupThread() {
     final Thread t =
         new Thread(
             () -> {
@@ -676,15 +766,50 @@ public class Rime {
                 try {
                   if (!isEngineReady()) return;
                   final String sid = getSchemaId();
-                  if (sid == null || sid.isEmpty() || sid.equals(sWarmedSchema)) return;
+                  if (sid == null || sid.isEmpty() || ".default".equals(sid) || sid.equals(sWarmedSchema)) {
+                    return;
+                  }
                   if (isComposing() || get_option("ascii_mode")) return;
-                  process_key('a', 0);
-                  clear_composition();
-                  get_context(mContext);
+                  Object autoSelect = getSchemaValueCached(sid, "speller/auto_select");
+                  if (Boolean.TRUE.equals(autoSelect)
+                      || (autoSelect != null && "true".equalsIgnoreCase(autoSelect.toString()))) {
+                    sWarmedSchema = sid;
+                    return;
+                  }
+                  boolean pushed;
+                  int packedLen = 0;
+                  final boolean useMultiKeyWarmup = isTwelveKeySchema() && isMultiKeySpeller();
+                  if (useMultiKeyWarmup) {
+                    pushed = push_token_key(new String[] {"a", "b", "c"});
+                    if (pushed) {
+                      push_token_key(new String[] {"ng", "n", "m"});
+                    }
+                  } else {
+                    char probeChar =
+                        com.hazukieq.hkrime.data.KeyboardLayoutResolver.capabilitiesOf(
+                                getSchemaKeyboardType(sid))
+                            .getWarmupProbeChar();
+                    pushed = process_key(probeChar, 0);
+                  }
+                  if (pushed) {
+                    // 關鍵：必須在 clear_composition() 之前枚舉候選與讀上下文，
+                    // 否則 librime 的惰性 Menu::Prepare / OpenCC / .gram / userdb 完全不會觸發！
+                    try {
+                      String packed = enumerate_candidates_packed(16);
+                      packedLen = packed != null ? packed.length() : 0;
+                    } catch (Throwable ignored) {
+                    }
+                    RimeContext warmCtx = new RimeContext();
+                    get_context(warmCtx);
+                    clear_composition();
+                  }
+                  RimeContext cleanCtx = new RimeContext();
+                  if (get_context(cleanCtx)) mContext = cleanCtx;
                   sWarmedSchema = sid;
                   Timber.i(
-                      "Rime: engine warmup done for %s in %dms",
-                      sid, (System.nanoTime() - t0) / 1_000_000);
+                      "Rime: engine warmup done for %s (multiKey=%b hw=%b pushed=%b packed=%d) in %dms",
+                      sid, useMultiKeyWarmup, isHardwareModeActive(), pushed, packedLen,
+                      (System.nanoTime() - t0) / 1_000_000);
                 } catch (Throwable e) {
                   Timber.w(e, "Rime: engine warmup failed");
                 }
@@ -714,8 +839,10 @@ public class Rime {
             Timber.wtf("Rime: create session failed after maintenance");
             return;
           }
-          initSchema();
+          // 必須先清除 maintenancePending 再調用 initSchema()，否則 initSchema() 內部
+          // getSchemaId() 會誤返 ".default" 導致 mSchema 與全局開關初始化錯位。
           maintenancePending = false;
+          initSchema();
           keyboardRebindPending = true;
           Timber.i("Rime: re-initialized after background maintenance (schema=%s)", getSchemaId());
         } catch (Throwable e) {
@@ -761,6 +888,14 @@ public class Rime {
   }
 
   public static void destroy() {
+    if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper() && maintenancePending) {
+      // 主線程絕不直接 finalize1() 撞正在運行的維護線程（會造成 native UAF），改派後台安全收尾。
+      Timber.w("Rime.destroy: maintenance still running, deferring destroy to background thread");
+      Thread t = new Thread(Rime::destroy, "rime-destroy");
+      t.setDaemon(true);
+      t.start();
+      return;
+    }
     if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
       // 等在途維護/修復線程收尾再銷毀，避免同進程兩條線程併發搶 LevelDB LOCK 導致 userdb 假死。
       join_maintenance_thread();
@@ -770,26 +905,40 @@ public class Rime {
       destroy_session();
       finalize1();
       self = null;
+      mSchema = null;
+      mSchemaList = null;
+      mContext = new RimeContext();
+      mStatus = new RimeStatus();
+      mCommit = new RimeCommit();
     }
   }
 
   public static String getCommitText() {
-    return mCommit.text;
+    RimeCommit c = mCommit;
+    return c == null ? null : c.text;
   }
 
   public static boolean getCommit() {
-    return get_commit(mCommit);
+    synchronized (ENGINE_LOCK) {
+      if (!isEngineReady()) return false;
+      RimeCommit next = new RimeCommit();
+      boolean ok = get_commit(next);
+      if (ok) {
+        mCommit = next;
+      }
+      return ok;
+    }
   }
 
   public static void getContexts() {
     // session 非線程安全，按鍵、上下文讀取與後台枚舉共用 ENGINE_LOCK。
+    // 使用不可變快照替換（Copy-On-Write），確保主線程繪製不會讀到半更新的 mContext/mStatus。
     synchronized (ENGINE_LOCK) {
-      Timber.i("\t<TrimeInput>\tgetContexts() get_context");
-      // get_context() 是耗时操作
-      get_context(mContext);
-      Timber.i("\t<TrimeInput>\tgetContexts() getStatus");
+      RimeContext next = new RimeContext();
+      if (get_context(next)) {
+        mContext = next;
+      }
       getStatus();
-      Timber.i("\t<TrimeInput>\tgetContexts() finish");
     }
   }
 
@@ -800,17 +949,18 @@ public class Rime {
 
   // KeyProcess 调用JNI方法发送keycode和mask
   private static boolean onKey(int keycode, int mask) {
+    if (!isEngineReady()) return false; // 延後維護/部署期間 fast-fail，絕不阻塞主線程等鎖
     synchronized (ENGINE_LOCK) {
-      if (!isEngineReady()) return false; // 延後維護期間丟棄按鍵
-      Timber.i("\t<TrimeInput>\tonkey()\tkeycode=%s, mask=%s", keycode, mask);
+      if (!isEngineReady()) return false;
       if (isVoidKeycode(keycode)) return false;
-      // 此处调用native方法是耗时操作
       final boolean b = process_key(keycode, mask);
-      Timber.i(
-          "\t<TrimeInput>\tonkey()\tkeycode=%s, mask=%s, process_key result=%s",
-          keycode, mask, b);
+      // 抬手事件（META_RELEASE_ON）若未被引擎消費，跳過無意義的 getContexts()；
+      // 但修飾鍵（Shift/Ctrl/Alt/Meta，0xFFE1..0xFFEE）釋放會觸發 ascii_composer 切換中英文並返回 false，必須刷新上下文。
+      final boolean isModifierKey = keycode >= 0xffe1 && keycode <= 0xffee;
+      if (!b && (mask & META_RELEASE_ON) != 0 && !isModifierKey) {
+        return false;
+      }
       getContexts();
-      Timber.i("\t<TrimeInput>\tonkey()\tfinish");
       return b;
     }
   }
@@ -828,12 +978,15 @@ public class Rime {
   }
 
   public static boolean onText(CharSequence text) {
-    if (!isEngineReady()) return false; // 延後維護期間丟棄
+    if (!isEngineReady()) return false; // 延後維護/部署期間 fast-fail，不阻塞主線程等鎖
     if (!isValidText(text)) return false;
-    boolean b = simulate_key_sequence(text.toString().replace("{}", "{braceleft}{braceright}"));
-    Timber.i("simulate key sequence = %s, input = %s", b, text);
-    getContexts();
-    return b;
+    synchronized (ENGINE_LOCK) {
+      if (!isEngineReady()) return false;
+      boolean b = simulate_key_sequence(text.toString().replace("{}", "{braceleft}{braceright}"));
+      Timber.i("simulate key sequence = %s, input = %s", b, text);
+      getContexts();
+      return b;
+    }
   }
 
   /** [hkrime] 原生多鍵按鍵分發：把按鍵的語義音素集直接送給引擎，不經 ASCII 佔位或 xlit。 */
@@ -976,20 +1129,28 @@ public class Rime {
   }
 
   public static boolean commitComposition() {
-    boolean b = commit_composition();
-    getContexts();
-    return b;
+    if (!isEngineReady()) return false;
+    synchronized (ENGINE_LOCK) {
+      if (!isEngineReady()) return false;
+      boolean b = commit_composition();
+      getContexts();
+      return b;
+    }
   }
 
   public static void clearComposition() {
+    if (!isEngineReady()) return;
     synchronized (ENGINE_LOCK) {
+      if (!isEngineReady()) return;
       clear_composition();
       getContexts();
     }
   }
 
   public static boolean selectCandidate(int index) {
+    if (!isEngineReady()) return false;
     synchronized (ENGINE_LOCK) {
+      if (!isEngineReady()) return false;
       boolean b = select_candidate_on_current_page(index);
       getContexts();
       return b;
@@ -997,57 +1158,91 @@ public class Rime {
   }
 
   public static boolean deleteCandidate(int index) {
-    boolean b = delete_candidate_on_current_page(index);
-    getContexts();
-    return b;
+    if (!isEngineReady()) return false;
+    synchronized (ENGINE_LOCK) {
+      if (!isEngineReady()) return false;
+      boolean b = delete_candidate_on_current_page(index);
+      getContexts();
+      return b;
+    }
   }
 
   public static void setOption(String option, boolean value) {
-    if (mOnMessage) return;
-    set_option(option, value);
+    if (isOnMessage() || option == null) return;
+    synchronized (ENGINE_LOCK) {
+      if (!isEngineReady()) return;
+      if (get_option(option) == value) return;
+      set_option(option, value);
+    }
   }
 
   public static boolean getOption(String option) {
-    return get_option(option);
+    if (option == null) return false;
+    synchronized (ENGINE_LOCK) {
+      if (!isEngineReady()) return false;
+      return get_option(option);
+    }
   }
 
   public static void toggleOption(String option) {
-    boolean b = getOption(option);
-    setOption(option, !b);
+    synchronized (ENGINE_LOCK) {
+      boolean b = getOption(option);
+      setOption(option, !b);
+    }
   }
 
   public static void toggleOption(int i) {
-    if (mSchema == null) return; // 延後維護期間沒有 schema
-    mSchema.toggleOption(i);
+    synchronized (ENGINE_LOCK) {
+      RimeSchema schema = mSchema;
+      if (schema == null) return; // 延後維護期間沒有 schema
+      schema.toggleOption(i);
+    }
   }
 
   /** ☰ 菜單：方案開關的「當前 → 下一個」列表；沒有開關時返回空數組。 */
   public static String[] getSchemaSwitchLabels() {
-    return mSchema == null ? new String[0] : mSchema.getSwitchLabels();
+    RimeSchema schema = mSchema;
+    return schema == null ? new String[0] : schema.getSwitchLabels();
   }
 
   /** 方案開關對話框的行標籤（明確顯示「當前/切到」，見 Schema#getSwitchDialogLabels）。 */
   public static String[] getSchemaSwitchDialogLabels() {
-    return mSchema == null ? new String[0] : mSchema.getSwitchDialogLabels();
+    RimeSchema schema = mSchema;
+    return schema == null ? new String[0] : schema.getSwitchDialogLabels();
   }
 
   public static void setProperty(String prop, String value) {
-    if (mOnMessage) return;
-    set_property(prop, value);
+    if (isOnMessage() || prop == null) return;
+    synchronized (ENGINE_LOCK) {
+      if (!isEngineReady()) return;
+      String want = value != null ? value : "";
+      String current = get_property(prop);
+      if (want.equals(current != null ? current : "")) return;
+      set_property(prop, want);
+    }
   }
 
   public static String getProperty(String prop) {
-    return get_property(prop);
+    if (prop == null) return null;
+    synchronized (ENGINE_LOCK) {
+      if (!isEngineReady()) return null;
+      return get_property(prop);
+    }
   }
 
   public static String getSchemaId() {
-    final String schema = get_current_schema();
-    // 維護被延後時還沒有 session，native 返回 null：統一成 .default（= 無方案），
-    // 讓 isEmpty()/UI 走「無方案」分支而不是 NPE。
-    return schema == null ? ".default" : schema;
+    if (maintenancePending) return ".default";
+    synchronized (ENGINE_LOCK) {
+      final String schema = get_current_schema();
+      // 維護被延後時還沒有 session，native 返回 null：統一成 .default（= 無方案），
+      // 讓 isEmpty()/UI 走「無方案」分支而不是 NPE。
+      return schema == null ? ".default" : schema;
+    }
   }
 
   private static final Object SCHEMA_CACHE_NULL = new Object();
+  private static final java.util.concurrent.ConcurrentHashMap<String, Object> schemaRootCache =
+      new java.util.concurrent.ConcurrentHashMap<>();
   private static final java.util.concurrent.ConcurrentHashMap<String, Object> schemaValueCache =
       new java.util.concurrent.ConcurrentHashMap<>();
   private static final java.util.concurrent.ConcurrentHashMap<String, String> schemaKeyboardTypeCache =
@@ -1055,13 +1250,34 @@ public class Rime {
 
   /** 清空方案配置內存緩存（僅在部署 / 重新初始化引擎時調用）。 */
   public static void clearSchemaConfigCache() {
+    schemaRootCache.clear();
     schemaValueCache.clear();
     schemaKeyboardTypeCache.clear();
   }
 
+  private static Object lookupPathInMap(Map<?, ?> root, String key) {
+    if (key.isEmpty()) return root;
+    Object cur = root;
+    int start = 0;
+    int len = key.length();
+    while (start <= len) {
+      int slash = key.indexOf('/', start);
+      String seg = slash < 0 ? key.substring(start) : key.substring(start, slash);
+      if (!seg.isEmpty()) {
+        if (!(cur instanceof Map<?, ?>)) return null;
+        cur = ((Map<?, ?>) cur).get(seg);
+        if (cur == null) return null;
+      }
+      if (slash < 0) break;
+      start = slash + 1;
+    }
+    return cur;
+  }
+
   /**
-   * 帶內存緩存的方案配置讀取：同一 `(schemaId, key)` 整個進程週期內僅讀盤解析一次
-   * `/sdcard/hkrime/build/<schema>.schema.yaml`（含空值負緩存），切方案與按鍵路徑零重複 IO。
+   * 帶整檔內存緩存的方案配置讀取：每個 `schemaId` 整個進程週期內僅調用一次 `RimeSchemaOpen`
+   * 拉取完整根 Map，所有子路徑（`keyboard/type`、`compatible_types`、`phonology`、`table` 等）
+   * 全部在 JVM 內存 O(1) 解析，徹底消除查詢多鍵時反覆觸發臨時 `SchemaCompiler`。
    */
   public static Object getSchemaValueCached(String schemaId, String key) {
     if (schemaId == null || schemaId.isEmpty() || ".default".equals(schemaId) || key == null) {
@@ -1072,10 +1288,27 @@ public class Rime {
     if (cached != null) {
       return cached == SCHEMA_CACHE_NULL ? null : cached;
     }
+    Object root = schemaRootCache.get(schemaId);
+    if (root == null) {
+      Object loaded = null;
+      try {
+        loaded = schema_get_value(schemaId, "");
+      } catch (Throwable ignored) {
+      }
+      root = (loaded instanceof Map<?, ?>) ? loaded : SCHEMA_CACHE_NULL;
+      if (schemaRootCache.size() >= 32) {
+        clearSchemaConfigCache();
+      }
+      schemaRootCache.put(schemaId, root);
+    }
     Object value = null;
-    try {
-      value = schema_get_value(schemaId, key);
-    } catch (Throwable ignored) {
+    if (root instanceof Map<?, ?>) {
+      value = lookupPathInMap((Map<?, ?>) root, key);
+    } else {
+      try {
+        value = schema_get_value(schemaId, key);
+      } catch (Throwable ignored) {
+      }
     }
     schemaValueCache.put(cacheKey, value != null ? value : SCHEMA_CACHE_NULL);
     return value;
@@ -1123,7 +1356,20 @@ public class Rime {
     return out;
   }
 
+  /** 當前是否處於物理鍵盤接手模式（單一事實源，防止觸屏 12 鍵鏈路侵入外設 26 鍵輸入）。 */
+  public static boolean isHardwareModeActive() {
+    final Trime trime = Trime.getServiceOrNull();
+    if (trime != null) {
+      return trime.isHardwareKeyboardModeActive();
+    }
+    final Context ctx = appContext;
+    return ctx != null
+        && com.hazukieq.hkrime.ime.hardware.HardwareKeyboardController.isHardwareModeLikelyAtLaunch(
+            ctx);
+  }
+
   public static boolean isTwelveKeySchema() {
+    if (isHardwareModeActive()) return false;
     Boolean override = activeMultiKeyKeyboardOverride;
     if (override != null) return override;
     return com.hazukieq.hkrime.data.KeyboardLayoutResolver.capabilitiesOf(
@@ -1174,10 +1420,19 @@ public class Rime {
       notifyRejectedSchema(validation.formatMessage());
       return false;
     }
-    overWriteSchema(schema_id);
-    boolean b = select_schema(schema_id);
-    getContexts();
-    return b;
+    synchronized (ENGINE_LOCK) {
+      if (!isEngineReady()) return false;
+      boolean b = select_schema(schema_id);
+      getContexts();
+      return b;
+    }
+  }
+
+  /** 線程安全地寫入已啟用方案列表（與 ENGINE_LOCK 串行，避免與輸入/枚舉併發操作 librime 配置）。 */
+  public static boolean selectSchemas(@NonNull String[] schemaIds) {
+    synchronized (ENGINE_LOCK) {
+      return select_schemas(schemaIds);
+    }
   }
 
   private static volatile int sLastAppliedHardwarePageSize = -1;
@@ -1189,6 +1444,7 @@ public class Rime {
    * 若當前值已一致則立即返回，零開銷。
    */
   public static void applyHardwarePageSize(int pageSize) {
+    if (isOnMessage()) return; // 嚴禁在 librime Notification 回調內重入 select_schema 導致遞歸/死鎖
     final int clamped = Math.max(3, Math.min(9, pageSize));
     synchronized (ENGINE_LOCK) {
       if (!isEngineReady()) return;
@@ -1197,13 +1453,14 @@ public class Rime {
       if (clamped == sLastAppliedHardwarePageSize && schemaId.equals(sLastAppliedHardwarePageSchema)) {
         return;
       }
+      // 必須在 select_schema 之前先寫入已應用標記，防止 SchemaEvent 回調重入。
+      sLastAppliedHardwarePageSize = clamped;
+      sLastAppliedHardwarePageSchema = schemaId;
       if (patchCompiledPageSize(schemaId, clamped)) {
         select_schema("nill");
         select_schema(schemaId);
         getContexts();
       }
-      sLastAppliedHardwarePageSize = clamped;
-      sLastAppliedHardwarePageSchema = schemaId;
     }
   }
 
@@ -1244,65 +1501,6 @@ public class Rime {
     }
   }
 
-  // 刷新当前输入方案
-  public static void applySchemaChange() {
-    String schema_id = getSchemaId();
-    // 实测直接select_schema(schema_id)方案没有重新载入，切换到不存在的方案，再切回去（会产生1秒的额外耗时）.需要找到更好的方法
-    // 不发生覆盖则不生效
-    if (overWriteSchema(schema_id)) {
-      select_schema("nill");
-      select_schema(schema_id);
-    }
-    getContexts();
-  }
-  // 临时修改scheme文件参数
-  // 临时修改build后的scheme可以避免build过程的耗时
-  // 另外实际上jni读入yaml、修改、导出的效率并不高
-  private static boolean overWriteSchema(String schema_id) {
-    Map<String, String> map = new HashMap<>();
-    String page_size = "0";
-    Timber.d("overWriteSchema() page_size=" + page_size);
-    if (!page_size.equals("0")) {
-      map.put("page_size", page_size);
-    }
-    if (map.isEmpty()) return false;
-    return overWriteSchema(schema_id, map);
-  }
-
-  private static boolean overWriteSchema(String schema_id, Map<String, String> map) {
-    if (schema_id == null) schema_id = getSchemaId();
-    File file =
-        new File(Rime.get_user_data_dir() + File.separator + "build", schema_id + ".schema.yaml");
-    try {
-      FileReader in = new FileReader(file);
-      BufferedReader bufIn = new BufferedReader(in);
-      CharArrayWriter tempStream = new CharArrayWriter();
-      String line = null;
-      read:
-      while ((line = bufIn.readLine()) != null) {
-        for (String k : map.keySet()) {
-          String key = k + ": ";
-          if (line.contains(key)) {
-            String value = ": " + map.get(k) + System.getProperty("line.separator");
-            tempStream.write(line.replaceFirst(":.+", value));
-            map.remove(k);
-            continue read;
-          }
-        }
-        tempStream.write(line);
-        tempStream.append(System.getProperty("line.separator"));
-      }
-      bufIn.close();
-      FileWriter out = new FileWriter(file);
-      tempStream.writeTo(out);
-      out.close();
-    } catch (IOException e) {
-      e.printStackTrace();
-      return false;
-    }
-    return map.isEmpty();
-  }
-
   public static boolean selectSchema(int id) {
     int n = mSchemaList.size();
     if (id < 0 || id >= n) return false;
@@ -1314,13 +1512,20 @@ public class Rime {
   }
 
   public static Rime get(Context context, boolean full_check) {
-    if (self == null) {
-      if (full_check) {
-        OpenCCDictManager.internalDeploy();
+    Rime instance = self;
+    if (instance == null) {
+      synchronized (ENGINE_LOCK) {
+        instance = self;
+        if (instance == null) {
+          if (full_check) {
+            OpenCCDictManager.internalDeploy();
+          }
+          instance = new Rime(context, full_check);
+          self = instance;
+        }
       }
-      self = new Rime(context, full_check);
     }
-    return self;
+    return instance;
   }
 
   public static Rime get(Context context) {
@@ -1355,8 +1560,11 @@ public class Rime {
    *     下標 i 即 {@link #select_candidate(int)} 使用的全量下標（與本數組順序一致）。
    */
   public static String[] enumerateCandidates(int maxCount) {
-    String[] arr = enumerate_candidates(maxCount);
-    return arr == null ? new String[0] : arr;
+    synchronized (ENGINE_LOCK) {
+      if (!isEngineReady()) return new String[0];
+      String[] arr = enumerate_candidates(maxCount);
+      return arr == null ? new String[0] : arr;
+    }
   }
 
   /**
@@ -1366,53 +1574,88 @@ public class Rime {
    */
   public static List<String[]> candidatesSnapshot(int maxCount) {
     final String packed;
-    try {
-      packed = enumerate_candidates_packed(maxCount);
-    } catch (UnsatisfiedLinkError e) {
-      // 舊 .so（未帶 packed 符號）時退回逐條接口，避免直接崩潰。
-      String[] flat = enumerateCandidates(maxCount);
-      List<String[]> out = new ArrayList<>(flat.length / 2);
-      for (int i = 0; i + 1 < flat.length; i += 2) {
-        out.add(new String[] {flat[i], flat[i + 1]});
+    synchronized (ENGINE_LOCK) {
+      if (!isEngineReady()) return java.util.Collections.emptyList();
+      try {
+        packed = enumerate_candidates_packed(maxCount);
+      } catch (UnsatisfiedLinkError e) {
+        // 舊 .so（未帶 packed 符號）時退回逐條接口，避免直接崩潰。
+        String[] flat = enumerateCandidates(maxCount);
+        List<String[]> out = new ArrayList<>(flat.length / 2);
+        for (int i = 0; i + 1 < flat.length; i += 2) {
+          out.add(new String[] {flat[i], flat[i + 1]});
+        }
+        return out;
       }
-      return out;
     }
     return PackedCandidates.parse(packed);
   }
 
   public static int RimeGetCaretPos() {
     synchronized (ENGINE_LOCK) {
+      if (!isEngineReady()) return 0;
       return get_caret_pos();
     }
   }
 
   public static void RimeSetCaretPos(int caret_pos) {
-    set_caret_pos(caret_pos);
-    getContexts();
+    synchronized (ENGINE_LOCK) {
+      if (!isEngineReady()) return;
+      set_caret_pos(caret_pos);
+      getContexts();
+    }
   }
 
   public static void handleRimeNotification(String message_type, String message_value) {
-    mOnMessage = true;
-    final RimeEvent event = RimeEvent.create(message_type, message_value);
-    // Timber.i("message: [%s] %s", message_type, message_value);
-    Timber.i("Notification: %s", event);
-    final Trime trime = Trime.getService();
-    Timber.i("Notification: getService done, before det SchemaEvent");
-    if (event instanceof RimeEvent.SchemaEvent) {
-      initSchema();
-      trime.initKeyboard();
-      if (trime.textInputManager != null) {
-        trime.textInputManager.warmUpActiveSchemaAsync();
+    mOnMessage.set(Boolean.TRUE);
+    try {
+      final RimeEvent event = RimeEvent.create(message_type, message_value);
+      Timber.i("Notification: %s", event);
+      final Trime trime = Trime.getServiceOrNull();
+      if (event instanceof RimeEvent.SchemaEvent) {
+        initSchema();
+        if (trime != null) {
+          Runnable uiWork = () -> {
+            try {
+              trime.initKeyboard();
+              if (!trime.isHardwareKeyboardModeActive() && trime.textInputManager != null) {
+                trime.textInputManager.warmUpActiveSchemaAsync();
+              }
+            } catch (Throwable t) {
+              Timber.w(t, "Notification: initKeyboard failed");
+            }
+          };
+          if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            uiWork.run();
+          } else {
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(uiWork);
+          }
+        }
+        Timber.i("Notification: solve SchemaEvent");
+      } else if (event instanceof RimeEvent.OptionEvent) {
+        getStatus();
+        getContexts(); // 切換中英文、簡繁體時更新候選
+        if (trime != null && message_value != null) {
+          final boolean value = !message_value.startsWith("!");
+          final String option = message_value.substring(value ? 0 : 1);
+          Runnable optionWork = () -> {
+            if (trime.isHardwareKeyboardModeActive()) {
+              // 物理鍵盤接手模式：徹底與觸屏 TextInputManager / KeyboardSwitcher / TTS 隔離
+              trime.onHardwareOptionChanged(option, value);
+            } else if (trime.textInputManager != null) {
+              trime.textInputManager.onOptionChanged(option, value);
+            }
+          };
+          if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            optionWork.run();
+          } else {
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(optionWork);
+          }
+        }
       }
-      Timber.i("Notification: solve SchemaEvent");
-    } else if (event instanceof RimeEvent.OptionEvent) {
-      getStatus();
-      getContexts(); // 切換中英文、簡繁體時更新候選
-      final boolean value = !message_value.startsWith("!");
-      final String option = message_value.substring(value ? 0 : 1);
-      trime.textInputManager.onOptionChanged(option, value);
+    } finally {
+      mOnMessage.set(Boolean.FALSE);
     }
-    mOnMessage = false;
   }
 
   public static String openccConvert(String line, String name) {

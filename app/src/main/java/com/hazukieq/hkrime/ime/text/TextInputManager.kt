@@ -31,7 +31,6 @@ import com.hazukieq.hkrime.data.Config
 import com.hazukieq.hkrime.databinding.InputRootBinding
 import com.hazukieq.hkrime.ime.broadcast.IntentReceiver
 import com.hazukieq.hkrime.ime.core.EditorInstance
-import com.hazukieq.hkrime.ime.core.Speech
 import com.hazukieq.hkrime.ime.core.Trime
 import com.hazukieq.hkrime.ime.enums.Keycode
 import com.hazukieq.hkrime.ime.keyboard.Event
@@ -75,7 +74,7 @@ class TextInputManager private constructor() :
     private val activeEditorInstance: EditorInstance
         get() = trime.activeEditorInstance
     private val keyboardSwitcher: KeyboardSwitcher
-        get() = trime.keyboardSwitcher
+        get() = trime.ensureKeyboardSwitcher()
     private val imeManager: InputMethodManager
         get() = trime.imeManager
     private var intentReceiver: IntentReceiver? = null
@@ -101,8 +100,6 @@ class TextInputManager private constructor() :
     var candidateRoot: android.view.View? = null
     var candidateView: Candidate? = null
 
-    var locales: Array<Locale> = Array(2) { Locale.getDefault() }
-
     var needSendUpRimeKey: Boolean = false
     var shouldUpdateRimeOption: Boolean = true
     var performEnterAsLineBreak: Boolean = false
@@ -115,8 +112,6 @@ class TextInputManager private constructor() :
         private val DELIMITER_PROPERTY_GROUP = """^(\{[^{}]+\}).*$""".toRegex()
         /** Delimiter regex for property key tag, its format like `Escape: ` following a property group like above */
         private val DELIMITER_PROPERTY_KEY = """^((\{Escape\})?[^{}]+).*$""".toRegex()
-        /** Delimiter regex to split language/locale tags. */
-        private val DELIMITER_SPLITTER = """[-_]""".toRegex()
         /** 逐字組詞接續時間窗（毫秒）：超過即視為新詞。 */
         private const val RUN_WINDOW_MS = 8_000L
         /** 接續組詞的最大字數，避免整句被併成一條詞。 */
@@ -148,36 +143,6 @@ class TextInputManager private constructor() :
             it.registerReceiver(trime)
         }
 
-        val imeConfig = Config.get(trime)
-        var s =
-            if (imeConfig.getString("locale").isNullOrEmpty()) {
-                imeConfig.getString("locale")
-            } else ""
-        if (s.contains(DELIMITER_SPLITTER)) {
-            val lc = s.split(DELIMITER_SPLITTER)
-            if (lc.size == 3) {
-                locales[0] = Locale(lc[0], lc[1], lc[2])
-            } else {
-                locales[0] = Locale(lc[0], lc[1])
-            }
-        } else {
-            locales[0] = Locale.getDefault()
-        }
-
-        s = if (imeConfig.getString("latin_locale").isNullOrEmpty()) {
-            imeConfig.getString("latin_locale")
-        } else "en_US"
-        if (s.contains(DELIMITER_SPLITTER)) {
-            val lc = s.split(DELIMITER_SPLITTER)
-            if (lc.size == 3) {
-                locales[1] = Locale(lc[0], lc[1], lc[2])
-            } else {
-                locales[1] = Locale(lc[0], lc[1])
-            }
-        } else {
-            locales[0] = Locale.ENGLISH
-            locales[1] = Locale(s)
-        }
         // preload all required parameters
         trime.loadConfig()
     }
@@ -315,6 +280,7 @@ class TextInputManager private constructor() :
             }
         }
         val quickBinding = uiBinding.main.quickSheetPanel
+        quickSheetPanelController?.destroy()
         quickSheetPanelController = com.hazukieq.hkrime.ime.panel.QuickSheetPanelController(
             context = trime,
             keyboardView = uiBinding.main.mainKeyboardView,
@@ -349,7 +315,9 @@ class TextInputManager private constructor() :
      * 不再以方案默認 `keyboard/type` 鎖死，同一方案在 12 鍵 / 9 鍵 / 26 鍵 / 14 鍵間自由切換即時生效。
      */
     private fun activeMultiKeyProfile(): com.hazukieq.hkrime.core.multikey.MultiKeyProfile? = runCatching {
-        val keyboard = keyboardSwitcher.getCurrentKeyboardName()
+        // 外設物理鍵盤模式未構建觸屏 keyboardSwitcher，直接返回 null（走直出），絕不誤觸發觸屏鏈路初始化。
+        val switcher = trime.keyboardSwitcher ?: return@runCatching null
+        val keyboard = switcher.getCurrentKeyboardName()
         val cfg = Config.get(trime)
         // 1. 內置預設優先（開箱即用，按實際當前鍵盤類型判定）
         when {
@@ -359,7 +327,7 @@ class TextInputManager private constructor() :
                 return@runCatching com.hazukieq.hkrime.core.multikey.MultiKeyProfile.Mandarin9Key
         }
         // 2. 主題 YAML 動態多鍵兜底（14 鍵 / 16 鍵 / 18 鍵等任意帶 `atoms` 的自定義布局）
-        val atomSets = keyboardSwitcher.currentKeyboard.keys
+        val atomSets = switcher.currentKeyboard.keys
             ?.mapNotNull { key -> key.click?.takeIf { it.hasAtoms() }?.atoms?.toList() }
             ?.filter { it.isNotEmpty() }
             .orEmpty()
@@ -408,7 +376,8 @@ class TextInputManager private constructor() :
     }
 
     /** 兼容入口：當前是否處於多鍵（12 鍵 / 9 鍵）組字管線。 */
-    fun isTwelveKeyMode(): Boolean = activeInputPipeline().isMultiKey
+    fun isTwelveKeyMode(): Boolean =
+        !trime.isHardwareKeyboardModeActive && activeInputPipeline().isMultiKey
 
     /**
      * 「用戶想要面板開著」的意圖。
@@ -454,6 +423,7 @@ class TextInputManager private constructor() :
      * 避免用戶切完方案按下首鍵時在主線程卡頓。
      */
     fun warmUpActiveSchemaAsync() {
+        if (trime.isHardwareKeyboardModeActive) return
         schemaWarmupJob?.cancel()
         schemaWarmupJob = launch(kotlinx.coroutines.Dispatchers.Default) {
             runCatching {
@@ -464,11 +434,16 @@ class TextInputManager private constructor() :
                     if (autoSelect == true || "true".equals(autoSelect?.toString(), ignoreCase = true)) {
                         return@withEngineLock
                     }
-                    val caps = com.hazukieq.hkrime.data.KeyboardLayoutResolver.capabilitiesOf(
-                        Rime.getSchemaKeyboardType(schemaId),
-                    )
-                    val probeChar = caps.warmupProbeChar.code
-                    if (Rime.process_key(probeChar, 0)) {
+                    val pushed = if (isTwelveKeyMode() && Rime.isMultiKeySpeller()) {
+                        Rime.push_token_key(arrayOf("a"))
+                    } else {
+                        val caps = com.hazukieq.hkrime.data.KeyboardLayoutResolver.capabilitiesOf(
+                            Rime.getSchemaKeyboardType(schemaId),
+                        )
+                        Rime.process_key(caps.warmupProbeChar.code, 0)
+                    }
+                    if (pushed) {
+                        runCatching { Rime.candidatesSnapshot(12) }
                         Rime.getContexts()
                         Rime.clearComposition()
                     }
@@ -807,8 +782,8 @@ class TextInputManager private constructor() :
     /** 12 鍵快照落地：條與面板同源，面板保持打開直到輸入清空。 */
     private fun onTwelveKeySnapshot(snapshot: TwelveKeySnapshot) {
         if (lastKeyAtNs != 0L) {
-            // 量「按鍵 → 候選條落地」延遲：debug 版才印，release 不產生字串
-            if (com.hazukieq.hkrime.BuildConfig.DEBUG) {
+            // 量「按鍵 → 候選條落地」延遲：僅對非空快照計時（避免切輸入框清空組合產生假長耗時）
+            if (!snapshot.isEmpty && com.hazukieq.hkrime.BuildConfig.DEBUG) {
                 Timber.d(
                     "twelvekey:latency %.1fms input=[%s] items=%d",
                     (System.nanoTime() - lastKeyAtNs) / 1e6,
@@ -1454,12 +1429,16 @@ class TextInputManager private constructor() :
         mainKeyboardView?.setOnKeyboardActionListener(null)
         mainKeyboardView = null
 
+        quickSheetPanelController?.destroy()
+        quickSheetPanelController = null
+
         cancel()
         instance = null
     }
 
     override fun onStartInputView(instance: EditorInstance, restarting: Boolean) {
         super.onStartInputView(instance, restarting)
+        lastKeyAtNs = 0L
         // 新輸入框/新會話：面板狀態一律復位，否則會留下「鍵盤被 GONE、面板空的」灰塊
         if (!restarting) cancelTwelveKeyComposition()
         hideCandidatePanel()
@@ -1536,14 +1515,11 @@ class TextInputManager private constructor() :
     }
 
     fun onOptionChanged(option: String, value: Boolean) {
+        if (trime.isHardwareKeyboardModeActive) return
         when (option) {
             "ascii_mode" -> {
                 if (value && composition.active) cancelTwelveKeyComposition()
-                trime.inputFeedbackManager.ttsLanguage =
-                    locales[if (value) 1 else 0]
-                trime.onHardwareAsciiModeChanged(value)
             }
-            "_hide_comment" -> trime.setShowComment(!value)
             "_hide_candidate" -> {
                 candidateRoot?.visibility = if (!value) View.VISIBLE else View.GONE
                 trime.setCandidatesViewShown(isComposable && !value)
@@ -1561,11 +1537,19 @@ class TextInputManager private constructor() :
                 val key = option.substring(5)
                 onEvent(Event(key))
                 shouldUpdateRimeOption = true
-            } else if (option.startsWith("_one_hand_mode")) {
-
             }
         }
-        mainKeyboardView?.invalidateAllKeys()
+        // 僅在真正影響鍵面標籤/狀態的選項變化時才重繪整張鍵盤，避免 soft_cursor/_horizontal/global_* 觸發全鍵盤重繪。
+        val affectsKeyVisual = option == "ascii_mode" ||
+            option == "full_shape" ||
+            option == "ascii_punct" ||
+            option == "_hide_key_hint" ||
+            option == "_hide_key_symbol" ||
+            option.startsWith("_keyboard_") ||
+            option.startsWith("_key_")
+        if (affectsKeyVisual) {
+            mainKeyboardView?.invalidateAllKeys()
+        }
 
         // 方案開關改變 filter 輸出，使快照緩存失效並刷新。
         twelveKeyController?.invalidateForOptions()
@@ -1581,7 +1565,6 @@ class TextInputManager private constructor() :
         trime.inputFeedbackManager?.let {
             it.keyPressVibrate()
             it.keyPressSound(keyEventCode)
-            it.keyPressSpeak(keyEventCode)
         }
     }
 
@@ -1595,7 +1578,7 @@ class TextInputManager private constructor() :
             withEngineLock {
                 twelveKeyController?.flushPendingRestoreLocked()
                 if (shouldUpdateRimeOption) {
-                    Rime.setOption("soft_cursors", prefs.keyboard.softCursorEnabled)
+                    Rime.setOption("soft_cursors", true)
                     Rime.setOption("_horizontal", trime.imeConfig.getBoolean("horizontal"))
                     shouldUpdateRimeOption = false
                 }
@@ -1726,13 +1709,11 @@ class TextInputManager private constructor() :
                     }
                 }
             }
-            KeyEvent.KEYCODE_VOICE_ASSIST -> Speech(trime).startListening() // Speech Recognition
             KeyEvent.KEYCODE_SETTINGS -> { // Settings
                 when (event.option) {
                     "theme" -> toggleQuickSheetPanel(com.hazukieq.hkrime.ime.panel.QuickSheetPanelController.Mode.THEME)
                     "color" -> toggleQuickSheetPanel(com.hazukieq.hkrime.ime.panel.QuickSheetPanelController.Mode.THEME)
                     "schema" -> toggleQuickSheetPanel(com.hazukieq.hkrime.ime.panel.QuickSheetPanelController.Mode.SCHEMA)
-                    "sound" -> trime.showSoundDialog()
                     else -> trime.launchSettings()
                 }
             }
@@ -1763,7 +1744,9 @@ class TextInputManager private constructor() :
                 trime.notifyCodeLimitReached()
                 return
             }
+            val t0 = System.nanoTime()
             Rime.pushTokenKey(atoms)
+            val t1 = System.nanoTime()
             com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updateTokenBindings(Rime.getTokenBindings())
             val actual = Rime.RimeGetInput().orEmpty()
             rawEngineCommitAllowed = false
@@ -1771,7 +1754,15 @@ class TextInputManager private constructor() :
             twelveKeyController?.phonetics = composition.phonetics
             PreeditPresentation.invalidate(composition.selectedText, composition.phonetics)
             twelveKeyController?.invalidateForEngine()
+            val t2 = System.nanoTime()
             activeEditorInstance.commitRimeText()
+            val t3 = System.nanoTime()
+            if ((t3 - t0) > 30_000_000L) {
+                Timber.i(
+                    "twelvekey:slow-token push=%.1fms prep=%.1fms commit=%.1fms total=%.1fms",
+                    (t1 - t0) / 1e6, (t2 - t1) / 1e6, (t3 - t2) / 1e6, (t3 - t0) / 1e6,
+                )
+            }
             return
         }
         if (com.hazukieq.hkrime.core.multikey.CompositionInput.isCodeLimitReached(
