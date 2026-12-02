@@ -93,7 +93,6 @@ class TextInputManager private constructor() :
     private var quickSheetPanelController: com.hazukieq.hkrime.ime.panel.QuickSheetPanelController? = null
     private var clipChangeListener: ClipboardManager.OnPrimaryClipChangedListener? = null
     private var directExpandJob: kotlinx.coroutines.Job? = null
-    private var schemaWarmupJob: kotlinx.coroutines.Job? = null
     private var candidateBarBinder: CandidateBarBinder? = null
 
 
@@ -416,40 +415,6 @@ class TextInputManager private constructor() :
         editPanelController?.applyTheme()
         clipboardPanelController?.applyTheme()
         quickSheetPanelController?.applyTheme()
-    }
-
-    /**
-     * 切換方案後在後台預熱 librime 懶加載組件（OpenCC 簡繁/表情詞典、Translator 詞庫 mmap、Lua 翻譯器），
-     * 避免用戶切完方案按下首鍵時在主線程卡頓。
-     */
-    fun warmUpActiveSchemaAsync() {
-        if (trime.isHardwareKeyboardModeActive) return
-        schemaWarmupJob?.cancel()
-        schemaWarmupJob = launch(kotlinx.coroutines.Dispatchers.Default) {
-            runCatching {
-                withEngineLock {
-                    if (Rime.isComposing() || Rime.isAsciiMode() || Rime.isEmpty()) return@withEngineLock
-                    val schemaId = Rime.getSchemaId()
-                    val autoSelect = Rime.getSchemaValueCached(schemaId, "speller/auto_select")
-                    if (autoSelect == true || "true".equals(autoSelect?.toString(), ignoreCase = true)) {
-                        return@withEngineLock
-                    }
-                    val pushed = if (isTwelveKeyMode() && Rime.isMultiKeySpeller()) {
-                        Rime.push_token_key(arrayOf("a"))
-                    } else {
-                        val caps = com.hazukieq.hkrime.data.KeyboardLayoutResolver.capabilitiesOf(
-                            Rime.getSchemaKeyboardType(schemaId),
-                        )
-                        Rime.process_key(caps.warmupProbeChar.code, 0)
-                    }
-                    if (pushed) {
-                        runCatching { Rime.candidatesSnapshot(12) }
-                        Rime.getContexts()
-                        Rime.clearComposition()
-                    }
-                }
-            }
-        }
     }
 
     private var editSelectionAnchor: Int = -1

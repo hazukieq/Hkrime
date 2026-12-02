@@ -302,9 +302,9 @@ class HardwareCandidateOverlay(
 
         if (contentChanged || view.cardWidth <= 0f || view.cardHeight <= 0f) {
             val maxCardW = if (verticalMode) {
-                dp(260).coerceAtMost((screenW - margin * 2).coerceAtLeast(dp(180)))
+                dp(280).coerceAtMost((screenW - margin * 2).coerceAtLeast(dp(180)))
             } else {
-                (screenW - margin * 2).coerceAtLeast(dp(120))
+                dp(560).coerceAtMost((screenW - margin * 2).coerceAtLeast(dp(180)))
             }
             view.updateModel(currentPreedit, currentPage, verticalMode, maxCardW.toFloat(), limitNoticeText)
         }
@@ -513,6 +513,10 @@ class HardwareCandidateOverlay(
         private val slotLabels = Array(10) { "" }
         private val slotLabelWidths = FloatArray(10)
         private val slotTexts = Array(10) { "" }
+        private val slotRawTexts = Array(10) { "" }
+        private val slotFullWidths = FloatArray(10)
+        private val slotAvailWidths = FloatArray(10)
+        private val slotOverflows = BooleanArray(10)
         private val slotComments = Array(10) { "" }
         private val slotOpenccModified = BooleanArray(10)
         private var slotCount: Int = 0
@@ -522,6 +526,52 @@ class HardwareCandidateOverlay(
         private var preeditSelStart: Int = 0
         private var preeditSelEnd: Int = 0
         private var preeditCaretPos: Int = 0
+
+        // 跑馬燈狀態（僅在存在超長候選且停頓 >650ms 後平滑啟動，打字期間零動畫開銷）
+        private val maxHorizItemTextW = dpf(156f)
+        private val minItemTextW = dpf(40f)
+        private val marqueeGapPx = dpf(32f)
+        private val marqueeSpeedPxPerSec = dpf(36f)
+        private var hasAnyOverflow: Boolean = false
+        private var marqueeStartUptimeMs: Long = 0L
+        private var marqueeRunning: Boolean = false
+        private val marqueeTickRunnable = object : Runnable {
+            override fun run() {
+                if (!marqueeRunning || !hasContent || !hasAnyOverflow) {
+                    marqueeRunning = false
+                    return
+                }
+                invalidate()
+                postOnAnimation(this)
+            }
+        }
+        private val marqueeStartRunnable = Runnable {
+            if (!hasContent || !hasAnyOverflow) return@Runnable
+            marqueeStartUptimeMs = android.os.SystemClock.uptimeMillis()
+            if (!marqueeRunning) {
+                marqueeRunning = true
+                postOnAnimation(marqueeTickRunnable)
+            }
+        }
+
+        private fun stopMarquee() {
+            removeCallbacks(marqueeStartRunnable)
+            removeCallbacks(marqueeTickRunnable)
+            marqueeRunning = false
+            marqueeStartUptimeMs = 0L
+        }
+
+        private fun restartMarqueeIfNeeded() {
+            stopMarquee()
+            if (hasContent && hasAnyOverflow) {
+                postDelayed(marqueeStartRunnable, MARQUEE_INITIAL_DELAY_MS)
+            }
+        }
+
+        override fun onDetachedFromWindow() {
+            stopMarquee()
+            super.onDetachedFromWindow()
+        }
 
         init {
             setWillNotDraw(false)
@@ -596,6 +646,7 @@ class HardwareCandidateOverlay(
             var bodyH = 0f
             val bodyTop = cardPadV + headerHeight + if (slotCount > 0) dividerMarginV * 2f + 1f else 0f
             dividerY = cardPadV + headerHeight + dividerMarginV
+            hasAnyOverflow = false
 
             if (slotCount > 0) {
                 if (vertical) {
@@ -609,33 +660,87 @@ class HardwareCandidateOverlay(
                         slotLabelWidths[i] = lblW
                         val cmt = item.comment
                         val cmtW = if (cmt.isNotEmpty()) commentGap + commentPaint.measureText(cmt) else 0f
-                        val availTextW = (innerMaxW - vItemPadH * 2f - lblW - labelGap - cmtW).coerceAtLeast(dpf(32f))
-                        val ellipsized = TextUtils.ellipsize(item.text, candPaint, availTextW, TextUtils.TruncateAt.END).toString()
+                        val availTextW = (innerMaxW - vItemPadH * 2f - lblW - labelGap - cmtW).coerceAtLeast(minItemTextW)
+                        val fullW = candPaint.measureText(item.text)
+                        val overflows = fullW > availTextW + 0.5f
+                        val ellipsized = if (overflows) {
+                            TextUtils.ellipsize(item.text, candPaint, availTextW, TextUtils.TruncateAt.END).toString()
+                        } else {
+                            item.text
+                        }
+                        slotRawTexts[i] = item.text
+                        slotFullWidths[i] = fullW
+                        slotAvailWidths[i] = availTextW
+                        slotOverflows[i] = overflows
+                        if (overflows) hasAnyOverflow = true
                         slotTexts[i] = ellipsized
                         slotComments[i] = cmt
                         slotOpenccModified[i] = item.openccModified
-                        val rowW = vItemPadH * 2f + lblW + labelGap + candPaint.measureText(ellipsized) + cmtW
+                        val drawnW = if (overflows) availTextW else fullW
+                        val rowW = vItemPadH * 2f + lblW + labelGap + drawnW + cmtW
                         if (rowW > maxRowW) maxRowW = rowW
                     }
                     bodyW = maxRowW.coerceAtMost(innerMaxW)
                     bodyH = slotCount * rowH + (slotCount - 1) * vItemGap
                 } else {
-                    var curX = cardPadH
                     val rowH = candLineH + hItemPadV * 2f
+                    var fixedSum = (slotCount - 1).coerceAtLeast(0) * hItemGap
                     for (i in 0 until slotCount) {
                         val item = items[i]
                         val lbl = "${page.labelForSlot(i)}."
                         val lblW = labelPaint.measureText(lbl)
                         slotLabels[i] = lbl
                         slotLabelWidths[i] = lblW
-                        slotTexts[i] = item.text
+                        slotRawTexts[i] = item.text
+                        val fullW = candPaint.measureText(item.text)
+                        slotFullWidths[i] = fullW
                         slotComments[i] = ""
                         slotOpenccModified[i] = item.openccModified
-                        val itemW = hItemPadH * 2f + lblW + labelGap + candPaint.measureText(item.text)
+                        slotAvailWidths[i] = fullW.coerceAtMost(maxHorizItemTextW)
+                        fixedSum += hItemPadH * 2f + lblW + labelGap
+                    }
+                    // 若橫排總寬仍超過卡片最大內寬，按比例收斂超長候選的可用寬度，絕不溢出卡片邊界
+                    var textBudget = (innerMaxW - fixedSum).coerceAtLeast(slotCount * minItemTextW)
+                    var sumTextW = 0f
+                    for (i in 0 until slotCount) sumTextW += slotAvailWidths[i]
+                    if (sumTextW > textBudget && sumTextW > 0f) {
+                        val equalCap = (textBudget / slotCount).coerceAtLeast(minItemTextW)
+                        var shortSum = 0f
+                        var longCount = 0
+                        for (i in 0 until slotCount) {
+                            if (slotAvailWidths[i] <= equalCap) {
+                                shortSum += slotAvailWidths[i]
+                            } else {
+                                longCount++
+                            }
+                        }
+                        if (longCount > 0) {
+                            val longCap = ((textBudget - shortSum) / longCount).coerceAtLeast(minItemTextW)
+                            for (i in 0 until slotCount) {
+                                if (slotAvailWidths[i] > longCap) {
+                                    slotAvailWidths[i] = longCap
+                                }
+                            }
+                        }
+                    }
+                    var curX = cardPadH
+                    for (i in 0 until slotCount) {
+                        val availW = slotAvailWidths[i]
+                        val fullW = slotFullWidths[i]
+                        val overflows = fullW > availW + 0.5f
+                        slotOverflows[i] = overflows
+                        if (overflows) hasAnyOverflow = true
+                        slotTexts[i] = if (overflows) {
+                            TextUtils.ellipsize(slotRawTexts[i], candPaint, availW, TextUtils.TruncateAt.END).toString()
+                        } else {
+                            slotRawTexts[i]
+                        }
+                        val drawnW = if (overflows) availW else fullW
+                        val itemW = hItemPadH * 2f + slotLabelWidths[i] + labelGap + drawnW
                         slotHitRects[i].set(curX, bodyTop, curX + itemW, bodyTop + rowH)
                         curX += itemW + hItemGap
                     }
-                    bodyW = (curX - cardPadH - hItemGap).coerceAtLeast(0f)
+                    bodyW = (curX - cardPadH - hItemGap).coerceAtLeast(0f).coerceAtMost(innerMaxW)
                     bodyH = rowH
                 }
             }
@@ -665,6 +770,7 @@ class HardwareCandidateOverlay(
                 pageHitRect.setEmpty()
             }
             hasContent = true
+            restartMarqueeIfNeeded()
         }
 
         fun setCardOriginAndInvalidate(x: Float, y: Float) {
@@ -675,8 +781,10 @@ class HardwareCandidateOverlay(
         }
 
         fun clearDrawing() {
+            stopMarquee()
             if (!hasContent) return
             hasContent = false
+            hasAnyOverflow = false
             slotCount = 0
             invalidate()
         }
@@ -785,9 +893,41 @@ class HardwareCandidateOverlay(
                     x += slotLabelWidths[i] + labelGap
 
                     candPaint.color = primaryInk
-                    val txt = slotTexts[i]
-                    canvas.drawText(txt, x, candBaseline, candPaint)
-                    val txtW = candPaint.measureText(txt)
+                    val overflows = slotOverflows[i]
+                    val availW = slotAvailWidths[i]
+                    val txtW: Float
+                    if (overflows && marqueeRunning) {
+                        val raw = slotRawTexts[i]
+                        val fullW = slotFullWidths[i]
+                        val cycleDist = fullW + marqueeGapPx
+                        val scrollDurationMs = ((cycleDist / marqueeSpeedPxPerSec) * 1000f).toLong().coerceAtLeast(1L)
+                        val loopMs = scrollDurationMs + MARQUEE_LOOP_PAUSE_MS
+                        val elapsed = (android.os.SystemClock.uptimeMillis() - marqueeStartUptimeMs).coerceAtLeast(0L) % loopMs
+                        val offset = if (elapsed < scrollDurationMs) {
+                            (elapsed.toFloat() / 1000f) * marqueeSpeedPxPerSec
+                        } else {
+                            0f
+                        }
+                        canvas.save()
+                        canvas.clipRect(x, r.top, x + availW, r.bottom)
+                        canvas.drawText(raw, x - offset, candBaseline, candPaint)
+                        if (offset > 0f && x - offset + fullW + marqueeGapPx < x + availW) {
+                            canvas.drawText(raw, x - offset + cycleDist, candBaseline, candPaint)
+                        }
+                        canvas.restore()
+                        txtW = availW
+                    } else if (overflows) {
+                        val txt = slotTexts[i]
+                        canvas.save()
+                        canvas.clipRect(x, r.top, x + availW, r.bottom)
+                        canvas.drawText(txt, x, candBaseline, candPaint)
+                        canvas.restore()
+                        txtW = availW
+                    } else {
+                        val txt = slotTexts[i]
+                        canvas.drawText(txt, x, candBaseline, candPaint)
+                        txtW = slotFullWidths[i]
+                    }
 
                     if (slotOpenccModified[i]) {
                         val markColor = if (ColorUtils.calculateLuminance(primaryInk) > 0.5) {
@@ -885,5 +1025,7 @@ class HardwareCandidateOverlay(
     companion object {
         private const val SHADOW_PAD_DP = 10
         private const val LIMIT_NOTICE_DURATION_MS = 1600L
+        private const val MARQUEE_INITIAL_DELAY_MS = 650L
+        private const val MARQUEE_LOOP_PAUSE_MS = 900L
     }
 }

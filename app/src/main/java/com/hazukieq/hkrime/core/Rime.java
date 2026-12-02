@@ -593,6 +593,8 @@ public class Rime {
       }
     }
     Timber.d("initSchema() RimeSchema");
+    // librime 每次切換方案都會重建 Engine 實例，先前已預熱的快取失效，必須重置以允許新方案再次後台預熱。
+    sWarmedSchema = null;
     mSchema = new RimeSchema(schema_id);
     if (schema_id != null && !schema_id.isEmpty() && !".default".equals(schema_id)) {
       try {
@@ -1618,9 +1620,9 @@ public class Rime {
           Runnable uiWork = () -> {
             try {
               trime.initKeyboard();
-              if (!trime.isHardwareKeyboardModeActive() && trime.textInputManager != null) {
-                trime.textInputManager.warmUpActiveSchemaAsync();
-              }
+              // 切換方案後在主線程空閒首幀統一走 Rime.warmupEngineAsync()（雙多鍵探針 + 候選枚舉 + 上下文），
+              // 徹底消除 9 鍵 ↔ 12 鍵切換後首鍵 200ms 冷加載卡頓。
+              warmupEngineAsync();
             } catch (Throwable t) {
               Timber.w(t, "Notification: initKeyboard failed");
             }
