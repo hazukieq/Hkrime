@@ -119,12 +119,6 @@ object ShortcutUtils {
         return clipItem?.coerceToText(context)
     }
 
-    fun syncInBackground(context: Context) {
-        val prefs = AppPrefs.defaultInstance()
-        prefs.conf.lastBackgroundSync = Date().time
-        prefs.conf.lastSyncStatus = Rime.syncUserData(context)
-    }
-
     fun openCategory(keyCode: Int): Boolean {
         val category = applicationLaunchKeyCategories[keyCode]
         return if (category != null) {

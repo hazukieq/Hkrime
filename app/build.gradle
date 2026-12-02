@@ -184,7 +184,8 @@ static def getGitUser() {
 }
 
 static def getGitUrl() {
-    return 'git remote get-url  origin'.execute().text.trim().replaceFirst("\\.git\$","")
+    def raw = 'git remote get-url origin'.execute().text.trim().replaceFirst("\\.git\$", "")
+    return raw.replace("hazukieq/trime-without-CMake", "hazukieq/Hkrime")
 }
 
 

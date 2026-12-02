@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>隐私政策与数据说明</title>
+    <style>
+        :root {
+            --text: #1C1C1E;
+            --sub: #6E6E73;
+            --card: #F2F2F7;
+            --badge-bg: #E8F5E9;
+            --badge-text: #1B7A37;
+            --blue-bg: #EAF3FF;
+            --blue-text: #0062CC;
+            --link: #007AFF;
+            --divider: #E5E5EA;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --text: #F2F2F7;
+                --sub: #98989D;
+                --card: #2C2C2E;
+                --badge-bg: #1E3A28;
+                --badge-text: #30D158;
+                --blue-bg: #1A2D45;
+                --blue-text: #5AC8FA;
+                --link: #0A84FF;
+                --divider: #38383A;
+            }
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            margin: 0;
+            padding: 2px 2px 14px;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans CJK SC", sans-serif;
+            font-size: 13px;
+            line-height: 1.55;
+            color: var(--text);
+            background: transparent;
+        }
+        .meta {
+            margin: 0 0 10px;
+            font-size: 12px;
+            color: var(--sub);
+        }
+        .highlight {
+            background: var(--blue-bg);
+            color: var(--blue-text);
+            border-radius: 12px;
+            padding: 10px 12px;
+            margin-bottom: 12px;
+            font-size: 12.5px;
+            font-weight: 500;
+        }
+        h2 {
+            margin: 14px 0 8px;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--sub);
+        }
+        .card {
+            background: var(--card);
+            border-radius: 12px;
+            padding: 10px 12px;
+            margin-bottom: 8px;
+        }
+        .item {
+            padding: 6px 0;
+            border-bottom: 1px solid var(--divider);
+        }
+        .item:first-child { padding-top: 0; }
+        .item:last-child { padding-bottom: 0; border-bottom: none; }
+        .row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .title {
+            font-size: 13.5px;
+            font-weight: 600;
+            color: var(--text);
+        }
+        .badge {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 1px 7px;
+            border-radius: 999px;
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            white-space: nowrap;
+        }
+        .desc {
+            margin: 3px 0 0;
+            font-size: 12.5px;
+            color: var(--sub);
+        }
+        a { color: var(--link); text-decoration: none; word-break: break-all; }
+    </style>
+</head>
+<body>
+    <p class="meta">客语输入法（Hkrime · com.hazukieq.hkrime）· 生效日期：2026-12-02</p>
+
+    <div class="highlight">
+        核心承诺：本应用未申请任何网络权限（无 INTERNET 权限），不集成第三方统计、广告或追踪 SDK，所有按键、词库与学习数据仅在您的设备本地处理，绝不上传至任何服务器。
+    </div>
+
+    <h2>一、本地数据说明</h2>
+    <div class="card">
+        <div class="item">
+            <div class="title">方案、词典与自定义主题</div>
+            <div class="desc">默认存放在 /sdcard/hkrime（可在设置中修改），用于 Rime 引擎本地部署与查词。</div>
+        </div>
+        <div class="item">
+            <div class="title">本地学习与选词记忆</div>
+            <div class="desc">选词偏好、自造词与用户词库仅保存在本机，用于提升候选排序准确度。</div>
+        </div>
+        <div class="item">
+            <div class="title">剪贴板、草稿与可选语料</div>
+            <div class="desc">剪贴板与草稿仅存本机；「记录个人语句数据集」默认关闭，开启后也自动跳过密码框与数字框。</div>
+        </div>
+        <div class="item">
+            <div class="title">本地诊断日志</div>
+            <div class="desc">部署与运行日志写入数据目录 logs/ 下，仅用于本地排障；分享日志前请自行检查内容。</div>
+        </div>
+    </div>
+
+    <h2>二、系统权限明细</h2>
+    <div class="card">
+        <div class="item">
+            <div class="row"><span class="title">存储 / 所有文件访问</span><span class="badge">核心必需</span></div>
+            <div class="desc">仅用于读写 /sdcard/hkrime 下的方案、词典、主题与用户词库，不扫描无关相册或个人文件。</div>
+        </div>
+        <div class="item">
+            <div class="row"><span class="title">显示在其他应用上方</span><span class="badge">可选</span></div>
+            <div class="desc">用于键盘上方悬浮编码/候选窗；不授予不影响基本打字。</div>
+        </div>
+        <div class="item">
+            <div class="row"><span class="title">振动反馈</span><span class="badge">可选</span></div>
+            <div class="desc">用于按键触觉反馈，可在键盘设置中随时关闭。</div>
+        </div>
+    </div>
+
+    <h2>三、您的权利与数据删除</h2>
+    <div class="card">
+        <div class="item">
+            <div class="desc">
+                您可在设置中随时关闭学习记录、语料记录或按键反馈。通过系统「应用信息 → 清除数据 / 卸载」可清除应用私有数据；如需彻底移除外部词库与日志，请手动删除 /sdcard/hkrime 目录。
+            </div>
+        </div>
+        <div class="item">
+            <div class="desc">
+                完整开源仓库与隐私问题反馈：<br>
+                <a href="https://github.com/hazukieq/Hkrime">https://github.com/hazukieq/Hkrime</a>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

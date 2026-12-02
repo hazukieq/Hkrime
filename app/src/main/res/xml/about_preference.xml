@@ -10,13 +10,12 @@
             app:title="@string/about__changelog"
             app:iconSpaceReserved="false">
             <intent android:action="android.intent.action.VIEW"
-                android:data="@string/trime_url" />
+                android:data="https://github.com/hazukieq/Hkrime/releases" />
         </Preference>
 
         <Preference app:key="about__buildinfo"
             app:title="@string/about__buildinfo"
-            app:iconSpaceReserved="false"> />
-        </Preference>
+            app:iconSpaceReserved="false" />
 
         <Preference app:key="about__librime_version"
             app:title="@string/about__librime_version"
@@ -34,10 +33,7 @@
 
         <Preference app:key="about__privacy_policy"
             app:title="@string/about__privacy_policy"
-            app:iconSpaceReserved="false">
-            <intent android:action="android.intent.action.VIEW"
-                android:data="https://github.com/osfans/trime/blob/develop/PRIVACY.md" />
-        </Preference>
+            app:iconSpaceReserved="false" />
 
     </PreferenceCategory>
 
@@ -58,15 +54,17 @@
 
     <PreferenceCategory app:iconSpaceReserved="false"
         app:title="@string/settings__help_title">
+        <Preference android:key="about__onboarding" android:title="@string/about__onboarding_title"
+            app:iconSpaceReserved="false" />
         <Preference android:key="pref_wiki" android:title="@string/pref_wiki"
             app:iconSpaceReserved="false">
             <intent android:action="android.intent.action.VIEW"
-                android:data="https://github.com/hazukieq/trime-without-CMake/wiki" />
+                android:data="https://github.com/hazukieq/Hkrime/wiki" />
         </Preference>
         <Preference android:key="pref_issues" android:title="@string/pref_issues"
             app:iconSpaceReserved="false">
             <intent android:action="android.intent.action.VIEW"
-                android:data="https://github.com/hazukieq/trime-without-CMake/issues" />
+                android:data="https://github.com/hazukieq/Hkrime/issues" />
         </Preference>
     </PreferenceCategory>
 <PreferenceCategory app:key="about__support_category"
@@ -75,7 +73,7 @@
 <Preference android:key="pref_credits" android:title="@string/pref_credits"
             app:iconSpaceReserved="false">
             <intent android:action="android.intent.action.VIEW"
-                android:data="https://github.com/osfans/trime" />
+                android:data="https://github.com/hazukieq/Hkrime" />
         </Preference>
 </PreferenceCategory>
 

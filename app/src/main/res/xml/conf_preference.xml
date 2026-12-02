@@ -9,12 +9,6 @@
         android:title="@string/conf__synchronize_title"
         android:summary="@string/conf__synchronize_summary"/>
 
-    <SwitchPreferenceCompat android:key="conf__synchronize_background"
-        app:iconSpaceReserved="false"
-        android:title="@string/conf__synchronize_background_title"
-        android:summary="@string/conf__synchronize_background_summary"
-        android:persistent="true" />
-
     <SwitchPreferenceCompat
         android:defaultValue="true"
         android:key="keyboard__record_sentences"

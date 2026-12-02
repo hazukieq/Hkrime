@@ -330,8 +330,6 @@ class AppPrefs(
         companion object {
             const val SHARED_DATA_DIR = "conf__shared_data_dir"
             const val USER_DATA_DIR = "conf__user_data_dir"
-            const val LAST_SYNC_STATUS = "conf__last_sync_status"
-            const val LAST_BACKGROUND_SYNC = "conf__last_background_sync"
             val EXTERNAL_PATH_PREFIX: String = appContext.getExternalFilesDir(null)!!.absolutePath
 
             /**
@@ -367,12 +365,6 @@ class AppPrefs(
         var userDataDir: String
             get() = dirPref(USER_DATA_DIR, "/sdcard/$DEFAULT_DIR_NAME")
             set(v) = prefs.setPref(USER_DATA_DIR, v)
-        var lastSyncStatus: Boolean
-            get() = prefs.getPref(LAST_SYNC_STATUS, false)
-            set(v) = prefs.setPref(LAST_SYNC_STATUS, v)
-        var lastBackgroundSync: Long
-            get() = prefs.getPref(LAST_BACKGROUND_SYNC, 0L)
-            set(v) = prefs.setPref(LAST_BACKGROUND_SYNC, v)
     }
 
     /**

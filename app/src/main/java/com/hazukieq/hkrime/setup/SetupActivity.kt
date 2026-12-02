@@ -1,121 +1,121 @@
 package com.hazukieq.hkrime.setup
 
-
+import android.Manifest
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.os.Build
 import android.os.Bundle
 import android.view.View
-import androidx.activity.viewModels
-import androidx.appcompat.app.AlertDialog
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationCompat
-import androidx.core.os.bundleOf
 import androidx.fragment.app.Fragment
-import androidx.fragment.app.FragmentActivity
 import androidx.viewpager2.adapter.FragmentStateAdapter
 import androidx.viewpager2.widget.ViewPager2
 import com.blankj.utilcode.util.NotificationUtils
+import com.blankj.utilcode.util.ToastUtils
 import com.hazukieq.hkrime.R
 import com.hazukieq.hkrime.databinding.ActivitySetupBinding
-import com.hazukieq.hkrime.setup.SetupPage.Companion.firstUndonePage
-import com.hazukieq.hkrime.setup.SetupPage.Companion.isLastPage
-import com.hazukieq.hkrime.util.SpvalueStorage
+import com.hazukieq.hkrime.settings.PrefMainActivity
+import com.permissionx.guolindev.PermissionX
+import timber.log.Timber
 
-class SetupActivity : FragmentActivity() {
+class SetupActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivitySetupBinding
     private lateinit var viewPager: ViewPager2
-    private val viewModel: SetupViewModel by viewModels()
-    private var permission_isAll:Boolean=false
+    private var previewMode: Boolean = false
+    private val dots = ArrayList<View>(SetupFragment.TOTAL_PAGES)
+    private var privacyDialog: com.hazukieq.hkrime.ime.dialog.ModernListDialog? = null
+    private var privacyWebView: android.webkit.WebView? = null
+
     companion object {
         private var binaryCount = false
         private const val NOTIFY_ID = 87463
+        private const val EXTRA_PREVIEW = "extra_preview"
 
         fun shouldSetup() = !binaryCount && SetupPage.hasUndonePage()
+
+        fun startPreview(context: Context) {
+            context.startActivity(
+                Intent(context, SetupActivity::class.java).putExtra(EXTRA_PREVIEW, true),
+            )
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val binding = ActivitySetupBinding.inflate(layoutInflater)
+        binding = ActivitySetupBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        tuneSystemBars()
 
-        val sp=SpvalueStorage.getInstance(this@SetupActivity)
-        permission_isAll= sp?.getBooleanValue("isAll",false) == true
-
-
-        val prevButton = binding.prevButton.apply {
-            text = getString(R.string.setup__prev)
-            setOnClickListener { viewPager.currentItem = viewPager.currentItem - 1 }
-        }
-
-        binding.skipButton.apply {
-            text = getString(R.string.setup__skip)
-            setOnClickListener {
-                com.hazukieq.hkrime.ime.dialog.ModernListDialog.confirm(
-                    this@SetupActivity,
-                    getString(R.string.trime_app_name),
-                    getString(R.string.setup__skip_hint),
-                ) {
-                    if (!permission_isAll) {
-                        finish()
-                    } else finish()
-                }.show()
-            }
-        }
-
-        val nextButton = binding.nextButton.apply {
-            setOnClickListener {
-                if (viewPager.currentItem != SetupPage.values().size - 1) {
-                    viewPager.currentItem = viewPager.currentItem + 1
-                }else finish()
-            /*else {
-                    if(!permission_isAll){
-                        startActivity(Intent(this@SetupActivity,LaunchActivity::class.java))
-                        finish()
-                    }else finish()
-
-                }//finish()*/
-            }
-        }
-
+        previewMode = intent.getBooleanExtra(EXTRA_PREVIEW, false)
         viewPager = binding.viewpager
         viewPager.adapter = Adapter()
+        viewPager.offscreenPageLimit = 1
+
+        buildIndicatorDots()
+        stylePrimaryButton(binding.primaryButton)
+
+        binding.skipButton.setOnClickListener {
+            val lastIndex = SetupFragment.TOTAL_PAGES - 1
+            if (previewMode) {
+                finish()
+            } else if (viewPager.currentItem < lastIndex) {
+                viewPager.setCurrentItem(lastIndex, true)
+            } else {
+                enterMainApp()
+            }
+        }
+
+        binding.primaryButton.setOnClickListener {
+            val lastIndex = SetupFragment.TOTAL_PAGES - 1
+            if (viewPager.currentItem < lastIndex) {
+                viewPager.setCurrentItem(viewPager.currentItem + 1, true)
+            } else if (previewMode) {
+                finish()
+            } else {
+                enterMainApp()
+            }
+        }
+
         viewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
-                // Manually call following observer when page changed
-                // intentionally before changing the text of nextButton
-                viewModel.isAllDone.value = viewModel.isAllDone.value
-                // Hide prev button for the first page
-                prevButton.visibility = if (position != 0) View.VISIBLE else View.GONE
-                nextButton.text =
-                    getString(
-                        if (position.isLastPage())
-                            R.string.setup__done else R.string.setup__next
-                    )
+                updateIndicator(position)
+                refreshBottomAction()
+                syncCurrentFragment()
             }
         })
 
-        viewModel.isAllDone.observe(this) { allDone ->
-            nextButton.apply {
-                // Hide next button for the last page when allDone == false
-                (allDone || !viewPager.currentItem.isLastPage()).let {
-                    visibility = if (it) View.VISIBLE else View.GONE
-                }
-            }
-        }
-
-        // Skip to undone page
-        firstUndonePage()?.let { viewPager.currentItem = it.ordinal }
+        updateIndicator(0)
+        refreshBottomAction()
         binaryCount = true
+    }
+
+    override fun onResume() {
+        NotificationUtils.cancel(NOTIFY_ID)
+        super.onResume()
+        syncCurrentFragment()
+        refreshBottomAction()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        // FragmentStateAdapter 可能已經回收了當前頁的 Fragment 或它的 View，
-        // 這裡只要求「還是 SetupFragment 且 View 還在」，避免 ClassCastException/NPE。
-        val fragment = supportFragmentManager.findFragmentByTag("f${viewPager.currentItem}")
-        if (fragment is SetupFragment && fragment.view != null) fragment.sync()
+        if (hasFocus) {
+            syncCurrentFragment()
+            refreshBottomAction()
+        }
     }
 
     override fun onPause() {
-        if (SetupPage.hasUndonePage()) {
+        if (!previewMode && SetupPage.hasUndonePage(this)) {
             NotificationUtils.notify(NOTIFY_ID) { param ->
                 param.setSmallIcon(R.drawable.ic_trime_status)
                     .setContentTitle(getText(R.string.trime_app_name))
@@ -126,8 +126,8 @@ class SetupActivity : FragmentActivity() {
                             this,
                             0,
                             Intent(this, javaClass),
-                            PendingIntent.FLAG_IMMUTABLE
-                        )
+                            PendingIntent.FLAG_IMMUTABLE,
+                        ),
                     )
                     .setAutoCancel(true)
             }
@@ -135,17 +135,177 @@ class SetupActivity : FragmentActivity() {
         super.onPause()
     }
 
-    override fun onResume() {
-        NotificationUtils.cancel(NOTIFY_ID)
-        super.onResume()
+    override fun onDestroy() {
+        releasePrivacyDialog()
+        super.onDestroy()
     }
 
+    fun showPrivacyPolicyDialog() {
+        releasePrivacyDialog()
+        val webView = android.webkit.WebView(this).apply {
+            layoutParams = android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(420),
+            )
+            setBackgroundColor(Color.TRANSPARENT)
+            loadUrl("file:///android_asset/license/privacy_policy.html")
+        }
+        privacyWebView = webView
+        val dialog = com.hazukieq.hkrime.ime.dialog.ModernListDialog.custom(
+            this,
+            getString(R.string.about__privacy_policy),
+            webView,
+        )
+        dialog.setOnDismissListener { releasePrivacyDialog() }
+        privacyDialog = dialog
+        dialog.show()
+    }
+
+    private fun releasePrivacyDialog() {
+        val d = privacyDialog
+        privacyDialog = null
+        d?.setOnDismissListener(null)
+        d?.dismiss()
+        val w = privacyWebView ?: return
+        privacyWebView = null
+        (w.parent as? android.view.ViewGroup)?.removeView(w)
+        w.stopLoading()
+        w.destroy()
+    }
+
+    fun requestStoragePermission() {
+        val requestList = ArrayList<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+            Build.VERSION.SDK_INT <= Build.VERSION_CODES.Q
+        ) {
+            requestList.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+            requestList.add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else if (Build.VERSION.SDK_INT > Build.VERSION_CODES.Q) {
+            requestList.add(Manifest.permission.MANAGE_EXTERNAL_STORAGE)
+        }
+        if (requestList.isEmpty() || SetupPage.hasStoragePermission(this)) {
+            LaunchActivity.setup(this, "isAll", true)
+            syncCurrentFragment()
+            refreshBottomAction()
+            return
+        }
+        PermissionX.init(this)
+            .permissions(requestList)
+            .onExplainRequestReason { scope, deniedList ->
+                scope.showRequestReasonDialog(
+                    deniedList,
+                    getString(R.string.external_storage_access_required),
+                    getString(android.R.string.ok),
+                    getString(android.R.string.cancel),
+                )
+            }
+            .request { allGranted, _, deniedList ->
+                if (allGranted) {
+                    LaunchActivity.setup(this, "isAll", true)
+                    ToastUtils.showShort(R.string.external_storage_permission_granted)
+                } else {
+                    Timber.w("存储权限被拒绝：%s", deniedList)
+                    ToastUtils.showShort(R.string.external_storage_permission_not_available)
+                }
+                syncCurrentFragment()
+                refreshBottomAction()
+            }
+    }
+
+    fun refreshBottomAction() {
+        val lastIndex = SetupFragment.TOTAL_PAGES - 1
+        val onLast = viewPager.currentItem == lastIndex
+        binding.skipButton.visibility = if (previewMode && onLast) View.INVISIBLE else View.VISIBLE
+        binding.primaryButton.text = when {
+            !onLast -> getString(R.string.setup__next)
+            previewMode -> getString(R.string.setup__done)
+            !SetupPage.hasUndonePage(this) -> getString(R.string.setup__start_using)
+            else -> getString(R.string.setup__enter_settings)
+        }
+    }
+
+    private fun enterMainApp() {
+        if (SetupPage.hasStoragePermission(this)) {
+            LaunchActivity.setup(this, "isAll", true)
+        }
+        startActivity(
+            Intent(this, PrefMainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        )
+        finish()
+    }
+
+    private fun syncCurrentFragment() {
+        val fragment = supportFragmentManager.findFragmentByTag("f${viewPager.currentItem}")
+        if (fragment is SetupFragment && fragment.view != null) {
+            fragment.sync()
+        }
+    }
+
+    private fun buildIndicatorDots() {
+        binding.pageIndicator.removeAllViews()
+        dots.clear()
+        repeat(SetupFragment.TOTAL_PAGES) {
+            val dot = View(this)
+            binding.pageIndicator.addView(
+                dot,
+                LinearLayout.LayoutParams(dp(7), dp(7)).apply {
+                    marginStart = dp(4)
+                    marginEnd = dp(4)
+                },
+            )
+            dots.add(dot)
+        }
+    }
+
+    private fun updateIndicator(selected: Int) {
+        val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        val inactiveColor = if (night) 0xFF3A3A3C.toInt() else 0xFFD1D1D6.toInt()
+        val activeColor = 0xFF007AFF.toInt()
+        dots.forEachIndexed { i, dot ->
+            val active = i == selected
+            val lp = dot.layoutParams as LinearLayout.LayoutParams
+            lp.width = if (active) dp(22) else dp(7)
+            lp.height = dp(7)
+            dot.layoutParams = lp
+            dot.background = GradientDrawable().apply {
+                cornerRadius = dp(4).toFloat()
+                setColor(if (active) activeColor else inactiveColor)
+            }
+        }
+    }
+
+    private fun stylePrimaryButton(button: TextView) {
+        val shape = GradientDrawable().apply {
+            cornerRadius = dp(14).toFloat()
+            setColor(0xFF007AFF.toInt())
+        }
+        button.background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), shape, null)
+    }
+
+    private fun tuneSystemBars() {
+        val bg = getColor(R.color.modern_bg)
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+            if (!night) {
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility =
+                    window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            }
+        }
+    }
+
+    private fun dp(v: Number): Int =
+        (v.toFloat() * resources.displayMetrics.density + 0.5f).toInt()
+
     private inner class Adapter : FragmentStateAdapter(this) {
-        override fun getItemCount(): Int = SetupPage.values().size
+        override fun getItemCount(): Int = SetupFragment.TOTAL_PAGES
 
         override fun createFragment(position: Int): Fragment =
-            SetupFragment().apply {
-                arguments = bundleOf("page" to SetupPage.values()[position])
-            }
+            SetupFragment.newInstance(position)
     }
 }

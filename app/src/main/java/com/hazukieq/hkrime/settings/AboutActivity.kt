@@ -113,8 +113,9 @@ class AboutActivity : AppCompatActivity() {
             val webView = WebView(ctx).apply {
                 layoutParams = ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                    (320 * resources.displayMetrics.density).toInt(),
+                    (420 * resources.displayMetrics.density).toInt(),
                 )
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
                 loadUrl(url)
             }
             activeWebView = webView
@@ -151,6 +152,13 @@ class AboutActivity : AppCompatActivity() {
 
         override fun onPreferenceTreeClick(preference: Preference): Boolean {
             return when (preference.key) {
+                "about__privacy_policy" -> {
+                    showWebViewDialog(
+                        getString(R.string.about__privacy_policy),
+                        "file:///android_asset/license/privacy_policy.html",
+                    )
+                    true
+                }
                 "about__licensing" -> {
                     showWebViewDialog(
                         getString(R.string.about__licensing_title),
@@ -163,6 +171,10 @@ class AboutActivity : AppCompatActivity() {
                         getString(R.string.about__used_library_dialog_title),
                         "file:///android_asset/license/library_licenses.html",
                     )
+                    true
+                }
+                "about__onboarding" -> {
+                    com.hazukieq.hkrime.setup.SetupActivity.startPreview(requireContext())
                     true
                 }
                 "about__buildinfo" -> {

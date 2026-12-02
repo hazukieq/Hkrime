@@ -1,47 +1,36 @@
 package com.hazukieq.hkrime.setup
 
+import android.Manifest
 import android.content.Context
-import com.hazukieq.hkrime.R
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Environment
+import androidx.core.content.ContextCompat
 import com.hazukieq.hkrime.util.InputMethodUtils
 
 enum class SetupPage {
-    Enable, Select;
+    Storage, Enable, Select;
 
-    fun getStepText(context: Context) = context.getText(
-        when (this) {
-            Enable -> R.string.setup__step_one
-            Select -> R.string.setup__step_two
-        }
-    )
-
-    fun getHintText(context: Context) = context.getText(
-        when (this) {
-            Enable -> R.string.setup__enable_ime_hint
-            Select -> R.string.setup__select_ime_hint
-        }
-    )
-
-    fun getButtonText(context: Context) = context.getText(
-        when (this) {
-            Enable -> R.string.setup__enable_ime
-            Select -> R.string.setup__select_ime
-        }
-    )
-
-    fun getButtonAction(context: Context) : Any = when (this) {
-        Enable -> InputMethodUtils.showImeEnablerActivity(context)
-        Select -> InputMethodUtils.showImePicker(context)
-    }
-
-    fun isDone() = when (this) {
+    fun isDone(context: Context): Boolean = when (this) {
+        Storage -> hasStoragePermission(context)
         Enable -> InputMethodUtils.checkIsTrimeEnabled()
         Select -> InputMethodUtils.checkIsTrimeSelected()
     }
 
     companion object {
-        fun SetupPage.isLastPage() = this == values().last()
-        fun Int.isLastPage() = this == values().size - 1
-        fun hasUndonePage() = values().any { !it.isDone() }
-        fun firstUndonePage() = values().firstOrNull { !it.isDone() }
+        fun hasStoragePermission(context: Context): Boolean = when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> Environment.isExternalStorageManager()
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ->
+                ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) ==
+                    PackageManager.PERMISSION_GRANTED &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+                    PackageManager.PERMISSION_GRANTED
+            else -> true
+        }
+
+        fun hasUndonePage(context: Context): Boolean = values().any { !it.isDone(context) }
+
+        fun hasUndonePage(): Boolean =
+            !InputMethodUtils.checkIsTrimeEnabled() || !InputMethodUtils.checkIsTrimeSelected()
     }
 }

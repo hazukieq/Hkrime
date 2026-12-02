@@ -72,12 +72,14 @@ class ModernListDialog private constructor(
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
             isScrollbarFadingEnabled = true
+            setOnClickListener { dismiss() }
         }
         val card = LinearLayout(context).apply {
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
             orientation = LinearLayout.VERTICAL
             elevation = 0f
+            isClickable = true
             background = GradientDrawable().apply {
                 cornerRadius = dp(22).toFloat()
                 setColor(surface)
@@ -96,12 +98,19 @@ class ModernListDialog private constructor(
             )
         }
         contentView?.let { v ->
+            val maxH = maxListHeightPx()
+            val requestedH = v.layoutParams?.height ?: ViewGroup.LayoutParams.WRAP_CONTENT
+            val resolvedH = when {
+                requestedH > 0 -> minOf(requestedH, maxH)
+                v is android.webkit.WebView || requestedH == ViewGroup.LayoutParams.MATCH_PARENT -> maxH
+                else -> ViewGroup.LayoutParams.WRAP_CONTENT
+            }
             card.addView(
                 v,
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { leftMargin = dp(20); rightMargin = dp(20); bottomMargin = dp(16) },
+                    resolvedH,
+                ).apply { leftMargin = dp(20); rightMargin = dp(20); bottomMargin = dp(12) },
             )
         }
         if (items.isNotEmpty()) {

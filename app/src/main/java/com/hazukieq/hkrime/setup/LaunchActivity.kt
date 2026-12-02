@@ -52,7 +52,7 @@ class LaunchActivity : AppCompatActivity() {
         tuneSystemBars()
         playIntro()
 
-        // 品牌啟動頁：停留一小段（配合入場動畫），再按是否完成初始化分流。
+        // 品牌啟動頁：停留一小段（配合入場動畫），已完成引導直接進主頁，首次啟動進現代歡迎引導頁。
         Handler(Looper.getMainLooper()).postDelayed({
             if (shouldSetup(this)) {
                 startActivity(
@@ -61,7 +61,7 @@ class LaunchActivity : AppCompatActivity() {
                 )
                 finish()
             } else {
-                requestPermission()
+                openSetup()
             }
         }, 520)
     }
