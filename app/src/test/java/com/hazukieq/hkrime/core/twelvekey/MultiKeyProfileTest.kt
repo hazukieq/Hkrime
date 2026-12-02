@@ -170,4 +170,28 @@ class MultiKeyProfileTest {
         assertEquals("再選中 f 後順序必須恆定不重排", initial, afterF)
         assertEquals("再選中 d 後順序必須恆定不重排", initial, afterD)
     }
+
+    @Test
+    fun resolveExactCodeLengthMatchesActualHandlesEvenWithOverlappingBindings() {
+        val prev = MultiKeyProfile.active
+        try {
+            MultiKeyProfile.active = MultiKeyProfile.Mandarin9Key
+            // 模擬歷史會話/跨鍵盤殘留重疊句柄：'B' 含 n/m，實際 9 鍵 'H' 也含 m/n/o
+            TwelveKeyPreedit.updateTokenBindings(
+                mapOf(
+                    'B' to listOf("ng", "n", "m"),
+                    'D' to listOf("g", "h", "i"),
+                    'E' to listOf("w", "x", "y", "z"),
+                    'F' to listOf("d", "e", "f"),
+                    'H' to listOf("m", "n", "o"),
+                ),
+            )
+            assertEquals(4, MultiKeyProfile.Mandarin9Key.resolveExactCodeLength("zhen", "EDFHFF"))
+            assertEquals(2, MultiKeyProfile.Mandarin9Key.resolveExactCodeLength("me", "HFF"))
+            assertEquals(3, MultiKeyProfile.Mandarin9Key.resolveExactCodeLength("zhe", "EDFHFF"))
+        } finally {
+            TwelveKeyPreedit.updateTokenBindings(emptyMap())
+            MultiKeyProfile.active = prev
+        }
+    }
 }

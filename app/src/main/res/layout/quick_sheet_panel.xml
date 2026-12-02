@@ -2,23 +2,23 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/quick_sheet_panel_root"
     android:layout_width="match_parent"
-    android:layout_height="250dp"
+    android:layout_height="252dp"
     android:orientation="vertical"
     android:visibility="gone">
 
-    <!-- 顶部栏：与剪切板面板/文字编辑面板保持 1:1 统一（< 标题 + 右侧可选动作胶囊） -->
+    <!-- 顶部栏：Apple 风格 44dp 导航栏（返回 + 粗体标题 + 右侧柔色胶囊操作） -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="38dp"
+        android:layout_height="44dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="10dp"
-        android:paddingEnd="10dp">
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp">
 
         <LinearLayout
             android:id="@+id/quick_sheet_btn_back"
             android:layout_width="wrap_content"
-            android:layout_height="match_parent"
+            android:layout_height="34dp"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center_vertical"
@@ -38,7 +38,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-                android:textSize="15sp" />
+                android:fontFamily="sans-serif-medium"
+                android:textSize="15.5sp" />
         </LinearLayout>
 
         <View
@@ -49,12 +50,13 @@
         <TextView
             android:id="@+id/quick_sheet_action"
             android:layout_width="wrap_content"
-            android:layout_height="26dp"
+            android:layout_height="28dp"
             android:clickable="true"
             android:focusable="true"
+            android:fontFamily="sans-serif-medium"
             android:gravity="center"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
             android:textSize="12.5sp"
             android:visibility="gone" />
     </LinearLayout>
@@ -62,7 +64,7 @@
     <View
         android:id="@+id/quick_sheet_top_divider"
         android:layout_width="match_parent"
-        android:layout_height="1dp" />
+        android:layout_height="1px" />
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -76,9 +78,9 @@
             android:clipToPadding="false"
             android:overScrollMode="never"
             android:paddingStart="10dp"
-            android:paddingTop="8dp"
+            android:paddingTop="10dp"
             android:paddingEnd="10dp"
-            android:paddingBottom="8dp" />
+            android:paddingBottom="10dp" />
 
         <TextView
             android:id="@+id/quick_sheet_empty"

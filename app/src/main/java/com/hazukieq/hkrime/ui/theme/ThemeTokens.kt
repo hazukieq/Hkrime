@@ -10,20 +10,20 @@ import androidx.core.graphics.ColorUtils
  * 强类型键盘与候选窗度量规格（单位：dp / sp）。
  */
 data class ThemeMetrics(
-    val heightPortrait: Int = 250,
+    val heightPortrait: Int = 252,
     val heightLandscape: Int = 200,
-    val gapX: Int = 4,
-    val gapY: Int = 7,
-    val cornerRadius: Float = 7f,
-    val keyTextSize: Int = 24,
-    val longTextSize: Int = 18,
+    val gapX: Int = 5,
+    val gapY: Int = 8,
+    val cornerRadius: Float = 8.5f,
+    val keyTextSize: Int = 21,
+    val longTextSize: Int = 16,
     val symbolTextSize: Int = 10,
-    val candidateHeight: Int = 28,
-    val candidateTextSize: Int = 22,
-    val candidatePadding: Int = 5,
+    val candidateHeight: Int = 42,
+    val candidateTextSize: Int = 19,
+    val candidatePadding: Int = 11,
     val candidateSpacing: Float = 0.5f,
-    val commentTextSize: Int = 20,
-    val commentHeight: Int = 20,
+    val commentTextSize: Int = 11,
+    val commentHeight: Int = 14,
     val commentOnTop: Boolean = true,
 )
 
@@ -115,31 +115,36 @@ data class ThemeTokens(
     )
 
     companion object {
+        private fun blendArgb(c1: Int, c2: Int, ratio: Float): Int {
+            val inv = 1f - ratio
+            val a = ((c1 ushr 24) * inv + (c2 ushr 24) * ratio).toInt().coerceIn(0, 255)
+            val r = (((c1 shr 16) and 0xFF) * inv + ((c2 shr 16) and 0xFF) * ratio).toInt().coerceIn(0, 255)
+            val g = (((c1 shr 8) and 0xFF) * inv + ((c2 shr 8) and 0xFF) * ratio).toInt().coerceIn(0, 255)
+            val b = ((c1 and 0xFF) * inv + (c2 and 0xFF) * ratio).toInt().coerceIn(0, 255)
+            return (a shl 24) or (r shl 16) or (g shl 8) or b
+        }
+
         @JvmStatic
         fun compile(scheme: ThemeScheme, metrics: ThemeMetrics = ThemeMetrics()): ThemeTokens {
             val p = scheme.palette
-            val dark = ColorUtils.calculateLuminance(p.canvas) < 0.4
+            val dark = luminance(p.canvas) < 0.4
             val keyPressed = if (dark) {
-                ColorUtils.blendARGB(p.key, Color.WHITE, 0.16f)
+                blendArgb(p.key, 0xFFFFFFFF.toInt(), 0.16f)
             } else {
-                ColorUtils.blendARGB(p.key, Color.BLACK, 0.08f)
+                blendArgb(p.key, 0xFF000000.toInt(), 0.08f)
             }
             val funcPressed = if (dark) {
                 p.key
             } else {
-                Color.WHITE
+                0xFFFFFFFF.toInt()
             }
-            val accentPressed = ColorUtils.blendARGB(p.accent, Color.BLACK, 0.16f)
+            val accentPressed = blendArgb(p.accent, 0xFF000000.toInt(), 0.16f)
             val lipShadow = if (dark) {
-                Color.argb(165, 0, 0, 0)
+                (115 shl 24)
             } else {
-                Color.argb(72, 0, 0, 0)
+                (46 shl 24)
             }
-            val topHighlight = if (dark) {
-                Color.argb(34, 255, 255, 255)
-            } else {
-                Color.argb(215, 255, 255, 255)
-            }
+            val topHighlight = 0
             val opencc = if (dark) 0xFFFBBF24.toInt() else 0xFFD97706.toInt()
             return ThemeTokens(
                 schemeId = scheme.id,
@@ -164,16 +169,16 @@ data class ThemeTokens(
             lightScheme = "default",
             darkScheme = "dark",
             palette = ThemePalette(
-                canvas = 0xFFD1D5DB.toInt(),
-                bar = 0xFFDCDFE5.toInt(),
-                preedit = 0xFFF7F8FA.toInt(),
-                border = 0xFFC3C7CF.toInt(),
+                canvas = 0xFFD2D5DC.toInt(),
+                bar = 0xFFF2F3F7.toInt(),
+                preedit = 0xFFFFFFFF.toInt(),
+                border = 0xFFD8DCE3.toInt(),
                 key = 0xFFFFFFFF.toInt(),
-                functional = 0xFFACB3BF.toInt(),
+                functional = 0xFFB6BCC8.toInt(),
                 accent = 0xFF007AFF.toInt(),
                 accentInk = 0xFFFFFFFF.toInt(),
-                ink = 0xFF000000.toInt(),
-                secondaryInk = 0xFF6E6E73.toInt(),
+                ink = 0xFF141519.toInt(),
+                secondaryInk = 0xFF727680.toInt(),
             ),
         )
 
@@ -185,16 +190,16 @@ data class ThemeTokens(
             lightScheme = "default",
             darkScheme = "dark",
             palette = ThemePalette(
-                canvas = 0xFF1C1C1E.toInt(),
-                bar = 0xFF232326.toInt(),
-                preedit = 0xFF2C2C2E.toInt(),
-                border = 0xFF38383A.toInt(),
-                key = 0xFF545458.toInt(),
-                functional = 0xFF363639.toInt(),
+                canvas = 0xFF1A1A1E.toInt(),
+                bar = 0xFF232328.toInt(),
+                preedit = 0xFF2C2C32.toInt(),
+                border = 0xFF34343B.toInt(),
+                key = 0xFF4C4C52.toInt(),
+                functional = 0xFF313137.toInt(),
                 accent = 0xFF0A84FF.toInt(),
                 accentInk = 0xFFFFFFFF.toInt(),
-                ink = 0xFFFFFFFF.toInt(),
-                secondaryInk = 0xFF98989D.toInt(),
+                ink = 0xFFF5F5F7.toInt(),
+                secondaryInk = 0xFF9898A0.toInt(),
             ),
         )
 

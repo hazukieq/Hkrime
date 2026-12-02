@@ -780,19 +780,13 @@ public class Rime {
                   }
                   boolean pushed;
                   int packedLen = 0;
-                  final boolean useMultiKeyWarmup = isTwelveKeySchema() && isMultiKeySpeller();
-                  if (useMultiKeyWarmup) {
-                    pushed = push_token_key(new String[] {"a", "b", "c"});
-                    if (pushed) {
-                      push_token_key(new String[] {"ng", "n", "m"});
-                    }
-                  } else {
-                    char probeChar =
-                        com.hazukieq.hkrime.data.KeyboardLayoutResolver.capabilitiesOf(
-                                getSchemaKeyboardType(sid))
-                            .getWarmupProbeChar();
-                    pushed = process_key(probeChar, 0);
-                  }
+                  // 統一使用單鍵探針預熱詞典/ONCT/OpenCC/.gram/userdb，絕不向 token_bindings_ 寫入偽造的多鍵句柄
+                  // （否則會污染 9 鍵 / 12 鍵 / 自定義多鍵鍵盤的音素句柄映射）。
+                  char probeChar =
+                      com.hazukieq.hkrime.data.KeyboardLayoutResolver.capabilitiesOf(
+                              getSchemaKeyboardType(sid))
+                          .getWarmupProbeChar();
+                  pushed = process_key(probeChar, 0);
                   if (pushed) {
                     // 關鍵：必須在 clear_composition() 之前枚舉候選與讀上下文，
                     // 否則 librime 的惰性 Menu::Prepare / OpenCC / .gram / userdb 完全不會觸發！
@@ -809,8 +803,8 @@ public class Rime {
                   if (get_context(cleanCtx)) mContext = cleanCtx;
                   sWarmedSchema = sid;
                   Timber.i(
-                      "Rime: engine warmup done for %s (multiKey=%b hw=%b pushed=%b packed=%d) in %dms",
-                      sid, useMultiKeyWarmup, isHardwareModeActive(), pushed, packedLen,
+                      "Rime: engine warmup done for %s (hw=%b pushed=%b packed=%d) in %dms",
+                      sid, isHardwareModeActive(), pushed, packedLen,
                       (System.nanoTime() - t0) / 1_000_000);
                 } catch (Throwable e) {
                   Timber.w(e, "Rime: engine warmup failed");
@@ -1056,6 +1050,7 @@ public class Rime {
   }
 
   public static boolean isMultiKeySpeller() {
+    if (isHardwareModeActive()) return false;
     String schemaId = getSchemaId();
     Object v = getSchemaValueCached(schemaId, "speller/multi_key");
     if (v instanceof Boolean) return (Boolean) v;
@@ -1068,6 +1063,8 @@ public class Rime {
       if ("false".equalsIgnoreCase(s)) return false;
     }
     if (getSchemaValueCached(schemaId, "phonology") != null) {
+      Boolean override = activeMultiKeyKeyboardOverride;
+      if (override != null) return override;
       Object kb = getSchemaValueCached(schemaId, "keyboard/type");
       if (kb != null) {
         String t = kb.toString().trim();

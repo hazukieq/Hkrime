@@ -2,6 +2,7 @@ package com.hazukieq.hkrime.ime.clipboard
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.text.TextUtils
@@ -21,10 +22,10 @@ import com.hazukieq.hkrime.R
 import com.hazukieq.hkrime.data.Config
 
 /**
- * 原生剪切板面板（視覺與文字編輯面板、候選展開面板完全統一）：
- * - 自動跟隨當前 IME 主題配色（`keyboard_back_color` / `key_back_color` / `key_text_color` / `hilited_key_back_color`）；
- * - 頂部欄與 `EditPanel` 保持一致（`< 剪切板` + 右側「清空」膠囊）；
- * - 每條記錄以圓角按鍵卡片呈現：單擊直接上屏，右側提供置頂與刪除操作。
+ * 原生剪切板面板（与快捷面板保持一致的 Apple 极简卡片美学）：
+ * - 顶部 44dp 清爽导航栏 + 柔色胶囊操作按钮；
+ * - 无生硬黑框的 12dp 圆角卡片；置顶项以左侧 3dp 强调竖条 + 柔色底提示；
+ * - 右侧置顶/删除采用无框圆形触控按钮，告别沉重灰方块堆砌。
  */
 class ClipboardPanelController(
     private val context: Context,
@@ -55,14 +56,12 @@ class ClipboardPanelController(
     private val adapter = ClipboardAdapter()
     private var confirmingClear: Boolean = false
 
-    // Theme colors synced from active IME Config
-    private var panelBgColor: Int = 0xFFF1F3F4.toInt()
+    private var panelBgColor: Int = 0xFFD2D5DC.toInt()
     private var cardBgColor: Int = 0xFFFFFFFF.toInt()
-    private var textColor: Int = 0xFF202124.toInt()
-    private var subTextColor: Int = 0xFF5F6368.toInt()
-    private var borderColor: Int = 0xFFDADCE0.toInt()
+    private var textColor: Int = 0xFF141519.toInt()
+    private var subTextColor: Int = 0xFF727680.toInt()
     private var accentColor: Int = 0xFF007AFF.toInt()
-    private var actionBgColor: Int = 0xFFE8EAED.toInt()
+    private var softActionBg: Int = 0x1A000000
     private val dangerColor: Int = 0xFFFF3B30.toInt()
 
     init {
@@ -90,30 +89,26 @@ class ClipboardPanelController(
 
     fun applyTheme() {
         val cfg = runCatching { Config.get(context) }.getOrNull()
-        panelBgColor = cfg?.getColor("keyboard_back_color") ?: 0xFFF1F3F4.toInt()
+        panelBgColor = cfg?.getColor("keyboard_back_color") ?: 0xFFD2D5DC.toInt()
         cardBgColor = cfg?.getColor("key_back_color") ?: 0xFFFFFFFF.toInt()
-        textColor = cfg?.getColor("key_text_color") ?: 0xFF202124.toInt()
-        subTextColor = ColorUtils.setAlphaComponent(textColor, 145)
-        borderColor = cfg?.getColor("key_border_color")
-            ?: cfg?.getColor("border_color")
-            ?: ColorUtils.setAlphaComponent(textColor, 36)
+        textColor = cfg?.getColor("key_text_color") ?: 0xFF141519.toInt()
+        subTextColor = ColorUtils.setAlphaComponent(textColor, 140)
         accentColor = cfg?.getColor("hilited_key_back_color") ?: 0xFF007AFF.toInt()
-        actionBgColor = cfg?.getColor("off_key_back_color")
-            ?: ColorUtils.blendARGB(panelBgColor, textColor, 0.08f)
+        softActionBg = ColorUtils.setAlphaComponent(textColor, 20)
 
         panelRoot.setBackgroundColor(panelBgColor)
         titleBack.setTextColor(textColor)
         ImageViewCompat.setImageTintList(iconBack, ColorStateList.valueOf(textColor))
-        topDivider.setBackgroundColor(ColorUtils.setAlphaComponent(textColor, 26))
+        topDivider.setBackgroundColor(ColorUtils.setAlphaComponent(textColor, 22))
 
-        btnClear.setTextColor(textColor)
-        btnClear.background = makeCardBackground(actionBgColor, borderColor, dp(14).toFloat())
+        btnClear.setTextColor(subTextColor)
+        btnClear.background = makeCardBackground(softActionBg, 0, dp(14).toFloat())
 
         clearConfirmLabel.setTextColor(subTextColor)
         btnClearCancel.setTextColor(textColor)
-        btnClearCancel.background = makeCardBackground(actionBgColor, borderColor, dp(13).toFloat())
-        btnClearOk.setTextColor(0xFFFFFFFF.toInt())
-        btnClearOk.background = makeCardBackground(dangerColor, 0, dp(13).toFloat())
+        btnClearCancel.background = makeCardBackground(softActionBg, 0, dp(14).toFloat())
+        btnClearOk.setTextColor(Color.WHITE)
+        btnClearOk.background = makeCardBackground(dangerColor, 0, dp(14).toFloat())
 
         emptyTitle.setTextColor(textColor)
         emptyHint.setTextColor(subTextColor)
@@ -131,7 +126,7 @@ class ClipboardPanelController(
         val kbHeight = when {
             keyboardView.height > 0 -> keyboardView.height
             keyboardView.measuredHeight > 0 -> keyboardView.measuredHeight
-            else -> dp(250)
+            else -> dp(252)
         }
         inputArea.layoutParams?.let { lp ->
             lp.height = kbHeight
@@ -153,7 +148,7 @@ class ClipboardPanelController(
         panelRoot.visibility = View.GONE
         keyboardView.visibility = View.VISIBLE
         inputArea.layoutParams?.let { lp ->
-            lp.height = FrameLayout.LayoutParams.WRAP_CONTENT
+            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT
             inputArea.requestLayout()
         }
         onDismissed?.invoke()
@@ -183,8 +178,7 @@ class ClipboardPanelController(
 
         inner class VH(
             val card: LinearLayout,
-            val textArea: LinearLayout,
-            val pinBadge: TextView,
+            val pinIndicator: View,
             val bodyText: TextView,
             val btnPin: ImageView,
             val btnDelete: ImageView,
@@ -198,44 +192,37 @@ class ClipboardPanelController(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                 ).apply {
-                    bottomMargin = dp(6)
+                    bottomMargin = dp(8)
                 }
-                setPadding(dp(12), dp(9), dp(8), dp(9))
+                setPadding(dp(12), dp(11), dp(8), dp(11))
                 isClickable = true
                 isFocusable = true
             }
 
-            val textArea = LinearLayout(parent.context).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            }
-
-            val pinBadge = TextView(parent.context).apply {
-                text = "置顶"
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
-                setPadding(dp(6), dp(1), dp(6), dp(1))
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { bottomMargin = dp(3) }
+            // 置顶项左侧 3dp 柔圆强调竖条
+            val pinIndicator = View(parent.context).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(3), dp(24)).apply {
+                    marginEnd = dp(9)
+                }
+                visibility = View.GONE
             }
 
             val bodyText = TextView(parent.context).apply {
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = dp(6)
+                }
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 maxLines = 3
                 ellipsize = TextUtils.TruncateAt.END
                 setLineSpacing(dp(2).toFloat(), 1f)
             }
 
-            textArea.addView(pinBadge)
-            textArea.addView(bodyText)
-
             fun actionIcon(resId: Int, desc: String): ImageView = ImageView(parent.context).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(32), dp(32)).apply {
-                    marginStart = dp(4)
+                layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply {
+                    marginStart = dp(2)
                 }
                 scaleType = ImageView.ScaleType.CENTER_INSIDE
-                setPadding(dp(7), dp(7), dp(7), dp(7))
+                setPadding(dp(8), dp(8), dp(8), dp(8))
                 setImageResource(resId)
                 contentDescription = desc
                 isClickable = true
@@ -245,40 +232,44 @@ class ClipboardPanelController(
             val btnPin = actionIcon(R.drawable.ic_clip_pin, "置顶")
             val btnDelete = actionIcon(R.drawable.ic_clip_delete, "删除")
 
-            card.addView(textArea)
+            card.addView(pinIndicator)
+            card.addView(bodyText)
             card.addView(btnPin)
             card.addView(btnDelete)
-            return VH(card, textArea, pinBadge, bodyText, btnPin, btnDelete)
+            return VH(card, pinIndicator, bodyText, btnPin, btnDelete)
         }
 
         override fun getItemCount(): Int = entries.size
 
         override fun onBindViewHolder(holder: VH, position: Int) {
             val item = entries[position]
-            val cardStroke = if (item.pinned) ColorUtils.setAlphaComponent(accentColor, 110) else borderColor
-            holder.card.background = makeCardBackground(cardBgColor, cardStroke, dp(10).toFloat())
+            val bg = if (item.pinned) {
+                ColorUtils.blendARGB(cardBgColor, accentColor, 0.06f)
+            } else {
+                cardBgColor
+            }
+            holder.card.background = makeCardBackground(bg, 0, dp(12).toFloat())
 
             holder.bodyText.setTextColor(textColor)
             holder.bodyText.text = item.text.trim()
 
             if (item.pinned) {
-                holder.pinBadge.visibility = View.VISIBLE
-                holder.pinBadge.setTextColor(accentColor)
-                holder.pinBadge.background = GradientDrawable().apply {
-                    cornerRadius = dp(5).toFloat()
-                    setColor(ColorUtils.setAlphaComponent(accentColor, 30))
+                holder.pinIndicator.visibility = View.VISIBLE
+                holder.pinIndicator.background = GradientDrawable().apply {
+                    cornerRadius = dp(2).toFloat()
+                    setColor(accentColor)
                 }
             } else {
-                holder.pinBadge.visibility = View.GONE
+                holder.pinIndicator.visibility = View.GONE
             }
 
             val pinTint = if (item.pinned) accentColor else subTextColor
-            val pinBg = if (item.pinned) ColorUtils.setAlphaComponent(accentColor, 26) else actionBgColor
+            val pinIdleBg = if (item.pinned) ColorUtils.setAlphaComponent(accentColor, 22) else Color.TRANSPARENT
             ImageViewCompat.setImageTintList(holder.btnPin, ColorStateList.valueOf(pinTint))
-            holder.btnPin.background = makeCardBackground(pinBg, 0, dp(8).toFloat())
+            holder.btnPin.background = makeCircleActionBackground(pinIdleBg)
 
             ImageViewCompat.setImageTintList(holder.btnDelete, ColorStateList.valueOf(subTextColor))
-            holder.btnDelete.background = makeCardBackground(actionBgColor, 0, dp(8).toFloat())
+            holder.btnDelete.background = makeCircleActionBackground(Color.TRANSPARENT)
 
             holder.card.setOnClickListener {
                 onCommitText?.invoke(item.text)
@@ -292,8 +283,20 @@ class ClipboardPanelController(
         }
     }
 
+    private fun makeCircleActionBackground(normalColor: Int): StateListDrawable {
+        val pressedColor = ColorUtils.setAlphaComponent(textColor, 26)
+        fun shape(fill: Int) = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(fill)
+        }
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), shape(pressedColor))
+            addState(IntArray(0), shape(normalColor))
+        }
+    }
+
     private fun makeCardBackground(normalColor: Int, strokeColor: Int, radiusPx: Float): StateListDrawable {
-        val pressedColor = ColorUtils.blendARGB(normalColor, textColor, 0.12f)
+        val pressedColor = ColorUtils.blendARGB(normalColor, textColor, 0.10f)
         val strokePx = if (strokeColor != 0) dp(1).coerceAtLeast(1) else 0
         fun shape(fill: Int) = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE

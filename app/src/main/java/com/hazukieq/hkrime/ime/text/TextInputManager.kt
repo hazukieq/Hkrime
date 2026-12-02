@@ -351,6 +351,7 @@ class TextInputManager private constructor() :
      * - 26 鍵 / 碼表直出 → 按方案 YAML 聲明顯式分發 `PHONETIC_QWERTY` / `DOUBLE_PINYIN` / `TABLE` / `GENERIC_DIRECT`
      */
     fun activeInputPipeline(): com.hazukieq.hkrime.core.panel.InputPipeline {
+        val prevProfile = com.hazukieq.hkrime.core.multikey.MultiKeyProfile.active
         val profile = activeMultiKeyProfile()
         val pipeline = when (profile) {
             com.hazukieq.hkrime.core.multikey.MultiKeyProfile.Hakka12Key -> {
@@ -369,6 +370,9 @@ class TextInputManager private constructor() :
                 com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updateTokenBindings(emptyMap())
                 com.hazukieq.hkrime.core.panel.InputPipeline.fromLoadedDirectSchema(Rime.getSchemaId())
             }
+        }
+        if (profile != null && profile != prevProfile) {
+            com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updateTokenBindings(Rime.getTokenBindings())
         }
         Rime.setActiveMultiKeyKeyboard(pipeline.isMultiKey)
         return pipeline
@@ -1913,7 +1917,10 @@ class TextInputManager private constructor() :
                 toggleQuickSheetPanel(com.hazukieq.hkrime.ime.panel.QuickSheetPanelController.Mode.SWITCH)
             // 菜單右側：原生剪切板面板
             Candidate.CLIPBOARD_BUTTON -> toggleClipboardPanel()
-            // 剪切板右側：原生快速切換鍵盤布局面板
+            // 剪切板右側：原生輸入方案切換面板
+            Candidate.SCHEMA_BUTTON ->
+                toggleQuickSheetPanel(com.hazukieq.hkrime.ime.panel.QuickSheetPanelController.Mode.SCHEMA)
+            // 方案右側：原生快速切換鍵盤布局面板
             Candidate.LAYOUT_BUTTON ->
                 toggleQuickSheetPanel(com.hazukieq.hkrime.ime.panel.QuickSheetPanelController.Mode.LAYOUT)
             // 展開箭頭左側：原生內嵌配色/主題面板

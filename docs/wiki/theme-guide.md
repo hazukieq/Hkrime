@@ -133,10 +133,22 @@
 | `long`（或 `longClick`） | 长按动作或符号 | `"！"`、`"paste"` |
 | `composing` | 仅在输入编码中生效的动作（空闲态走 `click`） | `"delimiter"` |
 | `hint` | 底部辅助提示小字 | `"1"` |
-| `role` | 键帽语义外观角色（默认 `primary`） | `"primary"` / `"functional"` / `"accent"` / `"ghost"` / `"spacer"` |
+| `role` | 键帽语义外观角色（默认 `primary`，详见下表） | `"primary"` / `"functional"` / `"accent"` / `"ghost"` / `"spacer"` |
 | `weight` | 同行相对宽度权重（默认 `1`，自动归一化为 100%） | `15`、`17`、`34` |
 | `textSize` | 单独覆盖该按键文字字号（sp） | `20` |
 | `sendBindings` | 是否向引擎发送修饰键绑定（Shift 键常用 `false`） | `false` |
+
+#### `role` 键帽外观角色完整说明
+
+`role` 用于将按键的语义外观与底层主题配色解耦，渲染器会自动映射到当前主题（含自动深色模式）的对应色槽：
+
+| `role` 取值 | 别名 | 渲染样式与色槽 | 交互行为 | 典型用途 |
+|---|---|---|---|---|
+| `primary`（默认） | — | 主键帽底色 `key` + 主文字 `ink` + 底部投影 | 正常点击/长按 | 字母键、多键音素键、空格键 |
+| `functional` | `func` | 功能键灰底 `funcKey` + 主文字 `ink` + 底部投影 | 正常点击/长按 | 退格、Shift、123、符号/地球、左右标点列 |
+| `accent` | — | 强调色底 `accent` + 高对比文字 `accentInk`（如 iOS 蓝底白字） | 正常点击/长按 | 回车（`Return`）、发送、搜索 |
+| `ghost` | `transparent` | **无底色、无投影**，仅显示文字或图标 | **可正常点击** | 极简透明按钮、自定义无框图标键 |
+| `spacer` | — | 完全空白，不绘制背景与文字 | **不响应点击** | 26 键第二行左右缩进、对称排版留白（配合 `weight`） |
 
 ### 4. 示例：客语 · 十二键（`hakka_12key` Classic Apple 方案 B）
 

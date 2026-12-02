@@ -804,7 +804,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
     final ThemeTokens tokens = mThemeTokens;
     final ThemePalette pal = tokens.getPalette();
     final float lipOffset = Math.max(1f, 1.0f * mDensity);
-    final float highlightInset = Math.max(1f, 0.5f * mDensity);
 
     for (final Key key : keys) {
       final int keyLeft = key.getX() + kbdPaddingLeft;
@@ -861,7 +860,9 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
 
       mPaint.setColor(textColor);
       mPaintSymbol.setColor(
-          role == KeyRole.ACCENT ? pal.getAccentInk() : pal.getSecondaryInk());
+          role == KeyRole.ACCENT
+              ? pal.getAccentInk()
+              : ColorUtils.setAlphaComponent(pal.getSecondaryInk(), 165));
 
       String label = key.getLabel();
       if (label.equals("enter_labels")) label = labelEnter;
@@ -875,40 +876,40 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
       final int saveCount = canvas.save();
       canvas.translate(keyLeft, keyTop);
 
-      // 1) Classic Apple 1dp 底部键帽立体投影
-      if (hasVisibleBg) {
+      // 1) Classic Apple 柔和 1dp 底部键帽立体投影（按下时下沉收起，无顶部刺眼白边）
+      final float pressOffsetY = isPressed ? 0.5f * mDensity : 0f;
+      if (hasVisibleBg && !isPressed) {
         mKeyRectF.set(0f, lipOffset, key.getWidth(), key.getHeight() + lipOffset);
         canvas.drawRoundRect(mKeyRectF, cornerRadius, cornerRadius, mKeyLipPaint);
       }
-      // 2) 键帽本体填充
+      // 2) 键帽本体填充（纯净平面，零描边杂讯）
       if (Color.alpha(bgColor) > 0) {
         mKeySurfacePaint.setColor(bgColor);
-        mKeyRectF.set(0f, 0f, key.getWidth(), key.getHeight());
+        mKeyRectF.set(0f, pressOffsetY, key.getWidth(), key.getHeight() + pressOffsetY);
         canvas.drawRoundRect(mKeyRectF, cornerRadius, cornerRadius, mKeySurfacePaint);
       }
-      // 3) 顶部 0.5dp 细高光（非强调键、未按下）
-      if (hasVisibleBg && role != KeyRole.ACCENT && !isPressed) {
-        mKeyRectF.set(
-            highlightInset,
-            highlightInset,
-            key.getWidth() - highlightInset,
-            key.getHeight() - highlightInset);
-        canvas.save();
-        canvas.clipRect(0f, 0f, key.getWidth(), Math.max(cornerRadius, 4f * mDensity));
-        canvas.drawRoundRect(mKeyRectF, cornerRadius, cornerRadius, mKeyTopHighlightPaint);
-        canvas.restore();
-      }
+
+      final String labelSymbol = mShowSymbol ? key.getSymbolLabel() : null;
+      final boolean hasTopSymbol = !TextUtils.isEmpty(labelSymbol);
+      final float opticalOffsetY = hasTopSymbol ? 2.0f * mDensity : 0f;
 
       final Drawable sfIcon = resolveKeyIcon(key, keyCode, label);
       if (sfIcon != null) {
-        drawKeyIcon(canvas, sfIcon, key.getWidth(), key.getHeight(), padding, textColor);
+        drawKeyIcon(
+            canvas,
+            sfIcon,
+            key.getWidth(),
+            key.getHeight(),
+            padding,
+            textColor,
+            Math.round(pressOffsetY + (hasTopSymbol ? 2.5f * mDensity : 0f)));
       } else if (!TextUtils.isEmpty(label)) {
         // 多字標籤（如 2~4 字切換鍵、空格方案名）依按鍵可用寬度自適應縮放字號，過長截斷。
         float baseSize =
             (key.getKey_text_size() != null && key.getKey_text_size() > 0)
                 ? key.getKey_text_size()
                 : (isSpaceKey
-                    ? Math.min(mLabelTextSize, 14f * mDensity)
+                    ? Math.min(mLabelTextSize, 13.5f * mDensity)
                     : (label.length() > 1 ? mLabelTextSize : mKeyTextSize));
         paint.setTextSize(baseSize);
         float availW =
@@ -940,34 +941,32 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
             (key.getHeight() - padding.top - padding.bottom) / 2f
                 + (paint.getTextSize() - paint.descent()) / 2f
                 + top
+                + pressOffsetY
+                + opticalOffsetY
                 + key.getKey_text_offset_y(),
             paint);
         if (isSpaceKey) {
           paint.setColor(textColor);
         }
-        if (mShowSymbol) {
-          String labelSymbol = key.getSymbolLabel();
-          if (!TextUtils.isEmpty(labelSymbol)) {
-            mPaintSymbol.setTextSize(
-                key.getSymbol_text_size() != null && key.getSymbol_text_size() > 0
-                    ? key.getSymbol_text_size()
-                    : mSymbolSize);
-            canvas.drawText(
-                labelSymbol,
-                left + key.getKey_symbol_offset_x(),
-                symbolBase + key.getKey_symbol_offset_y(),
-                mPaintSymbol);
-          }
-        }
-        if (mShowHint) {
-          if (!TextUtils.isEmpty(hint)) {
-            canvas.drawText(
-                hint,
-                left + key.getKey_hint_offset_x(),
-                key.getHeight() + hintBase + key.getKey_hint_offset_y(),
-                mPaintSymbol);
-          }
-        }
+      }
+      // 顶部辅助长按标注（如符号键上的「菜单」、音素键上的符号）：图标键与文字键统一绘制
+      if (hasTopSymbol) {
+        mPaintSymbol.setTextSize(
+            key.getSymbol_text_size() != null && key.getSymbol_text_size() > 0
+                ? key.getSymbol_text_size()
+                : mSymbolSize);
+        canvas.drawText(
+            labelSymbol,
+            left + key.getKey_symbol_offset_x(),
+            symbolBase + pressOffsetY + 1.5f * mDensity + key.getKey_symbol_offset_y(),
+            mPaintSymbol);
+      }
+      if (mShowHint && !TextUtils.isEmpty(hint)) {
+        canvas.drawText(
+            hint,
+            left + key.getKey_hint_offset_x(),
+            key.getHeight() + hintBase + pressOffsetY + key.getKey_hint_offset_y(),
+            mPaintSymbol);
       }
       canvas.restoreToCount(saveCount);
     }
@@ -1059,14 +1058,15 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
       final int keyW,
       final int keyH,
       final Rect padding,
-      final int tintColor) {
+      final int tintColor,
+      final int offsetY) {
     final int availW = Math.max(1, keyW - padding.left - padding.right);
     final int availH = Math.max(1, keyH - padding.top - padding.bottom);
     final int targetSize =
-        Math.min(Math.round(21f * mDensity), Math.min(availW, availH) - Math.round(6f * mDensity));
+        Math.min(Math.round(20f * mDensity), Math.min(availW, availH) - Math.round(6f * mDensity));
     final int size = Math.max(Math.round(14f * mDensity), targetSize);
     final int left = padding.left + (availW - size) / 2;
-    final int top = padding.top + (availH - size) / 2;
+    final int top = padding.top + (availH - size) / 2 + offsetY;
     icon.setTint(tintColor);
     icon.setBounds(left, top, left + size, top + size);
     icon.draw(canvas);

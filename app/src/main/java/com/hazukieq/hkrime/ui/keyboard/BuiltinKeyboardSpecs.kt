@@ -10,41 +10,41 @@ import com.hazukieq.hkrime.data.KeyboardLayoutResolver
  */
 object BuiltinKeyboardSpecs {
 
-    /** 1. 客语 · 十二键（Apple Classic 方案 B，原 `jiugong_simp`） */
+    /** 1. 客语 · 十二键（对称美学重构版：保留 4×3 客语核心 12 键，14-18×4-14 黄金对称外框） */
     val hakka12Key: KeyboardSpec by lazy {
         keyboard(id = "hakka_12key", name = "客语 · 十二键", type = KeyboardLayoutResolver.TYPE_12KEY) {
             horizontalGap = 5
-            verticalGap = 7
+            verticalGap = 8
             row {
-                func("，", long = "-", weight = 15f)
-                atoms("nz", "nz", long = "@", weight = 17f)
-                atoms("qt", "q,t", long = "`", weight = 17f)
-                atoms("abc", "a,b,c", long = "Keyboard_edit", weight = 17f)
-                atoms("def", "d,e,f", long = "~", weight = 17f)
-                func("BackSpace", weight = 17f)
+                func("，", long = "-", weight = 14f)
+                atoms("nz", "nz", long = "@", weight = 18f)
+                atoms("qt", "q,t", long = "`", weight = 18f)
+                atoms("abc", "a,b,c", long = "Keyboard_edit", weight = 18f)
+                atoms("def", "d,e,f", long = "~", weight = 18f)
+                func("BackSpace", weight = 14f)
             }
             row {
-                func("。", long = "#", weight = 15f)
-                atoms("ng", "ng", long = "'", weight = 17f)
-                atoms("ghi", "g,h,i", long = "=", weight = 17f)
-                atoms("kl", "k,l", long = "_", weight = 17f)
-                atoms("mno", "m,n,o", long = "*", weight = 17f)
-                func("！", long = "/", weight = 17f)
+                func("。", long = "#", weight = 14f)
+                atoms("ng", "ng", long = "'", weight = 18f)
+                atoms("ghi", "g,h,i", long = "=", weight = 18f)
+                atoms("kl", "k,l", long = "_", weight = 18f)
+                atoms("mno", "m,n,o", long = "*", weight = 18f)
+                func("！", long = "/", weight = 14f)
             }
             row {
-                func("？", long = "：", weight = 15f)
-                atoms("th", "th", long = "copy", weight = 17f)
-                atoms("ps", "p,s", long = "paste", weight = 17f)
-                atoms("vur", "v,u,r", long = "cut", weight = 17f)
-                atoms("zj", "z,j", long = "[]{Left}", weight = 17f)
-                func("、", weight = 17f)
+                func("？", long = "：", weight = 14f)
+                atoms("th", "th", long = "copy", weight = 18f)
+                atoms("ps", "p,s", long = "paste", weight = 18f)
+                atoms("vur", "v,u,r", long = "cut", weight = 18f)
+                atoms("zj", "z,j", long = "[]{Left}", weight = 18f)
+                func("、", long = "Escape", weight = 14f)
             }
             row {
-                func("Keyboard_bqrw", long = "Menu", weight = 15f)
-                func("Keyboard_number", weight = 17f)
-                space(weight = 34f)
-                func("Keyboard_en", composing = "delimiter", long = "IME_switch", weight = 17f)
-                accent("Return", weight = 17f)
+                func("Keyboard_bqrw", long = "Menu", weight = 14f)
+                func("Keyboard_number", weight = 16f)
+                space(weight = 36f)
+                func("Keyboard_en", composing = "delimiter", long = "IME_switch", weight = 16f)
+                accent("Return", weight = 18f)
             }
         }
     }

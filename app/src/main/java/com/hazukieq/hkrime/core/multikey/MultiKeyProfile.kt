@@ -370,15 +370,38 @@ sealed interface MultiKeyProfile {
         }
 
         override fun resolveExactCodeLength(reading: String, effectiveCode: String): Int? {
+            val lower = reading.lowercase()
+            if (lower.isEmpty() || effectiveCode.isEmpty()) return null
             val clean = effectiveCode.filter { isCodeLetter(it) }
-            val full = codeOf(reading)
-            if (full.isEmpty() || !clean.startsWith(full)) return null
+            if (clean.isEmpty()) return null
+
+            val matchedCleanLen: Int = if (TwelveKeyPreedit.hasTokenBindings()) {
+                // 直接沿 effectiveCode 實際句柄前向匹配 reading，避免不同鍵盤/句柄共享字母時反查句柄失配。
+                val bindings = TwelveKeyPreedit.tokenBindingsSnapshot()
+                fun matchForward(codeIdx: Int, strPos: Int): Int? {
+                    if (strPos == lower.length) return codeIdx
+                    if (codeIdx >= clean.length) return null
+                    val toks = bindings[clean[codeIdx]] ?: return null
+                    for (tok in toks) {
+                        if (tok.isNotEmpty() && lower.startsWith(tok, strPos)) {
+                            matchForward(codeIdx + 1, strPos + tok.length)?.let { return it }
+                        }
+                    }
+                    return null
+                }
+                matchForward(0, 0) ?: return null
+            } else {
+                val full = defaultCodeOf(lower)
+                if (full.isEmpty() || !clean.startsWith(full)) return null
+                full.length
+            }
+
             // 映射回 effectiveCode 含分詞符的實際跨度
             var matched = 0
             for (i in effectiveCode.indices) {
                 if (isCodeLetter(effectiveCode[i])) {
                     matched++
-                    if (matched == full.length) return i + 1
+                    if (matched == matchedCleanLen) return i + 1
                 }
             }
             return null

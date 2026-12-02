@@ -245,6 +245,7 @@
   .btn-sm { padding: 5px 10px; font-size: 12px; }
   .btn-danger { color: var(--err); }
   .btn-danger:hover { border-color: var(--err); background: var(--err-soft); color: var(--err); }
+  .btn:disabled { opacity: 0.42; cursor: not-allowed; pointer-events: none; }
   .alert {
     padding: 10px 12px;
     border-radius: var(--radius-sm);
@@ -576,6 +577,195 @@
     cursor: pointer;
     box-shadow: 0 1px 0 rgba(0,0,0,0.25);
   }
+
+  /* Android Studio-style 3-column Visual Layout IDE */
+  .ide-workspace {
+    display: grid;
+    grid-template-columns: 230px minmax(380px, 1fr) 320px;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 1120px) {
+    .ide-workspace { grid-template-columns: 1fr; }
+  }
+  .palette-group-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink-2);
+    margin: 10px 0 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .palette-group-title:first-child { margin-top: 0; }
+  .palette-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+  .palette-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 7px 6px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: grab;
+    transition: all 0.12s ease;
+    user-select: none;
+  }
+  .palette-item:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0, 122, 255, 0.05);
+  }
+  .palette-item:active { cursor: grabbing; transform: scale(0.97); }
+  .palette-item svg {
+    width: 15px; height: 15px; stroke: currentColor; fill: none;
+    stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .ide-row-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 4px;
+    border-radius: 8px;
+    transition: background 0.12s ease;
+  }
+  .ide-row-wrap.row-drag-over {
+    background: rgba(0, 122, 255, 0.14);
+    outline: 1.5px dashed #007aff;
+  }
+  .ide-row-idx {
+    width: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    color: rgba(120, 120, 128, 0.85);
+    text-align: center;
+    flex: 0 0 20px;
+    user-select: none;
+  }
+  .kbd-key.drag-over-key {
+    outline: 2.5px dashed #007aff !important;
+    transform: scale(1.04);
+  }
+  .kbd-key.dragging {
+    opacity: 0.42;
+  }
+  .key-del-x {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    border: 0;
+    background: #ef4444;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 17px;
+    text-align: center;
+    cursor: pointer;
+    display: none;
+    z-index: 15;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+  }
+  .kbd-key.ide-selected .key-del-x,
+  .kbd-key:hover .key-del-x { display: block; }
+  .ide-zoom-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    margin-bottom: 8px;
+    border-radius: 9px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+  .ide-zoom-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .ide-zoom-controls input[type="range"] {
+    width: 110px;
+    margin: 0;
+  }
+  .ide-canvas-stage {
+    background-color: var(--bg);
+    background-image: radial-gradient(circle, rgba(15, 23, 42, 0.1) 1px, transparent 1px);
+    background-size: 16px 16px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 14px;
+    margin-bottom: 12px;
+    overflow: auto;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+  }
+  .role-pills {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+  }
+  .role-pill {
+    position: relative;
+    padding: 6px 2px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+  }
+  .role-pill:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 7px);
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 220px;
+    padding: 6px 8px;
+    border-radius: 7px;
+    background: #1e293b;
+    color: #f8fafc;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.45;
+    text-align: left;
+    white-space: normal;
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.25);
+    pointer-events: none;
+    z-index: 40;
+  }
+  .role-pill.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .role-desc-box {
+    margin-top: 6px;
+    padding: 6px 8px;
+    border-radius: 7px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+
 </style>
 </head>
 <body>
@@ -636,7 +826,7 @@
           </div>
           <div class="field">
             <label>按键圆角 <span class="hint" id="v-round">7</span></label>
-            <input type="range" id="t-round" min="0" max="22" value="7" oninput="renderTheme()" />
+            <input type="range" id="t-round" min="0" max="22" step="0.5" value="8.5" oninput="renderTheme()" />
           </div>
           <div class="field">
             <label>左右键距 <span class="hint" id="v-hgap">4</span></label>
@@ -697,10 +887,14 @@
         <h2 class="panel-title">
           <span>主题手感与配色测试（点击按键可测试按压与弹泡）</span>
           <div style="display:flex;flex-wrap:wrap;gap:5px;">
-            <button class="chip active" id="pv-btn-12" onclick="setPreviewLayout('12key')">12键</button>
-            <button class="chip" id="pv-btn-9" onclick="setPreviewLayout('9key')">9键</button>
-            <button class="chip" id="pv-btn-26" onclick="setPreviewLayout('qwerty')">26键</button>
-            <button class="chip" id="pv-btn-en" onclick="setPreviewLayout('english')">英文</button>
+            <button class="chip active" id="pv-btn-12key" onclick="setPreviewLayout('12key')">12键</button>
+            <button class="chip" id="pv-btn-9key" onclick="setPreviewLayout('9key')">9键</button>
+            <button class="chip" id="pv-btn-qwerty" onclick="setPreviewLayout('qwerty')">26键</button>
+            <button class="chip" id="pv-btn-wubi" onclick="setPreviewLayout('wubi')">五笔</button>
+            <button class="chip" id="pv-btn-stroke" onclick="setPreviewLayout('stroke')">笔画</button>
+            <button class="chip" id="pv-btn-bopomofo" onclick="setPreviewLayout('bopomofo')">注音</button>
+            <button class="chip" id="pv-btn-english" onclick="setPreviewLayout('english')">英文</button>
+            <button class="chip" id="pv-btn-number" onclick="setPreviewLayout('number')">数字</button>
           </div>
         </h2>
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;margin-bottom:10px;">
@@ -739,118 +933,52 @@
     </div>
   </section>
 
-  <!-- ==================== TAB 2: KEYBOARD LAYOUT STUDIO ==================== -->
-  <section id="view-layout" class="workspace hidden">
-    <div>
-      <!-- 1. 布局基本信息 -->
-      <div class="panel">
-        <h2 class="panel-title">
-          <span>1. 自定义键盘基本信息（v6 行式 JSON · Token-Set atoms）</span>
-          <span class="panel-sub">独立于主题，按行自动归一化权重</span>
-        </h2>
-        <div class="alert alert-warn" style="margin-bottom:10px;">
-          <b>规范保护：</b>内置 <code>english</code> 与 <code>number</code> 不接受同名覆写；如需自建英文/数字键盘，请起新名（如 <code>my_num</code> / <code>my_en</code>）并选 <code>type: number</code> 或 <code>type: english</code>，通过 <code>Keyboard_xxx</code> 调用。
-        </div>
-        <div class="grid-3">
-          <div class="field">
-            <label>键盘 ID <span class="hint">不可为 english/number</span></label>
-            <input type="text" id="ck-id" value="custom_hakka_12key" oninput="renderLayoutStudio()" />
-          </div>
-          <div class="field">
-            <label>显示名称</label>
-            <input type="text" id="ck-name" value="客语 · 自定义十二键" oninput="renderLayoutStudio()" />
-          </div>
-          <div class="field">
-            <label>键盘类型 (type)</label>
-            <select id="ck-type" onchange="onCustomKbdTypeChange()">
-              <option value="12key">12key（12键多键）</option>
-              <option value="9key">9key（9键多键）</option>
-              <option value="qwerty">qwerty（26键拼音）</option>
-              <option value="english">english（自建英文·自动ascii）</option>
-              <option value="number">number（自建数字·自动ascii）</option>
-              <option value="wubi">wubi（五笔）</option>
-              <option value="stroke">stroke（笔画）</option>
-              <option value="bopomofo">bopomofo（注音大千）</option>
-            </select>
-          </div>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;margin-top:4px;">
-          <span style="font-size:12px;color:var(--ink-2);">点击右侧布局预览中的任意按键，即可在下方编辑属性与位置：</span>
-          <div style="display:flex;gap:6px;">
-            <button class="btn btn-sm" onclick="addCustomRow()">+ 新增一行</button>
-            <button class="btn btn-sm" onclick="resetCustomRowsToType()">重置为当前类型模板</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 2. 按键属性编辑器 -->
-      <div class="panel">
-        <h2 class="panel-title">
-          <span>2. 按键属性与结构编辑</span>
-          <span class="panel-sub" id="ke-pos">请先点击右侧预览中的任意按键</span>
-        </h2>
-        <div id="key-editor-empty" style="font-size:13px;color:var(--ink-2);padding:12px 0;">
-          在右侧键盘预览中点击任意按键，即可修改它的 <code>label</code>、<code>role</code>、<code>weight</code>、<code>atoms</code>、<code>click</code>、<code>long</code> 与 <code>composing</code>，或执行左右移动、插入与删除。
-        </div>
-        <div id="key-editor" class="hidden">
-          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
-            <button class="btn btn-sm" onclick="moveSelectedKey(-1)">← 左移</button>
-            <button class="btn btn-sm" onclick="moveSelectedKey(1)">右移 →</button>
-            <button class="btn btn-sm" onclick="insertKeyAfterSelected()">+ 右侧加键</button>
-            <button class="btn btn-sm btn-danger" onclick="deleteSelectedKey()">删此键</button>
-            <button class="btn btn-sm btn-danger" onclick="deleteSelectedRow()">删整行</button>
-          </div>
-          <div class="grid-3">
-            <div class="field">
-              <label>显示标签 (label)</label>
-              <input type="text" id="ke-label" oninput="applyKeyEdit()" />
-            </div>
-            <div class="field">
-              <label>按键角色 (role)</label>
-              <select id="ke-role" onchange="applyKeyEdit()">
-                <option value="primary">primary（普通键帽）</option>
-                <option value="functional">functional（功能灰键）</option>
-                <option value="accent">accent（强调蓝键）</option>
-                <option value="ghost">ghost（透明无底）</option>
-                <option value="spacer">spacer（留白占位）</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>行内权重 (weight) <span class="hint">自动归一化</span></label>
-              <input type="number" id="ke-width" step="0.5" min="1" max="100" oninput="applyKeyEdit()" />
-            </div>
-          </div>
-          <div class="grid-2">
-            <div class="field">
-              <label>多键音素集 (atoms) <span class="hint">逗号分隔，如 a,b,c</span></label>
-              <input type="text" id="ke-atoms" placeholder="功能键留空" oninput="applyKeyEdit()" />
-            </div>
-            <div class="field">
-              <label>点击功能/标点 (click)</label>
-              <input type="text" id="ke-click" list="builtin-keys-list" placeholder="有 atoms 时可留空" oninput="applyKeyEdit()" />
-            </div>
-            <div class="field">
-              <label>长按动作 (long)</label>
-              <input type="text" id="ke-long" list="builtin-keys-list" oninput="applyKeyEdit()" />
-            </div>
-            <div class="field">
-              <label>输入中动作 (composing)</label>
-              <input type="text" id="ke-comp" placeholder="如 delimiter" oninput="applyKeyEdit()" />
-            </div>
-          </div>
-        </div>
-      </div>
+  <!-- ==================== TAB 2: KEYBOARD LAYOUT STUDIO (3-Column IDE) ==================== -->
+  <section id="view-layout" class="ide-workspace hidden">
+    <!-- 左栏：组件调色板（Palette · 点击或拖拽到画布） -->
+    <div class="panel" style="position:sticky;top:72px;">
+      <h2 class="panel-title">
+        <span>组件面板 (Palette)</span>
+      </h2>
+      <div style="font-size:11.5px;color:var(--ink-2);margin-bottom:8px;">点击直接插入到当前选中键右侧，或直接<b>拖拽</b>到任意行！</div>
+      <div id="layout-palette"></div>
     </div>
 
-    <!-- 右侧：专属布局编辑预览 + keyboards/<id>.json 输出 -->
-    <div class="sticky-right">
+    <!-- 中栏：可视化画布 + 8 套模板切换 + JSON 输出 -->
+    <div>
       <div class="panel">
         <h2 class="panel-title">
-          <span>可视化布局画布（点击选中编辑 · 行尾可 +键）</span>
-          <span class="panel-sub">实时跟随当前配色</span>
+          <span>可视化布局画布（支持拖拽排序 · 点按选中编辑）</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-sm" id="btn-layout-undo" onclick="undoLayoutEdit()" disabled>↶ 撤销</button>
+            <button class="btn btn-sm" onclick="addCustomRow()">+ 新增行</button>
+            <button class="btn btn-sm" onclick="resetCustomRowsToType()">重置模板</button>
+          </div>
         </h2>
-        <div class="phone-frame" id="layout-phone-frame">
-          <div class="kbd-body" id="layout-kbd-canvas" style="padding:8px 6px;"></div>
+        <div class="preset-row" id="layout-template-pills" style="margin-bottom:10px;">
+          <button class="chip active" id="lt-pill-12key" onclick="selectLayoutTemplate('12key')">客语 12 键</button>
+          <button class="chip" id="lt-pill-9key" onclick="selectLayoutTemplate('9key')">9 键拼音</button>
+          <button class="chip" id="lt-pill-qwerty" onclick="selectLayoutTemplate('qwerty')">26 键拼音</button>
+          <button class="chip" id="lt-pill-wubi" onclick="selectLayoutTemplate('wubi')">五笔 26 键</button>
+          <button class="chip" id="lt-pill-stroke" onclick="selectLayoutTemplate('stroke')">五笔画</button>
+          <button class="chip" id="lt-pill-bopomofo" onclick="selectLayoutTemplate('bopomofo')">注音大千</button>
+          <button class="chip" id="lt-pill-english" onclick="selectLayoutTemplate('english')">英文 26 键</button>
+          <button class="chip" id="lt-pill-number" onclick="selectLayoutTemplate('number')">123 数字</button>
+        </div>
+
+        <div class="ide-zoom-bar">
+          <span>手机等比画布（避免宽屏拉伸变形）</span>
+          <div class="ide-zoom-controls">
+            <button type="button" class="btn btn-sm" style="padding:2px 8px;" onclick="stepLayoutZoom(-10)" title="缩小">−</button>
+            <input type="range" id="layout-zoom-range" min="70" max="150" step="5" value="100" oninput="setLayoutZoom(this.value)" />
+            <button type="button" class="btn btn-sm" style="padding:2px 8px;" onclick="stepLayoutZoom(10)" title="放大">+</button>
+            <button type="button" class="btn btn-sm" id="layout-zoom-val" style="min-width:52px;padding:2px 6px;font-variant-numeric:tabular-nums;" onclick="setLayoutZoom(100)" title="点击重置为 100%">100%</button>
+          </div>
+        </div>
+        <div class="ide-canvas-stage">
+          <div class="phone-frame" id="layout-phone-frame" style="width:430px;max-width:none;flex:0 0 auto;margin:0;">
+            <div class="kbd-body" id="layout-kbd-canvas" style="padding:10px 8px;"></div>
+          </div>
         </div>
         <div id="layout-validation-box"></div>
       </div>
@@ -865,6 +993,99 @@
           <button class="btn" onclick="downloadCustomKeyboardJson()">下载布局 JSON</button>
         </div>
         <pre class="code-box" id="custom-kbd-json"></pre>
+      </div>
+    </div>
+
+    <!-- 右栏：属性检查器（Inspector） -->
+    <div style="position:sticky;top:72px;">
+      <div class="panel" id="key-quick-actions" style="padding:10px 12px;">
+        <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;">
+          <button class="btn btn-sm" onclick="moveSelectedKey(-1)" disabled>← 左移</button>
+          <button class="btn btn-sm" onclick="moveSelectedKey(1)" disabled>右移 →</button>
+          <button class="btn btn-sm" onclick="insertKeyAfterSelected()" disabled>+ 加键</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteSelectedKey()" disabled>删键</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteSelectedRow()" disabled>删行</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2 class="panel-title">
+          <span>布局属性</span>
+          <span class="panel-sub">v6 行式 JSON</span>
+        </h2>
+        <div class="field">
+          <label>键盘 ID <span class="hint">不可为 english/number</span></label>
+          <input type="text" id="ck-id" value="custom_hakka_12key" oninput="renderLayoutStudio()" />
+        </div>
+        <div class="field">
+          <label>显示名称</label>
+          <input type="text" id="ck-name" value="客语 · 自定义十二键" oninput="renderLayoutStudio()" />
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label>键盘类型 (type)</label>
+          <select id="ck-type" onchange="onCustomKbdTypeChange()">
+            <option value="12key">12key（12键多键）</option>
+            <option value="9key">9key（9键多键）</option>
+            <option value="qwerty">qwerty（26键拼音）</option>
+            <option value="wubi">wubi（五笔26键）</option>
+            <option value="stroke">stroke（五笔画）</option>
+            <option value="bopomofo">bopomofo（注音大千）</option>
+            <option value="english">english（自建英文·自动ascii）</option>
+            <option value="number">number（自建数字·自动ascii）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2 class="panel-title">
+          <span>按键属性 (Inspector)</span>
+          <span class="panel-sub" id="ke-pos">未选中</span>
+        </h2>
+        <div id="key-editor-empty" style="font-size:12.5px;color:var(--ink-2);padding:8px 0;line-height:1.6;">
+          点击画布中任意按键即可编辑属性；按住按键可<b>直接拖拽排序或跨行移动</b>，悬停按键右上角 <b>×</b> 可快速删除。
+        </div>
+        <div id="key-editor" class="hidden">
+          <div class="field">
+            <label>外观角色 (role) <span class="hint">悬停查看作用</span></label>
+            <div class="role-pills" id="ke-role-pills" onmouseleave="restoreRoleTip()">
+              <button type="button" class="role-pill" data-role="primary" data-tip="primary（默认）：普通字符/音素/空格键帽，使用主题主键底色 key" title="primary（默认）：普通字符/音素/空格键帽，使用主题主键底色 key" onmouseenter="previewRoleTip('primary')" onclick="setKeyRole('primary')">普通</button>
+              <button type="button" class="role-pill" data-role="functional" data-tip="functional（别名 func）：功能键/侧边标点键，使用灰底色 funcKey" title="functional（别名 func）：功能键/侧边标点键，使用灰底色 funcKey" onmouseenter="previewRoleTip('functional')" onclick="setKeyRole('functional')">功能</button>
+              <button type="button" class="role-pill" data-role="accent" data-tip="accent：主强调动作键（回车/发送/搜索），使用强调色 accent + 高对比文字" title="accent：主强调动作键（回车/发送/搜索），使用强调色 accent + 高对比文字" onmouseenter="previewRoleTip('accent')" onclick="setKeyRole('accent')">强调</button>
+              <button type="button" class="role-pill" data-role="ghost" data-tip="ghost（别名 transparent）：无底色无阴影，仅显文字/图标，仍可点击" title="ghost（别名 transparent）：无底色无阴影，仅显文字/图标，仍可点击" onmouseenter="previewRoleTip('ghost')" onclick="setKeyRole('ghost')">透明</button>
+              <button type="button" class="role-pill" data-role="spacer" data-tip="spacer：纯横向留白占位，不绘制背景与文字且不响应点击（配合 weight 缩进）" title="spacer：纯横向留白占位，不绘制背景与文字且不响应点击（配合 weight 缩进）" onmouseenter="previewRoleTip('spacer')" onclick="setKeyRole('spacer')">留白</button>
+            </div>
+            <div class="role-desc-box" id="ke-role-desc">primary：普通字符/音素/空格键帽（使用主键底色 key）</div>
+          </div>
+          <div class="field">
+            <label>显示标签 (label)</label>
+            <input type="text" id="ke-label" oninput="applyKeyEdit()" />
+          </div>
+          <div class="field">
+            <label>行内权重 (weight) <span class="hint" id="ke-weight-pct">17</span></label>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input type="range" id="ke-width-range" min="5" max="60" step="1" value="17" style="flex:1;" oninput="document.getElementById('ke-width').value=this.value;applyKeyEdit()" />
+              <input type="number" id="ke-width" step="0.5" min="1" max="100" style="width:68px;" oninput="document.getElementById('ke-width-range').value=Math.min(60,Math.max(5,this.value||17));applyKeyEdit()" />
+            </div>
+          </div>
+          <div class="field">
+            <label>多键音素集 (atoms) <span class="hint">逗号分隔</span></label>
+            <input type="text" id="ke-atoms" placeholder="如 a,b,c（功能键留空）" oninput="applyKeyEdit()" />
+          </div>
+          <div class="field">
+            <label>点击功能/标点 (click)</label>
+            <input type="text" id="ke-click" list="builtin-keys-list" placeholder="有 atoms 时可留空" oninput="applyKeyEdit()" />
+          </div>
+          <div class="grid-2">
+            <div class="field" style="margin-bottom:8px;">
+              <label>长按 (long)</label>
+              <input type="text" id="ke-long" list="builtin-keys-list" oninput="applyKeyEdit()" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>输入中 (composing)</label>
+              <input type="text" id="ke-comp" placeholder="delimiter" oninput="applyKeyEdit()" />
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -1347,35 +1568,35 @@ let testTypedBuffer = '';
 const LAYOUT_TEMPLATES = {
   '12key': [
     [
-      { label: '，', click: '，', long_click: '-', width: 15, role: 'functional' },
-      { label: 'nz', atoms: ['nz'], long_click: '@', width: 17, role: 'primary' },
-      { label: 'qt', atoms: ['q', 't'], long_click: '`', width: 17, role: 'primary' },
-      { label: 'abc', atoms: ['a', 'b', 'c'], long_click: 'Keyboard_edit', width: 17, role: 'primary' },
-      { label: 'def', atoms: ['d', 'e', 'f'], long_click: '~', width: 17, role: 'primary' },
-      { label: '退格', click: 'BackSpace', width: 17, role: 'functional' },
+      { label: '，', click: '，', long_click: '-', width: 14, role: 'functional' },
+      { label: 'nz', atoms: ['nz'], long_click: '@', width: 18, role: 'primary' },
+      { label: 'qt', atoms: ['q', 't'], long_click: '`', width: 18, role: 'primary' },
+      { label: 'abc', atoms: ['a', 'b', 'c'], long_click: 'Keyboard_edit', width: 18, role: 'primary' },
+      { label: 'def', atoms: ['d', 'e', 'f'], long_click: '~', width: 18, role: 'primary' },
+      { label: '退格', click: 'BackSpace', width: 14, role: 'functional' },
     ],
     [
-      { label: '。', click: '。', long_click: '#', width: 15, role: 'functional' },
-      { label: 'ng', atoms: ['ng'], long_click: "'", width: 17, role: 'primary' },
-      { label: 'ghi', atoms: ['g', 'h', 'i'], long_click: '=', width: 17, role: 'primary' },
-      { label: 'kl', atoms: ['k', 'l'], long_click: '_', width: 17, role: 'primary' },
-      { label: 'mno', atoms: ['m', 'n', 'o'], long_click: '*', width: 17, role: 'primary' },
-      { label: '！', click: '！', long_click: '/', width: 17, role: 'functional' },
+      { label: '。', click: '。', long_click: '#', width: 14, role: 'functional' },
+      { label: 'ng', atoms: ['ng'], long_click: "'", width: 18, role: 'primary' },
+      { label: 'ghi', atoms: ['g', 'h', 'i'], long_click: '=', width: 18, role: 'primary' },
+      { label: 'kl', atoms: ['k', 'l'], long_click: '_', width: 18, role: 'primary' },
+      { label: 'mno', atoms: ['m', 'n', 'o'], long_click: '*', width: 18, role: 'primary' },
+      { label: '！', click: '！', long_click: '/', width: 14, role: 'functional' },
     ],
     [
-      { label: '？', click: '？', long_click: '：', width: 15, role: 'functional' },
-      { label: 'th', atoms: ['th'], long_click: 'copy', width: 17, role: 'primary' },
-      { label: 'ps', atoms: ['p', 's'], long_click: 'paste', width: 17, role: 'primary' },
-      { label: 'vur', atoms: ['v', 'u', 'r'], long_click: 'cut', width: 17, role: 'primary' },
-      { label: 'zj', atoms: ['z', 'j'], long_click: '[]{Left}', width: 17, role: 'primary' },
-      { label: '、', click: '、', width: 17, role: 'functional' },
+      { label: '？', click: '？', long_click: '：', width: 14, role: 'functional' },
+      { label: 'th', atoms: ['th'], long_click: 'copy', width: 18, role: 'primary' },
+      { label: 'ps', atoms: ['p', 's'], long_click: 'paste', width: 18, role: 'primary' },
+      { label: 'vur', atoms: ['v', 'u', 'r'], long_click: 'cut', width: 18, role: 'primary' },
+      { label: 'zj', atoms: ['z', 'j'], long_click: '[]{Left}', width: 18, role: 'primary' },
+      { label: '、', click: '、', long_click: 'Escape', width: 14, role: 'functional' },
     ],
     [
-      { label: '符', click: 'Keyboard_bcfh', long_click: 'Menu', width: 15, role: 'functional' },
-      { label: '123', click: 'Keyboard_number', width: 17, role: 'functional' },
-      { label: '客语拼音', click: 'space', width: 34, role: 'primary' },
-      { label: '分词', click: 'Keyboard_cn_en', composing: 'delimiter', long_click: 'IME_switch', width: 17, role: 'functional', isCnEn: true },
-      { label: '回车', click: 'Return', width: 17, role: 'accent' },
+      { label: '符', click: 'Keyboard_bqrw', long_click: 'Menu', width: 14, role: 'functional' },
+      { label: '123', click: 'Keyboard_number', width: 16, role: 'functional' },
+      { label: '客语拼音', click: 'space', width: 36, role: 'primary' },
+      { label: '分词', click: 'Keyboard_en', composing: 'delimiter', long_click: 'IME_switch', width: 16, role: 'functional', isCnEn: true },
+      { label: '回车', click: 'Return', width: 18, role: 'accent' },
     ]
   ],
   '9key': [
@@ -1421,6 +1642,109 @@ const LAYOUT_TEMPLATES = {
       { label: '回车', click: 'Return', width: 17, role: 'accent' },
     ]
   ],
+  'wubi': [
+    'qwertyuiop'.split('').map(k => ({ label: k, click: k, width: 10, role: 'primary' })),
+    [{ width: 5, role: 'spacer' }, ...'asdfghjkl'.split('').map(k => ({ label: k, click: k, width: 10, role: 'primary' })), { width: 5, role: 'spacer' }],
+    [{ label: 'Shift', click: 'Shift_L', width: 13, role: 'functional' }, ...'zxcvbnm'.split('').map(k => ({ label: k, click: k, width: 10, role: 'primary' })), { label: '退格', click: 'BackSpace', width: 17, role: 'functional' }],
+    [
+      { label: '123', click: 'Keyboard_number', long_click: 'Keyboard_bcfh', width: 14, role: 'functional' },
+      { label: ',', click: ',', long_click: 'Keyboard_edit', width: 10, role: 'primary' },
+      { label: '五笔86', click: 'space', width: 35, role: 'primary' },
+      { label: '.', click: '.', long_click: '>', width: 10, role: 'primary' },
+      { label: '中英', click: 'Keyboard_cn_en', long_click: 'Menu', width: 14, role: 'functional', isCnEn: true },
+      { label: '回车', click: 'Return', width: 17, role: 'accent' },
+    ]
+  ],
+  'stroke': [
+    [
+      { label: '，', click: '，', long_click: '-', width: 15, role: 'functional' },
+      { label: '一', click: 'stroke_h', long_click: '1', width: 23, role: 'primary' },
+      { label: '丨', click: 'stroke_s', long_click: '2', width: 23, role: 'primary' },
+      { label: '丿', click: 'stroke_p', long_click: '3', width: 23, role: 'primary' },
+      { label: '退格', click: 'BackSpace', width: 16, role: 'functional' },
+    ],
+    [
+      { label: '。', click: '。', long_click: '#', width: 15, role: 'functional' },
+      { label: '丶', click: 'stroke_n', long_click: '4', width: 23, role: 'primary' },
+      { label: '乙', click: 'stroke_z', long_click: '5', width: 23, role: 'primary' },
+      { label: '通配', click: 'stroke_wild', long_click: 'Keyboard_edit', width: 23, role: 'primary' },
+      { label: '重输', click: 'Escape', width: 16, role: 'functional' },
+    ],
+    [
+      { label: '？', click: '？', long_click: '！', width: 15, role: 'functional' },
+      { label: '分词', click: 'delimiter', width: 23, role: 'primary' },
+      { label: '：', click: '：', width: 23, role: 'primary' },
+      { label: '！', click: '！', width: 23, role: 'primary' },
+      { label: '、', click: '、', width: 16, role: 'functional' },
+    ],
+    [
+      { label: '符', click: 'Keyboard_bcfh', long_click: 'Menu', width: 15, role: 'functional' },
+      { label: '123', click: 'Keyboard_number', width: 17, role: 'functional' },
+      { label: '五笔画', click: 'space', width: 35, role: 'primary' },
+      { label: '中英', click: 'Keyboard_cn_en', long_click: 'IME_switch', width: 17, role: 'functional', isCnEn: true },
+      { label: '回车', click: 'Return', width: 16, role: 'accent' },
+    ]
+  ],
+  'bopomofo': [
+    [
+      { label: 'ㄅ', click: 'bopo_1', width: 9.1, role: 'primary' },
+      { label: 'ㄉ', click: 'bopo_2', width: 9.1, role: 'primary' },
+      { label: 'ˇ', click: 'bopo_3', width: 9.1, role: 'functional' },
+      { label: 'ˋ', click: 'bopo_4', width: 9.1, role: 'functional' },
+      { label: 'ㄓ', click: 'bopo_5', width: 9.1, role: 'primary' },
+      { label: 'ˊ', click: 'bopo_6', width: 9.1, role: 'functional' },
+      { label: '˙', click: 'bopo_7', width: 9.1, role: 'functional' },
+      { label: 'ㄚ', click: 'bopo_8', width: 9.1, role: 'primary' },
+      { label: 'ㄞ', click: 'bopo_9', width: 9.1, role: 'primary' },
+      { label: 'ㄢ', click: 'bopo_0', width: 9.1, role: 'primary' },
+      { label: 'ㄦ', click: 'bopo_minus', width: 9.0, role: 'primary' },
+    ],
+    [
+      { label: 'ㄆ', click: 'bopo_q', width: 10, role: 'primary' },
+      { label: 'ㄊ', click: 'bopo_w', width: 10, role: 'primary' },
+      { label: 'ㄍ', click: 'bopo_e', width: 10, role: 'primary' },
+      { label: 'ㄐ', click: 'bopo_r', width: 10, role: 'primary' },
+      { label: 'ㄔ', click: 'bopo_t', width: 10, role: 'primary' },
+      { label: 'ㄗ', click: 'bopo_y', width: 10, role: 'primary' },
+      { label: 'ㄧ', click: 'bopo_u', width: 10, role: 'primary' },
+      { label: 'ㄛ', click: 'bopo_i', width: 10, role: 'primary' },
+      { label: 'ㄟ', click: 'bopo_o', width: 10, role: 'primary' },
+      { label: 'ㄣ', click: 'bopo_p', width: 10, role: 'primary' },
+    ],
+    [
+      { label: 'ㄇ', click: 'bopo_a', width: 10, role: 'primary' },
+      { label: 'ㄋ', click: 'bopo_s', width: 10, role: 'primary' },
+      { label: 'ㄎ', click: 'bopo_d', width: 10, role: 'primary' },
+      { label: 'ㄑ', click: 'bopo_f', width: 10, role: 'primary' },
+      { label: 'ㄕ', click: 'bopo_g', width: 10, role: 'primary' },
+      { label: 'ㄘ', click: 'bopo_h', width: 10, role: 'primary' },
+      { label: 'ㄨ', click: 'bopo_j', width: 10, role: 'primary' },
+      { label: 'ㄜ', click: 'bopo_k', width: 10, role: 'primary' },
+      { label: 'ㄠ', click: 'bopo_l', width: 10, role: 'primary' },
+      { label: 'ㄤ', click: 'bopo_semi', width: 10, role: 'primary' },
+    ],
+    [
+      { label: 'ㄈ', click: 'bopo_z', width: 8.8, role: 'primary' },
+      { label: 'ㄌ', click: 'bopo_x', width: 8.8, role: 'primary' },
+      { label: 'ㄏ', click: 'bopo_c', width: 8.8, role: 'primary' },
+      { label: 'ㄒ', click: 'bopo_v', width: 8.8, role: 'primary' },
+      { label: 'ㄖ', click: 'bopo_b', width: 8.8, role: 'primary' },
+      { label: 'ㄙ', click: 'bopo_n', width: 8.8, role: 'primary' },
+      { label: 'ㄩ', click: 'bopo_m', width: 8.8, role: 'primary' },
+      { label: 'ㄝ', click: 'bopo_comma', width: 8.8, role: 'primary' },
+      { label: 'ㄡ', click: 'bopo_period', width: 8.8, role: 'primary' },
+      { label: 'ㄥ', click: 'bopo_slash', width: 8.8, role: 'primary' },
+      { label: '退格', click: 'BackSpace', width: 12, role: 'functional' },
+    ],
+    [
+      { label: '123', click: 'Keyboard_number', long_click: 'Keyboard_bcfh', width: 14, role: 'functional' },
+      { label: '，', click: '，', long_click: 'Keyboard_edit', width: 11, role: 'primary' },
+      { label: '注音', click: 'space', width: 34, role: 'primary' },
+      { label: '。', click: '。', long_click: '？', width: 11, role: 'primary' },
+      { label: '中英', click: 'Keyboard_cn_en', long_click: 'Menu', width: 14, role: 'functional', isCnEn: true },
+      { label: '回车', click: 'Return', width: 16, role: 'accent' },
+    ]
+  ],
   'english': [
     'qwertyuiop'.split('').map(k => ({ label: k, click: k, width: 10, role: 'primary' })),
     [{ width: 5, role: 'spacer' }, ...'asdfghjkl'.split('').map(k => ({ label: k, click: k, width: 10, role: 'primary' })), { width: 5, role: 'spacer' }],
@@ -1432,6 +1756,40 @@ const LAYOUT_TEMPLATES = {
       { label: '.', click: '.', long_click: '>', width: 10, role: 'primary' },
       { label: '中英', click: 'Keyboard_cn_en', long_click: 'Menu', width: 14, role: 'functional', isCnEn: true },
       { label: '回车', click: 'Return', width: 17, role: 'accent' },
+    ]
+  ],
+  'number': [
+    [
+      { label: '{}', click: '{}{Left}', long_click: '【】{Left}', width: 16.6, role: 'functional' },
+      { label: '+', click: '+', width: 16.6, role: 'functional' },
+      { label: '1', click: 'num_1', width: 16.7, role: 'primary' },
+      { label: '2', click: 'num_2', width: 16.7, role: 'primary' },
+      { label: '3', click: 'num_3', width: 16.7, role: 'primary' },
+      { label: '退格', click: 'BackSpace', width: 16.7, role: 'functional' },
+    ],
+    [
+      { label: '_', click: '_', long_click: '[]{Left}', width: 16.6, role: 'functional' },
+      { label: '-', click: '-', long_click: '%', width: 16.6, role: 'functional' },
+      { label: '4', click: 'num_4', width: 16.7, role: 'primary' },
+      { label: '5', click: 'num_5', width: 16.7, role: 'primary' },
+      { label: '6', click: 'num_6', width: 16.7, role: 'primary' },
+      { label: '=', click: '=', long_click: '≠', width: 16.7, role: 'functional' },
+    ],
+    [
+      { label: '()', click: '(){Left}{Keyboard_default}', long_click: '@', width: 16.6, role: 'functional' },
+      { label: '*', click: '*', long_click: '±', width: 16.6, role: 'functional' },
+      { label: '7', click: 'num_7', long_click: 'select_all', width: 16.7, role: 'primary' },
+      { label: '8', click: 'num_8', long_click: 'copy', width: 16.7, role: 'primary' },
+      { label: '9', click: 'num_9', long_click: 'paste', width: 16.7, role: 'primary' },
+      { label: '空格', click: 'space', width: 16.7, role: 'functional' },
+    ],
+    [
+      { label: '#', click: '#', long_click: ':', width: 16.6, role: 'functional' },
+      { label: '返回', click: 'Keyboard_default', width: 16.6, role: 'functional' },
+      { label: '.', click: '.', width: 16.7, role: 'primary' },
+      { label: '0', click: 'num_0', long_click: 'cut', width: 16.7, role: 'primary' },
+      { label: '/', click: '/', long_click: '\\', width: 16.7, role: 'primary' },
+      { label: '回车', click: 'Return', width: 16.7, role: 'accent' },
     ]
   ],
 };
@@ -1482,9 +1840,10 @@ function loadColorPreset(id, btn) {
 
 function setPreviewLayout(mode) {
   previewLayoutMode = mode;
-  ['12', '9', '26', 'en'].forEach(k => document.getElementById('pv-btn-' + k).classList.remove('active'));
-  const map = { '12key': '12', '9key': '9', 'qwerty': '26', 'english': 'en' };
-  document.getElementById('pv-btn-' + map[mode]).classList.add('active');
+  ['12key', '9key', 'qwerty', 'wubi', 'stroke', 'bopomofo', 'english', 'number'].forEach(k => {
+    const el = document.getElementById('pv-btn-' + k);
+    if (el) el.classList.toggle('active', k === mode);
+  });
   renderTheme();
 }
 
@@ -1536,8 +1895,7 @@ function renderTheme() {
 
   const pal = autoDark ? deriveDarkPaletteJs(currentColors) : currentColors;
   const isDark = relLuminance(pal.canvas) < 0.4;
-  const lipShadow = isDark ? '0 1px 0 rgba(0,0,0,0.65)' : '0 1px 0 rgba(0,0,0,0.28)';
-  const topHi = isDark ? 'inset 0 0.5px 0 rgba(255,255,255,0.14)' : 'inset 0 0.5px 0 rgba(255,255,255,0.92)';
+  const lipShadow = isDark ? '0 1px 0 rgba(0,0,0,0.45)' : '0 1px 0 rgba(0,0,0,0.18)';
 
   const phoneFrame = document.getElementById('phone-frame');
   phoneFrame.style.setProperty('--pv-bar-bg', pal.bar);
@@ -1678,7 +2036,7 @@ function renderTheme() {
         const normalFg = role === 'accent' ? pal.accentInk : pal.ink;
         btn.style.background = normalBg;
         btn.style.color = normalFg;
-        btn.style.boxShadow = role === 'ghost' ? 'none' : (role === 'accent' ? lipShadow : `${lipShadow}, ${topHi}`);
+        btn.style.boxShadow = role === 'ghost' ? 'none' : lipShadow;
 
         const svg = keySvgFor(k, previewStateMode);
         let displayLbl = k.label || '';
@@ -1791,10 +2149,131 @@ function renderTheme() {
   document.getElementById('theme-yaml').textContent = JSON.stringify(themeObj, null, 2);
 }
 
-// ==================== TAB 2: DEDICATED KEYBOARD LAYOUT STUDIO ====================
+// ==================== TAB 2: DEDICATED KEYBOARD LAYOUT IDE ====================
+const PALETTE_GROUPS = [
+  {
+    title: '核心功能键',
+    items: [
+      { title: '退格', icon: SF_ICONS.backspace, spec: { label: '退格', click: 'BackSpace', width: 17, role: 'functional' } },
+      { title: '回车', icon: SF_ICONS.ret, spec: { label: '回车', click: 'Return', width: 17, role: 'accent' } },
+      { title: '空格', spec: { label: '空格', click: 'space', width: 34, role: 'primary' } },
+      { title: 'Shift', icon: SF_ICONS.shift, spec: { label: 'Shift', click: 'Shift_L', width: 14, role: 'functional' } },
+      { title: '重输', spec: { label: '重输', click: 'Escape', width: 16, role: 'functional' } },
+      { title: '分词', spec: { label: '分词', click: 'delimiter', width: 17, role: 'functional' } },
+    ]
+  },
+  {
+    title: '面板与切换',
+    items: [
+      { title: '符号', icon: SF_ICONS.symbols, spec: { label: '符', click: 'Keyboard_bcfh', long_click: 'Menu', width: 15, role: 'functional' } },
+      { title: '中英', icon: SF_ICONS.globe, spec: { label: '中英', click: 'Keyboard_cn_en', composing: 'delimiter', width: 17, role: 'functional', isCnEn: true } },
+      { title: '123', spec: { label: '123', click: 'Keyboard_number', width: 17, role: 'functional' } },
+      { title: '编辑', spec: { label: '编辑', click: 'Keyboard_edit', width: 17, role: 'functional' } },
+      { title: '剪贴板', spec: { label: '剪贴板', click: 'Keyboard_clipboard', width: 17, role: 'functional' } },
+      { title: '返回', spec: { label: '返回', click: 'Keyboard_default', width: 17, role: 'functional' } },
+    ]
+  },
+  {
+    title: '音素、标点与留白',
+    items: [
+      { title: '音素键', spec: { label: 'abc', atoms: ['a', 'b', 'c'], width: 17, role: 'primary' } },
+      { title: '留白', spec: { width: 5, role: 'spacer' } },
+      { title: '，', spec: { label: '，', click: '，', width: 15, role: 'functional' } },
+      { title: '。', spec: { label: '。', click: '。', width: 15, role: 'functional' } },
+      { title: '？', spec: { label: '？', click: '？', width: 15, role: 'functional' } },
+      { title: '！', spec: { label: '！', click: '！', width: 15, role: 'functional' } },
+    ]
+  }
+];
+
+let layoutUndoStack = [];
+let dragPayload = null; // { source: 'canvas', rIdx, cIdx } | { source: 'palette', spec }
+
+function pushLayoutUndo() {
+  layoutUndoStack.push(JSON.stringify(customRows));
+  if (layoutUndoStack.length > 30) layoutUndoStack.shift();
+  const btn = document.getElementById('btn-layout-undo');
+  if (btn) btn.disabled = layoutUndoStack.length === 0;
+}
+
+function undoLayoutEdit() {
+  if (!layoutUndoStack.length) return;
+  customRows = JSON.parse(layoutUndoStack.pop());
+  selectedKeyPos = null;
+  const btn = document.getElementById('btn-layout-undo');
+  if (btn) btn.disabled = layoutUndoStack.length === 0;
+  updateKeyEditorVisibility();
+  renderLayoutStudio();
+}
+
+function initLayoutPalette() {
+  const host = document.getElementById('layout-palette');
+  if (!host) return;
+  host.innerHTML = '';
+  PALETTE_GROUPS.forEach(group => {
+    const title = document.createElement('div');
+    title.className = 'palette-group-title';
+    title.textContent = group.title;
+    host.appendChild(title);
+
+    const grid = document.createElement('div');
+    grid.className = 'palette-grid';
+    group.items.forEach(item => {
+      const el = document.createElement('div');
+      el.className = 'palette-item';
+      el.draggable = true;
+      el.innerHTML = `${item.icon || ''}<span>${item.title}</span>`;
+      el.onclick = () => {
+        pushLayoutUndo();
+        const clone = JSON.parse(JSON.stringify(item.spec));
+        if (selectedKeyPos && customRows[selectedKeyPos.rIdx]) {
+          const { rIdx, cIdx } = selectedKeyPos;
+          customRows[rIdx].splice(cIdx + 1, 0, clone);
+          openKeyEditor(rIdx, cIdx + 1);
+        } else {
+          const rIdx = customRows.length - 1;
+          customRows[rIdx].push(clone);
+          openKeyEditor(rIdx, customRows[rIdx].length - 1);
+        }
+        showToast('已插入「' + item.title + '」');
+      };
+      el.addEventListener('dragstart', e => {
+        dragPayload = { source: 'palette', spec: JSON.parse(JSON.stringify(item.spec)) };
+        e.dataTransfer.effectAllowed = 'copy';
+      });
+      el.addEventListener('dragend', () => { dragPayload = null; });
+      grid.appendChild(el);
+    });
+    host.appendChild(grid);
+  });
+}
+
+function selectLayoutTemplate(typeId) {
+  document.getElementById('ck-type').value = typeId;
+  const names = {
+    '12key': ['custom_hakka_12key', '客语 · 自定义十二键'],
+    '9key': ['custom_pinyin_9key', '自定义九键拼音'],
+    'qwerty': ['custom_qwerty', '自定义26键拼音'],
+    'wubi': ['custom_wubi', '自定义五笔26键'],
+    'stroke': ['custom_stroke', '自定义五笔画'],
+    'bopomofo': ['custom_bopomofo', '自定义注音大千'],
+    'english': ['my_english', '自定义英文26键'],
+    'number': ['my_number', '自定义数字键盘'],
+  };
+  if (names[typeId]) {
+    document.getElementById('ck-id').value = names[typeId][0];
+    document.getElementById('ck-name').value = names[typeId][1];
+  }
+  onCustomKbdTypeChange();
+}
+
 function onCustomKbdTypeChange() {
   const t = document.getElementById('ck-type').value;
+  document.querySelectorAll('#layout-template-pills .chip').forEach(b => b.classList.remove('active'));
+  const pill = document.getElementById('lt-pill-' + t);
+  if (pill) pill.classList.add('active');
   if (LAYOUT_TEMPLATES[t]) {
+    pushLayoutUndo();
     customRows = JSON.parse(JSON.stringify(LAYOUT_TEMPLATES[t]));
     selectedKeyPos = null;
     updateKeyEditorVisibility();
@@ -1803,6 +2282,7 @@ function onCustomKbdTypeChange() {
 }
 
 function addCustomRow() {
+  pushLayoutUndo();
   customRows.push([
     { label: '新键1', click: 'a', width: 25, role: 'primary' },
     { label: '新键2', click: 'b', width: 25, role: 'primary' },
@@ -1814,6 +2294,7 @@ function addCustomRow() {
 
 function resetCustomRowsToType() {
   const t = document.getElementById('ck-type').value;
+  pushLayoutUndo();
   customRows = JSON.parse(JSON.stringify(LAYOUT_TEMPLATES[t] || LAYOUT_TEMPLATES['12key']));
   selectedKeyPos = null;
   updateKeyEditorVisibility();
@@ -1825,9 +2306,60 @@ function updateKeyEditorVisibility() {
   const hasSel = selectedKeyPos && customRows[selectedKeyPos.rIdx] && customRows[selectedKeyPos.rIdx][selectedKeyPos.cIdx];
   document.getElementById('key-editor').classList.toggle('hidden', !hasSel);
   document.getElementById('key-editor-empty').classList.toggle('hidden', !!hasSel);
+  document.querySelectorAll('#key-quick-actions button').forEach(btn => {
+    btn.disabled = !hasSel;
+  });
   if (!hasSel) {
-    document.getElementById('ke-pos').textContent = '请先点击右侧预览中的任意按键';
+    document.getElementById('ke-pos').textContent = '未选中';
   }
+}
+
+let layoutZoomPct = 100;
+function setLayoutZoom(pct) {
+  layoutZoomPct = Math.max(70, Math.min(150, Math.round(Number(pct) || 100)));
+  const frame = document.getElementById('layout-phone-frame');
+  if (frame) frame.style.zoom = (layoutZoomPct / 100).toFixed(2);
+  const range = document.getElementById('layout-zoom-range');
+  if (range) range.value = String(layoutZoomPct);
+  const badge = document.getElementById('layout-zoom-val');
+  if (badge) badge.textContent = layoutZoomPct + '%';
+}
+function stepLayoutZoom(delta) {
+  setLayoutZoom(layoutZoomPct + delta);
+}
+
+const ROLE_DESCRIPTIONS = {
+  primary: 'primary（默认）：普通字符/音素/空格键帽，使用主键底色 key 与主文字 ink。',
+  functional: 'functional（别名 func）：功能键与侧边标点键（退格/Shift/123/符号），使用灰底 funcKey。',
+  accent: 'accent：主强调动作键（回车/发送/搜索），使用强调色 accent + 高对比文字 accentInk。',
+  ghost: 'ghost（别名 transparent）：透明无底色无阴影，仅显示文字或图标，仍可正常点击。',
+  spacer: 'spacer：纯横向留白占位，不绘制背景与文字且不响应点击（用于 26 键缩进/对齐）。',
+};
+
+let activeRoleForTip = 'primary';
+function previewRoleTip(role) {
+  const el = document.getElementById('ke-role-desc');
+  if (el) el.textContent = ROLE_DESCRIPTIONS[role] || ROLE_DESCRIPTIONS.primary;
+}
+function restoreRoleTip() {
+  previewRoleTip(activeRoleForTip);
+}
+
+function syncRolePills(role) {
+  activeRoleForTip = role || 'primary';
+  document.querySelectorAll('#ke-role-pills .role-pill').forEach(b => {
+    b.classList.toggle('active', b.dataset.role === activeRoleForTip);
+  });
+  previewRoleTip(activeRoleForTip);
+}
+
+function setKeyRole(role) {
+  if (!selectedKeyPos) return;
+  pushLayoutUndo();
+  const k = customRows[selectedKeyPos.rIdx][selectedKeyPos.cIdx];
+  k.role = role;
+  syncRolePills(role);
+  renderLayoutStudio();
 }
 
 function openKeyEditor(rIdx, cIdx) {
@@ -1835,10 +2367,13 @@ function openKeyEditor(rIdx, cIdx) {
   selectedKeyPos = { rIdx, cIdx };
   const ck = customRows[rIdx][cIdx];
   const role = inferKeyRole(ck);
-  document.getElementById('ke-pos').textContent = `已选中：第 ${rIdx + 1} 行 第 ${cIdx + 1} 键`;
+  document.getElementById('ke-pos').textContent = `第 ${rIdx + 1} 行 · 第 ${cIdx + 1} 键`;
   document.getElementById('ke-label').value = ck.label || '';
-  document.getElementById('ke-role').value = role;
-  document.getElementById('ke-width').value = ck.width || 17;
+  syncRolePills(role);
+  const w = ck.width || 17;
+  document.getElementById('ke-width').value = w;
+  document.getElementById('ke-width-range').value = Math.min(60, Math.max(5, w));
+  document.getElementById('ke-weight-pct').textContent = w;
   document.getElementById('ke-atoms').value = (ck.atoms || []).join(', ');
   document.getElementById('ke-click').value = ck.click || '';
   document.getElementById('ke-long').value = ck.long_click || '';
@@ -1850,9 +2385,10 @@ function openKeyEditor(rIdx, cIdx) {
 function applyKeyEdit() {
   if (!selectedKeyPos) return;
   const k = customRows[selectedKeyPos.rIdx][selectedKeyPos.cIdx];
-  k.role = document.getElementById('ke-role').value || 'primary';
   k.label = document.getElementById('ke-label').value;
-  k.width = parseFloat(document.getElementById('ke-width').value) || 17;
+  const w = parseFloat(document.getElementById('ke-width').value) || 17;
+  k.width = w;
+  document.getElementById('ke-weight-pct').textContent = w;
   const atoms = splitCsv(document.getElementById('ke-atoms').value);
   k.atoms = atoms.length ? atoms : undefined;
   k.click = document.getElementById('ke-click').value.trim() || undefined;
@@ -1867,32 +2403,87 @@ function moveSelectedKey(delta) {
   const row = customRows[rIdx];
   const next = cIdx + delta;
   if (next < 0 || next >= row.length) return;
+  pushLayoutUndo();
   [row[cIdx], row[next]] = [row[next], row[cIdx]];
   openKeyEditor(rIdx, next);
 }
 
 function insertKeyAfterSelected() {
   if (!selectedKeyPos) return;
+  pushLayoutUndo();
   const { rIdx, cIdx } = selectedKeyPos;
   customRows[rIdx].splice(cIdx + 1, 0, { label: '新键', click: 'a', width: 17, role: 'primary' });
   openKeyEditor(rIdx, cIdx + 1);
 }
 
-function deleteSelectedKey() {
-  if (!selectedKeyPos) return;
-  const { rIdx, cIdx } = selectedKeyPos;
-  if (customRows[rIdx].length <= 1) { deleteSelectedRow(); return; }
+function deleteKeyAt(rIdx, cIdx) {
+  pushLayoutUndo();
+  if (customRows[rIdx].length <= 1) {
+    if (customRows.length <= 1) { showToast('至少保留 1 行按键'); return; }
+    customRows.splice(rIdx, 1);
+    selectedKeyPos = null;
+    updateKeyEditorVisibility();
+    renderLayoutStudio();
+    return;
+  }
   customRows[rIdx].splice(cIdx, 1);
   openKeyEditor(rIdx, Math.min(cIdx, customRows[rIdx].length - 1));
+}
+
+function deleteSelectedKey() {
+  if (!selectedKeyPos) return;
+  deleteKeyAt(selectedKeyPos.rIdx, selectedKeyPos.cIdx);
 }
 
 function deleteSelectedRow() {
   if (!selectedKeyPos) return;
   if (customRows.length <= 1) { showToast('至少保留 1 行按键'); return; }
+  pushLayoutUndo();
   customRows.splice(selectedKeyPos.rIdx, 1);
   selectedKeyPos = null;
   updateKeyEditorVisibility();
   renderLayoutStudio();
+}
+
+function handleDropOnKey(targetR, targetC) {
+  if (!dragPayload) return;
+  pushLayoutUndo();
+  if (dragPayload.source === 'palette') {
+    customRows[targetR].splice(targetC, 0, JSON.parse(JSON.stringify(dragPayload.spec)));
+    openKeyEditor(targetR, targetC);
+  } else if (dragPayload.source === 'canvas') {
+    const { rIdx: srcR, cIdx: srcC } = dragPayload;
+    if (srcR === targetR && srcC === targetC) return;
+    const [moved] = customRows[srcR].splice(srcC, 1);
+    let insertC = targetC;
+    if (srcR === targetR && srcC < targetC) insertC--;
+    customRows[targetR].splice(insertC, 0, moved);
+    if (customRows[srcR].length === 0) {
+      customRows.splice(srcR, 1);
+      if (srcR < targetR) targetR--;
+    }
+    openKeyEditor(targetR, insertC);
+  }
+  dragPayload = null;
+}
+
+function handleDropOnRowEnd(targetR) {
+  if (!dragPayload) return;
+  pushLayoutUndo();
+  if (dragPayload.source === 'palette') {
+    customRows[targetR].push(JSON.parse(JSON.stringify(dragPayload.spec)));
+    openKeyEditor(targetR, customRows[targetR].length - 1);
+  } else if (dragPayload.source === 'canvas') {
+    const { rIdx: srcR, cIdx: srcC } = dragPayload;
+    const [moved] = customRows[srcR].splice(srcC, 1);
+    customRows[targetR].push(moved);
+    if (customRows[srcR].length === 0) {
+      customRows.splice(srcR, 1);
+      if (srcR < targetR) targetR--;
+    }
+    openKeyEditor(targetR, customRows[targetR].length - 1);
+  }
+  dragPayload = null;
 }
 
 function renderLayoutStudio() {
@@ -1905,12 +2496,27 @@ function renderLayoutStudio() {
 
   const host = document.getElementById('layout-kbd-canvas');
   host.style.background = pal.canvas;
-  host.style.gap = Math.round(vgap * 0.8) + 'px';
+  host.style.gap = Math.round(vgap * 0.75) + 'px';
   host.innerHTML = '';
 
   customRows.forEach((row, rIdx) => {
     const rowOuter = document.createElement('div');
-    rowOuter.style.cssText = 'display:flex;align-items:center;gap:4px;';
+    rowOuter.className = 'ide-row-wrap';
+    rowOuter.addEventListener('dragover', e => {
+      e.preventDefault();
+      rowOuter.classList.add('row-drag-over');
+    });
+    rowOuter.addEventListener('dragleave', () => rowOuter.classList.remove('row-drag-over'));
+    rowOuter.addEventListener('drop', e => {
+      e.preventDefault();
+      rowOuter.classList.remove('row-drag-over');
+      handleDropOnRowEnd(rIdx);
+    });
+
+    const rowIdxEl = document.createElement('span');
+    rowIdxEl.className = 'ide-row-idx';
+    rowIdxEl.textContent = String(rIdx + 1);
+    rowIdxEl.title = `第 ${rIdx + 1} 行`;
 
     const keysRow = document.createElement('div');
     keysRow.className = 'kbd-row';
@@ -1920,16 +2526,17 @@ function renderLayoutStudio() {
     row.forEach((k, cIdx) => {
       const role = inferKeyRole(k);
       const btn = document.createElement('div');
-      btn.className = 'kbd-key';
       const isSel = selectedKeyPos && selectedKeyPos.rIdx === rIdx && selectedKeyPos.cIdx === cIdx;
+      btn.className = 'kbd-key' + (isSel ? ' ide-selected' : '');
+      btn.draggable = true;
       const pct = ((k.width || 1) / totalW) * 100;
       btn.style.flex = `0 0 calc(${pct.toFixed(3)}% - ${(Math.round(hgap * 0.8) * (row.length - 1) / row.length).toFixed(2)}px)`;
-      btn.style.height = '44px';
+      btn.style.height = customRows.length >= 5 ? '38px' : '44px';
       btn.style.borderRadius = round + 'px';
-      btn.style.cursor = 'pointer';
+      btn.style.cursor = 'grab';
 
       if (role === 'spacer') {
-        btn.style.background = 'repeating-linear-gradient(45deg,rgba(120,120,128,0.12) 0 4px,transparent 4px 8px)';
+        btn.style.background = 'repeating-linear-gradient(45deg,rgba(120,120,128,0.14) 0 4px,transparent 4px 8px)';
         btn.style.color = pal.secondaryInk;
         btn.style.border = isSel ? '2px solid #007aff' : '1px dashed rgba(120,120,128,0.45)';
         btn.innerHTML = '<span style="font-size:10px;">留白</span>';
@@ -1945,11 +2552,43 @@ function renderLayoutStudio() {
           const lbl = k.label || k.click || (k.atoms ? k.atoms.join('') : '空');
           btn.innerHTML = `
             ${k.long_click && k.long_click.length <= 2 ? `<span class="sym" style="font-size:9px;color:${pal.secondaryInk};">${k.long_click}</span>` : ''}
-            <span class="lbl" style="font-size:${lbl.length > 2 ? 12 : 15}px;">${lbl}</span>
+            <span class="lbl" style="font-size:${lbl.length > 2 ? 11.5 : 14.5}px;">${lbl}</span>
           `;
         }
       }
+
+      // Quick delete badge on hover/selection
+      const delX = document.createElement('button');
+      delX.type = 'button';
+      delX.className = 'key-del-x';
+      delX.textContent = '×';
+      delX.title = '删除此键';
+      delX.onclick = e => { e.stopPropagation(); deleteKeyAt(rIdx, cIdx); };
+      btn.appendChild(delX);
+
       btn.onclick = () => openKeyEditor(rIdx, cIdx);
+      btn.addEventListener('dragstart', e => {
+        dragPayload = { source: 'canvas', rIdx, cIdx };
+        btn.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+      });
+      btn.addEventListener('dragend', () => {
+        btn.classList.remove('dragging');
+        dragPayload = null;
+      });
+      btn.addEventListener('dragover', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        btn.classList.add('drag-over-key');
+      });
+      btn.addEventListener('dragleave', () => btn.classList.remove('drag-over-key'));
+      btn.addEventListener('drop', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        btn.classList.remove('drag-over-key');
+        handleDropOnKey(rIdx, cIdx);
+      });
+
       keysRow.appendChild(btn);
     });
 
@@ -1957,13 +2596,15 @@ function renderLayoutStudio() {
     addBtn.type = 'button';
     addBtn.className = 'btn btn-sm';
     addBtn.style.cssText = 'padding:4px 6px;font-size:11px;flex:0 0 auto;';
-    addBtn.textContent = '+键';
+    addBtn.textContent = '+';
     addBtn.title = `在第 ${rIdx + 1} 行末尾新增按键`;
     addBtn.onclick = () => {
+      pushLayoutUndo();
       customRows[rIdx].push({ label: '新键', click: 'a', width: 17, role: 'primary' });
       openKeyEditor(rIdx, customRows[rIdx].length - 1);
     };
 
+    rowOuter.appendChild(rowIdxEl);
     rowOuter.appendChild(keysRow);
     rowOuter.appendChild(addBtn);
     host.appendChild(rowOuter);
@@ -2327,6 +2968,7 @@ use_preset_vocabulary: false
 
 // ==================== BOOT ====================
 initColorPickers();
+initLayoutPalette();
 initDpGrid();
 renderTheme();
 renderLayoutStudio();

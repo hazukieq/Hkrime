@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.text.TextUtils
@@ -11,12 +12,13 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import androidx.core.widget.ImageViewCompat
-import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.hazukieq.hkrime.core.Rime
 import com.hazukieq.hkrime.data.AppPrefs
@@ -35,11 +37,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * 原生快捷面板（與 `ClipboardPanelController` 保持 1:1 視覺與交互統一）：
- * 統一承載三種內嵌面板，不再彈出搶焦點的透明 Activity 對話框：
- * - [Mode.LAYOUT]：候選條左側「⌨」快速切換當前方案兼容的鍵盤布局（如 12 鍵 ↔ 26 鍵、26 鍵 ↔ 9 鍵）；
- * - [Mode.SWITCH]：候選條左側「☰」全局候選增強/轉換開關（簡繁、Emoji、顏文字、自定義短語）；
- * - [Mode.THEME]：候選條右側「◑」配色方案切換（即時在面板內預覽生效）。
+ * 原生快捷面板（现代网格美学设计，按场景采用差异化视觉呈现）：
+ * - [Mode.THEME]：3 列「微缩键盘配色预览卡」（直出底板 / 主键 / 功能键 / 强调键色块 + 选中勾标）；
+ * - [Mode.SWITCH]：2 列「控制中心拨片开关磁贴」（真实胶囊滑块开关 + 柔色激活态 + 右上角直达全部设置）；
+ * - [Mode.LAYOUT] / [Mode.SCHEMA] / [Mode.SCHEMA_MANAGE]：2 列「清爽卡片网格」（类型标签 + 选中圆勾）。
  */
 class QuickSheetPanelController(
     private val context: Context,
@@ -62,13 +63,21 @@ class QuickSheetPanelController(
         SCHEMA_MANAGE,
     }
 
+    private data class ThemeSwatch(
+        val canvas: Int,
+        val key: Int,
+        val functional: Int,
+        val accent: Int,
+    )
+
     private data class SheetItem(
         val id: String,
         val title: String,
         val subtitle: String = "",
-        val badgeText: String = "",
+        val tagText: String = "",
         val selected: Boolean = false,
-        val swatchColor: Int? = null,
+        val isToggle: Boolean = false,
+        val themeSwatch: ThemeSwatch? = null,
         val onClick: () -> Unit,
     )
 
@@ -80,22 +89,22 @@ class QuickSheetPanelController(
 
     private var items: List<SheetItem> = emptyList()
     private val adapter = SheetAdapter()
+    private val gridLayoutManager = GridLayoutManager(context, 2)
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var availableSchemas: List<Pair<String, String>> = emptyList()
     private val pendingEnabledSchemas = LinkedHashSet<String>()
     private var savingSchemas: Boolean = false
 
-    // Theme colors synced from active IME Config (exact parity with ClipboardPanelController)
-    private var panelBgColor: Int = 0xFFF1F3F4.toInt()
+    // Theme colors synced from active IME Config
+    private var panelBgColor: Int = 0xFFD2D5DC.toInt()
     private var cardBgColor: Int = 0xFFFFFFFF.toInt()
-    private var textColor: Int = 0xFF202124.toInt()
-    private var subTextColor: Int = 0xFF5F6368.toInt()
-    private var borderColor: Int = 0xFFDADCE0.toInt()
+    private var textColor: Int = 0xFF141519.toInt()
+    private var subTextColor: Int = 0xFF727680.toInt()
     private var accentColor: Int = 0xFF007AFF.toInt()
-    private var actionBgColor: Int = 0xFFE8EAED.toInt()
+    private var actionBgColor: Int = 0xFFE5E7EB.toInt()
 
     init {
-        listView.layoutManager = LinearLayoutManager(context)
+        listView.layoutManager = gridLayoutManager
         listView.adapter = adapter
         listView.itemAnimator = null
         btnBack.setOnClickListener {
@@ -111,23 +120,19 @@ class QuickSheetPanelController(
 
     fun applyTheme() {
         val cfg = runCatching { Config.get(context) }.getOrNull()
-        panelBgColor = cfg?.getColor("keyboard_back_color") ?: 0xFFF1F3F4.toInt()
+        panelBgColor = cfg?.getColor("keyboard_back_color") ?: 0xFFD2D5DC.toInt()
         cardBgColor = cfg?.getColor("key_back_color") ?: 0xFFFFFFFF.toInt()
-        textColor = cfg?.getColor("key_text_color") ?: 0xFF202124.toInt()
-        subTextColor = ColorUtils.setAlphaComponent(textColor, 145)
-        borderColor = cfg?.getColor("key_border_color")
-            ?: cfg?.getColor("border_color")
-            ?: ColorUtils.setAlphaComponent(textColor, 36)
+        textColor = cfg?.getColor("key_text_color") ?: 0xFF141519.toInt()
+        subTextColor = ColorUtils.setAlphaComponent(textColor, 140)
         accentColor = cfg?.getColor("hilited_key_back_color") ?: 0xFF007AFF.toInt()
-        actionBgColor = cfg?.getColor("off_key_back_color")
-            ?: ColorUtils.blendARGB(panelBgColor, textColor, 0.08f)
+        actionBgColor = ColorUtils.setAlphaComponent(accentColor, 26)
 
         panelRoot.setBackgroundColor(panelBgColor)
         titleView.setTextColor(textColor)
         ImageViewCompat.setImageTintList(iconBack, ColorStateList.valueOf(textColor))
-        topDivider.setBackgroundColor(ColorUtils.setAlphaComponent(textColor, 26))
-        actionView.setTextColor(textColor)
-        actionView.background = makeCardBackground(actionBgColor, borderColor, dp(14).toFloat())
+        topDivider.setBackgroundColor(ColorUtils.setAlphaComponent(textColor, 22))
+        actionView.setTextColor(accentColor)
+        actionView.background = makeCardBackground(actionBgColor, 0, dp(14).toFloat())
         emptyView.setTextColor(subTextColor)
 
         listView.recycledViewPool.clear()
@@ -142,7 +147,7 @@ class QuickSheetPanelController(
         val kbHeight = when {
             keyboardView.height > 0 -> keyboardView.height
             keyboardView.measuredHeight > 0 -> keyboardView.measuredHeight
-            else -> dp(250)
+            else -> dp(252)
         }
         inputArea.layoutParams?.let { lp ->
             lp.height = kbHeight
@@ -154,6 +159,7 @@ class QuickSheetPanelController(
         }
         keyboardView.visibility = View.GONE
         panelRoot.visibility = View.VISIBLE
+        listView.scrollToPosition(0)
     }
 
     fun destroy() {
@@ -174,6 +180,16 @@ class QuickSheetPanelController(
     }
 
     fun refresh() {
+        val targetSpan = when (currentMode) {
+            Mode.THEME -> 3
+            Mode.LAYOUT, Mode.SWITCH, Mode.SCHEMA, Mode.SCHEMA_MANAGE -> 2
+            null -> return
+        }
+        if (gridLayoutManager.spanCount != targetSpan) {
+            gridLayoutManager.spanCount = targetSpan
+            listView.recycledViewPool.clear()
+        }
+
         when (currentMode) {
             Mode.LAYOUT -> bindLayoutItems()
             Mode.SWITCH -> bindSwitchItems()
@@ -203,7 +219,7 @@ class QuickSheetPanelController(
 
         titleView.text = if (schemaName.isNotEmpty()) "键盘布局 · $schemaName" else "键盘布局"
         if (overrideId.isNotEmpty()) {
-            actionView.text = "跟随默认"
+            actionView.text = "恢复默认"
             actionView.visibility = View.VISIBLE
             actionView.setOnClickListener {
                 prefs.setSelectedKeyboardLayout(schemaId, "")
@@ -221,8 +237,8 @@ class QuickSheetPanelController(
             SheetItem(
                 id = info.id,
                 title = info.name,
-                subtitle = formatKeyboardType(info.type),
-                badgeText = if (isCurrent) "当前" else "",
+                subtitle = info.id,
+                tagText = formatKeyboardType(info.type),
                 selected = isCurrent,
                 onClick = {
                     if (!isCurrent) {
@@ -237,8 +253,8 @@ class QuickSheetPanelController(
 
     private fun bindSwitchItems() {
         val kb = AppPrefs.defaultInstance().keyboard
-        titleView.text = "候选增强 / 转换"
-        actionView.text = "设置"
+        titleView.text = "快捷开关"
+        actionView.text = "更多设置 ›"
         actionView.visibility = View.VISIBLE
         actionView.setOnClickListener {
             hide()
@@ -254,18 +270,18 @@ class QuickSheetPanelController(
         emptyView.text = ""
 
         val defs = listOf(
-            Triple("繁体输出", if (kb.globalTraditionalOutput) "当前输出繁体" else "当前输出简体", kb.globalTraditionalOutput),
-            Triple("Emoji 联想", "候选栏自动附带 Emoji 表情", kb.globalEmojiEnabled),
-            Triple("颜文字联想", "候选栏自动附带颜文字", kb.globalYwzEnabled),
-            Triple("自定义短语", "启用自定义短语词库", kb.globalCustomPhraseEnabled),
+            Triple("繁体输出", if (kb.globalTraditionalOutput) "繁體字输出" else "简体字输出", kb.globalTraditionalOutput),
+            Triple("Emoji 联想", "候选附带表情", kb.globalEmojiEnabled),
+            Triple("颜文字", "候选附带颜文字", kb.globalYwzEnabled),
+            Triple("自定义短语", "快捷短语词库", kb.globalCustomPhraseEnabled),
         )
         items = defs.mapIndexed { idx, (title, sub, enabled) ->
             SheetItem(
                 id = "switch_$idx",
                 title = title,
                 subtitle = sub,
-                badgeText = if (enabled) "已开启" else "已关闭",
                 selected = enabled,
+                isToggle = true,
                 onClick = {
                     ImePickerDialogs.toggleGlobalEnhancement(idx)
                     refresh()
@@ -290,7 +306,7 @@ class QuickSheetPanelController(
             .getOrDefault(emptyList())
             .map { formatKeyboardType(it) }
             .distinct()
-        return compatTypes.joinToString(" / ")
+        return compatTypes.joinToString(" · ")
     }
 
     private fun bindSchemaItems() {
@@ -300,7 +316,7 @@ class QuickSheetPanelController(
         val currentIdx = runCatching { Rime.getSchemaIndex() }.getOrDefault(-1)
 
         titleView.text = "输入方案"
-        actionView.text = "启用/停用"
+        actionView.text = "管理方案"
         actionView.visibility = View.VISIBLE
         actionView.setOnClickListener {
             openSchemaManage()
@@ -318,7 +334,6 @@ class QuickSheetPanelController(
                 id = id.ifEmpty { "schema_$idx" },
                 title = name,
                 subtitle = formatCompatKeyboards(id),
-                badgeText = if (isCurrent) "当前" else "",
                 selected = isCurrent,
                 onClick = {
                     if (!isCurrent) {
@@ -346,7 +361,7 @@ class QuickSheetPanelController(
     }
 
     private fun bindSchemaManageItems() {
-        titleView.text = "启用 / 停用方案"
+        titleView.text = "管理输入方案"
         actionView.text = if (savingSchemas) "部署中…" else "保存"
         actionView.visibility = View.VISIBLE
         actionView.setOnClickListener {
@@ -360,8 +375,8 @@ class QuickSheetPanelController(
                 id = "manage_$id",
                 title = name,
                 subtitle = formatCompatKeyboards(id),
-                badgeText = if (enabled) "已启用" else "未启用",
                 selected = enabled,
+                isToggle = true,
                 onClick = {
                     if (savingSchemas) return@SheetItem
                     if (enabled) {
@@ -413,10 +428,10 @@ class QuickSheetPanelController(
         val cfg = runCatching { Config.get(context) }.getOrNull()
         val prefs = AppPrefs.defaultInstance().looks
         val selectedColor = prefs.selectedColor
-        val keys = cfg?.colorKeys?.sortedArray() ?: emptyArray()
+        val keys = cfg?.colorKeys ?: emptyArray()
         val names = cfg?.getColorNames(keys) ?: emptyArray()
 
-        titleView.text = "配色方案"
+        titleView.text = "主题配色"
         actionView.visibility = View.GONE
         actionView.setOnClickListener(null)
         emptyView.text = "暂无可用配色方案"
@@ -425,14 +440,12 @@ class QuickSheetPanelController(
             val key = keys[i]
             val name = names.getOrNull(i)?.takeIf { it.isNotBlank() } ?: key
             val isCurrent = key == selectedColor
-            val swatch = resolveSchemePreviewColor(cfg, key)
+            val swatch = resolveThemeSwatch(cfg, key)
             SheetItem(
                 id = key,
                 title = name,
-                subtitle = if (name != key) key else "",
-                badgeText = if (isCurrent) "当前" else "",
                 selected = isCurrent,
-                swatchColor = swatch,
+                themeSwatch = swatch,
                 onClick = {
                     if (!isCurrent) {
                         prefs.selectedColor = key
@@ -445,14 +458,17 @@ class QuickSheetPanelController(
         }
     }
 
-    private fun resolveSchemePreviewColor(cfg: Config?, colorKey: String): Int? {
-        val map = cfg?.getColorScheme(colorKey) ?: return null
-        val raw = map["hilited_key_back_color"] ?: map["keyboard_back_color"] ?: return null
-        return parseHexColor(raw)
+    private fun resolveThemeSwatch(cfg: Config?, colorKey: String): ThemeSwatch {
+        val map = cfg?.getColorScheme(colorKey)
+        val canvas = parseHexColor(map?.get("keyboard_back_color")) ?: 0xFFD2D5DC.toInt()
+        val key = parseHexColor(map?.get("key_back_color")) ?: 0xFFFFFFFF.toInt()
+        val func = parseHexColor(map?.get("off_key_back_color")) ?: 0xFFB6BCC8.toInt()
+        val accent = parseHexColor(map?.get("hilited_key_back_color")) ?: 0xFF007AFF.toInt()
+        return ThemeSwatch(canvas = canvas, key = key, functional = func, accent = accent)
     }
 
-    private fun parseHexColor(raw: String): Int? {
-        val s = raw.trim()
+    private fun parseHexColor(raw: String?): Int? {
+        val s = raw?.trim().orEmpty()
         if (s.isEmpty()) return null
         return runCatching {
             when {
@@ -473,95 +489,278 @@ class QuickSheetPanelController(
         "qwerty" -> "26键"
         "wubi" -> "五笔"
         "stroke" -> "笔画"
+        "bopomofo" -> "注音"
         else -> type
     }
 
-    private inner class SheetAdapter : RecyclerView.Adapter<SheetViewHolder>() {
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): SheetViewHolder {
-            val card = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(12), dp(10), dp(10), dp(10))
+    private inner class SheetAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+        private val typeTheme = 1
+        private val typeCard = 2
+
+        override fun getItemViewType(position: Int): Int =
+            if (items[position].themeSwatch != null) typeTheme else typeCard
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+            return if (viewType == typeTheme) createThemeHolder() else createCardHolder()
+        }
+
+        private fun createThemeHolder(): ThemeViewHolder {
+            val root = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(dp(7), dp(7), dp(7), dp(8))
                 layoutParams = RecyclerView.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                 ).apply {
-                    bottomMargin = dp(6)
+                    setMargins(dp(4), dp(0), dp(4), dp(8))
                 }
                 isClickable = true
                 isFocusable = true
             }
 
-            val swatch = View(context).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(16), dp(16)).apply {
-                    marginEnd = dp(10)
-                }
-                visibility = View.GONE
+            // 微缩键盘色板预览盒
+            val previewWrap = FrameLayout(context).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(54),
+                )
             }
-            card.addView(swatch)
 
-            val textCol = LinearLayout(context).apply {
+            val miniDeck = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(6), dp(6), dp(6), dp(6))
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
+            }
+
+            fun keyRow(vararg weights: Float): Pair<LinearLayout, List<View>> {
+                val row = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        0,
+                        1f,
+                    )
+                }
+                val views = weights.mapIndexed { idx, w ->
+                    View(context).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, w).apply {
+                            if (idx > 0) marginStart = dp(3)
+                        }
+                    }.also { row.addView(it) }
+                }
+                return row to views
+            }
+
+            val (row1, r1Keys) = keyRow(1f, 1f, 1f, 1f)
+            val (row2, r2Keys) = keyRow(1f, 2f, 1.2f)
+            (row2.layoutParams as LinearLayout.LayoutParams).topMargin = dp(4)
+            miniDeck.addView(row1)
+            miniDeck.addView(row2)
+            previewWrap.addView(miniDeck)
+
+            val checkBadge = TextView(context).apply {
+                text = "✓"
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                layoutParams = FrameLayout.LayoutParams(dp(18), dp(18), Gravity.TOP or Gravity.END).apply {
+                    topMargin = dp(4)
+                    marginEnd = dp(4)
+                }
+                visibility = View.GONE
+            }
+            previewWrap.addView(checkBadge)
+
+            val titleTv = TextView(context).apply {
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                gravity = Gravity.CENTER
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(6) }
+            }
+
+            root.addView(previewWrap)
+            root.addView(titleTv)
+            return ThemeViewHolder(
+                card = root,
+                miniDeck = miniDeck,
+                primaryKeys = listOf(r1Keys[1], r1Keys[2], r2Keys[1]),
+                funcKeys = listOf(r1Keys[0], r1Keys[3], r2Keys[0]),
+                accentKey = r2Keys[2],
+                checkBadge = checkBadge,
+                titleTv = titleTv,
+            )
+        }
+
+        private fun createCardHolder(): CardViewHolder {
+            val card = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(11), dp(12), dp(11))
+                minimumHeight = dp(68)
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = RecyclerView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply {
+                    setMargins(dp(4), dp(0), dp(4), dp(8))
+                }
+                isClickable = true
+                isFocusable = true
+            }
+
+            val topRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+            }
+
+            val titleTv = TextView(context).apply {
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    marginEnd = dp(8)
+                    marginEnd = dp(6)
                 }
             }
-            val titleTv = TextView(context).apply {
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-            }
-            val subTv = TextView(context).apply {
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
+
+            // 方案/布局类型小标签
+            val tagTv = TextView(context).apply {
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                setPadding(dp(6), dp(2), dp(6), dp(2))
                 visibility = View.GONE
             }
-            textCol.addView(titleTv)
-            textCol.addView(subTv)
-            card.addView(textCol)
 
-            val badge = TextView(context).apply {
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            // 选中圆勾（单选模式）
+            val checkDot = TextView(context).apply {
+                text = "✓"
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
-                setPadding(dp(9), dp(3), dp(9), dp(3))
+                layoutParams = LinearLayout.LayoutParams(dp(18), dp(18)).apply {
+                    marginStart = dp(4)
+                }
                 visibility = View.GONE
             }
-            card.addView(badge)
 
-            return SheetViewHolder(card, swatch, titleTv, subTv, badge)
+            // iOS 风格胶囊开关（开关/多选模式）
+            val toggleTrack = FrameLayout(context).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(34), dp(20)).apply {
+                    marginStart = dp(4)
+                }
+                setPadding(dp(2), dp(2), dp(2), dp(2))
+                visibility = View.GONE
+            }
+            val toggleThumb = View(context).apply {
+                layoutParams = FrameLayout.LayoutParams(dp(16), dp(16), Gravity.START or Gravity.CENTER_VERTICAL)
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.WHITE)
+                }
+            }
+            toggleTrack.addView(toggleThumb)
+
+            topRow.addView(titleTv)
+            topRow.addView(tagTv)
+            topRow.addView(checkDot)
+            topRow.addView(toggleTrack)
+
+            val subTv = TextView(context).apply {
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(4) }
+                visibility = View.GONE
+            }
+
+            card.addView(topRow)
+            card.addView(subTv)
+            return CardViewHolder(card, titleTv, subTv, tagTv, checkDot, toggleTrack, toggleThumb)
         }
 
         override fun getItemCount(): Int = items.size
 
-        override fun onBindViewHolder(holder: SheetViewHolder, position: Int) {
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
             val item = items[position]
-            val bgColor = if (item.selected) {
-                ColorUtils.blendARGB(cardBgColor, accentColor, 0.08f)
+            when (holder) {
+                is ThemeViewHolder -> bindThemeHolder(holder, item)
+                is CardViewHolder -> bindCardHolder(holder, item)
+            }
+        }
+
+        private fun bindThemeHolder(holder: ThemeViewHolder, item: SheetItem) {
+            val swatch = item.themeSwatch ?: return
+            val stroke = if (item.selected) accentColor else 0
+            val strokePx = if (item.selected) dp(2) else 0
+            holder.card.background = makeCardBackground(cardBgColor, stroke, dp(12).toFloat(), strokePx)
+            holder.card.setOnClickListener { item.onClick() }
+
+            holder.miniDeck.background = GradientDrawable().apply {
+                cornerRadius = dp(8).toFloat()
+                setColor(swatch.canvas)
+            }
+            val keyRadius = dp(3).toFloat()
+            holder.primaryKeys.forEach { v ->
+                v.background = GradientDrawable().apply {
+                    cornerRadius = keyRadius
+                    setColor(swatch.key)
+                }
+            }
+            holder.funcKeys.forEach { v ->
+                v.background = GradientDrawable().apply {
+                    cornerRadius = keyRadius
+                    setColor(swatch.functional)
+                }
+            }
+            holder.accentKey.background = GradientDrawable().apply {
+                cornerRadius = keyRadius
+                setColor(swatch.accent)
+            }
+
+            if (item.selected) {
+                holder.checkBadge.visibility = View.VISIBLE
+                holder.checkBadge.background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(accentColor)
+                }
+                holder.titleTv.setTextColor(accentColor)
+            } else {
+                holder.checkBadge.visibility = View.GONE
+                holder.titleTv.setTextColor(textColor)
+            }
+            holder.titleTv.text = item.title
+        }
+
+        private fun bindCardHolder(holder: CardViewHolder, item: SheetItem) {
+            val bg = if (item.selected) {
+                ColorUtils.blendARGB(cardBgColor, accentColor, 0.09f)
             } else {
                 cardBgColor
             }
-            val strokeColor = if (item.selected) {
-                ColorUtils.setAlphaComponent(accentColor, 130)
-            } else {
-                borderColor
-            }
-            holder.card.background = makeCardBackground(bgColor, strokeColor, dp(10).toFloat())
+            val stroke = if (item.selected) ColorUtils.setAlphaComponent(accentColor, 170) else 0
+            val strokePx = if (item.selected) dp(1).coerceAtLeast(2) else 0
+            holder.card.background = makeCardBackground(bg, stroke, dp(12).toFloat(), strokePx)
             holder.card.setOnClickListener { item.onClick() }
 
-            if (item.swatchColor != null) {
-                holder.swatch.visibility = View.VISIBLE
-                holder.swatch.background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(item.swatchColor)
-                    setStroke(dp(1), ColorUtils.setAlphaComponent(textColor, 50))
-                }
-            } else {
-                holder.swatch.visibility = View.GONE
-            }
-
             holder.titleTv.text = item.title
-            holder.titleTv.setTextColor(textColor)
+            holder.titleTv.setTextColor(if (item.selected && !item.isToggle) accentColor else textColor)
 
             if (item.subtitle.isNotEmpty()) {
                 holder.subTv.visibility = View.VISIBLE
@@ -571,44 +770,81 @@ class QuickSheetPanelController(
                 holder.subTv.visibility = View.GONE
             }
 
-            if (item.badgeText.isNotEmpty()) {
-                holder.badge.visibility = View.VISIBLE
-                holder.badge.text = item.badgeText
-                if (item.selected) {
-                    holder.badge.setTextColor(accentColor)
-                    holder.badge.background = makeCardBackground(
-                        ColorUtils.setAlphaComponent(accentColor, 26),
-                        0,
-                        dp(11).toFloat(),
+            if (item.tagText.isNotEmpty()) {
+                holder.tagTv.visibility = View.VISIBLE
+                holder.tagTv.text = item.tagText
+                holder.tagTv.setTextColor(if (item.selected) accentColor else subTextColor)
+                holder.tagTv.background = GradientDrawable().apply {
+                    cornerRadius = dp(6).toFloat()
+                    setColor(
+                        if (item.selected) ColorUtils.setAlphaComponent(accentColor, 26)
+                        else ColorUtils.setAlphaComponent(textColor, 16),
                     )
-                } else {
-                    holder.badge.setTextColor(subTextColor)
-                    holder.badge.background = makeCardBackground(actionBgColor, 0, dp(11).toFloat())
                 }
             } else {
-                holder.badge.visibility = View.GONE
+                holder.tagTv.visibility = View.GONE
+            }
+
+            if (item.isToggle) {
+                holder.checkDot.visibility = View.GONE
+                holder.toggleTrack.visibility = View.VISIBLE
+                holder.toggleTrack.background = GradientDrawable().apply {
+                    cornerRadius = dp(10).toFloat()
+                    setColor(if (item.selected) accentColor else ColorUtils.setAlphaComponent(textColor, 46))
+                }
+                val lp = holder.toggleThumb.layoutParams as FrameLayout.LayoutParams
+                lp.gravity = (if (item.selected) Gravity.END else Gravity.START) or Gravity.CENTER_VERTICAL
+                holder.toggleThumb.layoutParams = lp
+            } else {
+                holder.toggleTrack.visibility = View.GONE
+                if (item.selected) {
+                    holder.checkDot.visibility = View.VISIBLE
+                    holder.checkDot.background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(accentColor)
+                    }
+                } else {
+                    holder.checkDot.visibility = View.GONE
+                }
             }
         }
     }
 
-    private class SheetViewHolder(
+    private class ThemeViewHolder(
         val card: LinearLayout,
-        val swatch: View,
+        val miniDeck: LinearLayout,
+        val primaryKeys: List<View>,
+        val funcKeys: List<View>,
+        val accentKey: View,
+        val checkBadge: TextView,
         val titleTv: TextView,
-        val subTv: TextView,
-        val badge: TextView,
     ) : RecyclerView.ViewHolder(card)
 
-    private fun makeCardBackground(fillColor: Int, strokeColor: Int, radiusPx: Float): StateListDrawable {
+    private class CardViewHolder(
+        val card: LinearLayout,
+        val titleTv: TextView,
+        val subTv: TextView,
+        val tagTv: TextView,
+        val checkDot: TextView,
+        val toggleTrack: FrameLayout,
+        val toggleThumb: View,
+    ) : RecyclerView.ViewHolder(card)
+
+    private fun makeCardBackground(
+        fillColor: Int,
+        strokeColor: Int,
+        radiusPx: Float,
+        strokePx: Int = if (strokeColor != 0) dp(1).coerceAtLeast(1) else 0,
+    ): StateListDrawable {
         val normal = GradientDrawable().apply {
             cornerRadius = radiusPx
             setColor(fillColor)
-            if (strokeColor != 0) setStroke(1, strokeColor)
+            if (strokeColor != 0 && strokePx > 0) setStroke(strokePx, strokeColor)
         }
         val pressed = GradientDrawable().apply {
             cornerRadius = radiusPx
-            setColor(ColorUtils.blendARGB(fillColor, textColor, 0.12f))
-            if (strokeColor != 0) setStroke(1, strokeColor)
+            setColor(ColorUtils.blendARGB(fillColor, textColor, 0.10f))
+            if (strokeColor != 0 && strokePx > 0) setStroke(strokePx, strokeColor)
         }
         return StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed), pressed)

@@ -96,74 +96,9 @@ class TwelveKeyController(
      */
     fun invalidateForEngine() {
         pendingRestore = null
-        prefixBest.clear()
         engineVersion++
         generation++
         refreshJob?.cancel()
-    }
-
-    /**
-     * 本輪輸入的前綴成句記憶：鍵為 `remaining` 原碼，值為該前綴完整覆蓋的真實首選句/詞。
-     * 用於在長句繼續輸入導致尾段組句崩塌時，於候選條 #1 與面板推薦頂部保留前半句（如 `我敢肯定`）。
-     */
-    private val prefixBest = java.util.concurrent.ConcurrentHashMap<String, CandidateItem>()
-
-    private fun recordPrefixBest(snapshot: TwelveKeySnapshot) {
-        if (snapshot.isEmpty || snapshot.engineOrderOnly || snapshot.phonetics.isNotEmpty()) return
-        val rem = snapshot.remaining
-        if (rem.length < 3) return
-        // 取前 2 條裡第一個覆蓋當前完整 remaining 的真實引擎多字詞句（不限 consumedEnd == 0，部分選字後同樣生效）。
-        val top = snapshot.barItems.take(2).firstOrNull { item ->
-            val span = item.inputSpan
-            item.index >= 0 && item.text.length >= 2 && span != null &&
-                span.end == rem.length && span.reading.isNotBlank()
-        } ?: return
-        val span = top.inputSpan!!
-        if (prefixBest.size >= 64) prefixBest.clear()
-        prefixBest[rem] = top.copy(
-            index = -1,
-            engineSpan = null,
-            inputSpan = span,
-        )
-    }
-
-    private fun recordPrefixFromRaw(local: EngineLocalState, raw: List<Array<String>>) {
-        val rem = local.remaining
-        if (rem.length < 3) return
-        val binder = CandidateSelection.InputBinder(rem, local.consumedEnd)
-        for (idx in 0 until minOf(2, raw.size)) {
-            val row = raw[idx]
-            val text = row.getOrNull(0).orEmpty()
-            if (text.length < 2) continue
-            val item = binder.bind(
-                CandidateItem(
-                    text = text,
-                    comment = TwelveKeySnapshotBuilder.cleanCommentForSelection(row.getOrNull(1)),
-                    index = row.getOrNull(5)?.toIntOrNull() ?: idx,
-                    engineSpan = EngineCandidateSpan.fromRow(row),
-                ),
-            )
-            val span = item.inputSpan ?: continue
-            if (span.end == rem.length && span.reading.isNotBlank()) {
-                if (prefixBest.size >= 64) prefixBest.clear()
-                prefixBest[rem] = item.copy(index = -1, engineSpan = null, inputSpan = span)
-                return
-            }
-        }
-    }
-
-    private fun collectPrefixCandidates(remaining: String): List<CandidateItem> {
-        if (remaining.length < 5 || prefixBest.isEmpty()) return emptyList()
-        val seen = HashSet<String>()
-        val out = ArrayList<CandidateItem>(8)
-        for (k in remaining.length - 1 downTo 3) {
-            val cand = prefixBest[remaining.substring(0, k)] ?: continue
-            if (seen.add(cand.text)) {
-                out.add(cand)
-                if (out.size >= 8) break
-            }
-        }
-        return out
     }
 
     private var engineVersion = 0
@@ -241,7 +176,6 @@ class TwelveKeyController(
                         }
                         val local = TwelveKeySnapshotBuilder.local()
                         if (local.isEmpty) {
-                            prefixBest.clear()
                             Triple(local, TwelveKeySnapshot.EMPTY, false)
                         } else {
                             val key = TwelveKeySnapshotBuilder.cacheKey(
@@ -285,19 +219,9 @@ class TwelveKeyController(
                     immediateResult
                 } else if (offLockFetch != null) {
                     val (local, key, fKey) = offLockFetch!!
-                    if (gen != generation) {
-                        // 快打取消前已取到原生快照：順手記下全碼真實首選，避免快打連敲時漏記中間成句里程碑。
-                        if (rankingEnabled && offLockConfirmed.isEmpty() && offLockRaw != null && local.remaining.length >= 3) {
-                            recordPrefixFromRaw(local, offLockRaw!!)
-                        }
-                        return@launch
-                    }
+                    if (gen != generation) return@launch
                     val t0 = System.nanoTime()
-                    val prefixes = if (rankingEnabled && offLockConfirmed.isEmpty()) {
-                        collectPrefixCandidates(local.remaining)
-                    } else {
-                        emptyList()
-                    }
+                    // 前綴最佳句由 librime 0024 直接自 DP 狀態表確定性產出，不再依賴 App 側脆弱的歷史快取。
                     val profile = MultiKeyProfile.active
                     val built = if (profile == MultiKeyProfile.Hakka12Key) {
                         TwelveKeySnapshotBuilder.build(
@@ -311,7 +235,6 @@ class TwelveKeyController(
                             phonetics = offLockConfirmed,
                             preFetchedSnapshot = offLockRaw,
                             preFetchedInlinePrefix = offLockPrefix,
-                            prefixCandidates = prefixes,
                         )
                     } else {
                         MultiKeySnapshotBuilder.build(
@@ -322,11 +245,9 @@ class TwelveKeyController(
                             phonetics = offLockConfirmed,
                             preFetchedSnapshot = offLockRaw,
                             preFetchedInlinePrefix = offLockPrefix,
-                            prefixCandidates = prefixes,
                             profile = profile,
                         )
                     }
-                    recordPrefixBest(built)
                     Timber.i(
                         "twelvekey:build %s cached=false ms=%.1f",
                         key,
@@ -343,7 +264,6 @@ class TwelveKeyController(
             } ?: return@launch
             if (gen != generation) return@launch
             val (local, built, _) = result
-            recordPrefixBest(built)
             withContext(Dispatchers.Main.immediate) {
                 if (gen != generation) return@withContext
                 // 面板（全量 600）打開時，候選條前 12 條必須和限流快照一致，否則會「跳」。
@@ -430,7 +350,7 @@ class TwelveKeyController(
 
         /** 在 ENGINE_LOCK 內按當前 speller 類型（Token-Set 句柄 / 傳統鍵碼）重放待選原碼。 */
         fun replayEngineCodeLocked(code: String) {
-            if (Rime.isMultiKeySpeller()) {
+            if (Rime.isMultiKeySpeller() || TwelveKeyPreedit.hasTokenBindings()) {
                 if (code.isEmpty()) Rime.clearComposition() else Rime.setTokenInput(code)
                 TwelveKeyPreedit.updateTokenBindings(Rime.getTokenBindings())
             } else {

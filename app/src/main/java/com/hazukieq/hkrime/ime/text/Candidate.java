@@ -88,6 +88,8 @@ public class Candidate extends View {
   public static final String HIDE_KEYBOARD_BUTTON = "⌄";
   /** 候選為空時的剪切板按鈕：點它開/關原生剪切板面板 */
   public static final String CLIPBOARD_BUTTON = "📋";
+  /** 候選為空時的快速切換方案按鈕：點它開/關原生輸入方案面板 */
+  public static final String SCHEMA_BUTTON = "⧉";
   /** 候選為空時的快速切換布局按鈕：點它開/關原生鍵盤布局面板 */
   public static final String LAYOUT_BUTTON = "⌨";
 
@@ -140,6 +142,7 @@ public class Candidate extends View {
   private boolean showCommentRow = false;
   @Nullable private Drawable iconSliders;
   @Nullable private Drawable iconClipboard;
+  @Nullable private Drawable iconSchema;
   @Nullable private Drawable iconKeyboard;
   @Nullable private Drawable iconContrast;
   @Nullable private Drawable iconChevronDown;
@@ -155,13 +158,16 @@ public class Candidate extends View {
     Config config = Config.get(context);
     iconSliders = loadIcon(context, R.drawable.ic_sf_sliders);
     iconClipboard = loadIcon(context, R.drawable.ic_sf_clipboard);
+    iconSchema = loadIcon(context, R.drawable.ic_sf_schema);
     iconKeyboard = loadIcon(context, R.drawable.ic_sf_keyboard);
     iconContrast = loadIcon(context, R.drawable.ic_sf_contrast);
     iconChevronDown = loadIcon(context, R.drawable.ic_sf_chevron_down);
     iconChevronUp = loadIcon(context, R.drawable.ic_sf_chevron_up);
     candidateHighlight = new PaintDrawable(config.getColor("hilited_candidate_back_color"));
-    candidateHighlight.setCornerRadius(0f);
-    separatorPaint.setColor(config.getColor("candidate_separator_color"));
+    candidateHighlight.setCornerRadius(8f * dp());
+    int sepColor = config.getColor("candidate_separator_color");
+    separatorPaint.setColor(
+        Color.argb(Math.min(110, Color.alpha(sepColor)), Color.red(sepColor), Color.green(sepColor), Color.blue(sepColor)));
     candidateSpacing = config.getPixel("candidate_spacing");
     candidatePadding = config.getPixel("candidate_padding");
 
@@ -178,7 +184,7 @@ public class Candidate extends View {
     candidateFont = config.getFont("candidate_font");
     commentFont = config.getFont("comment_font");
     symbolFont = config.getFont("symbol_font");
-    symbolBoxSize = Math.round(48 * getResources().getDisplayMetrics().density);
+    symbolBoxSize = Math.round(44 * getResources().getDisplayMetrics().density);
 
     candidatePaint.setTextSize(candidate_text_size);
     candidatePaint.setTypeface(candidateFont);
@@ -424,6 +430,8 @@ public class Candidate extends View {
           drawMenuIcon(canvas, computedCandidate.getGeometry());
         } else if (CLIPBOARD_BUTTON.equals(arrow)) {
           drawClipboardIcon(canvas, computedCandidate.getGeometry());
+        } else if (SCHEMA_BUTTON.equals(arrow)) {
+          drawSchemaIcon(canvas, computedCandidate.getGeometry());
         } else if (LAYOUT_BUTTON.equals(arrow)) {
           drawLayoutIcon(canvas, computedCandidate.getGeometry());
         } else if (THEME_BUTTON.equals(arrow)) {
@@ -444,12 +452,14 @@ public class Candidate extends View {
           && computedCandidates.get(i + 1) instanceof ComputedCandidate.Word) {
         canvas.drawRect(
             computedCandidate.getGeometry().right - candidateSpacing,
-            computedCandidate.getGeometry().height() * 0.22f,
+            computedCandidate.getGeometry().height() * 0.30f,
             computedCandidate.getGeometry().right + candidateSpacing,
-            computedCandidate.getGeometry().height() * 0.78f,
+            computedCandidate.getGeometry().height() * 0.70f,
             separatorPaint);
       }
     }
+    // 底部 1px 精致分割线，清晰区分候选栏与键盘区
+    canvas.drawRect(0f, getHeight() - Math.max(1f, 0.5f * dp()), getWidth(), getHeight(), separatorPaint);
   }
 
   /** OpenCC 改寫候選的輕標記：固定候選欄僅保留右上角微角標圓點（無橫向佔位）。 */
@@ -492,6 +502,11 @@ public class Candidate extends View {
         new ComputedCandidate.Symbol(CLIPBOARD_BUTTON, symbolRect(left, symbolBoxSize)));
   }
 
+  private void addSchemaSymbol(int left) {
+    computedCandidates.add(
+        new ComputedCandidate.Symbol(SCHEMA_BUTTON, symbolRect(left, symbolBoxSize)));
+  }
+
   private void addLayoutSymbol(int left) {
     computedCandidates.add(
         new ComputedCandidate.Symbol(LAYOUT_BUTTON, symbolRect(left, symbolBoxSize)));
@@ -509,10 +524,10 @@ public class Candidate extends View {
     return getResources().getDisplayMetrics().density;
   }
 
-  /** 統一繪製 SF Symbols 風格矢量圖標（光學尺寸 22dp，顏色與候選文字一致）。 */
+  /** 統一繪製 SF Symbols 風格矢量圖標（光學尺寸 20dp，輕柔對比與候選條比例和諧）。 */
   private void drawVectorIcon(Canvas canvas, Rect rect, @Nullable Drawable icon) {
     if (icon == null) return;
-    final int size = Math.round(22f * dp());
+    final int size = Math.round(20f * dp());
     final int cx = rect.centerX();
     final int cy = Math.round(iconCenterY(rect));
     final int half = size / 2;
@@ -529,6 +544,11 @@ public class Candidate extends View {
   /** 剪切板：SF clipboard 圖標。 */
   private void drawClipboardIcon(Canvas canvas, Rect rect) {
     drawVectorIcon(canvas, rect, iconClipboard);
+  }
+
+  /** 輸入方案：SF square.stack 圖標。 */
+  private void drawSchemaIcon(Canvas canvas, Rect rect) {
+    drawVectorIcon(canvas, rect, iconSchema);
   }
 
   /** 鍵盤布局：SF keyboard 圖標。 */
@@ -597,7 +617,8 @@ public class Candidate extends View {
       final int themeLeft = rightMost - symbolBoxSize;
       addMenuSymbol(edge);
       addClipboardSymbol(edge + symbolBoxSize);
-      addLayoutSymbol(edge + symbolBoxSize * 2);
+      addSchemaSymbol(edge + symbolBoxSize * 2);
+      addLayoutSymbol(edge + symbolBoxSize * 3);
       addThemeSymbol(themeLeft);
       computedCandidates.add(
           new ComputedCandidate.Symbol(HIDE_KEYBOARD_BUTTON, symbolRect(rightMost, symbolBoxSize)));
