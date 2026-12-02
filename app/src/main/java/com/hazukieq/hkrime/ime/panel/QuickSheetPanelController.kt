@@ -92,6 +92,7 @@ class QuickSheetPanelController(
     private val gridLayoutManager = GridLayoutManager(context, 2)
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var availableSchemas: List<Pair<String, String>> = emptyList()
+    private val initialEnabledSchemas = LinkedHashSet<String>()
     private val pendingEnabledSchemas = LinkedHashSet<String>()
     private var savingSchemas: Boolean = false
 
@@ -351,18 +352,27 @@ class QuickSheetPanelController(
             val id = m["schema_id"]?.trim().orEmpty()
             if (id.isEmpty()) null else id to (m["name"]?.trim().orEmpty().ifEmpty { id })
         }.sortedBy { it.first }
+        initialEnabledSchemas.clear()
         pendingEnabledSchemas.clear()
         runCatching { Rime.get_selected_schema_list() }.getOrNull().orEmpty()
             .mapNotNull { it["schema_id"]?.trim()?.takeIf { id -> id.isNotEmpty() } }
-            .forEach { pendingEnabledSchemas.add(it) }
+            .forEach {
+                initialEnabledSchemas.add(it)
+                pendingEnabledSchemas.add(it)
+            }
         savingSchemas = false
         currentMode = Mode.SCHEMA_MANAGE
         refresh()
     }
 
     private fun bindSchemaManageItems() {
+        val hasChanges = pendingEnabledSchemas != initialEnabledSchemas
         titleView.text = "管理输入方案"
-        actionView.text = if (savingSchemas) "部署中…" else "保存"
+        actionView.text = when {
+            savingSchemas -> "部署中…"
+            hasChanges -> "保存"
+            else -> "完成"
+        }
         actionView.visibility = View.VISIBLE
         actionView.setOnClickListener {
             if (!savingSchemas) saveManagedSchemas()
@@ -391,6 +401,12 @@ class QuickSheetPanelController(
     }
 
     private fun saveManagedSchemas() {
+        // 惰性跳过：启用集合未发生任何变更时直接返回方案列表，不触发无意义的 redeploy。
+        if (pendingEnabledSchemas == initialEnabledSchemas) {
+            currentMode = Mode.SCHEMA
+            refresh()
+            return
+        }
         val chosen = availableSchemas.map { it.first }.filter { it in pendingEnabledSchemas }
         if (chosen.isEmpty()) return
         savingSchemas = true
@@ -400,20 +416,22 @@ class QuickSheetPanelController(
             val sharedDir = runCatching { Rime.get_shared_data_dir() }.getOrNull()?.takeIf { it.isNotBlank() }?.let { File(it) }
             val validIds = ArrayList<String>(chosen.size)
             val rejected = ArrayList<String>()
+            var deployed = false
             withContext(Dispatchers.IO) {
                 for (id in chosen) {
                     val check = SchemaSpecValidator.validateSchemaFiles(userDir, sharedDir, id)
                     if (check.valid) validIds.add(id) else rejected.add(check.formatMessage())
                 }
-                if (validIds.isNotEmpty()) {
+                if (validIds.isNotEmpty() && validIds.toSet() != initialEnabledSchemas) {
                     Rime.selectSchemas(validIds.toTypedArray())
                     RimeUtils.deploy(context)
+                    deployed = true
                 }
             }
             if (rejected.isNotEmpty()) {
                 com.blankj.utilcode.util.ToastUtils.showLong(rejected.joinToString("\n"))
             }
-            if (validIds.isNotEmpty()) {
+            if (deployed) {
                 runCatching { Trime.getServiceOrNull()?.initKeyboard() }
             }
             savingSchemas = false

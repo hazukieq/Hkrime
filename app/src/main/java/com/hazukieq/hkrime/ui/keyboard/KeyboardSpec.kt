@@ -127,7 +127,7 @@ data class KeyboardSpec(
             "ascii_mode" to asciiMode,
             "reset_ascii_mode" to resetAsciiMode,
             "full_shape" to fullShape,
-            "height" to 55,
+            "height" to 57,
             "key_press_offset_x" to 0,
             "key_press_offset_y" to 0,
             "keys" to flatKeys,

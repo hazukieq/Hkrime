@@ -10,7 +10,7 @@ import androidx.core.graphics.ColorUtils
  * 强类型键盘与候选窗度量规格（单位：dp / sp）。
  */
 data class ThemeMetrics(
-    val heightPortrait: Int = 252,
+    val heightPortrait: Int = 258,
     val heightLandscape: Int = 200,
     val gapX: Int = 5,
     val gapY: Int = 8,
@@ -18,7 +18,7 @@ data class ThemeMetrics(
     val keyTextSize: Int = 21,
     val longTextSize: Int = 16,
     val symbolTextSize: Int = 10,
-    val candidateHeight: Int = 42,
+    val candidateHeight: Int = 38,
     val candidateTextSize: Int = 19,
     val candidatePadding: Int = 11,
     val candidateSpacing: Float = 0.5f,

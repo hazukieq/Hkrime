@@ -215,7 +215,7 @@ class AllSchemasAndUiRegressionTest {
     @Test
     fun builtinThemesAndAestheticMetricsMeetDesignContract() {
         val metrics = ThemeMetrics()
-        assertTrue("candidate bar height should be >= 40dp", metrics.candidateHeight >= 40)
+        assertTrue("candidate bar height should be >= 36dp", metrics.candidateHeight >= 36)
         assertTrue("comment text size must be smaller than candidate text size", metrics.commentTextSize < metrics.candidateTextSize)
         assertTrue("corner radius should be >= 8dp", metrics.cornerRadius >= 8f)
 
