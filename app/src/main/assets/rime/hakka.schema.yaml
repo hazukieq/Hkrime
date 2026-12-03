@@ -44,4 +44,3 @@ lexicon:
   user_dict: true
   sentence: true
   max_homophones: 7
-  grammar: hakka-zh-hans

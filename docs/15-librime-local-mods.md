@@ -1,6 +1,14 @@
-# librime 本地补丁与诊断
+# librime 内置定制与引擎架构
 
-## 默认构建必须包含
+`rime-jni/librime/` 基于 librime 1.17.0 并已**直接合入 `rime-jni` 仓库维护**（脱离上游关联，不再以 `patches/00*.patch` 补丁序列维护）；`librime/deps/` 与 `plugins/librime-octagram` 仍由 `rime-jni/script/setup-deps.sh` 管理。
+
+## 核心内置改造（原 0001~0026 已全部合入并统一精简）
+
+- **统一 `Poet::MakeSentences`（单一职责）**：彻底移除早期手写 POS 规则表（`sentence_pos_prior.h`）、运行时词典解析（`NativeDialectLexicon`）、`smart_fallback` 与 `require_sentence_connections_` 双轨分支。全部音码方案共用唯一 Viterbi/Beam N-best 解码公式（`0.35 * entry->weight + edge_score`、未连通边禁止借用句尾 `rear` 加分、DP 顶点末词多样性限额 `kMaxPerLastWord = 3` 及确定性前缀句）；语言/方言风格与语义精排交由各自 `.gram`、`UserBigramGrammar` 与端侧双语神经精排（`neural_lm.cc`）负责。
+- **全音码 `.gram` 自动发现与运行时开关**：按 `<schema_id>-zh-<script>.gram` → `<schema_id>.gram` → `zh-<script>.gram` → `zh-hans.gram` 自动绑定隔离，并支持运行时 `hkrime_grammar_off` 开关免重部署切换。
+- **Host C++ 真实回归套件**：`multischema_engine_test`（真实部署 `rime_ice` 26/9 键 + `hakka` 12/26 键）、`sentence_quality_test`、`octagram_evidence_test`、`onct_decoder_test`、`user_db_value_test`。
+
+## 历史特性索引（均已直接合并至 `rime-jni/librime/src/`）
 
 | 内容 | 位置 | 当前行为 |
 |---|---|---|
@@ -27,6 +35,7 @@
 | 0023 26 键与多键自动区分 | `patches/0023-runtime-multikey-direct-schema-unification.patch` | 运行时按 `token_atoms` 自动区分 26 键与非 26 键多键（多键禁拆复合声母、26 键放行首字母简拼及原生组句） |
 | 0024 长句前缀最佳句 | `patches/0024-deterministic-prefix-sentences.patch` | 直接从 `Poet::MakeSentences` DP 状态表确定性萃取最多 2 条洁净多词边界前缀句，不依赖 App 历史缓存 |
 | 0025 全多键长句性能 | `patches/0025-multikey-sentence-perf-and-wordgraph-cache.patch` | 全非 26 键多键音码通用优化（`!token_atoms.empty()` 跳过简拼边造句、造句紧预算查询、无 `.gram` 单路径 DP、增量 `word_graph_cache_` 缓存与长串内存用户词库查询），41 键长句延迟压至 O(1) |
+| 0026 全音码双 `.gram` 与引擎加固 | `patches/0026-universal-phonetic-grammar-and-runtime-toggle.patch` | 全音码 `.gram` 自动发现与隔离（方言专属 `.gram` 与通用 `zh-hans.gram` 分离）、运行时 `hkrime_grammar_off` 开关、通用平滑模式 `0.35 * entry->weight + edge_score` + 保留 N-best 整句、DP 顶点末词多样性限额（`kMaxPerLastWord = 3`）及 `word_graph_cache_` 退格越界边界过滤；配套真数据多方案回归套件 `multischema_engine_test` |
 | Octagram 完整词查询 | `patches/octagram/0001-complete-word-transition-evidence.patch` | 可选完整左右词查询，严格最短搭配长度；禁止借用邻词片段或双单字特例作为整句支持 |
 | glog | CMake 与 JNI setup | ENABLE_LOGGING=ON，日志写 userDataDir/logs；部署汇总本次增量 |
 

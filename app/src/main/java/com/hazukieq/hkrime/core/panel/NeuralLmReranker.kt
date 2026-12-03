@@ -121,8 +121,8 @@ object NeuralLmReranker {
     internal fun currentPrefix(): String = synchronized(ctxLock) { contextBuf.toString() }
 
     /**
-     * 對多鍵短中碼（2..8 鍵）候選條進行端側神經精排：
-     * - 僅重排乾淨 CJK（1..4 字、非 OpenCC），其餘條目（符號/顏文字/超長造句）原位不動；
+     * 對多鍵候選條進行端側神經精排（短中碼 2..8 鍵精排首拼與單字衝突；長碼 >8 鍵對前 5 條整句做 N-best 通順度精排）：
+     * - 僅重排乾淨 CJK（非 OpenCC），其餘條目（符號/顏文字）原位不動；
      * - 若未加載模型或原生庫不可用（如 JVM 單測），零開銷原樣返回。
      */
     internal fun rerankBar(
@@ -131,23 +131,27 @@ object NeuralLmReranker {
     ): List<CandidateItem> {
         if (!loaded || !isEnabled()) return barEntries
         val cleanLen = remaining.count { it != '\'' && !it.isWhitespace() }
-        if (cleanLen !in 2..8 || barEntries.size < 2) return barEntries
+        if (cleanLen < 2 || barEntries.size < 2) return barEntries
 
-        val eligibleSlots = ArrayList<Int>(MAX_RERANK_CANDS)
-        val texts = ArrayList<String>(MAX_RERANK_CANDS)
-        val matchTypes = ArrayList<Int>(MAX_RERANK_CANDS)
-        val isUserFlags = ArrayList<Int>(MAX_RERANK_CANDS)
+        val isLongSentence = cleanLen > 8
+        val maxCands = if (isLongSentence) 5 else MAX_RERANK_CANDS
+        val minChars = if (isLongSentence) 3 else 1
+        val maxChars = if (isLongSentence) 16 else 4
+
+        val eligibleSlots = ArrayList<Int>(maxCands)
+        val texts = ArrayList<String>(maxCands)
+        val matchTypes = ArrayList<Int>(maxCands)
+        val isUserFlags = ArrayList<Int>(maxCands)
 
         for (i in barEntries.indices) {
-            if (eligibleSlots.size >= MAX_RERANK_CANDS) break
+            if (eligibleSlots.size >= maxCands) break
             val item = barEntries[i]
             if (item.openccModified) continue
             val t = item.text
-            if (t.length !in 1..4 || !t.all(::isCjkChar)) continue
+            if (t.length !in minChars..maxChars || !t.all(::isCjkChar)) continue
             eligibleSlots.add(i)
             texts.add(t)
-            // 純首拼判定：多字詞且有效輸入碼長 <= 字數（例如 96 → 我们、33 → 地方）
-            val isAbbrev = t.length >= 2 && cleanLen <= t.length
+            val isAbbrev = !isLongSentence && t.length >= 2 && cleanLen <= t.length
             matchTypes.add(if (isAbbrev) 1 else 0)
             isUserFlags.add(if (item.isUserPhrase) 1 else 0)
         }

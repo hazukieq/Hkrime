@@ -221,6 +221,13 @@ class AppPrefs(
         var neuralRerankerEnabled: Boolean
             get() = prefs.getPref(NEURAL_RERANKER_ENABLED, true)
             set(v) = prefs.setPref(NEURAL_RERANKER_ENABLED, v)
+
+        fun isSchemaGrammarEnabled(schemaId: String?): Boolean =
+            if (schemaId.isNullOrBlank()) true else prefs.getPref("schema__grammar__$schemaId", true)
+
+        fun setSchemaGrammarEnabled(schemaId: String, enabled: Boolean) {
+            if (schemaId.isNotBlank()) prefs.setPref("schema__grammar__$schemaId", enabled)
+        }
         val recordSentencesEnabled: Boolean
             get() = prefs.getPref(RECORD_SENTENCES_ENABLED, true)
         var globalTraditionalOutput: Boolean

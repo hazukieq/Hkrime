@@ -660,6 +660,7 @@ public class Rime {
       setOptionIfChanged("global_emoji", kb.getGlobalEmojiEnabled());
       setOptionIfChanged("global_ywz", kb.getGlobalYwzEnabled());
       setOptionIfChanged("global_custom_phrase", kb.getGlobalCustomPhraseEnabled());
+      setOptionIfChanged("hkrime_grammar_off", !kb.isSchemaGrammarEnabled(schemaId));
       setOptionIfChanged("onct_fuzzy_m_n", kb.getOnctFuzzyMN());
       setOptionIfChanged("onct_fuzzy_p_t", kb.getOnctFuzzyPT());
       setOptionIfChanged("onct_fuzzy_n_ng", kb.getOnctFuzzyNNg());

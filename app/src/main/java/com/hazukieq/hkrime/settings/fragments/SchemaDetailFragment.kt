@@ -98,7 +98,9 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
         val script = readSchemaString("lexicon/script").orEmpty().ifEmpty { "hans" }
         val grammar = readSchemaString("lexicon/grammar").orEmpty()
         val hasPhonology = runCatching { Rime.getSchemaValueCached(schemaId, "phonology") != null }.getOrDefault(false)
+        val hasDoublePinyin = runCatching { Rime.getSchemaValueCached(schemaId, "double_pinyin") != null }.getOrDefault(false)
         val hasTable = runCatching { Rime.getSchemaValueCached(schemaId, "table") != null }.getOrDefault(false)
+        val isPhoneticSchema = hasPhonology || hasDoublePinyin || !hasTable
         val multigraphs = readSchemaStringList("phonology/initials/multigraphs")
         val codas = readSchemaStringList("phonology/finals/codas")
         val suffixOnly = readSchemaStringList("phonology/finals/suffix_only")
@@ -237,6 +239,43 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
                 }.show()
             }
         })
+
+        // Row 4 (仅音码方案): 整句语法模型开关（默认开启，推荐）
+        if (isPhoneticSchema) {
+            actionCard.addView(makeInsetDivider(ctx, hairline))
+            val kbPrefs = com.hazukieq.hkrime.data.AppPrefs.defaultInstance().keyboard
+            val grammarSub = TextView(ctx).apply {
+                text = "开启后结合通用跨词语法模型与端侧神经精排，显著提升长句与首拼准确率（默认开启，推荐）"
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                setTextColor(ink2)
+                setPadding(0, dp(ctx, 2), 0, 0)
+            }
+            val grammarSwitch = SwitchCompat(ctx).apply {
+                isChecked = kbPrefs.isSchemaGrammarEnabled(schemaId)
+                setOnCheckedChangeListener { _, isChecked ->
+                    kbPrefs.setSchemaGrammarEnabled(schemaId, isChecked)
+                    if (schemaId == Rime.getSchemaId()) {
+                        runCatching { Rime.setOption("hkrime_grammar_off", !isChecked) }
+                    }
+                }
+            }
+            actionCard.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(ctx, 64)
+                setPadding(dp(ctx, 16), dp(ctx, 12), dp(ctx, 14), dp(ctx, 12))
+                addView(LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(TextView(ctx).apply {
+                        text = "整句语法模型（推荐）"
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
+                        setTextColor(ink)
+                    })
+                    addView(grammarSub)
+                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(grammarSwitch)
+            })
+        }
         content.addView(actionCard)
 
         // ── Card 2: 方案设计信息（整体一张卡片）──
@@ -255,7 +294,11 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
         infoPairs.add("解码架构" to engineDesc)
         if (dictName.isNotEmpty()) {
             val scriptLabel = if (script.equals("hant", ignoreCase = true)) "繁体" else "简体"
-            val grammarPart = if (grammar.isNotEmpty()) " · 语法 $grammar" else ""
+            val grammarPart = when {
+                grammar.isNotEmpty() -> " · 语法 $grammar"
+                isPhoneticSchema -> " · 通用语法模型"
+                else -> ""
+            }
             infoPairs.add("词库模型" to "$dictName（$scriptLabel）$grammarPart")
         }
 
