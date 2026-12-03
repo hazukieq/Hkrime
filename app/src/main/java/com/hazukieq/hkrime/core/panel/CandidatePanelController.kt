@@ -19,7 +19,7 @@ import com.hazukieq.hkrime.R
 import com.hazukieq.hkrime.core.multikey.CandidateSelection
 import com.hazukieq.hkrime.core.multikey.MultiKeyProfile
 import com.hazukieq.hkrime.core.multikey.PhoneticSelection
-import com.hazukieq.hkrime.core.twelvekey.TwelveKeyTuning
+import com.hazukieq.hkrime.core.panel.PanelTuning
 import com.hazukieq.hkrime.data.Config
 import com.hazukieq.hkrime.ime.keyboard.KeyboardView
 import com.hazukieq.hkrime.ime.text.CandidateGroupAdapter
@@ -61,11 +61,11 @@ class CandidatePanelController(
     /** 26 鍵音碼原生左列過濾（設置 librime `hkrime_first_syllable` 並原地重算活躍段）。 */
     var onDirectRailFilter: ((filter: String, reading: String) -> Unit)? = null
 
-    /** 右格滾動到底部後點擊「全部」按鈕：按需懶加載至 [TwelveKeyTuning.CONFIRM_ALL_LIMIT]。 */
+    /** 右格滾動到底部後點擊「全部」按鈕：按需懶加載至 [PanelTuning.CONFIRM_ALL_LIMIT]。 */
     var onLoadAll: (() -> Unit)? = null
 
     private val groupList = groupListView
-    private var snapshot: TwelveKeySnapshot = TwelveKeySnapshot.EMPTY
+    private var snapshot: PanelSnapshot = PanelSnapshot.EMPTY
     private val navigation = PanelNavigation()
     private var loadingAll = false
 
@@ -265,7 +265,7 @@ class CandidatePanelController(
     }
 
     /** 每次按鍵/上屏後由上層調用：整個面板只讀這一份快照。 */
-    fun submit(next: TwelveKeySnapshot, preserveReading: Boolean = false) {
+    fun submit(next: PanelSnapshot, preserveReading: Boolean = false) {
         val prevInput = snapshot.input
         val prevRemaining = snapshot.remaining
         val prevDepth = snapshot.phonetics.size
@@ -377,7 +377,7 @@ class CandidatePanelController(
         val currentItems = display[gridIndex].items
         val showLoadAll = snapshot.hasMore &&
             (gridIndex == recommendIndex || !snapshot.phoneticNavigation) &&
-            currentItems.size >= TwelveKeyTuning.CONFIRM_RECOMMEND_LIMIT
+            currentItems.size >= PanelTuning.CONFIRM_RECOMMEND_LIMIT
         val gridItems = ArrayList<CandidatePanelAdapter.Item>(
             currentItems.size + (if (showLoadAll) 1 else 0),
         )

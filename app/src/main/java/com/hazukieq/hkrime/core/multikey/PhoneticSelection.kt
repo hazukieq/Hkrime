@@ -1,6 +1,6 @@
 package com.hazukieq.hkrime.core.multikey
 
-import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit
+import com.hazukieq.hkrime.core.panel.PanelSnapshotCommon
 
 /** 已確認的拼音段；code 保存實際原碼，reading 不參與按顯示長度扣碼。 */
 data class PhoneticSelection(val reading: String, val code: String, val initialOnly: Boolean) {
@@ -23,7 +23,7 @@ data class PhoneticSelection(val reading: String, val code: String, val initialO
             parsedTokens: List<String>? = null,
         ): Boolean {
             if (selections.isEmpty()) return true
-            val tokens = parsedTokens ?: TwelveKeyPreedit.parseComment(reading) ?: return false
+            val tokens = parsedTokens ?: PanelSnapshotCommon.parseComment(reading) ?: return false
             // 部分選字可以只覆蓋已確認序列的前幾段。
             return tokens.isNotEmpty() && selections.take(tokens.size).zip(tokens).all { (selection, token) ->
                 if (selection.initialOnly) token.startsWith(selection.reading) else token == selection.reading
@@ -38,7 +38,7 @@ data class PhoneticSelection(val reading: String, val code: String, val initialO
             parsedTokens: List<String>? = null,
             plan: CandidateInputBoundary.InputPlan? = null,
         ): Boolean {
-            val tokens = parsedTokens ?: TwelveKeyPreedit.parseComment(reading) ?: return false
+            val tokens = parsedTokens ?: PanelSnapshotCommon.parseComment(reading) ?: return false
             if (!matches(reading, selections, tokens)) return false
             val confirmedEnd = selections.take(tokens.size).sumOf { it.code.length }.coerceAtMost(code.length)
             if (tokens.size <= selections.size) {

@@ -1,11 +1,11 @@
 package com.hazukieq.hkrime.core.multikey
 
-import com.hazukieq.hkrime.core.twelvekey.TwelveKeyTuning
+import com.hazukieq.hkrime.core.panel.PanelTuning
 
 /** 按鍵前保存原碼意圖；無組字時的標點/普通直通文字不受組字提交守衛誤傷。 */
 object CompositionInput {
     /** 連續組字輸入的最大編碼長度（經實測 12 鍵/9 鍵在此上限內 UI compose 維持單幀且無長句退化）。 */
-    const val MAX_CODE_LENGTH = TwelveKeyTuning.MAX_FALLBACK_CODE
+    const val MAX_CODE_LENGTH = PanelTuning.MAX_FALLBACK_CODE
 
     /** 觸發最大編碼長度提示的最小節流間隔，避免持續連按刷屏。 */
     const val LIMIT_NOTICE_COOLDOWN_MS = 3000L

@@ -1,7 +1,6 @@
 package com.hazukieq.hkrime.core.panel
 
 import com.hazukieq.hkrime.core.Rime
-import com.hazukieq.hkrime.core.twelvekey.TwelveKeyTuning
 
 /**
  * 26 鍵直出與碼表直出方案展開面板快照構建器（薄編排層）：
@@ -15,7 +14,7 @@ object DirectPanelSnapshotBuilder {
 
     fun build(
         local: EngineLocalState,
-        maxCandidates: Int = TwelveKeyTuning.MAX_CANDIDATES,
+        maxCandidates: Int = PanelTuning.MAX_CANDIDATES,
         candidatesOverride: List<CandidateItem>? = null,
         pipeline: InputPipeline? = null,
         tableRailMode: TableRailMode = TableRailMode.AUTO,
@@ -25,8 +24,8 @@ object DirectPanelSnapshotBuilder {
         if (local.isEmpty) return PanelSnapshot.EMPTY
 
         var degraded = false
-        val probeMore = maxCandidates >= TwelveKeyTuning.CONFIRM_RECOMMEND_LIMIT &&
-            maxCandidates < TwelveKeyTuning.CONFIRM_ALL_LIMIT
+        val probeMore = maxCandidates >= PanelTuning.CONFIRM_RECOMMEND_LIMIT &&
+            maxCandidates < PanelTuning.CONFIRM_ALL_LIMIT
         val hasEngineMore: Boolean
         val flat: List<CandidateItem> = if (candidatesOverride != null) {
             hasEngineMore = probeMore && candidatesOverride.size > maxCandidates
@@ -102,7 +101,7 @@ object DirectPanelSnapshotBuilder {
         )
         val groups = strategy.buildGroups(railCtx)
 
-        val bar = displayFlat.take(TwelveKeyTuning.BAR_ITEMS)
+        val bar = displayFlat.take(PanelTuning.BAR_ITEMS)
         val fallback = if (displayFlat.isEmpty() && local.remaining.isNotEmpty()) {
             Fallback(rawCode = local.remaining, letters = local.remaining)
         } else {
@@ -110,7 +109,7 @@ object DirectPanelSnapshotBuilder {
         }
         val preview = bar.firstOrNull()?.text.orEmpty()
         val inline = runCatching { Rime.getCompositionPrefix() }.getOrDefault("") + preview
-        val hasMore = !degraded && hasEngineMore && displayFlat.size >= TwelveKeyTuning.CONFIRM_RECOMMEND_LIMIT
+        val hasMore = !degraded && hasEngineMore && displayFlat.size >= PanelTuning.CONFIRM_RECOMMEND_LIMIT
 
         return PanelSnapshot(
             input = local.input,

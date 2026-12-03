@@ -1,84 +1,33 @@
 package com.hazukieq.hkrime.core.twelvekey
 
+import com.hazukieq.hkrime.core.panel.PanelTuning
+
 /**
- * 候選與面板策略常量：集中配額、上限及調參影響。
- * 修改需同步腳本、文檔與相關單測，再檢查真機布局和性能門禁。
+ * 客語 12 鍵專屬候選與面板配額常量（通用面板配額統一引用 [PanelTuning]，杜絕雙份硬編碼分叉）。
  */
 object TwelveKeyTuning {
 
-    // ---------- 候選枚舉 ----------
+    // ---------- 通用候選枚舉（單一真相來源：PanelTuning） ----------
 
+    const val BAR_CANDIDATES = PanelTuning.BAR_CANDIDATES
+    const val MAX_CANDIDATES = PanelTuning.MAX_CANDIDATES
+    const val BAR_ITEMS = PanelTuning.BAR_ITEMS
+    const val FIRST_SEGMENT_CHARS = PanelTuning.FIRST_SEGMENT_CHARS
+    const val INITIAL_CHARS_LIMIT = PanelTuning.INITIAL_CHARS_LIMIT
+    const val CONFIRM_RECOMMEND_LIMIT = PanelTuning.CONFIRM_RECOMMEND_LIMIT
+    const val CONFIRM_ALL_LIMIT = PanelTuning.CONFIRM_ALL_LIMIT
+    const val CONFIRM_CHARS_AFTER_WORDS = PanelTuning.CONFIRM_CHARS_AFTER_WORDS
+    const val MAX_CONFIRM_SYLLABLES = PanelTuning.MAX_CONFIRM_SYLLABLES
 
-    /**
-     * 固定條原料窗口為 64 條；調大增加可競爭項與枚舉成本，調小減少候選覆蓋。
-     * 全量面板仍用相同窗口計算固定條。
-     */
-    const val BAR_CANDIDATES = 64
-
-    /**
-     * 全量面板最多枚舉 600 條；調大提高覆蓋並增加構建/持鎖成本，調小可能截掉長尾詞。
-     */
-    const val MAX_CANDIDATES = 600
-
-    /** 固定候選條一頁顯示幾條（`barItems` 的截斷長度）。 */
-    const val BAR_ITEMS = 12
-
-    /** 多音節條內缺單字時，末尾最多補入的第一待選段單字數；首候選必須保留。 */
-    const val FIRST_SEGMENT_CHARS = 4
-
-    /**
-     * 已確認簡拼時「首段漢字」的候選上限：引擎菜單只給整串詞，首段單字由 App 字表補。
-     * 調大覆蓋更全但右列更長；調小更快、更容易只看常用字。
-     */
-    const val INITIAL_CHARS_LIMIT = 120
-
-    /**
-     * 已確認拼音序列後，右列（推薦組）首頁默認枚舉與展示的引擎詞上限。
-     * 120 條已覆蓋 6 屏以上且將單鍵聲母切換（如 d↔f）的枚舉與 FlexboxLayoutManager 重排壓在 ~10ms 內；
-     * 超出時在列表末尾顯示「全部」按鈕，按需懶加載至 [CONFIRM_ALL_LIMIT]。
-     */
-    const val CONFIRM_RECOMMEND_LIMIT = 120
-
-    /**
-     * 用戶在面板末尾主動點擊「全部」後的懶加載上限（覆蓋單個聲母最多 874 條詞條）。
-     */
-    const val CONFIRM_ALL_LIMIT = 1000
-
-    /**
-     * 已確認拼音序列時，首段漢字插在多少個引擎詞之後（面板一頁約 3 列 × 4 行）。
-     * 保持引擎詞順序不變，只把「首段可上屏的字」放到第一頁末尾，避免要翻幾十屏才選得到。
-     */
-    const val CONFIRM_CHARS_AFTER_WORDS = 6
-
-    /** 左列「确认」行的完整音节上限：只列码前缀命中的音节，避免长码左列过长。 */
-    const val MAX_CONFIRM_SYLLABLES = 24
-
-
-
-    /**
-     * 每音節最多 1000 字，供面板完整列字。調小可能缺字，調大增加構建成本。
-     */
+    /** 每音節最多 1000 字，供面板完整列字。調小可能缺字，調大增加構建成本。 */
     const val SEGMENT_CHARS_LIMIT = 1000
 
-    /**
-     * 推薦組詞數配額：2 字 / 3 字 / 4 字及以上各 10，合計 30。
-     * 某一档不足时由其余档按出现顺序补满；调大增加刷新成本，调小减少覆盖。
-     */
-    const val RECOMMEND_WORDS_TWO = 10
-    const val RECOMMEND_WORDS_THREE = 10
-    const val RECOMMEND_WORDS_FOUR_PLUS = 10
-
-    /** 推薦組最多 30 詞（三档配额之和）。 */
-    const val RECOMMEND_WORDS =
-        RECOMMEND_WORDS_TWO + RECOMMEND_WORDS_THREE + RECOMMEND_WORDS_FOUR_PLUS
-
-    /**
-     * 推薦組最多 10 單字，先引擎候選再段組補位；調大增加候選與滾動，調小減少覆蓋。
-     */
-    const val RECOMMEND_CHARS = 10
-
-    /** 面板分組總數上限（引擎按讀音分組可能上百個）。 */
-    const val MAX_GROUPS = 200
+    const val RECOMMEND_WORDS_TWO = PanelTuning.RECOMMEND_WORDS_TWO
+    const val RECOMMEND_WORDS_THREE = PanelTuning.RECOMMEND_WORDS_THREE
+    const val RECOMMEND_WORDS_FOUR_PLUS = PanelTuning.RECOMMEND_WORDS_FOUR_PLUS
+    const val RECOMMEND_WORDS = PanelTuning.RECOMMEND_WORDS
+    const val RECOMMEND_CHARS = PanelTuning.RECOMMEND_CHARS
+    const val MAX_GROUPS = PanelTuning.MAX_GROUPS
 
     // ---------- 單音節組：每個碼位給幾個音節 ----------
 
@@ -213,7 +162,7 @@ object TwelveKeyTuning {
     // ---------- 兜底 ----------
 
     /** 無候選時「本地原文」最多顯示多少個碼位對應的字母。 */
-    const val MAX_FALLBACK_CODE = 48
+    const val MAX_FALLBACK_CODE = PanelTuning.MAX_FALLBACK_CODE
 
     /** 沒讀音 comment 的組顯示的佔位標題。 */
     const val BLANK_READING = "…"

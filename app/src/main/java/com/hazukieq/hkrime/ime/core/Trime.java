@@ -626,7 +626,7 @@ public class Trime extends LifecycleInputMethodService {
       if ((newSelEnd < candidatesEnd) && (newSelEnd >= candidatesStart)) {
         final int n = newSelEnd - candidatesStart;
         // 顯示拼音與暫存文字的偏移不是原碼偏移，12 鍵不由顯示游標猜測引擎位置。
-        if (!textInputManager.isTwelveKeyMode()) Rime.RimeSetCaretPos(n);
+        if (!textInputManager.isMultiKeyMode()) Rime.RimeSetCaretPos(n);
         updateComposing();
       }
     }

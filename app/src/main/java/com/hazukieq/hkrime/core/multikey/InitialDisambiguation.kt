@@ -1,6 +1,6 @@
 package com.hazukieq.hkrime.core.multikey
 
-import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit
+import com.hazukieq.hkrime.core.panel.PanelSnapshotCommon
 
 /** 待確認首鍵的合法首拼與底層讀音篩選入口。 */
 object InitialDisambiguation {
@@ -15,6 +15,6 @@ object InitialDisambiguation {
     }
 
     fun matches(initial: String?, reading: String): Boolean =
-        initial == null || TwelveKeyPreedit.parseComment(reading)?.firstOrNull()
+        initial == null || PanelSnapshotCommon.parseComment(reading)?.firstOrNull()
             ?.let { MultiKeyProfile.active.initialUnit(it) == initial } == true
 }

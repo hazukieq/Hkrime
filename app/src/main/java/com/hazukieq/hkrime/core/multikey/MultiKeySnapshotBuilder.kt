@@ -2,8 +2,9 @@ package com.hazukieq.hkrime.core.multikey
 
 import com.hazukieq.hkrime.core.panel.EngineLocalState
 import com.hazukieq.hkrime.core.panel.PanelMode
+import com.hazukieq.hkrime.core.panel.PanelSnapshot
 import com.hazukieq.hkrime.core.panel.PanelSnapshotCommon
-import com.hazukieq.hkrime.core.twelvekey.TwelveKeySnapshotBuilder
+import com.hazukieq.hkrime.core.panel.PanelTuning
 
 import com.hazukieq.hkrime.core.Rime
 import com.hazukieq.hkrime.core.panel.CandidateItem
@@ -13,8 +14,6 @@ import com.hazukieq.hkrime.core.panel.INITIAL_LETTER_SEGMENT
 import com.hazukieq.hkrime.core.panel.RECOMMEND_SEGMENT
 import com.hazukieq.hkrime.core.panel.RecommendationLayer
 import com.hazukieq.hkrime.core.panel.SyllableGroup
-import com.hazukieq.hkrime.core.panel.TwelveKeySnapshot
-import com.hazukieq.hkrime.core.twelvekey.TwelveKeyTuning
 import com.hazukieq.hkrime.util.DiagLog
 
 /**
@@ -30,7 +29,7 @@ object MultiKeySnapshotBuilder {
 
     fun build(
         local: EngineLocalState,
-        maxCandidates: Int = TwelveKeyTuning.MAX_CANDIDATES,
+        maxCandidates: Int = PanelTuning.MAX_CANDIDATES,
         wantGroups: Boolean = true,
         candidatesOverride: List<CandidateItem>? = null,
         appRankingEnabled: Boolean = true,
@@ -39,14 +38,14 @@ object MultiKeySnapshotBuilder {
         preFetchedInlinePrefix: String? = null,
         prefixCandidates: List<CandidateItem> = emptyList(),
         profile: MultiKeyProfile = MultiKeyProfile.active,
-    ): TwelveKeySnapshot {
-        if (local.isEmpty) return TwelveKeySnapshot.EMPTY
+    ): PanelSnapshot {
+        if (local.isEmpty) return PanelSnapshot.EMPTY
         val input = local.input
         val consumedEnd = local.consumedEnd
         val remaining = local.remaining
         val probeMore = wantGroups && phonetics.isNotEmpty() &&
-            maxCandidates >= TwelveKeyTuning.CONFIRM_RECOMMEND_LIMIT &&
-            maxCandidates < TwelveKeyTuning.CONFIRM_ALL_LIMIT
+            maxCandidates >= PanelTuning.CONFIRM_RECOMMEND_LIMIT &&
+            maxCandidates < PanelTuning.CONFIRM_ALL_LIMIT
 
         val flat: List<CandidateItem>
         var degraded = false
@@ -96,7 +95,7 @@ object MultiKeySnapshotBuilder {
                 emptyList()
             }
             val preview = rec.barEntries.firstOrNull()?.text.orEmpty()
-            return TwelveKeySnapshot(
+            return PanelSnapshot(
                 input = input,
                 consumedEnd = consumedEnd,
                 remaining = remaining,
@@ -117,8 +116,8 @@ object MultiKeySnapshotBuilder {
             )
         }
 
-        val barOrdered = if (wantGroups && flat.size > TwelveKeyTuning.BAR_CANDIDATES) {
-            flat.subList(0, TwelveKeyTuning.BAR_CANDIDATES)
+        val barOrdered = if (wantGroups && flat.size > PanelTuning.BAR_CANDIDATES) {
+            flat.subList(0, PanelTuning.BAR_CANDIDATES)
         } else {
             flat
         }
@@ -132,9 +131,9 @@ object MultiKeySnapshotBuilder {
             inputBinder = inputBinder,
             wantGroups = wantGroups,
             mapFallbackLetters = true,
-            initial = null,
+            firstSegmentSyllables = emptySet(),
         )
-        val boundBar = rec.barEntries.take(TwelveKeyTuning.BAR_ITEMS).map { if (it.inputSpan != null) it else inputBinder.bind(it) }
+        val boundBar = rec.barEntries.take(PanelTuning.BAR_ITEMS).map { if (it.inputSpan != null) it else inputBinder.bind(it) }
         val boundRecommend = rec.recommend.map { if (it.inputSpan != null) it else inputBinder.bind(it) }
         val groupsWithRecommend = if (!wantGroups) {
             emptyList()
@@ -149,7 +148,7 @@ object MultiKeySnapshotBuilder {
         val previewText = boundBar.firstOrNull { it.text.isNotEmpty() }?.text ?: ""
         val inlineText = (preFetchedInlinePrefix ?: runCatching { Rime.getCompositionPrefix() }.getOrDefault("")) + previewText
         val fallback = if (boundBar.isEmpty() && remaining.isNotEmpty()) {
-            val raw = remaining.takeLast(TwelveKeyTuning.MAX_FALLBACK_CODE)
+            val raw = remaining.takeLast(PanelTuning.MAX_FALLBACK_CODE)
             val letters = buildString {
                 for (ch in raw) append(profile.keyLetters(ch).firstOrNull() ?: ch)
             }
@@ -162,7 +161,7 @@ object MultiKeySnapshotBuilder {
             "build code=$input mode=multikey(${profile.id}) wantGroups=$wantGroups groups=${groupsWithRecommend.size}" +
                 " bar=${boundBar.size} engine=${flat.size}",
         )
-        return TwelveKeySnapshot(
+        return PanelSnapshot(
             input = input,
             consumedEnd = consumedEnd,
             remaining = remaining,
@@ -192,13 +191,13 @@ object MultiKeySnapshotBuilder {
         maxCandidates: Int,
         hasEngineMore: Boolean,
         profile: MultiKeyProfile,
-    ): TwelveKeySnapshot {
+    ): PanelSnapshot {
         val code = local.remaining
         val plan = CandidateInputBoundary.InputPlan(code)
         val binder = CandidateSelection.InputBinder(code, local.consumedEnd)
         val matchCache = HashMap<Pair<String, Int>, Boolean>()
         val matched = ArrayList<CandidateItem>(flat.size)
-        val barMatched = ArrayList<CandidateItem>(minOf(flat.size, TwelveKeyTuning.BAR_CANDIDATES))
+        val barMatched = ArrayList<CandidateItem>(minOf(flat.size, PanelTuning.BAR_CANDIDATES))
         flat.forEachIndexed { idx, rawItem ->
             val item = binder.bind(rawItem)
             val span = item.inputSpan ?: return@forEachIndexed
@@ -209,7 +208,7 @@ object MultiKeySnapshotBuilder {
             }
             if (ok) {
                 matched.add(item)
-                if (idx < TwelveKeyTuning.BAR_CANDIDATES) barMatched.add(item)
+                if (idx < PanelTuning.BAR_CANDIDATES) barMatched.add(item)
             }
         }
         val words = matched.distinctBy { it.text }
@@ -227,15 +226,15 @@ object MultiKeySnapshotBuilder {
             )
         } else {
             RecommendationLayer.Result(
-                barEntries = barMatched.distinctBy { it.text }.take(TwelveKeyTuning.BAR_ITEMS),
+                barEntries = barMatched.distinctBy { it.text }.take(PanelTuning.BAR_ITEMS),
                 recommend = if (wantGroups) words.take(maxCandidates) else emptyList(),
             )
         }
         val recommend = rec.recommend
         val hasMore = wantGroups && !degraded &&
             hasEngineMore &&
-            recommend.size >= TwelveKeyTuning.CONFIRM_RECOMMEND_LIMIT &&
-            maxCandidates < TwelveKeyTuning.CONFIRM_ALL_LIMIT
+            recommend.size >= PanelTuning.CONFIRM_RECOMMEND_LIMIT &&
+            maxCandidates < PanelTuning.CONFIRM_ALL_LIMIT
         val bar = rec.barEntries
         val groups = if (wantGroups) {
             listOf(SyllableGroup("", emptyList(), recommend, RECOMMEND_SEGMENT)) +
@@ -248,7 +247,7 @@ object MultiKeySnapshotBuilder {
                 " groups=${groups.size} bar=${bar.size} words=${words.size} hasMore=$hasMore" +
                 " phonetics=${phonetics.joinToString(" ")}",
         )
-        return TwelveKeySnapshot(
+        return PanelSnapshot(
             input = local.input,
             consumedEnd = local.consumedEnd,
             remaining = code,
@@ -273,12 +272,12 @@ object MultiKeySnapshotBuilder {
 
     /** 樂觀瞬時快照（<1ms，不碰引擎）：互斥聲母切換時跳過舊池無效綁定，左列保持恆定順序不重排。 */
     fun optimisticPhonetic(
-        previous: TwelveKeySnapshot,
+        previous: PanelSnapshot,
         remaining: String,
         phonetics: List<PhoneticSelection>,
         appRankingEnabled: Boolean,
         profile: MultiKeyProfile = MultiKeyProfile.active,
-    ): TwelveKeySnapshot? {
+    ): PanelSnapshot? {
         if (remaining.isEmpty() || previous.isEmpty || previous.remaining != remaining) return null
         val binder = CandidateSelection.InputBinder(remaining, 0)
         val pool = if (previous.recommend.isNotEmpty()) previous.recommend else previous.barEntries
@@ -291,7 +290,7 @@ object MultiKeySnapshotBuilder {
         val matched = when {
             phonetics.isEmpty() -> pool
             disjointFirst -> emptyList()
-            else -> pool.take(TwelveKeyTuning.CONFIRM_RECOMMEND_LIMIT).map { item ->
+            else -> pool.take(PanelTuning.CONFIRM_RECOMMEND_LIMIT).map { item ->
                 binder.bind(item.copy(index = -1, engineSpan = null))
             }.filter { item ->
                 val span = item.inputSpan ?: return@filter false
@@ -300,12 +299,12 @@ object MultiKeySnapshotBuilder {
             }
         }
         val words = matched.distinctBy { it.text }
-        val recommend = words.take(TwelveKeyTuning.CONFIRM_RECOMMEND_LIMIT)
-        val bar = words.take(TwelveKeyTuning.BAR_ITEMS)
+        val recommend = words.take(PanelTuning.CONFIRM_RECOMMEND_LIMIT)
+        val bar = words.take(PanelTuning.BAR_ITEMS)
         val groups = listOf(SyllableGroup("", emptyList(), recommend, RECOMMEND_SEGMENT)) +
             confirmGroups(remaining, phonetics, profile)
         val preview = bar.firstOrNull()?.text.orEmpty()
-        return TwelveKeySnapshot(
+        return PanelSnapshot(
             input = previous.input,
             consumedEnd = previous.consumedEnd,
             remaining = remaining,
@@ -346,7 +345,7 @@ object MultiKeySnapshotBuilder {
         if (segCode.isEmpty()) return emptyList()
 
         val syllables = profile.syllablesCompletingPrefix(segCode)
-            .take(TwelveKeyTuning.MAX_CONFIRM_SYLLABLES)
+            .take(PanelTuning.MAX_CONFIRM_SYLLABLES)
         val letters = InitialDisambiguation.choices(segCode)
 
         // 單鍵（如 9 鍵 `3` = def）：將單字母完整音節（`e`）與聲母（`d`, `f`）合併按自然鍵位字母序排列，

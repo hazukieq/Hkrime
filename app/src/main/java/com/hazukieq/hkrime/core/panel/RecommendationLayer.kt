@@ -1,10 +1,6 @@
 package com.hazukieq.hkrime.core.panel
 
 import com.hazukieq.hkrime.core.multikey.CandidateSelection
-import com.hazukieq.hkrime.core.twelvekey.TwelveKeySnapshotBuilder
-import com.hazukieq.hkrime.core.twelvekey.TwelveKeyTuning
-
-import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit
 
 /**
  * App 側唯一推薦代理人（Recommendation Layer）。
@@ -19,8 +15,8 @@ import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit
  */
 internal object RecommendationLayer {
 
-    private const val BAR_ITEMS = TwelveKeyTuning.BAR_ITEMS
-    private const val FIRST_SEGMENT_CHARS = TwelveKeyTuning.FIRST_SEGMENT_CHARS
+    private const val BAR_ITEMS = PanelTuning.BAR_ITEMS
+    private const val FIRST_SEGMENT_CHARS = PanelTuning.FIRST_SEGMENT_CHARS
     private const val CONFIRM_ZONE1_WORD_LIMIT = 12
     private const val CONFIRM_ZONE2_CHAR_LIMIT = 16
 
@@ -45,7 +41,7 @@ internal object RecommendationLayer {
         inputBinder: CandidateSelection.InputBinder,
         wantGroups: Boolean,
         mapFallbackLetters: Boolean,
-        initial: String? = null,
+        firstSegmentSyllables: Set<String> = emptySet(),
     ): Result {
         val barCandidates = if (mapFallbackLetters) {
             CandidateRanking.preferCompleteFirst(barOrdered.map(inputBinder::bind), remaining)
@@ -55,7 +51,12 @@ internal object RecommendationLayer {
         val barEntries = if (ordered.isEmpty() && fallbackChars.isNotEmpty()) {
             fallbackChars.take(BAR_ITEMS)
         } else {
-            withFirstSegmentChars(CandidateRanking.rankBar(barCandidates, BAR_ITEMS), barCandidates, remaining, initial)
+            withFirstSegmentChars(
+                CandidateRanking.rankBar(barCandidates, BAR_ITEMS),
+                barCandidates,
+                remaining,
+                firstSegmentSyllables,
+            )
         }
         val recommend = if (wantGroups) recommendWords(ordered, fallbackChars) else emptyList()
         val barWithPrefix = if (mapFallbackLetters && prefixCandidates.isNotEmpty()) {
@@ -170,8 +171,8 @@ internal object RecommendationLayer {
         fallbackChars: List<CandidateItem> = emptyList(),
     ): List<CandidateItem> {
         val seen = HashSet<String>()
-        val wordCandidates = ArrayList<CandidateItem>(TwelveKeyTuning.RECOMMEND_WORDS * 2)
-        val chars = ArrayList<CandidateItem>(TwelveKeyTuning.RECOMMEND_CHARS)
+        val wordCandidates = ArrayList<CandidateItem>(PanelTuning.RECOMMEND_WORDS * 2)
+        val chars = ArrayList<CandidateItem>(PanelTuning.RECOMMEND_CHARS)
 
         fun addWord(item: CandidateItem) {
             if (item.text.isEmpty() || !seen.add(item.text)) return
@@ -180,7 +181,7 @@ internal object RecommendationLayer {
 
         fun addChar(item: CandidateItem) {
             if (item.text.length != 1 || !seen.add(item.text)) return
-            if (chars.size < TwelveKeyTuning.RECOMMEND_CHARS) chars.add(item)
+            if (chars.size < PanelTuning.RECOMMEND_CHARS) chars.add(item)
         }
 
         CandidateRanking.fullBarOrder(engineCandidates).forEach { item ->
@@ -191,12 +192,12 @@ internal object RecommendationLayer {
             }
         }
         val quotas = intArrayOf(
-            TwelveKeyTuning.RECOMMEND_WORDS_TWO,
-            TwelveKeyTuning.RECOMMEND_WORDS_THREE,
-            TwelveKeyTuning.RECOMMEND_WORDS_FOUR_PLUS,
+            PanelTuning.RECOMMEND_WORDS_TWO,
+            PanelTuning.RECOMMEND_WORDS_THREE,
+            PanelTuning.RECOMMEND_WORDS_FOUR_PLUS,
         )
         val picked = IntArray(3)
-        val words = ArrayList<CandidateItem>(TwelveKeyTuning.RECOMMEND_WORDS)
+        val words = ArrayList<CandidateItem>(PanelTuning.RECOMMEND_WORDS)
         val overflow = ArrayList<CandidateItem>(wordCandidates.size)
         wordCandidates.forEach { item ->
             val bucket = when (item.text.length) {
@@ -212,7 +213,7 @@ internal object RecommendationLayer {
             }
         }
         var extra = 0
-        while (words.size < TwelveKeyTuning.RECOMMEND_WORDS && extra < overflow.size) {
+        while (words.size < PanelTuning.RECOMMEND_WORDS && extra < overflow.size) {
             words.add(overflow[extra++])
         }
         fallbackChars.forEach(::addChar)
@@ -271,17 +272,13 @@ internal object RecommendationLayer {
         bar: List<CandidateItem>,
         ranked: List<CandidateItem>,
         remaining: String,
-        initial: String? = null,
+        firstSegmentSyllables: Set<String>,
     ): List<CandidateItem> {
         if (remaining.isEmpty() || bar.isEmpty() || bar.any { it.text.length == 1 }) return bar
-        if (ranked.none { it.text.length == 1 }) return bar
-        val head = TwelveKeySnapshotBuilder.splitParts(remaining, initial).firstOrNull() ?: return bar
-        if (head.rest.isEmpty()) return bar
-        val syllables = head.syllables.take(FIRST_SEGMENT_CHARS).toSet()
-        if (syllables.isEmpty()) return bar
+        if (firstSegmentSyllables.isEmpty() || ranked.none { it.text.length == 1 }) return bar
         val chars = ranked.asSequence()
             .filter { it.text.length == 1 }
-            .filter { it.comment.trim().substringBefore(' ') in syllables }
+            .filter { it.comment.trim().substringBefore(' ') in firstSegmentSyllables }
             .distinctBy { it.text }
             .take(FIRST_SEGMENT_CHARS)
             .toList()

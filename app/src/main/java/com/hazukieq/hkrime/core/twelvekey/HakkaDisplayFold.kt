@@ -2,17 +2,17 @@ package com.hazukieq.hkrime.core.twelvekey
 
 import com.hazukieq.hkrime.core.panel.CandidateItem
 import com.hazukieq.hkrime.core.panel.ISOLATED_SEGMENT
-import com.hazukieq.hkrime.core.panel.PanelMode
-import com.hazukieq.hkrime.core.panel.PanelNavigation
-import com.hazukieq.hkrime.core.panel.SyllableGroup
-
 import com.hazukieq.hkrime.core.panel.PanelDisplayGroup
+import com.hazukieq.hkrime.core.panel.SyllableGroup
 
 /**
  * 客語 12 鍵專屬左列折疊：多音節詞行並進第一個音節的組；孤立音節行與推薦組不受影響。
  * 26 鍵直出方案與非客語多鍵方案嚴禁呼叫此函數（由 `core.panel.PanelNavigation` 按 `PanelMode` 徹底隔離）。
  */
-internal fun foldGroupsForDisplay(groups: List<SyllableGroup>, engineOrderOnly: Boolean = false): List<PanelDisplayGroup> {
+internal fun foldGroupsForDisplay(
+    groups: List<SyllableGroup>,
+    engineOrderOnly: Boolean = false,
+): List<PanelDisplayGroup> {
     val order = LinkedHashMap<String, MutableList<CandidateItem>>()
     val segments = HashMap<String, Int>()
     groups.forEach { group ->
@@ -27,7 +27,9 @@ internal fun foldGroupsForDisplay(groups: List<SyllableGroup>, engineOrderOnly: 
     }
     return order.map { (reading, items) ->
         if (engineOrderOnly) return@map PanelDisplayGroup(
-            reading, items.sortedBy { it.index }, segments[reading] ?: -1,
+            reading,
+            items.sortedBy { it.index },
+            segments[reading] ?: -1,
         )
         val seen = HashSet<String>()
         val unique = items.filter { seen.add(it.text) }

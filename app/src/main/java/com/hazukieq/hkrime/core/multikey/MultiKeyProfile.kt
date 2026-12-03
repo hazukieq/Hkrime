@@ -68,6 +68,9 @@ sealed interface MultiKeyProfile {
     /** 將首候選讀音具象化到已輸入碼位上，不補未輸入音節或韻母。 */
     fun rewritePreedit(raw: String, firstText: String?, firstComment: String?, rawInput: String): String?
 
+    /** 是否在非引擎字典單字兜底時校驗（restCode, reading）；僅客語 12 鍵覆寫。 */
+    fun matchDictionarySplit(code: String, restCode: String, reading: String): Boolean = false
+
     /** 無候選兜底時把單個原碼鍵轉為代表字母。 */
     fun fallbackLetter(codeChar: Char): String
 
@@ -125,6 +128,10 @@ sealed interface MultiKeyProfile {
             firstComment: String?,
             rawInput: String,
         ): String? = TwelveKeyPreedit.rewrite(raw, firstText, firstComment, rawInput = rawInput)
+
+        override fun matchDictionarySplit(code: String, restCode: String, reading: String): Boolean =
+            com.hazukieq.hkrime.core.twelvekey.TwelveKeySnapshotBuilder.splitParts(code)
+                .any { it.rest == restCode && reading in it.syllables }
 
         override fun fallbackLetter(codeChar: Char): String =
             if (TwelveKeyPreedit.hasTokenBindings()) TwelveKeyPreedit.fallbackTokenLetter(codeChar)
@@ -226,7 +233,7 @@ sealed interface MultiKeyProfile {
         private val maxSyllableLen: Int = syllables.maxOf { it.length }
 
         private fun isCodeLetter(c: Char): Boolean =
-            if (TwelveKeyPreedit.hasTokenBindings()) TwelveKeyPreedit.isBoundHandle(c)
+            if (MultiKeyTokenBindings.isActive()) MultiKeyTokenBindings.isBoundHandle(c)
             else c in '2'..'9'
 
         override fun isCodeChar(c: Char): Boolean = c == '\'' || isCodeLetter(c)
@@ -235,8 +242,8 @@ sealed interface MultiKeyProfile {
             input.isNotEmpty() && input.all { isCodeChar(it) || it.isWhitespace() }
 
         override fun keyLetters(c: Char): String {
-            if (TwelveKeyPreedit.hasTokenBindings()) {
-                val bound = TwelveKeyPreedit.tokenBindingsSnapshot()[c]
+            if (MultiKeyTokenBindings.isActive()) {
+                val bound = MultiKeyTokenBindings.snapshot()[c]
                 if (!bound.isNullOrEmpty()) return bound.joinToString("")
             }
             return keyMap[c.lowercaseChar()].orEmpty()
@@ -245,8 +252,8 @@ sealed interface MultiKeyProfile {
         override fun codeOf(syllable: String): String {
             if (syllable.isEmpty()) return ""
             val lower = syllable.lowercase()
-            if (TwelveKeyPreedit.hasTokenBindings()) {
-                return TwelveKeyPreedit.encodeRawByBindings(lower)
+            if (MultiKeyTokenBindings.isActive()) {
+                return MultiKeyTokenBindings.encodeRaw(lower)
             }
             return defaultCodeOf(lower)
         }
@@ -255,8 +262,8 @@ sealed interface MultiKeyProfile {
             syllable.firstOrNull()?.lowercaseChar()?.toString().orEmpty()
 
         override fun keyInitialUnits(codeChar: Char, isLast: Boolean): List<String> {
-            if (TwelveKeyPreedit.hasTokenBindings()) {
-                val tokens = TwelveKeyPreedit.tokenBindingsSnapshot()[codeChar]
+            if (MultiKeyTokenBindings.isActive()) {
+                val tokens = MultiKeyTokenBindings.snapshot()[codeChar]
                 if (!tokens.isNullOrEmpty()) {
                     return tokens.filter { it in initialToSyllables }.sorted()
                 }
@@ -278,8 +285,8 @@ sealed interface MultiKeyProfile {
 
         private fun exactSyllablesForClean(clean: String): List<String> {
             if (clean.isEmpty()) return emptyList()
-            if (!TwelveKeyPreedit.hasTokenBindings()) return codeToSyllables[clean].orEmpty()
-            val bindings = TwelveKeyPreedit.tokenBindingsSnapshot()
+            if (!MultiKeyTokenBindings.isActive()) return codeToSyllables[clean].orEmpty()
+            val bindings = MultiKeyTokenBindings.snapshot()
             val out = ArrayList<String>(4)
             fun walk(stepIdx: Int, node: NineTrieNode) {
                 if (stepIdx == clean.length) {
@@ -375,9 +382,9 @@ sealed interface MultiKeyProfile {
             val clean = effectiveCode.filter { isCodeLetter(it) }
             if (clean.isEmpty()) return null
 
-            val matchedCleanLen: Int = if (TwelveKeyPreedit.hasTokenBindings()) {
+            val matchedCleanLen: Int = if (MultiKeyTokenBindings.isActive()) {
                 // 直接沿 effectiveCode 實際句柄前向匹配 reading，避免不同鍵盤/句柄共享字母時反查句柄失配。
-                val bindings = TwelveKeyPreedit.tokenBindingsSnapshot()
+                val bindings = MultiKeyTokenBindings.snapshot()
                 fun matchForward(codeIdx: Int, strPos: Int): Int? {
                     if (strPos == lower.length) return codeIdx
                     if (codeIdx >= clean.length) return null
@@ -414,35 +421,67 @@ sealed interface MultiKeyProfile {
             rawInput: String,
         ): String? {
             val cleanRaw = raw.replace("\u2038", "")
+            val separated = separateTrailingCodeChars(cleanRaw)
             val comment = firstComment?.trim().orEmpty()
             val base = if (comment.isEmpty()) {
-                cleanRaw
+                separated
             } else {
-                PreeditPresentation.materializeSegmentedPreedit(cleanRaw, comment)
+                PreeditPresentation.materializeSegmentedPreedit(separated, comment)
             }
-            if (!TwelveKeyPreedit.hasTokenBindings()) return base
-            return decodeRemainingBoundHandles(base)
+            return decodeRemainingCodeChars(base)
         }
 
-        private fun decodeRemainingBoundHandles(text: String): String {
-            var hasHandle = false
-            for (i in text.indices) {
-                if (TwelveKeyPreedit.isBoundHandle(text[i])) {
-                    hasHandle = true
+        private fun isRawCodeChar(ch: Char): Boolean =
+            if (MultiKeyTokenBindings.isActive()) MultiKeyTokenBindings.isBoundHandle(ch)
+            else ch in '2'..'9'
+
+        /**
+         * 將緊貼在已解碼音節後的裸碼位（如 `deD`、`zengG`、`de9`）拆出空格，
+         * 避免 `materializeSegmentedPreedit` 將尾碼併入前一音節或把數字/句柄貼在音節尾部。
+         */
+        private fun separateTrailingCodeChars(text: String): String {
+            var needsSplit = false
+            for (i in 1 until text.length) {
+                val prev = text[i - 1]
+                if (isRawCodeChar(text[i]) && !isRawCodeChar(prev) && prev != ' ' && prev != '\'') {
+                    needsSplit = true
                     break
                 }
             }
-            if (!hasHandle) return text
+            if (!needsSplit) return text
+            val out = StringBuilder(text.length + 4)
+            for (i in text.indices) {
+                val ch = text[i]
+                if (i > 0 && isRawCodeChar(ch)) {
+                    val prev = text[i - 1]
+                    if (!isRawCodeChar(prev) && prev != ' ' && prev != '\'') {
+                        out.append(' ')
+                    }
+                }
+                out.append(ch)
+            }
+            return out.toString()
+        }
+
+        private fun decodeRemainingCodeChars(text: String): String {
+            var hasCode = false
+            for (i in text.indices) {
+                if (isRawCodeChar(text[i])) {
+                    hasCode = true
+                    break
+                }
+            }
+            if (!hasCode) return text
             val out = StringBuilder(text.length + 8)
             var i = 0
             while (i < text.length) {
-                if (!TwelveKeyPreedit.isBoundHandle(text[i])) {
+                if (!isRawCodeChar(text[i])) {
                     out.append(text[i])
                     i++
                     continue
                 }
                 var j = i
-                while (j < text.length && TwelveKeyPreedit.isBoundHandle(text[j])) j++
+                while (j < text.length && isRawCodeChar(text[j])) j++
                 val handleRun = text.substring(i, j)
                 if (i > 0 && text[i - 1] != ' ' && text[i - 1] != '\'') {
                     out.append(' ')
@@ -458,10 +497,10 @@ sealed interface MultiKeyProfile {
             if (spans != null) return spans.joinToString(" ") { it.second }
             for (cut in run.length - 1 downTo 1) {
                 val head = decodeSpans(run.substring(0, cut)) ?: continue
-                val tailLetters = run.substring(cut).map { fallbackLetter(it) }.joinToString("")
+                val tailLetters = run.substring(cut).map { fallbackLetter(it) }.joinToString(" ")
                 return head.joinToString(" ") { it.second } + " " + tailLetters
             }
-            return run.map { fallbackLetter(it) }.joinToString("")
+            return run.map { fallbackLetter(it) }.joinToString(" ")
         }
 
         override fun fallbackLetter(codeChar: Char): String =
@@ -486,19 +525,19 @@ sealed interface MultiKeyProfile {
         private val sortedMultigraphs: List<String> =
             multigraphInitials.filter { it.length > 1 }.sortedByDescending { it.length }
 
-        override fun isCodeChar(c: Char): Boolean = c == '\'' || TwelveKeyPreedit.isBoundHandle(c)
+        override fun isCodeChar(c: Char): Boolean = c == '\'' || MultiKeyTokenBindings.isBoundHandle(c)
 
         override fun isCodeString(input: String): Boolean =
             input.isNotEmpty() && input.all { isCodeChar(it) || it.isWhitespace() }
 
         override fun keyLetters(c: Char): String {
-            val bound = TwelveKeyPreedit.tokenBindingsSnapshot()[c]
+            val bound = MultiKeyTokenBindings.snapshot()[c]
             return bound?.joinToString("").orEmpty()
         }
 
         override fun codeOf(syllable: String): String {
             if (syllable.isEmpty()) return ""
-            return TwelveKeyPreedit.encodeRawByBindings(syllable.lowercase())
+            return MultiKeyTokenBindings.encodeRaw(syllable.lowercase())
         }
 
         override fun initialUnit(syllable: String): String {
@@ -510,7 +549,7 @@ sealed interface MultiKeyProfile {
         }
 
         override fun keyInitialUnits(codeChar: Char, isLast: Boolean): List<String> {
-            val tokens = TwelveKeyPreedit.tokenBindingsSnapshot()[codeChar]
+            val tokens = MultiKeyTokenBindings.snapshot()[codeChar]
             if (!tokens.isNullOrEmpty()) return tokens.map { it.lowercase() }.distinct().sorted()
             return emptyList()
         }
@@ -518,26 +557,17 @@ sealed interface MultiKeyProfile {
         override fun isKnownSyllable(syllable: String): Boolean {
             val lower = syllable.lowercase()
             return lower.isNotEmpty() &&
-                (Mandarin9Key.isKnownSyllable(lower) || TwelveKeyPreedit.isKnownSyllable(lower) || lower in allAtoms)
+                (Mandarin9Key.isKnownSyllable(lower) || lower in allAtoms)
         }
 
-        override fun exactSyllables(code: String): List<String> {
-            val m = Mandarin9Key.exactSyllables(code)
-            if (m.isNotEmpty()) return m
-            return TwelveKeyPreedit.exactSyllables(code)
-        }
+        override fun exactSyllables(code: String): List<String> =
+            Mandarin9Key.exactSyllables(code)
 
-        override fun syllablesCompletingPrefix(pending: String): List<String> {
-            val m = Mandarin9Key.syllablesCompletingPrefix(pending)
-            if (m.isNotEmpty()) return m
-            return TwelveKeyPreedit.syllablesCompletingPrefix(pending)
-        }
+        override fun syllablesCompletingPrefix(pending: String): List<String> =
+            Mandarin9Key.syllablesCompletingPrefix(pending)
 
-        override fun syllablesByInitials(initials: List<String>): List<String> {
-            val m = Mandarin9Key.syllablesByInitials(initials)
-            if (m.isNotEmpty()) return m
-            return TwelveKeyPreedit.syllablesByInitials(initials)
-        }
+        override fun syllablesByInitials(initials: List<String>): List<String> =
+            Mandarin9Key.syllablesByInitials(initials)
 
         override fun isSuffixOnlySyllable(syllable: String): Boolean = false
 
@@ -547,14 +577,13 @@ sealed interface MultiKeyProfile {
         override fun allowsAbbrevInitial(letter: Char): Boolean = letter.lowercaseChar() in 'a'..'z'
 
         override fun hasFullSyllable(code: String): Boolean =
-            Mandarin9Key.hasFullSyllable(code) || TwelveKeyPreedit.hasFullSyllable(code)
+            Mandarin9Key.hasFullSyllable(code)
 
         override fun decodeSpans(code: String): List<Pair<String, String>>? =
-            Mandarin9Key.decodeSpans(code) ?: TwelveKeyPreedit.decodeSpans(code)
+            Mandarin9Key.decodeSpans(code)
 
         override fun resolveExactCodeLength(reading: String, effectiveCode: String): Int? =
             Mandarin9Key.resolveExactCodeLength(reading, effectiveCode)
-                ?: Hakka12Key.resolveExactCodeLength(reading, effectiveCode)
 
         override fun rewritePreedit(
             raw: String,
@@ -564,7 +593,7 @@ sealed interface MultiKeyProfile {
         ): String? = Mandarin9Key.rewritePreedit(raw, firstText, firstComment, rawInput)
 
         override fun fallbackLetter(codeChar: Char): String {
-            val bound = TwelveKeyPreedit.tokenBindingsSnapshot()[codeChar]
+            val bound = MultiKeyTokenBindings.snapshot()[codeChar]
             return bound?.firstOrNull() ?: codeChar.toString()
         }
     }

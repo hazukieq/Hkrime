@@ -177,6 +177,12 @@ object TwelveKeySnapshotBuilder {
             ordered
         }
         val inputBinder = CandidateSelection.InputBinder(remaining, consumedEnd)
+        val firstSegSyllables = splitParts(remaining, initial).firstOrNull()
+            ?.takeIf { it.rest.isNotEmpty() }
+            ?.syllables
+            ?.take(TwelveKeyTuning.FIRST_SEGMENT_CHARS)
+            ?.toSet()
+            .orEmpty()
         val rec = RecommendationLayer.normal(
             ordered = ordered,
             barOrdered = barOrdered,
@@ -186,7 +192,7 @@ object TwelveKeySnapshotBuilder {
             inputBinder = inputBinder,
             wantGroups = wantGroups,
             mapFallbackLetters = mapFallbackLetters,
-            initial = initial,
+            firstSegmentSyllables = firstSegSyllables,
         )
         val barWithPrefix = rec.barEntries
         val recommendWithPrefix = rec.recommend

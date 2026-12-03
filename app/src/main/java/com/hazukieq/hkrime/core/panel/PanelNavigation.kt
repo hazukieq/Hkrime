@@ -20,7 +20,7 @@ internal class PanelNavigation {
     private var contextKey: String = ""
     private var phonetics: List<PhoneticSelection> = emptyList()
 
-    fun submit(snapshot: TwelveKeySnapshot, preserveReading: Boolean = false) {
+    fun submit(snapshot: PanelSnapshot, preserveReading: Boolean = false) {
         val previous = groups.getOrNull(activeIndex)?.reading?.takeIf { it.isNotEmpty() }
         val changed = snapshot.remaining != lastRemaining || snapshot.phonetics != phonetics
         groups = when (snapshot.mode) {

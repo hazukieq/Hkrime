@@ -153,6 +153,7 @@ object TwelveKeyPreedit {
         java.util.concurrent.ConcurrentHashMap()
 
     internal fun updateTokenBindings(bindings: Map<Char, List<String>>) {
+        com.hazukieq.hkrime.core.multikey.MultiKeyTokenBindings.update(bindings)
         if (bindings.isEmpty()) {
             if (activeTokenBindings.isEmpty()) return
             activeTokenBindings = emptyMap()
@@ -2133,39 +2134,8 @@ object TwelveKeyPreedit {
      * 用戶分詞鍵 `'` 還原回 `'`。未按分詞鍵的自動分隔空格保持不變。
      */
     @JvmStatic
-    fun restoreDelimiters(preedit: String?, rawInput: String?): String? {
-        if (preedit.isNullOrEmpty() || rawInput.isNullOrEmpty() || rawInput.indexOf('\'') < 0) {
-            return preedit
-        }
-        val clean = preedit.replace(CARET_MARK, "")
-        var split = clean.length
-        while (split > 0 && clean[split - 1].code < 128) split--
-        val prefix = clean.substring(0, split)
-        val tail = clean.substring(split)
-        val nonSepLen = tail.count { it != '\'' && !it.isWhitespace() }
-        val quotePositions = collectQuotePositions(rawInput, tail, nonSepLen)
-        if (quotePositions.isEmpty()) return preedit
-
-        val out = StringBuilder(tail.length + 2)
-        var nonSepIdx = 0
-        var i = 0
-        while (i < tail.length) {
-            val ch = tail[i]
-            if (ch == '\'' || ch.isWhitespace()) {
-                out.append(if (nonSepIdx in quotePositions) '\'' else ch)
-                i++
-                while (i < tail.length && tail[i].isWhitespace()) i++
-            } else {
-                out.append(ch)
-                nonSepIdx++
-                i++
-            }
-        }
-        if (nonSepLen in quotePositions && (out.isEmpty() || out.last() != '\'')) {
-            out.append('\'')
-        }
-        return prefix + out.toString()
-    }
+    fun restoreDelimiters(preedit: String?, rawInput: String?): String? =
+        com.hazukieq.hkrime.core.panel.PanelSnapshotCommon.restoreDelimiters(preedit, rawInput)
 
     /** 對齊已輸入碼位；簡拼和半截拼音只展示已匹配部分，未輸入的音節不補全。 */
     private fun resolveCovered(codes: String, engine: List<String>?): Pair<Int, List<String>>? =
@@ -2304,22 +2274,8 @@ object TwelveKeyPreedit {
         return out.toString()
     }
 
-    private val COMMENT_SEP = Regex("[\\s\u3000]+")
-
-    internal fun parseComment(comment: String?): List<String>? {
-        if (comment.isNullOrEmpty()) return null
-        val cleaned = if ('\uFF3B' in comment || '\uFF3D' in comment) {
-            comment.replace("\uFF3B", "").replace("\uFF3D", "")
-        } else {
-            comment
-        }
-        val text = cleaned.trim()
-        if (text.isEmpty()) return null
-        if ('\u3000' !in text && '\t' !in text && '\n' !in text && "  " !in text) {
-            return text.split(' ').ifEmpty { null }
-        }
-        return text.split(COMMENT_SEP).filter { it.isNotEmpty() }.ifEmpty { null }
-    }
+    internal fun parseComment(comment: String?): List<String>? =
+        com.hazukieq.hkrime.core.panel.PanelSnapshotCommon.parseComment(comment)
 
     private val MULTI_DELIMITER = Regex("[\u0027\\s]+")
 

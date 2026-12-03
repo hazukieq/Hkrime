@@ -1,7 +1,6 @@
 package com.hazukieq.hkrime.core.panel
 
 import com.hazukieq.hkrime.core.multikey.PhoneticSelection
-import com.hazukieq.hkrime.core.twelvekey.TwelveKeyTuning
 
 
 /**
@@ -19,7 +18,7 @@ const val SYNTHETIC_SEGMENT = -2
  * 展開面板「推薦」組的 [SyllableGroup.segment] 標記。
  *
  * 推薦組 = 聯想詞 + 單字（候選條同一套順序；40 個 = 30 詞 + 10 單字，
- * 見 [TwelveKeyTuning.RECOMMEND_WORDS] / [TwelveKeyTuning.RECOMMEND_CHARS]），
+ * 見 [PanelTuning.RECOMMEND_WORDS] / [PanelTuning.RECOMMEND_CHARS]），
  * 它沒有讀音（reading 為空），在左列固定排第一。用負數與段組（>=0）、合成候選（-2）區分。
  */
 const val RECOMMEND_SEGMENT = -3
@@ -154,7 +153,7 @@ data class PanelSnapshot(
     val barEntries: List<CandidateItem> = emptyList(),
     /**
      * 面板左列「推薦」組的內容 = 聯想詞 + 單字（按候選條同一套排序；詞在前、單字在後，
-     * 最多 [TwelveKeyTuning.RECOMMEND_WORDS] 詞 + [TwelveKeyTuning.RECOMMEND_CHARS] 單字）。
+     * 最多 [PanelTuning.RECOMMEND_WORDS] 詞 + [PanelTuning.RECOMMEND_CHARS] 單字）。
      */
     val recommend: List<CandidateItem> = emptyList(),
     /**

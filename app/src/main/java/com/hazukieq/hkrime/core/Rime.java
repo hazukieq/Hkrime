@@ -376,7 +376,7 @@ public class Rime {
   private static volatile RimeContext mContext = new RimeContext();
   /**
    * librime session 非線程安全：後台枚舉、UI 按鍵、release 事件都必須串行。
-   * Kotlin 側 TwelveKeyController.ENGINE_LOCK 直接引用這一顆鎖。
+   * Kotlin 側 MultiKeyController.ENGINE_LOCK 直接引用這一顆鎖。
    */
   public static final Object ENGINE_LOCK = new Object();
 

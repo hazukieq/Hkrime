@@ -59,7 +59,7 @@ class EditorInstance(private val ims: InputMethodService) {
      */
     @JvmOverloads
     fun commitRimeText(updateUi: Boolean = true): Boolean {
-        if ((textInputManager.isTwelveKeyMode() && !Rime.isAsciiMode()) || textInputManager.hasTwelveKeySession()) {
+        if ((textInputManager.isMultiKeyMode() && !Rime.isAsciiMode()) || textInputManager.hasTwelveKeySession()) {
             return textInputManager.consumeTwelveKeyEngineCommit()
         }
         val ret = Rime.getCommit()
@@ -78,7 +78,7 @@ class EditorInstance(private val ims: InputMethodService) {
         val isHwMode = (ims as? Trime)?.isHardwareKeyboardModeActive == true
         // 切換焦點可由宿主自行結束 composing，不能靠事後取消阻止未選內容上屏。
         // 十二鍵的待選狀態只畫在輸入法 preedit，全部選完才經提交許可寫入宿主。
-        if (!isHwMode && (textInputManager.isTwelveKeyMode() || textInputManager.hasTwelveKeySession())) return
+        if (!isHwMode && (textInputManager.isMultiKeyMode() || textInputManager.hasTwelveKeySession())) return
         val ic = inputConnection ?: return
         val inlineMode = if (isHwMode) prefs.keyboard.hwInlinePreedit else prefs.keyboard.inlinePreedit
         val composingText = when (inlineMode) {

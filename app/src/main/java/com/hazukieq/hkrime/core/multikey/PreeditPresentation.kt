@@ -1,9 +1,7 @@
 package com.hazukieq.hkrime.core.multikey
 
-import com.hazukieq.hkrime.core.panel.TwelveKeySnapshot
-import com.hazukieq.hkrime.core.twelvekey.TwelveKeySnapshotBuilder
-
-import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit
+import com.hazukieq.hkrime.core.panel.PanelSnapshot
+import com.hazukieq.hkrime.core.panel.PanelSnapshotCommon
 
 /**
  * **Preedit（編碼預覽文本模型）**的單點發布與渲染：只負責計算已選文字 + 具象化讀音串，
@@ -30,7 +28,7 @@ object PreeditPresentation {
     @Volatile private var cached: Cached? = null
 
     @Synchronized
-    fun publish(snapshot: TwelveKeySnapshot, selected: String): Boolean {
+    fun publish(snapshot: PanelSnapshot, selected: String): Boolean {
         val first = snapshot.barItems.firstOrNull()
         val next = State(selected, if (snapshot.isEmpty) null else Frame(
             snapshot.input, snapshot.rawPreedit, first?.text.orEmpty(), (first?.inputSpan?.reading?.takeIf { it.isNotEmpty() }
@@ -93,7 +91,7 @@ object PreeditPresentation {
         } else {
             val rawTail = PhoneticSelection.rawTail(input, current.phonetics)
             val pending = PhoneticSelection.pending(input, current.phonetics)
-            val tailReading = TwelveKeyPreedit.parseComment(frame?.comment ?: engineComment.orEmpty())
+            val tailReading = PanelSnapshotCommon.parseComment(frame?.comment ?: engineComment.orEmpty())
                 ?.drop(current.phonetics.size)?.joinToString(" ")
             val tail = if (pending.isEmpty()) "" else {
                 val rewritten = profile.rewritePreedit(pending, null, tailReading, rawInput = rawTail)
@@ -124,7 +122,7 @@ object PreeditPresentation {
         profile: MultiKeyProfile,
     ): String? {
         if (frame == null || frame.syllableVertices.size < 2 || input.isEmpty()) return null
-        val syllables = TwelveKeyPreedit.parseComment(frame.comment) ?: return null
+        val syllables = PanelSnapshotCommon.parseComment(frame.comment) ?: return null
         val verts = frame.syllableVertices
         if (verts.size != syllables.size + 1) return null
         if (verts.first() != 0 || verts.last() > input.length) return null
@@ -156,12 +154,12 @@ object PreeditPresentation {
             if (tailRendered.isNotEmpty()) parts.add(tailRendered)
         }
         val joined = parts.joinToString(" ")
-        return if (input.contains('\'')) TwelveKeyPreedit.restoreDelimiters(joined, input) ?: joined else joined
+        return if (input.contains('\'')) PanelSnapshotCommon.restoreDelimiters(joined, input) ?: joined else joined
     }
 
-    /** 檢測是否殘留未具象化的 12 鍵 ONCT 抽象大寫鍵位（A..L）。 */
+    /** 檢測是否殘留未具象化的多鍵抽象大寫鍵位（A..L 或動態 token 句柄）。 */
     private fun hasRawTokenLeak(text: String): Boolean =
-        text.any { it in 'A'..'L' }
+        text.any { it in 'A'..'L' || MultiKeyTokenBindings.isBoundHandle(it) }
 
     /**
      * 純展示級尾碼具象化（不造假候選）：
@@ -179,25 +177,23 @@ object PreeditPresentation {
                 continue
             }
             val slice = code.substring(cursor)
-            val part = TwelveKeySnapshotBuilder.splitParts(slice, initial = null).firstOrNull()
-            if (part != null && part.headIsCompleteSyllable && part.syllables.isNotEmpty() && part.head.isNotEmpty()) {
-                val syl = part.syllables.first()
-                out.add(syl)
-                cursor += part.head.length
+            val span = profile.decodeSpans(slice)?.firstOrNull()
+            if (span != null && span.first.isNotEmpty() && span.second.isNotEmpty()) {
+                out.add(span.second)
+                cursor += span.first.length
                 continue
             }
             val isLast = cursor == code.lastIndex
-            val unit = TwelveKeyPreedit.keyInitialUnits(ch, isLast = isLast).firstOrNull()
-                ?: TwelveKeyPreedit.syllablesForSegment(ch.toString(), 1, exactOnly = false, allowSuffixOnly = isLast)
-                    .firstOrNull()?.let { syl ->
-                        val init = profile.initialUnit(syl)
-                        init.ifEmpty { syl.take(1) }
-                    }
-                ?: ch.lowercaseChar().toString()
+            val unit = profile.keyInitialUnits(ch, isLast = isLast).firstOrNull()
+                ?: profile.exactSyllables(ch.toString()).firstOrNull()?.let { syl ->
+                    val init = profile.initialUnit(syl)
+                    init.ifEmpty { syl.take(1) }
+                }
+                ?: profile.fallbackLetter(ch)
             out.add(unit)
             cursor++
         }
         val joined = out.joinToString(" ")
-        return if (code.contains('\'')) TwelveKeyPreedit.restoreDelimiters(joined, code) ?: joined else joined
+        return if (code.contains('\'')) PanelSnapshotCommon.restoreDelimiters(joined, code) ?: joined else joined
     }
 }

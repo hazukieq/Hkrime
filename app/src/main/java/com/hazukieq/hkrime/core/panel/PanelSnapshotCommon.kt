@@ -87,10 +87,28 @@ data class EngineLocalState(
 object PanelSnapshotCommon {
 
     private val WHITESPACE_REGEX = Regex("\\s+")
+    private val COMMENT_SEP = Regex("[\\s\u3000]+")
+    private const val CARET_MARK = "\u2038"
 
     /** 清理引擎 comment：去首尾空白並過濾純省略號占位。 */
     fun cleanComment(raw: String?): String =
         raw?.trim()?.takeIf { it.isNotEmpty() && it != "…" }.orEmpty()
+
+    /** 把引擎 comment 解析為音節 token 列表（剝除全角方括號，不依賴任何方案詞典）。 */
+    fun parseComment(comment: String?): List<String>? {
+        if (comment.isNullOrEmpty()) return null
+        val cleaned = if ('\uFF3B' in comment || '\uFF3D' in comment) {
+            comment.replace("\uFF3B", "").replace("\uFF3D", "")
+        } else {
+            comment
+        }
+        val text = cleaned.trim()
+        if (text.isEmpty()) return null
+        if ('\u3000' !in text && '\t' !in text && '\n' !in text && "  " !in text) {
+            return text.split(' ').ifEmpty { null }
+        }
+        return text.split(COMMENT_SEP).filter { it.isNotEmpty() }.ifEmpty { null }
+    }
 
     /** 把以空白分隔的讀音串切為音節 token 列表（通用於任何拼音/音節方案）。 */
     fun splitReadingTokens(reading: String): List<String> =
@@ -98,6 +116,77 @@ object PanelSnapshotCommon {
             ?.split(WHITESPACE_REGEX)
             ?.filter { it.isNotEmpty() }
             ?: emptyList()
+
+    /**
+     * 通用多鍵快照緩存鍵（不依賴客語 12 鍵）。
+     */
+    fun cacheKey(
+        local: EngineLocalState,
+        profileId: String = MultiKeyProfile.active.id,
+        full: Boolean,
+        segmentAnchor: Char? = null,
+        segmented: Boolean = false,
+        appRankingEnabled: Boolean = true,
+    ): String =
+        local.contextKey +
+            "|p" + profileId +
+            (if (full) "|full" else "|bar") +
+            (if (segmentAnchor == null) "" else "|a" + segmentAnchor.code) +
+            (if (segmented) "|seg" else "") + "|r" + (if (appRankingEnabled) "1" else "0")
+
+    /**
+     * 把 librime preedit 中被 `speller/delimiter: " '"` 轉成空格的用戶分詞鍵 `'` 還原回 `'`。
+     * 純字符串對齊，不依賴任何方案或詞庫。
+     */
+    @JvmStatic
+    fun restoreDelimiters(preedit: String?, rawInput: String?): String? {
+        if (preedit.isNullOrEmpty() || rawInput.isNullOrEmpty() || rawInput.indexOf('\'') < 0) {
+            return preedit
+        }
+        val clean = preedit.replace(CARET_MARK, "")
+        var split = clean.length
+        while (split > 0 && clean[split - 1].code < 128) split--
+        val prefix = clean.substring(0, split)
+        val tail = clean.substring(split)
+        val nonSepLen = tail.count { it != '\'' && !it.isWhitespace() }
+        val quotePositions = collectQuotePositions(rawInput, nonSepLen)
+        if (quotePositions.isEmpty()) return preedit
+
+        val out = StringBuilder(tail.length + 2)
+        var nonSepIdx = 0
+        var i = 0
+        while (i < tail.length) {
+            val ch = tail[i]
+            if (ch == '\'' || ch.isWhitespace()) {
+                out.append(if (nonSepIdx in quotePositions) '\'' else ch)
+                i++
+                while (i < tail.length && tail[i].isWhitespace()) i++
+            } else {
+                out.append(ch)
+                nonSepIdx++
+                i++
+            }
+        }
+        if (nonSepLen in quotePositions && (out.isEmpty() || out.last() != '\'')) {
+            out.append('\'')
+        }
+        return prefix + out.toString()
+    }
+
+    private fun collectQuotePositions(rawInput: String, targetNonSepLen: Int): Set<Int> {
+        val rawNonSep = rawInput.count { it != '\'' && !it.isWhitespace() }
+        val drop = (rawNonSep - targetNonSepLen).coerceAtLeast(0)
+        val positions = HashSet<Int>()
+        var seen = 0
+        for (ch in rawInput) {
+            if (ch == '\'') {
+                if (seen >= drop) positions.add(seen - drop)
+            } else if (!ch.isWhitespace()) {
+                seen++
+            }
+        }
+        return positions
+    }
 
     /**
      * 通用多鍵左列字母：有待確認碼就列待確認首鍵的合法首拼；否則列最後一段（簡拼）可切換的首拼。

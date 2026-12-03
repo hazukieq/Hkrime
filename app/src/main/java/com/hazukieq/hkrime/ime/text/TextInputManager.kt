@@ -21,9 +21,13 @@ import com.hazukieq.hkrime.core.panel.SYNTHETIC_SEGMENT
 import com.hazukieq.hkrime.core.panel.CandidatePanelController
 import com.hazukieq.hkrime.core.panel.DirectPanelSnapshotBuilder
 import com.hazukieq.hkrime.core.panel.EngineLocalState
+import com.hazukieq.hkrime.core.multikey.Hakka12KeyHooks
+import com.hazukieq.hkrime.core.multikey.MultiKeyController
+import com.hazukieq.hkrime.core.multikey.MultiKeyProfile
 import com.hazukieq.hkrime.core.multikey.MultiKeySnapshotBuilder
-import com.hazukieq.hkrime.core.multikey.TwelveKeyController
-import com.hazukieq.hkrime.core.panel.TwelveKeySnapshot
+import com.hazukieq.hkrime.core.multikey.MultiKeyTokenBindings
+import com.hazukieq.hkrime.core.panel.PanelSnapshot
+import com.hazukieq.hkrime.core.panel.PanelTuning
 import com.hazukieq.hkrime.core.twelvekey.TwelveKeySnapshotBuilder
 import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.util.DiagLog
@@ -84,7 +88,48 @@ class TextInputManager private constructor() :
     private var candidatePanelRoot: android.view.View? = null
 
     /** 12 鍵：一次按鍵 = 一個不可變快照，候選條與面板都只讀它。 */
-    private var twelveKeyController: TwelveKeyController? = null
+    private var multiKeyController: MultiKeyController? = null
+
+    private val hakka12KeyHooks = object : Hakka12KeyHooks {
+        override suspend fun awaitReady() {
+            TwelveKeyPreedit.awaitCoreReady()
+        }
+
+        override fun assocGeneration(): Int = TwelveKeyPreedit.assocGeneration
+
+        override fun syncTokenBindings(bindings: Map<Char, List<String>>) {
+            TwelveKeyPreedit.updateTokenBindings(bindings)
+        }
+
+        override fun buildSnapshot(
+            local: EngineLocalState,
+            limit: Int,
+            segmentAnchor: Char?,
+            segmented: Boolean,
+            wantGroups: Boolean,
+            appRankingEnabled: Boolean,
+            phonetics: List<com.hazukieq.hkrime.core.multikey.PhoneticSelection>,
+            preFetchedSnapshot: List<Array<String>>?,
+            preFetchedInlinePrefix: String?,
+        ): PanelSnapshot = TwelveKeySnapshotBuilder.build(
+            local = local,
+            maxCandidates = limit,
+            segmentAnchor = segmentAnchor,
+            segmented = segmented,
+            wantGroups = wantGroups,
+            initial = null,
+            appRankingEnabled = appRankingEnabled,
+            phonetics = phonetics,
+            preFetchedSnapshot = preFetchedSnapshot,
+            preFetchedInlinePrefix = preFetchedInlinePrefix,
+        )
+    }
+
+    private fun activePipelineLogTag(): String = when (MultiKeyProfile.active) {
+        MultiKeyProfile.Hakka12Key -> "hakka12"
+        MultiKeyProfile.Mandarin9Key -> "p9key"
+        else -> "multikey"
+    }
     private var candidatePanelController: CandidatePanelController? = null
     private var symbolPanelController: SymbolPanelController? = null
     private var editPanelController: EditPanelController? = null
@@ -294,18 +339,19 @@ class TextInputManager private constructor() :
             emptyView = quickBinding.quickSheetEmpty,
         )
         candidateBarBinder = CandidateBarBinder(candidateView)
-        twelveKeyController = TwelveKeyController(
+        multiKeyController = MultiKeyController(
             scope = this,
-            onSnapshot = { snapshot -> onTwelveKeySnapshot(snapshot) },
+            onSnapshot = { snapshot -> onMultiKeySnapshot(snapshot) },
+            hakka12KeyHooks = hakka12KeyHooks,
         )
     }
 
     /**
-     * librime session 非線程安全：與 [TwelveKeyController] 的後台枚舉共用同一把鎖，
+     * librime session 非線程安全：與 [MultiKeyController] 的後台枚舉共用同一把鎖，
      * 保證「UI 線程 process_key」與「Default 線程 enumerate_candidates」不會並發。
      */
     private inline fun <T> withEngineLock(block: () -> T): T =
-        synchronized(TwelveKeyController.ENGINE_LOCK, block)
+        synchronized(MultiKeyController.ENGINE_LOCK, block)
 
     // ---------- 候選展開面板 ----------
 
@@ -367,19 +413,26 @@ class TextInputManager private constructor() :
                 com.hazukieq.hkrime.core.panel.InputPipeline.MULTI_KEY_DYNAMIC
             }
             null -> {
-                com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updateTokenBindings(emptyMap())
+                MultiKeyTokenBindings.update(emptyMap())
+                if (prevProfile == MultiKeyProfile.Hakka12Key) {
+                    TwelveKeyPreedit.updateTokenBindings(emptyMap())
+                }
                 com.hazukieq.hkrime.core.panel.InputPipeline.fromLoadedDirectSchema(Rime.getSchemaId())
             }
         }
         if (profile != null && profile != prevProfile) {
-            com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updateTokenBindings(Rime.getTokenBindings())
+            val bindings = Rime.getTokenBindings()
+            MultiKeyTokenBindings.update(bindings)
+            if (profile == MultiKeyProfile.Hakka12Key) {
+                TwelveKeyPreedit.updateTokenBindings(bindings)
+            }
         }
         Rime.setActiveMultiKeyKeyboard(pipeline.isMultiKey)
         return pipeline
     }
 
-    /** 兼容入口：當前是否處於多鍵（12 鍵 / 9 鍵）組字管線。 */
-    fun isTwelveKeyMode(): Boolean =
+    /** 當前是否處於多鍵（9 鍵 / 12 鍵 / 動態多鍵）組字管線。 */
+    fun isMultiKeyMode(): Boolean =
         !trime.isHardwareKeyboardModeActive && activeInputPipeline().isMultiKey
 
     /**
@@ -399,17 +452,17 @@ class TextInputManager private constructor() :
      * 統一刷新：面板已顯示或要求顯示時傳 full=true，確保連續選字後仍有完整分組。
      */
     private fun refreshTwelveKey() {
-        twelveKeyController?.appRankingEnabled = prefs.keyboard.candidateAlgorithmEnabled
-        twelveKeyController?.phonetics = composition.phonetics
-        twelveKeyController?.refresh(
+        multiKeyController?.appRankingEnabled = prefs.keyboard.candidateAlgorithmEnabled
+        multiKeyController?.phonetics = composition.phonetics
+        multiKeyController?.refresh(
             immediate = true,
             full = panelWanted || isCandidatePanelShown(),
         )
     }
 
     fun onCandidateAlgorithmChanged() {
-        twelveKeyController?.appRankingEnabled = prefs.keyboard.candidateAlgorithmEnabled
-        if (isTwelveKeyMode()) refreshTwelveKey()
+        multiKeyController?.appRankingEnabled = prefs.keyboard.candidateAlgorithmEnabled
+        if (isMultiKeyMode()) refreshTwelveKey()
     }
 
     /** 主題/配色/深淺模式切換時即時同步展開面板、符號面板、編輯面板與剪切板面板。 */
@@ -557,10 +610,10 @@ class TextInputManager private constructor() :
      */
     private fun confirmTwelveKeyPhonetic(reading: String, initialOnly: Boolean, contextKey: String) {
         withEngineLock {
-            if (!isTwelveKeyMode()) return@withEngineLock
-            twelveKeyController?.flushPendingRestoreLocked()
-            val local = TwelveKeySnapshotBuilder.local()
-            if (!CandidateSelection.isCurrent(contextKey, twelveKeyController?.contextKey(local).orEmpty())) {
+            if (!isMultiKeyMode()) return@withEngineLock
+            multiKeyController?.flushPendingRestoreLocked()
+            val local = EngineLocalState.read()
+            if (!CandidateSelection.isCurrent(contextKey, multiKeyController?.contextKey(local).orEmpty())) {
                 refreshTwelveKey()
                 return@withEngineLock
             }
@@ -574,9 +627,9 @@ class TextInputManager private constructor() :
     /** 左列字母行：確認下一段首拼或細化最後一段（同一份原碼，不另消費）。 */
     private fun onInitialLetter(letter: String) {
         withEngineLock {
-            if (!isTwelveKeyMode()) return@withEngineLock
-            twelveKeyController?.flushPendingRestoreLocked()
-            val local = TwelveKeySnapshotBuilder.local()
+            if (!isMultiKeyMode()) return@withEngineLock
+            multiKeyController?.flushPendingRestoreLocked()
+            val local = EngineLocalState.read()
             if (!composition.bindEditor(currentEditorIdentity())) return@withEngineLock
             composition.input(local.remaining)
             if (!composition.onInitialLetter(letter)) return@withEngineLock
@@ -592,13 +645,13 @@ class TextInputManager private constructor() :
         val rem = composition.remaining
         val confirmed = composition.phonetics
         val full = panelWanted || isCandidatePanelShown()
-        twelveKeyController?.scheduleRestore(rem, confirmed)
+        multiKeyController?.scheduleRestore(rem, confirmed)
         PreeditPresentation.invalidate(composition.selectedText, confirmed)
         preservePanelReading = false
-        val instant = twelveKeyController?.lookupCached(rem, confirmed, full)
+        val instant = multiKeyController?.lookupCached(rem, confirmed, full)
             ?: optimisticPhoneticForActiveProfile(rem, confirmed)
         if (instant != null) {
-            onTwelveKeySnapshot(instant)
+            onMultiKeySnapshot(instant)
         } else {
             trime.updateComposing()
         }
@@ -609,7 +662,7 @@ class TextInputManager private constructor() :
     private fun optimisticPhoneticForActiveProfile(
         remaining: String,
         confirmed: List<com.hazukieq.hkrime.core.multikey.PhoneticSelection>,
-    ): TwelveKeySnapshot? = if (
+    ): PanelSnapshot? = if (
         com.hazukieq.hkrime.core.multikey.MultiKeyProfile.active ==
         com.hazukieq.hkrime.core.multikey.MultiKeyProfile.Hakka12Key
     ) {
@@ -630,7 +683,7 @@ class TextInputManager private constructor() :
 
     /** 切換展開面板；空候選時 ▼ 的語義是「收起鍵盤」。 */
     fun toggleCandidatePanel() {
-        if (isTwelveKeyMode()) {
+        if (isMultiKeyMode()) {
             if (panelWanted || isCandidatePanelShown()) hideCandidatePanel() else showCandidatePanel()
             return
         }
@@ -648,7 +701,7 @@ class TextInputManager private constructor() :
     fun showCandidatePanel() {
         if (!Rime.isComposing()) return
         panelWanted = true
-        if (isTwelveKeyMode()) {
+        if (isMultiKeyMode()) {
             // 保持鍵盤可見，完整快照到達才展示面板，不在主線程同步枚舉。
             refreshTwelveKey()
         } else {
@@ -672,7 +725,7 @@ class TextInputManager private constructor() :
         }
         candidatePanelController?.submit(fastSnapshot, preserveReading = preserveReading)
         if (showIfHidden && candidatePanelController?.isShown != true) candidatePanelController?.show()
-        val targetLimit = com.hazukieq.hkrime.core.twelvekey.TwelveKeyTuning.MAX_CANDIDATES
+        val targetLimit = PanelTuning.MAX_CANDIDATES
         if (fastSnapshot.recommend.size >= FAST_DIRECT_PANEL_CANDIDATES && targetLimit > FAST_DIRECT_PANEL_CANDIDATES) {
             val expectedKey = fastSnapshot.contextKey
             directExpandJob = launch(kotlinx.coroutines.Dispatchers.Default) {
@@ -691,12 +744,12 @@ class TextInputManager private constructor() :
     private fun loadAllPanelCandidates() {
         if (!panelWanted || !isCandidatePanelShown() || !Rime.isComposing()) return
         if (activeInputPipeline().isMultiKey) {
-            twelveKeyController?.refresh(immediate = true, full = true, loadAll = true)
+            multiKeyController?.refresh(immediate = true, full = true, loadAll = true)
             return
         }
         directExpandJob?.cancel()
         directExpandJob = launch(kotlinx.coroutines.Dispatchers.Default) {
-            val fullSnapshot = buildDirectSnapshot(com.hazukieq.hkrime.core.twelvekey.TwelveKeyTuning.CONFIRM_ALL_LIMIT)
+            val fullSnapshot = buildDirectSnapshot(PanelTuning.CONFIRM_ALL_LIMIT)
             if (fullSnapshot.isEmpty) return@launch
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                 if (panelWanted && isCandidatePanelShown() && activeInputPipeline().isDirect) {
@@ -744,17 +797,18 @@ class TextInputManager private constructor() :
         candidateView?.setPanelOpen(false)
         if (Rime.isComposing()) {
             runCatching { trime.updateComposing() }
-                .onFailure { Timber.e(it, "twelvekey: hide updateComposing failed") }
+                .onFailure { Timber.e(it, "%s: hide updateComposing failed", activePipelineLogTag()) }
         }
     }
 
     /** 12 鍵快照落地：條與面板同源，面板保持打開直到輸入清空。 */
-    private fun onTwelveKeySnapshot(snapshot: TwelveKeySnapshot) {
+    private fun onMultiKeySnapshot(snapshot: PanelSnapshot) {
         if (lastKeyAtNs != 0L) {
             // 量「按鍵 → 候選條落地」延遲：僅對非空快照計時（避免切輸入框清空組合產生假長耗時）
             if (!snapshot.isEmpty && com.hazukieq.hkrime.BuildConfig.DEBUG) {
                 Timber.d(
-                    "twelvekey:latency %.1fms input=[%s] items=%d",
+                    "%s:latency %.1fms input=[%s] items=%d",
+                    activePipelineLogTag(),
                     (System.nanoTime() - lastKeyAtNs) / 1e6,
                     snapshot.input,
                     snapshot.barItems.size,
@@ -793,7 +847,7 @@ class TextInputManager private constructor() :
     private fun refreshPreeditAfterSnapshot() {
         suppressSnapshotRefresh = true
         runCatching { trime.updateComposing() }
-            .onFailure { Timber.e(it, "twelvekey: preedit refresh failed") }
+            .onFailure { Timber.e(it, "%s: preedit refresh failed", activePipelineLogTag()) }
         suppressSnapshotRefresh = false
     }
 
@@ -804,14 +858,14 @@ class TextInputManager private constructor() :
     /** 所有 12 鍵來源先證實消費範圍，再寫同一份選擇日誌。 */
     private fun chooseTwelveKey(item: CandidateItem, contextKey: String, origin: CompositionSession.Origin) {
         withEngineLock {
-            twelveKeyController?.flushPendingRestoreLocked()
+            multiKeyController?.flushPendingRestoreLocked()
             if (!composition.bindEditor(currentEditorIdentity())) {
                 cancelTwelveKeyComposition()
                 refreshTwelveKey()
                 return@withEngineLock
             }
-            val local = TwelveKeySnapshotBuilder.local()
-            val actualKey = twelveKeyController?.contextKey(local).orEmpty()
+            val local = EngineLocalState.read()
+            val actualKey = multiKeyController?.contextKey(local).orEmpty()
             if (!CandidateSelection.isCurrent(contextKey, actualKey) || local.remaining.isEmpty()) {
                 refreshTwelveKey()
                 return@withEngineLock
@@ -822,20 +876,20 @@ class TextInputManager private constructor() :
                 return@withEngineLock
             }
             val consumed = CandidateSelection.consumedEnd(item, local.remaining, origin) ?: run {
-                Timber.w("twelvekey: unresolved selection text=%s reading=%s", item.text, item.comment)
+                Timber.w("%s: unresolved selection text=%s reading=%s", activePipelineLogTag(), item.text, item.comment)
                 refreshTwelveKey()
                 return@withEngineLock
             }
             Timber.i(
-                "twelvekey: pick text=%s reading=%s nativeEnd=%s consumed=%d remaining=%s origin=%s",
-                item.text, item.inputSpan?.reading, item.engineSpan?.end, consumed, local.remaining, origin,
+                "%s: pick text=%s reading=%s nativeEnd=%s consumed=%d remaining=%s origin=%s",
+                activePipelineLogTag(), item.text, item.inputSpan?.reading, item.engineSpan?.end, consumed, local.remaining, origin,
             )
             // 原生部分選中不應與 App 日誌並存；保留原碼，退格仍可交引擎撤回。
             if (local.consumedEnd != 0) { refreshTwelveKey(); return@withEngineLock }
             composition.input(local.remaining)
             if (!composition.pick(item.text, item.inputSpan!!.reading, consumed, origin)) return@withEngineLock
             preservePanelReading = true
-            twelveKeyController?.invalidateForEngine()
+            multiKeyController?.invalidateForEngine()
             PreeditPresentation.invalidate(composition.selectedText, composition.phonetics)
             if (composition.remaining.isNotEmpty()) {
                 restoreTwelveKeyCode(composition.remaining)
@@ -864,7 +918,7 @@ class TextInputManager private constructor() :
         }
         val ok = runCatching { Rime.select_candidate(item.index) }.getOrDefault(false)
         if (!ok) {
-            Timber.w("twelvekey: engine candidate %d not selectable", item.index)
+            Timber.w("%s: engine candidate %d not selectable", activePipelineLogTag(), item.index)
             refreshTwelveKey()
             return
         }
@@ -883,9 +937,9 @@ class TextInputManager private constructor() :
             .onSuccess {
                 // 這輪已提交：清掉已確認序列的會話屬性，下一次按鍵建菜單不能沿用舊過濾/簡拼開關。
                 Rime.setProperty(com.hazukieq.hkrime.core.multikey.InitialDisambiguation.PROPERTY, "")
-                twelveKeyController?.phonetics = emptyList()
+                multiKeyController?.phonetics = emptyList()
             }
-            .onFailure { Timber.e(it, "twelvekey: editor commit failed") }
+            .onFailure { Timber.e(it, "%s: editor commit failed", activePipelineLogTag()) }
     }
 
     /** 編輯器寫入前的最後守衛：生產與離線測試共用 commitThrough 交易。 */
@@ -911,12 +965,12 @@ class TextInputManager private constructor() :
             return@withEngineLock false
         }
         if (!composition.active) {
-            return@withEngineLock if (isTwelveKeyMode() && Rime.isComposing()) false else write()
+            return@withEngineLock if (isMultiKeyMode() && Rime.isComposing()) false else write()
         }
         val completed = composition.commitThrough(text, editor, write) ?: return@withEngineLock false
         PreeditPresentation.invalidate("")
         Rime.setProperty(com.hazukieq.hkrime.core.multikey.InitialDisambiguation.PROPERTY, "")
-        twelveKeyController?.phonetics = emptyList()
+        multiKeyController?.phonetics = emptyList()
         learnCompletedSelection(completed)
         true
     }
@@ -967,8 +1021,8 @@ class TextInputManager private constructor() :
             } else {
                 resetLearnedRun()
             }
-            if (learned) twelveKeyController?.invalidateForEngine()
-        }.onFailure { Timber.e(it, "twelvekey: post-commit learning failed") }
+            if (learned) multiKeyController?.invalidateForEngine()
+        }.onFailure { Timber.e(it, "%s: post-commit learning failed", activePipelineLogTag()) }
     }
 
     /** 逐字組詞的接續緩衝：跨提交累積碼串/文字/讀音，逾時或換編輯器即斷開。 */
@@ -990,10 +1044,10 @@ class TextInputManager private constructor() :
     }
 
     private fun restoreTwelveKeyCode(code: String) {
-        twelveKeyController?.phonetics = composition.phonetics
+        multiKeyController?.phonetics = composition.phonetics
         Rime.setProperty(com.hazukieq.hkrime.core.multikey.InitialDisambiguation.PROPERTY,
             com.hazukieq.hkrime.core.multikey.PhoneticSelection.constraint(composition.phonetics))
-        com.hazukieq.hkrime.core.multikey.TwelveKeyController.replayEngineCodeLocked(code)
+        MultiKeyController.replayEngineCodeLocked(code, hakka12KeyHooks)
     }
 
     /** 原生 buffer 不等同於使用者完成選擇。拒絕意外提交並還原待選碼。 */
@@ -1004,7 +1058,7 @@ class TextInputManager private constructor() :
         if (committed && allowRaw && !composition.active) {
             activeEditorInstance.commitText(Rime.getCommitText(), false)
         } else if (committed) {
-            Timber.w("twelvekey: blocked unsolicited engine commit; remaining=%s", composition.remaining)
+            Timber.w("%s: blocked unsolicited engine commit; remaining=%s", activePipelineLogTag(), composition.remaining)
             restoreTwelveKeyCode(composition.remaining)
         } else {
             val actual = Rime.RimeGetInput().orEmpty()
@@ -1024,10 +1078,10 @@ class TextInputManager private constructor() :
 
     /** 在引擎處理按鍵前保存預期碼，防止 auto_commit 清空後無法恢復剛按的鍵。 */
     fun beforeTwelveKeyEngineKey(event: IntArray) {
-        if (!isTwelveKeyMode() || Rime.isAsciiMode() || event.isEmpty()) return
+        if (!isMultiKeyMode() || Rime.isAsciiMode() || event.isEmpty()) return
         if (event.size > 1 && event[1] and Rime.META_RELEASE_ON != 0) return
         onEditorSessionChanged()
-        twelveKeyController?.flushPendingRestoreLocked()
+        multiKeyController?.flushPendingRestoreLocked()
         if (Rime.RimeGetInput().isNullOrEmpty() && composition.remaining.isNotEmpty()) {
             restoreTwelveKeyCode(composition.remaining)
         }
@@ -1036,14 +1090,14 @@ class TextInputManager private constructor() :
         val intent = CompositionInput.beforeKey(code, caret, event[0], composition.canUndo)
         rawEngineCommitAllowed = intent.allowRawCommit
         composition.input(intent.code)
-        twelveKeyController?.phonetics = composition.phonetics
+        multiKeyController?.phonetics = composition.phonetics
         PreeditPresentation.invalidate(composition.selectedText, composition.phonetics)
-        twelveKeyController?.invalidateForEngine()
+        multiKeyController?.invalidateForEngine()
     }
 
     /** 軟鍵盤與實體鍵盤共用；回車/空格只選一次，不強制提交尾碼。 */
     fun handleTwelveKeyKey(keyCode: Int): Boolean {
-        if (!isTwelveKeyMode() || (!composition.active && !Rime.isComposing())) return false
+        if (!isMultiKeyMode() || (!composition.active && !Rime.isComposing())) return false
         if (keyCode == KeyEvent.KEYCODE_ESCAPE || keyCode == KeyEvent.KEYCODE_BACK) {
             cancelTwelveKeyComposition()
             trime.updateComposing()
@@ -1059,13 +1113,13 @@ class TextInputManager private constructor() :
                 if (rem == prevRemaining) {
                     val confirmed = composition.phonetics
                     val full = panelWanted || isCandidatePanelShown()
-                    twelveKeyController?.scheduleRestore(rem, confirmed)
+                    multiKeyController?.scheduleRestore(rem, confirmed)
                     PreeditPresentation.invalidate(composition.selectedText, confirmed)
                     preservePanelReading = true
-                    val instant = twelveKeyController?.lookupCached(rem, confirmed, full)
+                    val instant = multiKeyController?.lookupCached(rem, confirmed, full)
                         ?: optimisticPhoneticForActiveProfile(rem, confirmed)
                     if (instant != null) {
-                        onTwelveKeySnapshot(instant)
+                        onMultiKeySnapshot(instant)
                     } else {
                         trime.updateComposing()
                     }
@@ -1075,7 +1129,7 @@ class TextInputManager private constructor() :
                 // 意外走到原碼變化分支（防禦性兜底）：同步還原引擎原碼
                 withEngineLock {
                     restoreTwelveKeyCode(rem)
-                    twelveKeyController?.invalidateForEngine()
+                    multiKeyController?.invalidateForEngine()
                     PreeditPresentation.invalidate(composition.selectedText, composition.phonetics)
                     preservePanelReading = true
                 }
@@ -1087,7 +1141,7 @@ class TextInputManager private constructor() :
             var restoredCode: String? = null
             var shouldUndo = false
             withEngineLock {
-                twelveKeyController?.flushPendingRestoreLocked()
+                multiKeyController?.flushPendingRestoreLocked()
                 prevRemaining = composition.remaining
                 shouldUndo = composition.shouldUndoOnBackspace
                 if (shouldUndo) {
@@ -1097,10 +1151,10 @@ class TextInputManager private constructor() :
                         // 撤銷了選字（剩餘原碼已變化）：同步還原引擎原碼並使舊緩存失效，
                         // 防止樂觀快照閃出舊尾碼候選，也避免連按退格或按鍵釋放時讀到過期輸入。
                         restoreTwelveKeyCode(rem)
-                        twelveKeyController?.invalidateForEngine()
+                        multiKeyController?.invalidateForEngine()
                     } else {
                         // 僅撤銷拼音確認（原碼未變）：保留瞬時緩存/樂觀切換體驗，後台重放約束。
-                        twelveKeyController?.scheduleRestore(rem, composition.phonetics)
+                        multiKeyController?.scheduleRestore(rem, composition.phonetics)
                     }
                     PreeditPresentation.invalidate(composition.selectedText, composition.phonetics)
                     preservePanelReading = true
@@ -1115,10 +1169,10 @@ class TextInputManager private constructor() :
                 refreshTwelveKey()
                 return true
             }
-            val instant = twelveKeyController?.lookupCached(rem, confirmed, full)
+            val instant = multiKeyController?.lookupCached(rem, confirmed, full)
                 ?: optimisticPhoneticForActiveProfile(rem, confirmed)
             if (instant != null) {
-                onTwelveKeySnapshot(instant)
+                onMultiKeySnapshot(instant)
             } else {
                 trime.updateComposing()
             }
@@ -1147,7 +1201,7 @@ class TextInputManager private constructor() :
         if (metaState != 0) return false
         if (keyCode == KeyEvent.KEYCODE_APOSTROPHE && (Rime.isComposing() || composition.active)) {
             return withEngineLock {
-                if (isTwelveKeyMode()) twelveKeyController?.flushPendingRestoreLocked()
+                if (isMultiKeyMode()) multiKeyController?.flushPendingRestoreLocked()
                 val input = Rime.RimeGetInput().orEmpty()
                 val caret = runCatching { Rime.RimeGetCaretPos() }.getOrDefault(input.length)
                 CompositionInput.shouldIgnoreDelimiter(input, caret, allowWhenEmpty = false)
@@ -1155,18 +1209,18 @@ class TextInputManager private constructor() :
         }
         if (keyCode == KeyEvent.KEYCODE_DEL && Rime.isComposing()) {
             return withEngineLock {
-                if (isTwelveKeyMode()) twelveKeyController?.flushPendingRestoreLocked()
+                if (isMultiKeyMode()) multiKeyController?.flushPendingRestoreLocked()
                 val input = Rime.RimeGetInput().orEmpty()
                 val caret = runCatching { Rime.RimeGetCaretPos() }.getOrDefault(input.length)
                 val count = CompositionInput.backspaceCount(input, caret)
                 if (count <= 1) return@withEngineLock false
-                if (isTwelveKeyMode() && !Rime.isAsciiMode()) {
+                if (isMultiKeyMode() && !Rime.isAsciiMode()) {
                     onEditorSessionChanged()
                     rawEngineCommitAllowed = false
                     composition.input(CompositionInput.applyBackspace(input, caret))
-                    twelveKeyController?.phonetics = composition.phonetics
+                    multiKeyController?.phonetics = composition.phonetics
                     PreeditPresentation.invalidate(composition.selectedText, composition.phonetics)
-                    twelveKeyController?.invalidateForEngine()
+                    multiKeyController?.invalidateForEngine()
                 }
                 val backEvent = Event.getRimeEvent(KeyEvent.KEYCODE_DEL, 0)
                 repeat(count) {
@@ -1184,14 +1238,14 @@ class TextInputManager private constructor() :
         // 提交後的收尾也會走這裡；剛上屏 1 秒內的「接續組詞」緩衝要留著，只有真的取消才斷開。
         resetLearnedRunIfStale()
         withEngineLock {
-            val hadSession = composition.active || isTwelveKeyMode()
+            val hadSession = composition.active || isMultiKeyMode()
             composition.cancel()
-            twelveKeyController?.phonetics = emptyList()
+            multiKeyController?.phonetics = emptyList()
             Rime.setProperty(com.hazukieq.hkrime.core.multikey.InitialDisambiguation.PROPERTY, "")
             rawEngineCommitAllowed = false
             PreeditPresentation.invalidate("")
             if (hadSession) Rime.clearComposition()
-            twelveKeyController?.invalidateForEngine()
+            multiKeyController?.invalidateForEngine()
         }
     }
 
@@ -1260,7 +1314,7 @@ class TextInputManager private constructor() :
 
     /** 更新「按段選字」的關聯度錨點（前一個上屏的字）；變化時讓快照緩存失效。 */
     private fun setSegmentAnchor(anchor: Char?) {
-        val controller = twelveKeyController ?: return
+        val controller = multiKeyController ?: return
         if (controller.segmentAnchor == anchor) return
         controller.segmentAnchor = anchor
     }
@@ -1305,7 +1359,7 @@ class TextInputManager private constructor() :
 
     /** 除錯：列印當前快照。 */
     fun debugCaretProbe() {
-        val snapshot = twelveKeyController?.snapshot
+        val snapshot = multiKeyController?.snapshot
         Timber.i(
             "caretProbe snapshot input=[%s] consumedEnd=%s remaining=[%s] initial=[%s] groups=%s",
             snapshot?.input,
@@ -1329,7 +1383,7 @@ class TextInputManager private constructor() :
 
     private fun doOnCandidatesRefreshed() {
         if (!Rime.isComposing() && !composition.active) setSegmentAnchor(null)
-        if (isTwelveKeyMode()) {
+        if (isMultiKeyMode()) {
             // 按鍵後立即重建快照（不 debounce）；面板關閉時固定枚舉 64 條，
             // 面板打開才全量枚舉（按鍵卡頓的另一半原因：每鍵 600 條枚舉）。
             if (suppressSnapshotRefresh) {
@@ -1357,7 +1411,7 @@ class TextInputManager private constructor() :
      * - 始終保留左列：優先按引擎 comment 分組，無 comment 時按候選覆蓋的 preedit 音節/編碼跨度分組。
      */
     private fun buildDirectSnapshot(
-        maxCandidates: Int = com.hazukieq.hkrime.core.twelvekey.TwelveKeyTuning.MAX_CANDIDATES,
+        maxCandidates: Int = PanelTuning.MAX_CANDIDATES,
     ): com.hazukieq.hkrime.core.panel.PanelSnapshot = withEngineLock {
         runCatching {
             Rime.setProperty(com.hazukieq.hkrime.core.multikey.InitialDisambiguation.PROPERTY, "")
@@ -1411,7 +1465,7 @@ class TextInputManager private constructor() :
         // 新輸入框/新會話：面板狀態一律復位，否則會留下「鍵盤被 GONE、面板空的」灰塊
         if (!restarting) cancelTwelveKeyComposition()
         hideCandidatePanel()
-        twelveKeyController?.reset()
+        multiKeyController?.reset()
         candidatePanelRoot?.visibility = android.view.View.GONE
         isComposable = false
         performEnterAsLineBreak = false
@@ -1521,9 +1575,9 @@ class TextInputManager private constructor() :
         }
 
         // 方案開關改變 filter 輸出，使快照緩存失效並刷新。
-        twelveKeyController?.invalidateForOptions()
+        multiKeyController?.invalidateForOptions()
         PreeditPresentation.invalidate(composition.selectedText, composition.phonetics)
-        if (isTwelveKeyMode()) {
+        if (isMultiKeyMode()) {
             if (Rime.isComposing()) refreshTwelveKey()
         } else if (isCandidatePanelShown()) {
             refreshDirectPanelTwoStage(showIfHidden = false, preserveReading = true)
@@ -1545,7 +1599,7 @@ class TextInputManager private constructor() :
         if (needSendUpRimeKey) {
             // 按鍵釋放也會處理引擎與上下文，必須和後台枚舉共用引擎鎖。
             withEngineLock {
-                twelveKeyController?.flushPendingRestoreLocked()
+                multiKeyController?.flushPendingRestoreLocked()
                 if (shouldUpdateRimeOption) {
                     Rime.setOption("soft_cursors", true)
                     Rime.setOption("_horizontal", trime.imeConfig.getBoolean("horizontal"))
@@ -1553,7 +1607,7 @@ class TextInputManager private constructor() :
                 }
                 // todo 释放按键可能不对
                 val handled = Rime.onKey(Event.getRimeEvent(keyEventCode, Rime.META_RELEASE_ON))
-                if (handled || !isTwelveKeyMode()) {
+                if (handled || !isMultiKeyMode()) {
                     activeEditorInstance.commitRimeText()
                 }
             }
@@ -1567,7 +1621,7 @@ class TextInputManager private constructor() :
 
 
     /** 最近一次發佈的快照：候選條、面板、preedit 預覽、空格上屏全部只讀這一份。 */
-    private var currentSnapshot: TwelveKeySnapshot = TwelveKeySnapshot.EMPTY
+    private var currentSnapshot: PanelSnapshot = PanelSnapshot.EMPTY
 
     /**
      * 抑制「下一次候選刷新」：快照落地後重畫 preedit 會走 `updateComposing()`，
@@ -1634,7 +1688,7 @@ class TextInputManager private constructor() :
                 clipboardPanelController?.hide()
                 quickSheetPanelController?.hide()
                 keyboardSwitcher.switchToKeyboard(targetSelect)
-                if (!isTwelveKeyMode() && composition.active) {
+                if (!isMultiKeyMode() && composition.active) {
                     cancelTwelveKeyComposition()
                 }
                 /** Set ascii mode according to keyboard's settings, can not place into [Rime.handleRimeNotification] */
@@ -1707,9 +1761,9 @@ class TextInputManager private constructor() :
             activeEditorInstance.commitText(atoms[0], false)
             return
         }
-        if (isTwelveKeyMode()) {
+        if (isMultiKeyMode()) {
             onEditorSessionChanged()
-            twelveKeyController?.flushPendingRestoreLocked()
+            multiKeyController?.flushPendingRestoreLocked()
             if (Rime.RimeGetInput().isNullOrEmpty() && composition.remaining.isNotEmpty()) {
                 restoreTwelveKeyCode(composition.remaining)
             }
@@ -1724,19 +1778,24 @@ class TextInputManager private constructor() :
             val t0 = System.nanoTime()
             Rime.pushTokenKey(atoms)
             val t1 = System.nanoTime()
-            com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updateTokenBindings(Rime.getTokenBindings())
+            val bindings = Rime.getTokenBindings()
+            MultiKeyTokenBindings.update(bindings)
+            if (MultiKeyProfile.active == MultiKeyProfile.Hakka12Key) {
+                TwelveKeyPreedit.updateTokenBindings(bindings)
+            }
             val actual = Rime.RimeGetInput().orEmpty()
             rawEngineCommitAllowed = false
             composition.input(actual)
-            twelveKeyController?.phonetics = composition.phonetics
+            multiKeyController?.phonetics = composition.phonetics
             PreeditPresentation.invalidate(composition.selectedText, composition.phonetics)
-            twelveKeyController?.invalidateForEngine()
+            multiKeyController?.invalidateForEngine()
             val t2 = System.nanoTime()
             activeEditorInstance.commitRimeText()
             val t3 = System.nanoTime()
             if ((t3 - t0) > 30_000_000L) {
                 Timber.i(
-                    "twelvekey:slow-token push=%.1fms prep=%.1fms commit=%.1fms total=%.1fms",
+                    "%s:slow-token push=%.1fms prep=%.1fms commit=%.1fms total=%.1fms",
+                    activePipelineLogTag(),
                     (t1 - t0) / 1e6, (t2 - t1) / 1e6, (t3 - t2) / 1e6, (t3 - t0) / 1e6,
                 )
             }
@@ -1776,8 +1835,8 @@ class TextInputManager private constructor() :
 
     private fun onTextLocked(text: CharSequence?) {
         text ?: return
-        if (isTwelveKeyMode()) twelveKeyController?.flushPendingRestoreLocked()
-        if (!text.startsWithAsciiChar() && Rime.isComposing() && !(isTwelveKeyMode() && !Rime.isAsciiMode())) {
+        if (isMultiKeyMode()) multiKeyController?.flushPendingRestoreLocked()
+        if (!text.startsWithAsciiChar() && Rime.isComposing() && !(isMultiKeyMode() && !Rime.isAsciiMode())) {
             Rime.commitComposition()
             activeEditorInstance.commitRimeText()
         }
@@ -1803,14 +1862,14 @@ class TextInputManager private constructor() :
                         }
                         val consumedLen = target.length
                         target = "'"
-                        if (isTwelveKeyMode() && !Rime.isAsciiMode()) {
+                        if (isMultiKeyMode() && !Rime.isAsciiMode()) {
                             onEditorSessionChanged()
                             val intent = CompositionInput.beforeKey(input, caret, '\''.code, composition.canUndo)
                             rawEngineCommitAllowed = false
                             composition.input(intent.code)
-                            twelveKeyController?.phonetics = composition.phonetics
+                            multiKeyController?.phonetics = composition.phonetics
                             PreeditPresentation.invalidate(composition.selectedText, composition.phonetics)
-                            twelveKeyController?.invalidateForEngine()
+                            multiKeyController?.invalidateForEngine()
                         }
                         Rime.onText(target)
                         if (!activeEditorInstance.commitRimeText() && !Rime.isComposing()) {
@@ -1849,12 +1908,12 @@ class TextInputManager private constructor() :
 
     private fun onCandidatePressedLocked(index: Int) {
         onPress(0)
-        if (isTwelveKeyMode() && (Rime.isComposing() || composition.active ||
+        if (isMultiKeyMode() && (Rime.isComposing() || composition.active ||
                 currentSnapshot.hasCandidates || currentSnapshot.fallback != null)) {
             onTwelveKeyCandidatePressed(index)
             return
         }
-        if (isTwelveKeyMode()) {
+        if (isMultiKeyMode()) {
             // 未組字：候選條上的條目是方案開關
             if (index >= 0) {
                 Rime.toggleOption(index)
@@ -1953,7 +2012,7 @@ class TextInputManager private constructor() :
 
     override fun onCandidateLongClicked(index: Int) {
         // 12 鍵候選使用全局下標，當前禁用長按刪詞，避免以頁內位置誤刪。
-        if (isTwelveKeyMode()) return
+        if (isMultiKeyMode()) return
         Rime.deleteCandidate(index)
         trime.updateComposing()
     }

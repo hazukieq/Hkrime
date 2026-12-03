@@ -8,9 +8,7 @@ import com.hazukieq.hkrime.core.panel.CandidateItem
 import com.hazukieq.hkrime.core.panel.ISOLATED_BACK_SEGMENT
 import com.hazukieq.hkrime.core.panel.ISOLATED_CHAR_SEGMENT
 import com.hazukieq.hkrime.core.panel.ISOLATED_SEGMENT
-import com.hazukieq.hkrime.core.twelvekey.TwelveKeySnapshotBuilder
-
-import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit
+import com.hazukieq.hkrime.core.panel.PanelSnapshotCommon
 
 /** 候選構建時綁定原碼跨度；點擊時只驗證，不解析顯示文字。 */
 object CandidateSelection {
@@ -38,7 +36,6 @@ object CandidateSelection {
         private val nativeSpans = HashMap<Pair<String, Int>, InputCodeSpan?>()
         private val isCode = CompositionInput.isCodeString(code)
         private val inputPlan by lazy(LazyThreadSafetyMode.NONE) { CandidateInputBoundary.InputPlan(code) }
-        private val dictionarySplits by lazy { TwelveKeySnapshotBuilder.splitParts(code) }
         fun bind(item: CandidateItem): CandidateItem {
             if (item.text.isEmpty() || !isCode) return item.copy(inputSpan = null)
             item.engineSpan?.let { native ->
@@ -46,8 +43,8 @@ object CandidateSelection {
                 val cacheKey = native.sourceComment to native.end
                 val span = nativeSpans.getOrPut(cacheKey) {
                     val rawEnd = native.end - inputOffset
-                    val reading = TwelveKeySnapshotBuilder.cleanCommentForSelection(native.sourceComment)
-                    val tokens = TwelveKeyPreedit.parseComment(reading)
+                    val reading = PanelSnapshotCommon.cleanComment(native.sourceComment)
+                    val tokens = PanelSnapshotCommon.parseComment(reading)
                     val knownReading = reading.takeIf { !tokens.isNullOrEmpty() &&
                         tokens.all { token -> MultiKeyProfile.active.isKnownSyllable(token) } }.orEmpty()
                     // 原生跨度是實際按鍵邊界；讀音只能用於學習，不能重新編碼後縮短跨度。
@@ -57,14 +54,13 @@ object CandidateSelection {
             }
             val key = Key(item.comment, item.segment, item.restCode)
             if (key !in spans) {
-                val splits = if (item.index < 0 && item.segment == 0) dictionarySplits else emptyList()
-                spans[key] = resolveEnd(item, code, splits, inputPlan)?.let { InputCodeSpan(code, it, item.comment) }
+                spans[key] = resolveEnd(item, code, inputPlan)?.let { InputCodeSpan(code, it, item.comment) }
             }
             return item.copy(inputSpan = spans[key])
         }
     }
 
-    private fun resolveEnd(item: CandidateItem, code: String, splits: List<TwelveKeySnapshotBuilder.SplitPart>,
+    private fun resolveEnd(item: CandidateItem, code: String,
         inputPlan: CandidateInputBoundary.InputPlan): Int? {
         if (code.isEmpty() || item.text.isEmpty()) return null
         if (item.segment == ISOLATED_CHAR_SEGMENT) {
@@ -80,9 +76,7 @@ object CandidateSelection {
             // 字典段組保留明確切法；不可改用另一條引擎候選的邊界。
             return (code.length - item.restCode.length).takeIf { end ->
                 end > 0 && code.endsWith(item.restCode) &&
-                    splits.any {
-                        it.rest == item.restCode && item.comment in it.syllables
-                    }
+                    MultiKeyProfile.active.matchDictionarySplit(code, item.restCode, item.comment)
             }
         }
         return CandidateInputBoundary.selectedInputEnd(item.comment, inputPlan)

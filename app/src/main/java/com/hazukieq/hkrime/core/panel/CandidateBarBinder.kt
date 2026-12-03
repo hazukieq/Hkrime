@@ -12,7 +12,7 @@ class CandidateBarBinder(private val candidateView: Candidate?) {
     private var lastEntries: List<Triple<String, String, Boolean>>? = null
 
     /** 當前條目 → (text, comment, openccModified)；fallback 時只有一條字母原文。 */
-    fun bind(snapshot: TwelveKeySnapshot) {
+    fun bind(snapshot: PanelSnapshot) {
         val view = candidateView ?: return
         val entries = ArrayList<Candidate.BarEntry>(snapshot.barItems.size + 1)
         val keys = ArrayList<Triple<String, String, Boolean>>(snapshot.barItems.size + 1)

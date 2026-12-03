@@ -178,9 +178,48 @@ class DirectPanelSnapshotTest {
             )!!
             assertFalse("Raw 9-key handles must not leak: $rendered", rendered.any { it in 'A'..'Z' })
             assertTrue("Should keep matched prefix and decode tail: $rendered", rendered.startsWith("ni hao "))
+
+            // 尾碼緊貼在已解碼音節後（如 deD / zengG）：拆出空格並具象化，且不得被更長的首候選音節（deng）吞併
+            assertEquals(
+                "hui hua li bie de j",
+                MultiKeyProfile.Mandarin9Key.rewritePreedit(
+                    raw = "hui hua li bie deD\u2038",
+                    firstText = "会话离别得",
+                    firstComment = "hui hua li bie de",
+                    rawInput = "BEBBECGBCBFFFD",
+                ),
+            )
+            assertEquals(
+                "hui hua li bie de j",
+                MultiKeyProfile.Mandarin9Key.rewritePreedit(
+                    raw = "hui hua li bie deD\u2038",
+                    firstText = "会话离别等",
+                    firstComment = "hui hua li bie deng",
+                    rawInput = "BEBBECGBCBFFFD",
+                ),
+            )
+            assertEquals(
+                "hui hua li bie de zeng t",
+                MultiKeyProfile.Mandarin9Key.rewritePreedit(
+                    raw = "hui hua li bie de zengG\u2038",
+                    firstText = "会话离别得增",
+                    firstComment = "hui hua li bie de zeng",
+                    rawInput = "BEBBECGBCBFFFDFABG",
+                ),
+            )
         } finally {
             com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updateTokenBindings(emptyMap())
         }
+        // 數字 9 鍵（未啟用 tokenBindings）同樣不得把尾碼數字貼在音節後裸露
+        assertEquals(
+            "hui hua li bie de w",
+            MultiKeyProfile.Mandarin9Key.rewritePreedit(
+                raw = "hui hua li bie de9\u2038",
+                firstText = "会话离别得",
+                firstComment = "hui hua li bie de",
+                rawInput = "48448254243339",
+            ),
+        )
     }
 
     @Test
