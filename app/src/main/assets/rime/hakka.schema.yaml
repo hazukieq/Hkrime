@@ -43,4 +43,4 @@ lexicon:
   script: hans
   user_dict: true
   sentence: true
-  max_homophones: 7
+  max_homophones: 24

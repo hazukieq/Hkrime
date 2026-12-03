@@ -45,15 +45,29 @@ class NativeCompositionFlowTest {
         var failWrite = false
         var state = NativeState()
         init {
-            check(ProcessBuilder("cp", "--reflink=auto", "-a", source.absolutePath + "/.", work.absolutePath).start().waitFor() == 0)
-            // The baseline is read-only; LevelDB may write only inside this disposable copy.
-            work.walkTopDown().forEach { check(it.setWritable(true, true)) }
-            process = ProcessBuilder(binary.absolutePath, "--shared", work.absolutePath, "--user", work.absolutePath,
-                "--script", "-").redirectError(File(work, "flow.log")).start()
-            writer = process.outputStream.bufferedWriter().let { java.io.PrintWriter(it, true) }
-            reader = process.inputStream.bufferedReader()
-            send("dump")
-            PreeditPresentation.invalidate("")
+            var startedProcess: Process? = null
+            var openedWriter: java.io.PrintWriter? = null
+            var openedReader: java.io.BufferedReader? = null
+            try {
+                check(ProcessBuilder("cp", "--reflink=auto", "-a", source.absolutePath + "/.", work.absolutePath).start().waitFor() == 0)
+                // The baseline is read-only; LevelDB may write only inside this disposable copy.
+                work.walkTopDown().forEach { check(it.setWritable(true, true)) }
+                startedProcess = ProcessBuilder(binary.absolutePath, "--shared", work.absolutePath, "--user", work.absolutePath,
+                    "--script", "-").redirectError(File(work, "flow.log")).start()
+                openedWriter = startedProcess.outputStream.bufferedWriter().let { java.io.PrintWriter(it, true) }
+                openedReader = startedProcess.inputStream.bufferedReader()
+                process = startedProcess
+                writer = openedWriter
+                reader = openedReader
+                send("dump")
+                PreeditPresentation.invalidate("")
+            } catch (t: Throwable) {
+                runCatching { openedWriter?.close() }
+                runCatching { openedReader?.close() }
+                runCatching { startedProcess?.destroyForcibly() }
+                work.deleteRecursively()
+                throw t
+            }
         }
         fun send(command: String): NativeState {
             writer.println(command)
@@ -167,12 +181,16 @@ class NativeCompositionFlowTest {
             assertEquals(expected, state.input)
         }
         override fun close() {
-            TwelveKeyPreedit.updateTokenBindings(emptyMap())
-            PreeditPresentation.invalidate("")
-            writer.println("quit")
-            if (!process.waitFor(5, TimeUnit.SECONDS)) process.destroyForcibly()
-            writer.close(); reader.close()
-            ProcessBuilder("trash", work.absolutePath).start().waitFor()
+            try {
+                TwelveKeyPreedit.updateTokenBindings(emptyMap())
+                PreeditPresentation.invalidate("")
+                writer.println("quit")
+                if (!process.waitFor(5, TimeUnit.SECONDS)) process.destroyForcibly()
+                writer.close(); reader.close()
+            } finally {
+                // 一次性测试临时副本直接删除，避免 trash 写入根分区 /.Trash-1000 占满根目录。
+                work.deleteRecursively()
+            }
         }
     }
 

@@ -101,7 +101,8 @@ object DirectPanelSnapshotBuilder {
         )
         val groups = strategy.buildGroups(railCtx)
 
-        val bar = displayFlat.take(PanelTuning.BAR_ITEMS)
+        val bar = RecommendationLayer.limitLongSentences(displayFlat, maxLongSentences = 1)
+            .take(PanelTuning.BAR_ITEMS)
         val fallback = if (displayFlat.isEmpty() && local.remaining.isNotEmpty()) {
             Fallback(rawCode = local.remaining, letters = local.remaining)
         } else {

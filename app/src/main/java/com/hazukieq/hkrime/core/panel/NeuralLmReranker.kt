@@ -121,41 +121,74 @@ object NeuralLmReranker {
     internal fun currentPrefix(): String = synchronized(ctxLock) { contextBuf.toString() }
 
     /**
-     * 對多鍵候選條進行端側神經精排（短中碼 2..8 鍵精排首拼與單字衝突；長碼 >8 鍵對前 5 條整句做 N-best 通順度精排）：
+     * 篩選可參與本次神經精排的候選下標（嚴格同跨度 / 同字長分層鎖定）：
+     * - 以首位乾淨 CJK 候選為錨點 [anchor]；
+     * - 若 [anchor] 帶有原碼跨度 [CandidateSelection.InputSpan]，僅允許與 [anchor] 擁有相同跨度 `end` 的候選參與競爭，
+     *   嚴禁短跨度單字/短詞（如 span=3 單字）憑單步概率擠掉全碼多字首選（如 span=8 三字詞）而導致候選條與 preedit 錯位；
+     * - 短中碼（`cleanLen <= 8` 且錨點 <= 4 字）要求同字長 `t.length == anchorLen`；
+     * - 長句（`cleanLen > 8` 或錨點 >= 5 字）允許同跨度下 `±1` 字長內參與 Top-5 N-best 精排。
+     */
+    internal fun selectEligibleSlots(
+        barEntries: List<CandidateItem>,
+        cleanLen: Int,
+    ): List<Int> {
+        if (cleanLen < 2 || barEntries.size < 2) return emptyList()
+        val anchorIdx = barEntries.indexOfFirst { item ->
+            !item.openccModified && item.text.isNotEmpty() && item.text.all(::isCjkChar)
+        }
+        if (anchorIdx < 0) return emptyList()
+        val anchor = barEntries[anchorIdx]
+        val anchorLen = anchor.text.length
+        val anchorSpanEnd = anchor.inputSpan?.end
+        val isLongSentence = cleanLen > 8 || anchorLen >= 5
+        val maxCands = if (isLongSentence) 5 else MAX_RERANK_CANDS
+        val minChars = if (isLongSentence) (anchorLen - 1).coerceAtLeast(3) else anchorLen
+        val maxChars = if (isLongSentence) (anchorLen + 1).coerceAtMost(16) else anchorLen
+
+        val eligibleSlots = ArrayList<Int>(maxCands)
+        for (i in anchorIdx until barEntries.size) {
+            if (eligibleSlots.size >= maxCands) break
+            val item = barEntries[i]
+            if (item.openccModified) continue
+            val t = item.text
+            if (t.length !in minChars..maxChars || !t.all(::isCjkChar)) continue
+            if (anchorSpanEnd != null && item.inputSpan?.end != anchorSpanEnd) continue
+            eligibleSlots.add(i)
+        }
+        return eligibleSlots
+    }
+
+    /**
+     * 對多鍵候選條進行端側神經精排（僅在同跨度 / 同字長同音候選間重排，絕不跨跨度調換順序）：
      * - 僅重排乾淨 CJK（非 OpenCC），其餘條目（符號/顏文字）原位不動；
      * - 若未加載模型或原生庫不可用（如 JVM 單測），零開銷原樣返回。
      */
     internal fun rerankBar(
         barEntries: List<CandidateItem>,
         remaining: String,
+        codeLenOverride: Int = -1,
     ): List<CandidateItem> {
         if (!loaded || !isEnabled()) return barEntries
-        val cleanLen = remaining.count { it != '\'' && !it.isWhitespace() }
-        if (cleanLen < 2 || barEntries.size < 2) return barEntries
+        val cleanLen = if (codeLenOverride > 0) {
+            codeLenOverride
+        } else {
+            remaining.count { it != '\'' && !it.isWhitespace() }
+        }
+        val eligibleSlots = selectEligibleSlots(barEntries, cleanLen)
+        if (eligibleSlots.size < 2) return barEntries
 
-        val isLongSentence = cleanLen > 8
-        val maxCands = if (isLongSentence) 5 else MAX_RERANK_CANDS
-        val minChars = if (isLongSentence) 3 else 1
-        val maxChars = if (isLongSentence) 16 else 4
-
-        val eligibleSlots = ArrayList<Int>(maxCands)
-        val texts = ArrayList<String>(maxCands)
-        val matchTypes = ArrayList<Int>(maxCands)
-        val isUserFlags = ArrayList<Int>(maxCands)
-
-        for (i in barEntries.indices) {
-            if (eligibleSlots.size >= maxCands) break
-            val item = barEntries[i]
-            if (item.openccModified) continue
+        val isLongSentence = cleanLen > 8 || barEntries[eligibleSlots[0]].text.length >= 5
+        val texts = ArrayList<String>(eligibleSlots.size)
+        val matchTypes = ArrayList<Int>(eligibleSlots.size)
+        val isUserFlags = ArrayList<Int>(eligibleSlots.size)
+        for (idx in eligibleSlots) {
+            val item = barEntries[idx]
             val t = item.text
-            if (t.length !in minChars..maxChars || !t.all(::isCjkChar)) continue
-            eligibleSlots.add(i)
             texts.add(t)
             val isAbbrev = !isLongSentence && t.length >= 2 && cleanLen <= t.length
             matchTypes.add(if (isAbbrev) 1 else 0)
             isUserFlags.add(if (item.isUserPhrase) 1 else 0)
         }
-        if (eligibleSlots.size < 2) return barEntries
 
         val langId = activeLanguageSlot()
         val keyAmbiguity = activeKeyAmbiguity()

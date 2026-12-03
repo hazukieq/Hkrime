@@ -9,395 +9,395 @@ use_preset_vocabulary: true
 ...
 
 # === 1. 兴业高峰客语核心用语（带注音，据知乎绍介整理） ===
-吾人	ngai r
-吾人个	ngai r ge
-汝人	nzia r
-汝人个	nzia r ge
-渠人	gia r
-渠人个	gia r ge
-齐家	ce ga
-齐家个	ce ga ge
-大家	tai ga
-大家个	tai ga ge
-这埕	git tang
-亟埕	git tang
-一埕	jit tang
-介埕	gai tang
-亚埕	qa tang
-哪埕	nai tang
-这只	git zak
-亟只	git zak
-一只	jit zak
-介只	gai zak
-亚只	qa zak
-哪只	nai zak
-这啲	git dit
-亟啲	git dit
-一啲	jit dit
-介啲	gai dit
-亚啲	qa dit
-哪啲	nai dit
-木该	muk gai
-木該	muk gai
-系该	he gai
-作该	zok gai
-让般	nziong ban
-哪人	nai nzin
-那人	na nzin
+吾人	ngai r	500000
+吾人个	ngai r ge	25000
+汝人	nzia r	25000
+汝人个	nzia r ge	25000
+渠人	gia r	500000
+渠人个	gia r ge	25000
+齐家	ce ga	25000
+齐家个	ce ga ge	25000
+大家	tai ga	500000
+大家个	tai ga ge	25000
+这埕	git tang	25000
+亟埕	git tang	500000
+一埕	jit tang	25000
+介埕	gai tang	25000
+亚埕	qa tang	25000
+哪埕	nai tang	500000
+这只	git zak	25000
+亟只	git zak	500000
+一只	jit zak	500000
+介只	gai zak	25000
+亚只	qa zak	25000
+哪只	nai zak	25000
+这啲	git dit	25000
+亟啲	git dit	25000
+一啲	jit dit	500000
+介啲	gai dit	25000
+亚啲	qa dit	500000
+哪啲	nai dit	25000
+木该	muk gai	25000
+木該	muk gai	25000
+系该	he gai	25000
+作该	zok gai	25000
+让般	nziong ban	25000
+哪人	nai nzin	25000
+那人	na nzin	25000
 
 # === 2. 兴业高峰客语核心用语（由主字典自动反推读音，据博客与方言随笔整理） ===
-无知
-无係
-无有
-无使
-无晓
-无识
-无能
-无会
-无办法
-无有用
-无明白
-无要紧
-无可取
-无必要
-无个话
-无然
-无然个话
-无法度
-冇有
-冇得
-冇得冇
-冇知
-冇能够
-吂有
-吂曾
-吂惗好
-毋过
-毋管
-靡係
-莫咁
-著係
-着系
-著会
-著能
-著得
-著要
-著不过
-著想爱
-正係
-佟係
-真係
-真个
-就係
-可係
-若係
-係冇係
-係无咯
-想爱
-敢啱
-故所
-假使
-晓得
-知得
-早知
-肯定的
-自家
-其个
-其系
-物介
-做物介
-作物介
-别二埕
-多埕
-共样
-哪样子
-咁样子
-唵样子
-咁样其
-咁多
-佇多
-非啲
-非啲好
-非啲低
-有几
-几多
-一下的
-一的
-有的
-只只
-一摆
-每摆
-好多个
-差粒儿
-矣哇
-矣啦
-矣呐
-矣噜
-矣也
-矣呢
-罢矣
-今下
-今那
-今摆
-今尾
-头先
-榜尾
-傍尾
-紧后
-接等
-清早朝
-晨朝日
-明朝日
-下昼
-参日夜
-平常时
-时境
-时图
-介时
-亚时
-上高
-下背
-底背
-落背
-唇边
-屋家
-屋家话
-转屋家
-转倒
-转去
-转来
-返转
-落到
-细人
-亚僬儿
-阿婆
-阿叔儿
-发癫
-有几发癫
-惗法
-惗惗
-惗得出
-睥倒
-遇倒
-听倒
-查倒
-梦倒
-念倒
-喊做
-跟首
-上齐
-来得切
-除开
-银纸
-心肝
-一扑
-工夫
-勤力
-过少
-杭过
-扯长
-间阆
-眠床
-迒身
-擦牙
-洗面
-铺头儿
-嫽倒
-冇得嫽倒
-落力
-捩头
-捞过
-整得
-整噻
-读识书
-听得识
-好识不识
+无知		150000
+无係		150000
+无有		150000
+无使		150000
+无晓		150000
+无识		150000
+无能		150000
+无会		150000
+无办法		150000
+无有用		150000
+无明白		150000
+无要紧		150000
+无可取		150000
+无必要		150000
+无个话		150000
+无然		150000
+无然个话		150000
+无法度		150000
+冇有		150000
+冇得		150000
+冇得冇		150000
+冇知		150000
+冇能够		150000
+吂有		150000
+吂曾		150000
+吂惗好		150000
+毋过		150000
+毋管		150000
+靡係		150000
+莫咁		150000
+著係		150000
+着系		150000
+著会		150000
+著能		150000
+著得		150000
+著要		150000
+著不过		150000
+著想爱		150000
+正係		150000
+佟係		150000
+真係		150000
+真个		150000
+就係		150000
+可係		150000
+若係		150000
+係冇係		150000
+係无咯		150000
+想爱		150000
+敢啱		150000
+故所		150000
+假使		150000
+晓得		150000
+知得		150000
+早知		150000
+肯定的		150000
+自家		150000
+其个		150000
+其系		150000
+物介		150000
+做物介		150000
+作物介		150000
+别二埕		150000
+多埕		150000
+共样		150000
+哪样子		150000
+咁样子		150000
+唵样子		150000
+咁样其		150000
+咁多		150000
+佇多		150000
+非啲		150000
+非啲好		150000
+非啲低		150000
+有几		150000
+几多		150000
+一下的		150000
+一的		150000
+有的		150000
+只只		150000
+一摆		150000
+每摆		150000
+好多个		150000
+差粒儿		150000
+矣哇		150000
+矣啦		150000
+矣呐		150000
+矣噜		150000
+矣也		150000
+矣呢		150000
+罢矣		150000
+今下		150000
+今那		150000
+今摆		150000
+今尾		150000
+头先		150000
+榜尾		150000
+傍尾		150000
+紧后		150000
+接等		150000
+清早朝		150000
+晨朝日		150000
+明朝日		150000
+下昼		150000
+参日夜		150000
+平常时		150000
+时境		150000
+时图		150000
+介时		150000
+亚时		150000
+上高		150000
+下背		150000
+底背		150000
+落背		150000
+唇边		150000
+屋家		150000
+屋家话		150000
+转屋家		150000
+转倒		150000
+转去		150000
+转来		150000
+返转		150000
+落到		150000
+细人		150000
+亚僬儿		150000
+阿婆		150000
+阿叔儿		150000
+发癫		150000
+有几发癫		150000
+惗法		150000
+惗惗		150000
+惗得出		150000
+睥倒		150000
+遇倒		150000
+听倒		150000
+查倒		150000
+梦倒		150000
+念倒		150000
+喊做		150000
+跟首		150000
+上齐		150000
+来得切		150000
+除开		150000
+银纸		150000
+心肝		150000
+一扑		150000
+工夫		150000
+勤力		150000
+过少		150000
+杭过		150000
+扯长		150000
+间阆		150000
+眠床		150000
+迒身		150000
+擦牙		150000
+洗面		150000
+铺头儿		150000
+嫽倒		150000
+冇得嫽倒		150000
+落力		150000
+捩头		150000
+捞过		150000
+整得		150000
+整噻		150000
+读识书		150000
+听得识		150000
+好识不识		150000
 
-今朝
-参夜
-约莫
-背尾
-起先
-有成时
-细时
-夜分头
-扯常
-今田地
-亚样子
-亚样
-样般
-仅知
-无单止
-正得
-正合适
-正好
-朝食
-食齐
-拜齐
-拾好
-拾齐
-颔头
-历历切切
-奖正
-搭煞
-心肚
-心惊惊
-心里背
-一粒儿
-一下儿
-几少
-几久
-无愿
-无满
-无认可
-无赞成
-无好
-无止
-无曾
-无得无讲
-冇使
-冇容易
-冇至于
-讲䟘身来
-捻䟘身
-好得个系
-并无系
-着实
-屋家人
-细阿僬儿
-老弟老妹
-祖白
-公太
-一世人
-村巷
-净係
-咁妮
-咁细
-咁迟
-咁夜
-咁久
-难何
-为該
-介种
-亟种
-亚种
-吾种
-见倒
-感倒
-体会倒
-受倒
-打哪来
-颠倒转来
-吆矣
-才哇
-冇得办法
+今朝		150000
+参夜		150000
+约莫		150000
+背尾		150000
+起先		150000
+有成时		150000
+细时		150000
+夜分头		150000
+扯常		150000
+今田地		150000
+亚样子		150000
+亚样		150000
+样般		150000
+仅知		150000
+无单止		150000
+正得		150000
+正合适		150000
+正好		150000
+朝食		150000
+食齐		150000
+拜齐		150000
+拾好		150000
+拾齐		150000
+颔头		150000
+历历切切		150000
+奖正		150000
+搭煞		150000
+心肚		150000
+心惊惊		150000
+心里背		150000
+一粒儿		150000
+一下儿		150000
+几少		150000
+几久		150000
+无愿		150000
+无满		150000
+无认可		150000
+无赞成		150000
+无好		150000
+无止		150000
+无曾		150000
+无得无讲		150000
+冇使		150000
+冇容易		150000
+冇至于		150000
+讲䟘身来		150000
+捻䟘身		150000
+好得个系		150000
+并无系		150000
+着实		150000
+屋家人		150000
+细阿僬儿		150000
+老弟老妹		150000
+祖白		150000
+公太		150000
+一世人		150000
+村巷		150000
+净係		150000
+咁妮		150000
+咁细		150000
+咁迟		150000
+咁夜		150000
+咁久		150000
+难何		150000
+为該		150000
+介种		150000
+亟种		150000
+亚种		150000
+吾种		150000
+见倒		150000
+感倒		150000
+体会倒		150000
+受倒		150000
+打哪来		150000
+颠倒转来		150000
+吆矣		150000
+才哇		150000
+冇得办法		150000
 
-细儿
-山隆姆
-两姊妹
-敢样个
-我姆
-闩门
-等下儿
-阿姊
-兜凳
-鸡冚
-卡尔
-嘱该
-裙带
-絮倒
-冇几久儿
-一窦鸡
-知知嗒嗒
-手儿
-细姨
-快啲
-酸醋缸
-拂倒
-第二夜
-铁耙
-闸倒
-啲儿
-塘腬
+细儿		150000
+山隆姆		150000
+两姊妹		150000
+敢样个		150000
+我姆		150000
+闩门		150000
+等下儿		150000
+阿姊		150000
+兜凳		150000
+鸡冚		150000
+卡尔		150000
+嘱该		150000
+裙带		150000
+絮倒		150000
+冇几久儿		150000
+一窦鸡		150000
+知知嗒嗒		150000
+手儿		150000
+细姨		150000
+快啲		150000
+酸醋缸		150000
+拂倒		150000
+第二夜		150000
+铁耙		150000
+闸倒		150000
+啲儿		150000
+塘腬		150000
 
-讲分其听
-讲分吾知
-讲分哪人听
-讲分哪人知
-讲分其知
-无使担心
-无使愁
-定着
-硬颈
-来得倒
-无法子
-买多的
-奖进
-食得落
-等等儿
-叔公
-讲齐
-晓识
-等儿
-晓去
-无晓去
-我埕
-汝埕
-大齐家
-当当嗒嗒
-听倒吂
-听倒矣啦
-著啱
-著啱适
-无著啱
-隔离
-靡个话
-好食
-来著得矣
-懒得去
+讲分其听		150000
+讲分吾知		150000
+讲分哪人听		150000
+讲分哪人知		150000
+讲分其知		150000
+无使担心		150000
+无使愁		150000
+定着		150000
+硬颈		150000
+来得倒		150000
+无法子		150000
+买多的		150000
+奖进		150000
+食得落		150000
+等等儿		150000
+叔公		150000
+讲齐		150000
+晓识		150000
+等儿		150000
+晓去		150000
+无晓去		150000
+我埕		150000
+汝埕		150000
+大齐家		150000
+当当嗒嗒		150000
+听倒吂		150000
+听倒矣啦		150000
+著啱		150000
+著啱适		150000
+无著啱		150000
+隔离		150000
+靡个话		150000
+好食		150000
+来著得矣		150000
+懒得去		150000
 
-清早朝儿
-过身
-埕边
-喃无佬
-后生崽
-厅下
-老厅下
-天坪下
-成只钟
-成两只钟
-肩头背
-冇错
-卒业
-千惗万惗
-做冇成
-这边向
-冇论
-成該样
-冇准
-毋准
-毋够
-毋使
-冇气力
-中意
-无外乎
-攞毋清
-惹边
-死佬饭
-过火炼
-白联
-红联
-方言字
-老乡
-后代
-话音
-摇摆不定
+清早朝儿		150000
+过身		150000
+埕边		150000
+喃无佬		150000
+后生崽		150000
+厅下		150000
+老厅下		150000
+天坪下		150000
+成只钟		150000
+成两只钟		150000
+肩头背		150000
+冇错		150000
+卒业		150000
+千惗万惗		150000
+做冇成		150000
+这边向		150000
+冇论		150000
+成該样		150000
+冇准		150000
+毋准		150000
+毋够		150000
+毋使		150000
+冇气力		150000
+中意		150000
+无外乎		150000
+攞毋清		150000
+惹边		150000
+死佬饭		150000
+过火炼		150000
+白联		150000
+红联		150000
+方言字		150000
+老乡		150000
+后代		150000
+话音		150000
+摇摆不定		150000
 
 # === 3. 原有带注音词条（已去重） ===
-猛劥	mang kang
-迒过	hong go
+猛劥	mang kang	25000
+迒过	hong go	25000
 咋	tha
-㑜剥	zet bok
+㑜剥	zet bok	25000
 笮	zak
 濽	zen
 濽	zan
@@ -410,9 +410,9 @@ use_preset_vocabulary: true
 惷	cung
 憃	cung
 捥	vut
-懵憃	mung cung
-湿溚溚	sip dap dap
-酸酘酘	thon diu diu
+懵憃	mung cung	25000
+湿溚溚	sip dap dap	25000
+酸酘酘	thon diu diu	25000
 媞	ti
 醍	ti
 绨	ti
@@ -446,187 +446,187 @@ use_preset_vocabulary: true
 靓	ziang
 靓	liang
 㙷	tep
-侹手	ten siu
+侹手	ten siu	25000
 侹	ten
 零	lang
 零	lin
-酷狗音乐	ku geu jim lok
-酷狗音乐	kuk geu jim lok
-网易云	mong ji jun
-网易云	mong jit jun
-王者荣耀	vong zia jung jau
-穿越火线	con nziap fo then
-穿越火线	con jet fo then
+酷狗音乐	ku geu jim lok	25000
+酷狗音乐	kuk geu jim lok	25000
+网易云	mong ji jun	25000
+网易云	mong jit jun	25000
+王者荣耀	vong zia jung jau	25000
+穿越火线	con nziap fo then	25000
+穿越火线	con jet fo then	25000
 兮	si
 兮	hi
 俟	thi
 俟	thu
 转	zon
-转来	zon loi
-转去	zon si
-落来	lok loi
-落去	lok si
+转来	zon loi	25000
+转去	zon si	25000
+落来	lok loi	25000
+落去	lok si	25000
 邋	lap
 遢	tap
-邋遢	lap tap
-到下儿	dau ha r
+邋遢	lap tap	25000
+到下儿	dau ha r	25000
 廿	nzip
 卅	tha
 卅	thap
-自家	zu ga
-自家	cu ga
-支家	zi ga
-敢样	gam nziong
-哪日	nai nzit
-哪人	na nzin
-哪儿人	nan nzin
-做該	zo gai
-做木該	zo muk gai
-作該	zok gai
-让边样	nziong ben nziong
+自家	zu ga	500000
+自家	cu ga	500000
+支家	zi ga	25000
+敢样	gam nziong	25000
+哪日	nai nzit	25000
+哪人	na nzin	25000
+哪儿人	nan nzin	25000
+做該	zo gai	25000
+做木該	zo muk gai	25000
+作該	zok gai	25000
+让边样	nziong ben nziong	25000
 宁	nen
-不啲	bui dit
-非啲	bui dit
-还过	han go
-跟首	gin siu
-行先	hang then
-傍尾	bong mui
-霎声间	thak sang gan
-同紧	tung gin
-一齐	jit ce
+不啲	bui dit	25000
+非啲	bui dit	500000
+还过	han go	25000
+跟首	gin siu	25000
+行先	hang then	25000
+傍尾	bong mui	25000
+霎声间	thak sang gan	25000
+同紧	tung gin	25000
+一齐	jit ce	25000
 东	dung
-免填	men ten
-免田	men ten
+免填	men ten	25000
+免田	men ten	25000
 嘅	ge
 瘑	go
 髍	mo
-浏览器	liu lam si
+浏览器	liu lam si	25000
 浏	liu
-日头	nzit teu
-月光	nziet gong
-天星	ten thin
-扫把星	thau ba thin
-天弓	ten giung
-日头戴枷	nzit teu dai ga
-月光戴枷	nziet gong dai ga
-乌云	vu jun
-雷公	lui gung
-罗咒风	lo ziu fung
-龙卷风	lung gen fung
-冰雹	ben bau
-微水儿	mui sui r
-落水	lok sui
-落水茫	lok sui mong
-阵雨	zin ji
-雾水	mu sui
-日头辣	nzit teu lat
-月牙	nziet nga
-七姑星	cit gu thin
-天光星	ten gong thin
-大风	tai fung
-风台	fung toi
-鱼鳞云	ngh lin jun
-火柴叶	fo cai jap
-火蛇眨	fo sa jap
-沤水	qeu sui
-飘水儿	piau sui r
-着水淋	cok sui lim
-落水天	lok sui ten
-回南	fui nam
-吊云水	diau jun sui
-日头水	nzit teu sui
-天旱	ten hon
-着水浸	cok sui zim
-地泥	ti nai
-岭岗	liang gong
-岭顶	liang dang
-岭脚	liang giok
+日头	nzit teu	25000
+月光	nziet gong	25000
+天星	ten thin	25000
+扫把星	thau ba thin	25000
+天弓	ten giung	25000
+日头戴枷	nzit teu dai ga	25000
+月光戴枷	nziet gong dai ga	25000
+乌云	vu jun	25000
+雷公	lui gung	25000
+罗咒风	lo ziu fung	25000
+龙卷风	lung gen fung	25000
+冰雹	ben bau	25000
+微水儿	mui sui r	25000
+落水	lok sui	25000
+落水茫	lok sui mong	25000
+阵雨	zin ji	25000
+雾水	mu sui	25000
+日头辣	nzit teu lat	25000
+月牙	nziet nga	25000
+七姑星	cit gu thin	25000
+天光星	ten gong thin	25000
+大风	tai fung	25000
+风台	fung toi	25000
+鱼鳞云	ngh lin jun	25000
+火柴叶	fo cai jap	25000
+火蛇眨	fo sa jap	25000
+沤水	qeu sui	25000
+飘水儿	piau sui r	25000
+着水淋	cok sui lim	25000
+落水天	lok sui ten	25000
+回南	fui nam	25000
+吊云水	diau jun sui	25000
+日头水	nzit teu sui	25000
+天旱	ten hon	25000
+着水浸	cok sui zim	25000
+地泥	ti nai	25000
+岭岗	liang gong	25000
+岭顶	liang dang	25000
+岭脚	liang giok	25000
 塯	liu
-半岭排	ban liang pai
-岭坳	liang qau
-崎壁	ki biak
+半岭排	ban liang pai	25000
+岭坳	liang qau	25000
+崎壁	ki biak	25000
 窿	lung
 窝	vo
 埳	ham
-菜地	coi ti
-地阞	ti lak
+菜地	coi ti	25000
+地阞	ti lak	25000
 阞	lak
-生地	thang ti
-熟地	suk ti
-黄泥地	vong nai ti
-沙地	tha ti
-山地	than ti
-河阞	ho lak
-阞儿	lak r
-河阞唇	ho lak sun
-塘窝	tong vo
-瀑布	pau bu
-瀑泉	pau can
+生地	thang ti	25000
+熟地	suk ti	25000
+黄泥地	vong nai ti	25000
+沙地	tha ti	25000
+山地	than ti	25000
+河阞	ho lak	25000
+阞儿	lak r	25000
+河阞唇	ho lak sun	25000
+塘窝	tong vo	25000
+瀑布	pau bu	25000
+瀑泉	pau can	25000
 潭	tam
-水泡	sui pau
-水泵	sui dem
+水泡	sui pau	25000
+水泵	sui dem	25000
 汲	nguk
 汲	gip
 汲	gep
-汲水	nguk sui
-胡阞沟	fu lak geu
-水涵窿	sui ham lung
-净水	ciang sui
-浼水	me sui
-塘膊	tong bok
-塘唇	tong sun
-浑水	vun sui
-鲜水	then sui
-大水	tai sui
-凉水	liong sui
-起支水	si gi sui
-起支水	si zi sui
-水沸	sui bui
-泥滂	nai pang
-泥羹	nai gang
-蚊尘	mun cin
-田塍	ten sun
-石渣	sak za
-马卵石	ma lon sak
-鹅卵石	ngo lon sak
-风化石	fung fa sak
-生硵	thang lu
-生镥	thang lu
+汲水	nguk sui	25000
+胡阞沟	fu lak geu	25000
+水涵窿	sui ham lung	25000
+净水	ciang sui	25000
+浼水	me sui	25000
+塘膊	tong bok	25000
+塘唇	tong sun	25000
+浑水	vun sui	25000
+鲜水	then sui	25000
+大水	tai sui	25000
+凉水	liong sui	25000
+起支水	si gi sui	25000
+起支水	si zi sui	25000
+水沸	sui bui	25000
+泥滂	nai pang	25000
+泥羹	nai gang	25000
+蚊尘	mun cin	25000
+田塍	ten sun	25000
+石渣	sak za	25000
+马卵石	ma lon sak	25000
+鹅卵石	ngo lon sak	25000
+风化石	fung fa sak	25000
+生硵	thang lu	25000
+生镥	thang lu	25000
 镥	lu
 硵	lu
-火谈煤	fo tam moi
-镬捞	vok lau
-上高	song gau
-顶高	dang gau
-下背	ha boi
-䐨底	duk dai
-底下	dai ha
-落背	lok boi
-头前	teu cen
-念前	nziam cen
-之背	di boi
-底背	di boi
-唇边	sun ben
-当中	dong zung
-挨近	qai kiun
-滴滴转	dit dit zon
+火谈煤	fo tam moi	25000
+镬捞	vok lau	25000
+上高	song gau	500000
+顶高	dang gau	25000
+下背	ha boi	500000
+䐨底	duk dai	25000
+底下	dai ha	25000
+落背	lok boi	25000
+头前	teu cen	25000
+念前	nziam cen	25000
+之背	di boi	500000
+底背	di boi	25000
+唇边	sun ben	500000
+当中	dong zung	25000
+挨近	qai kiun	25000
+滴滴转	dit dit zon	25000
 扚	dit
 趁	din
-角落	gok lok
+角落	gok lok	25000
 旯	lok
-间堆	gan doi
-旧时	kiu si
-早介时	zau gai si
-往时	vong si
-今摆	gim bai
-今那	gin na
-今那	gim na
-跟尾	gen mui
-今那下儿	gim na ha r
-介时	gai si
-时图	si tu
-春头天	cn teu ten
-天热天	ten nziet ten
+间堆	gan doi	25000
+旧时	kiu si	25000
+早介时	zau gai si	25000
+往时	vong si	500000
+今摆	gim bai	500000
+今那	gin na	25000
+今那	gim na	25000
+跟尾	gen mui	25000
+今那下儿	gim na ha r	25000
+介时	gai si	25000
+时图	si tu	25000
+春头天	cn teu ten	25000
+天热天	ten nziet ten	25000
 甲	gap
 乙	jet
 丙	biang
@@ -672,703 +672,703 @@ use_preset_vocabulary: true
 戌	thut
 亥	hoi
 亥	hai
-交春	gau cun
-雨水	qu sui
-雨水	ji sui
-惊蛰	giang cit
-春分	cun fun
-清明	cin min
-日历	nzit lak
-利是	li si
-抢青	ciong ciang
-挂纸	ga zi
-铲地	can ti
-香包儿	song bau r
-年底	nzien dai
-年尾	nzien mui
-成年	sang nzien
-上旬	song cun
-中旬	zung cun
-下旬	ha cun
-上旬	song thun
-中旬	zung thun
-下旬	ha thun
-成日	sang nzit
-嫩日	nun nzit
-论日	lun nzit
-长日	cong nzit
-成夜	sang ja
-哪夜	nai ja
-夜夜	ja ja
-日佮夜	nzit gap ja
-日搭夜	nzit dap ja
-一世	jit se
-下世	ha se
-捡粪	giam bun
-刮猪屎	gat zu si
-地豆麸	ti teu ku
-淋水	lim sui
-放水	fong sui
-牛牯	nziu gu
-牛嫲	nziu ma
+交春	gau cun	25000
+雨水	qu sui	25000
+雨水	ji sui	25000
+惊蛰	giang cit	25000
+春分	cun fun	25000
+清明	cin min	25000
+日历	nzit lak	25000
+利是	li si	25000
+抢青	ciong ciang	25000
+挂纸	ga zi	25000
+铲地	can ti	25000
+香包儿	song bau r	25000
+年底	nzien dai	25000
+年尾	nzien mui	25000
+成年	sang nzien	25000
+上旬	song cun	25000
+中旬	zung cun	25000
+下旬	ha cun	25000
+上旬	song thun	25000
+中旬	zung thun	25000
+下旬	ha thun	25000
+成日	sang nzit	25000
+嫩日	nun nzit	25000
+论日	lun nzit	25000
+长日	cong nzit	25000
+成夜	sang ja	25000
+哪夜	nai ja	25000
+夜夜	ja ja	25000
+日佮夜	nzit gap ja	25000
+日搭夜	nzit dap ja	25000
+一世	jit se	25000
+下世	ha se	25000
+捡粪	giam bun	25000
+刮猪屎	gat zu si	25000
+地豆麸	ti teu ku	25000
+淋水	lim sui	25000
+放水	fong sui	25000
+牛牯	nziu gu	25000
+牛嫲	nziu ma	25000
 驴	lu
-猪牯	zu gu
-猪瓜	zu ga
-猪嫲	zu ma
-癫狗	den geu
-猎狗	liap geu
-野兽	ja ciu
-老虎	lau fu
-狮子	thu zu
+猪牯	zu gu	25000
+猪瓜	zu ga	25000
+猪嫲	zu ma	25000
+癫狗	den geu	25000
+猎狗	liap geu	25000
+野兽	ja ciu	25000
+老虎	lau fu	25000
+狮子	thu zu	25000
 豹	bau
-山窿姆	than lung me
-马骝	ma leu
-长颈鹿	cong giang luk
-黄猄	vong giang
-抓鸡狐	za gai fu
-水獭	sui tap
+山窿姆	than lung me	25000
+马骝	ma leu	25000
+长颈鹿	cong giang luk	25000
+黄猄	vong giang	25000
+抓鸡狐	za gai fu	25000
+水獭	sui tap	25000
 獭	tap
-兔儿	tu r
-穿山甲	con than gap
-老鼠	lau cu
-阉鸡	jam gai
-咟哥包粟	bak go bau thuk
-滑哥包粟	vak go bau thuk
-啄木鸟	diok muk nziau
-阿鹊	qa thiak
-屎公鸟	si gung diau
-老鸦	lau qa
-鹩哥	liau go
-河碧儿	ho bit r
-燕儿	jen r
-画眉儿	fa moi r
-飞鼠	fui cu
-冚喷蛇	kem pun sa
+兔儿	tu r	25000
+穿山甲	con than gap	25000
+老鼠	lau cu	25000
+阉鸡	jam gai	25000
+咟哥包粟	bak go bau thuk	25000
+滑哥包粟	vak go bau thuk	25000
+啄木鸟	diok muk nziau	25000
+阿鹊	qa thiak	25000
+屎公鸟	si gung diau	25000
+老鸦	lau qa	25000
+鹩哥	liau go	25000
+河碧儿	ho bit r	25000
+燕儿	jen r	25000
+画眉儿	fa moi r	25000
+飞鼠	fui cu	25000
+冚喷蛇	kem pun sa	25000
 冚	kem
-羊叶儿	jong jap r
-白翼	pak jit
-黄蚁	vong ni
-蝲䗁	la kia
-逻踽	la kia
+羊叶儿	jong jap r	25000
+白翼	pak jit	25000
+黄蚁	vong ni	25000
+蝲䗁	la kia	25000
+逻踽	la kia	25000
 踽	la
-黄蚻	vong cat
+黄蚻	vong cat	25000
 蚻	cat
-灶鸡儿	zau gai r
-火焰虫	fo jam cung
-蚁公	ni gung
-白蚁	pak ni
-吱瘖	ze jam
-哜瘖	ze jam
-吱蝘	ze jam
+灶鸡儿	zau gai r	25000
+火焰虫	fo jam cung	25000
+蚁公	ni gung	25000
+白蚁	pak ni	25000
+吱瘖	ze jam	25000
+哜瘖	ze jam	25000
+吱蝘	ze jam	25000
 蝘	jam
 瘖	jam
-哜蝘	ze jam
-青哜	ciang ze
+哜蝘	ze jam	25000
+青哜	ciang ze	25000
 哜	ze
-马螂狂	ma long kong
-竹节蜢	zuk zet mang
-皮风蜢	pi fung mang
-皮肤蜢	pi fu mang
-蜜蜂	met fung
-罂子蜂	qang zu fung
-鼻浓蜂	pi nung fung
-乌蝇	vu jin
-蚊家	mun ga
-蚊儿	mun r
-阿㜷	qa me
+马螂狂	ma long kong	25000
+竹节蜢	zuk zet mang	25000
+皮风蜢	pi fung mang	25000
+皮肤蜢	pi fu mang	25000
+蜜蜂	met fung	25000
+罂子蜂	qang zu fung	25000
+鼻浓蜂	pi nung fung	25000
+乌蝇	vu jin	25000
+蚊家	mun ga	25000
+蚊儿	mun r	25000
+阿㜷	qa me	25000
 㜷	me
-狗虱	geu thit
-观蜱王	gon pi vong
-虱嫲	thit ma
-滑嘢虫	vat je cung
-豺虫	thai cung
+狗虱	geu thit	25000
+观蜱王	gon pi vong	25000
+虱嫲	thit ma	25000
+滑嘢虫	vat je cung	25000
+豺虫	thai cung	25000
 豺	thai
-显公	sen gung
-蛤𧊅	gep gai
+显公	sen gung	25000
+蛤𧊅	gep gai	25000
 𧊅	gai
-蛤嫲	gep ma
-蜈蚣虫	ngh gung cung
-蟾蜍	kem su
-噞𧊅儿	nziam gai r
-念解	nziam gai
-虾公	ha gung
-老蟹	lau hai
-缸靠	gong kau
+蛤嫲	gep ma	25000
+蜈蚣虫	ngh gung cung	25000
+蟾蜍	kem su	25000
+噞𧊅儿	nziam gai r	25000
+念解	nziam gai	25000
+虾公	ha gung	25000
+老蟹	lau hai	25000
+缸靠	gong kau	25000
 鳖	bet
-鲤鱼	li ngh
-鲤公	ngh gung
-鲶鱼	nziam ngh
-猫黄	miau vong
-翼拍	jit pak
-鸡髻	gai gi
-鸡䐃	gai kin
+鲤鱼	li ngh	25000
+鲤公	ngh gung	25000
+鲶鱼	nziam ngh	25000
+猫黄	miau vong	25000
+翼拍	jit pak	25000
+鸡髻	gai gi	25000
+鸡䐃	gai kin	25000
 䐃	kin
-鸡踢	gai tiak
-鸡嗉	gai thio
+鸡踢	gai tiak	25000
+鸡嗉	gai thio	25000
 嗉	thio
-鱼鳃	ngh thoi
-鱼鳃	ngh thai
+鱼鳃	ngh thoi	25000
+鱼鳃	ngh thai	25000
 鳃	thai
 鳃	thoi
-鱼鳔	ngh piau
+鱼鳔	ngh piau	25000
 跨	kia
 距	kia
-苦楝树	fu len su
-树杈	su ca
-树卡	su ka
-树柯	su ka
+苦楝树	fu len su	25000
+树杈	su ca	25000
+树卡	su ka	25000
+树柯	su ka	25000
 柯	ka
 蒂	ni
 藤	ten
-果儿	go r
+果儿	go r	25000
 仁	jin
-禄覆果	luk puk go
-番桃果	fan tau go
-番桃果	pan tau go
-拔子果	pat zu go
+禄覆果	luk puk go	25000
+番桃果	fan tau go	25000
+番桃果	pan tau go	25000
+拔子果	pat zu go	25000
 拔	pat
 薸	piau
-山厄	than ngat
+山厄	than ngat	25000
 厄	ngat
-席草	ciak cau
+席草	ciak cau	25000
 席	ciak
-艾草	nzioi
-鲁萁	lu gi
-辣寮	lat liau
-喇叭花	la ba fa
-薄荷	pok ho
+艾草	nzioi	25000
+鲁萁	lu gi	25000
+辣寮	lat liau	25000
+喇叭花	la ba fa	25000
+薄荷	pok ho	25000
 菌	kiun
-溜苔	liu toi
-苎麻	cu ma
-蓖麻	bi ma
-剑麻	giam ma
-芦苇	lu vui
-竹笋	zuk thun
-竹壳	zuk hok
-大簕竹	tai net zuk
-细簕竹	the net zuk
-庄稼	zong ga
-禾苗	vo miau
-翻子谷	fan zu guk
-斜禾	cia vo
-冯谷	pang guk
+溜苔	liu toi	25000
+苎麻	cu ma	25000
+蓖麻	bi ma	25000
+剑麻	giam ma	25000
+芦苇	lu vui	25000
+竹笋	zuk thun	25000
+竹壳	zuk hok	25000
+大簕竹	tai net zuk	25000
+细簕竹	the net zuk	25000
+庄稼	zong ga	25000
+禾苗	vo miau	25000
+翻子谷	fan zu guk	25000
+斜禾	cia vo	25000
+冯谷	pang guk	25000
 冯	pang
-禾秆	vo gon
-禾够	vo geu
-禾稿	vo gau
-苞粟	bau thuk
-苞粟芯	bau thuk thim
-苞粟渣	bau thuk za
-芽兰豆	nga lan teu
-苋菜	han coi
+禾秆	vo gon	25000
+禾够	vo geu	25000
+禾稿	vo gau	25000
+苞粟	bau thuk	25000
+苞粟芯	bau thuk thim	25000
+苞粟渣	bau thuk za	25000
+芽兰豆	nga lan teu	25000
+苋菜	han coi	25000
 苋	han
-簕心菜	net thim coi
-蕹菜	qung coi
-蕹菜	ngh coi
-芹菜	kiun coi
-芫荽	ngen thui
-红囊瓜	fung nong ga
-苦瓜	fu ga
-葛薯	got su
-淮山	fai than
-芋头	vu teu
-马荠儿	ma ci r
-莲藕	len ngau
-萝卜	lo pet
+簕心菜	net thim coi	25000
+蕹菜	qung coi	25000
+蕹菜	ngh coi	25000
+芹菜	kiun coi	25000
+芫荽	ngen thui	25000
+红囊瓜	fung nong ga	25000
+苦瓜	fu ga	25000
+葛薯	got su	25000
+淮山	fai than	25000
+芋头	vu teu	25000
+马荠儿	ma ci r	25000
+莲藕	len ngau	25000
+萝卜	lo pet	25000
 嘢	je
-四季豆	thi gui teu
-咟果	bak go
-牛㜣果	nziu nen go
-盐酸拍	jam thon pak
-早禾果	zau vo go
-爆芽郎	pau nga long
-灯钩簕	den geu net
-镬盖簕	vok goi net
-木禄果	muk luk go
-百枝树	bak gi su
-篾拍	met pak
-篾青	met ciang
-荔果	lai o
-菊花	kiuk fa
-芦荟	lu fui
-蒲公英	pu gung jin
-痴头婆	ci teu po
-完身	von sin
-头那	teu na
-头那顶	teu na dang
-额门头	nziat mun teu
-额门头	ngat mun teu
-额门头	ngak mun teu
-头髻	teu gi
-毛辫	mau pin
+四季豆	thi gui teu	25000
+咟果	bak go	25000
+牛㜣果	nziu nen go	25000
+盐酸拍	jam thon pak	25000
+早禾果	zau vo go	25000
+爆芽郎	pau nga long	25000
+灯钩簕	den geu net	25000
+镬盖簕	vok goi net	25000
+木禄果	muk luk go	25000
+百枝树	bak gi su	25000
+篾拍	met pak	25000
+篾青	met ciang	25000
+荔果	lai o	25000
+菊花	kiuk fa	25000
+芦荟	lu fui	25000
+蒲公英	pu gung jin	25000
+痴头婆	ci teu po	25000
+完身	von sin	25000
+头那	teu na	25000
+头那顶	teu na dang	25000
+额门头	nziat mun teu	25000
+额门头	ngat mun teu	25000
+额门头	ngak mun teu	25000
+头髻	teu gi	25000
+毛辫	mau pin	25000
 辫	pin
 串	con
-面钵	men bat
+面钵	men bat	25000
 钵	bat
-眼核	ngan fut
-眼珠仁	ngan zu jin
-眼眉毛	ngan mi mau
-眼眉毛	ngan mui mau
-眼凹毛	ngan nziap mau
-鼻公	pi gung
-鼻公窿	pi gung lung
-人中	nzin zung
+眼核	ngan fut	25000
+眼珠仁	ngan zu jin	25000
+眼眉毛	ngan mi mau	25000
+眼眉毛	ngan mui mau	25000
+眼凹毛	ngan nziap mau	25000
+鼻公	pi gung	25000
+鼻公窿	pi gung lung	25000
+人中	nzin zung	25000
 嘴	zoi
-嘴唇	zoi sun
-胡须	fu thi
-上高啱	song gau ngam
-下背啱	ha boi ngam
-牙齿	nga ci
-下爬	ha pa
-舌嫲	set ma
-顶中	din zung
-舌苔	set toi
-颈根	giang gin
-颈茎	giang gin
-颈窝	giang vo
-肩头	gen teu
-背躴	boi nong
-胸脯	sung pu
-肋拆	lak cak
-肋拆窝	lak cak vo
-㜣头	nen teu
-肚腹	du pat
-肚胈	du pat
-肚脐	du ci
-肚脐瓣	du ci pan
+嘴唇	zoi sun	25000
+胡须	fu thi	25000
+上高啱	song gau ngam	25000
+下背啱	ha boi ngam	25000
+牙齿	nga ci	25000
+下爬	ha pa	25000
+舌嫲	set ma	25000
+顶中	din zung	25000
+舌苔	set toi	25000
+颈根	giang gin	25000
+颈茎	giang gin	25000
+颈窝	giang vo	25000
+肩头	gen teu	25000
+背躴	boi nong	25000
+胸脯	sung pu	25000
+肋拆	lak cak	25000
+肋拆窝	lak cak vo	25000
+㜣头	nen teu	25000
+肚腹	du pat	25000
+肚胈	du pat	25000
+肚脐	du ci	25000
+肚脐瓣	du ci pan	25000
 瓣	pan
-腰骨	jau gut
-手㬹䐨	siu zang duk
-手臂	siu bi
-手巴掌	siu ba zong
-手儿头	siu r teu
-手嫲公	siu ma gung
-手儿罅	siu r la
+腰骨	jau gut	25000
+手㬹䐨	siu zang duk	25000
+手臂	siu bi	25000
+手巴掌	siu ba zong	25000
+手儿头	siu r teu	25000
+手嫲公	siu ma gung	25000
+手儿罅	siu r la	25000
 罅	la
-手桠	siu ja
-脚㬹䐨	giok zang duk
+手桠	siu ja	25000
+脚㬹䐨	giok zang duk	25000
 㬹	zang
 䐨	duk
-大髀	tai bi
+大髀	tai bi	25000
 髀	bi
-屎窟	si fut
-屎窟窿	si fut lung
-屎窟罅	si fut la
-核卵	hak lon
+屎窟	si fut	25000
+屎窟窿	si fut lung	25000
+屎窟罅	si fut la	25000
+核卵	hak lon	25000
 核	hak
-之䏟	zi bet
-肉水	nziuk sui
-寒毛	hon mau
-骨浆	gut ziong
-掩肋骨	jam thak gut
-眼泪水	ngan lui sui
-眼泪水	ngan lu sui
-鼻齈	pi nung
+之䏟	zi bet	25000
+肉水	nziuk sui	25000
+寒毛	hon mau	25000
+骨浆	gut ziong	25000
+掩肋骨	jam thak gut	25000
+眼泪水	ngan lui sui	25000
+眼泪水	ngan lu sui	25000
+鼻齈	pi nung	25000
 齈	nung
 浼	me
 浼	man
-爷娭	ja qoi
+爷娭	ja qoi	25000
 娭	qoi
 姆	me
-子家人	zu ga nzin
-子家下人	zu ga ka nzin
+子家人	zu ga nzin	25000
+子家下人	zu ga ka nzin	25000
 下	ka
 家	ka
 孊	me
-妇娘嫲	bu nziong ma
-哺娘嫲	bu nizong ma
-阿僬儿	qa ziau r
+妇娘嫲	bu nziong ma	25000
+哺娘嫲	bu nizong ma	25000
+阿僬儿	qa ziau r	25000
 僬	ziau
-仇人	siu nzin
-奴隶	nu ti
-做先礼ケ人	zo then li ge nzin
-劏猪佬	tong zu lau
-乞儿佬	hat r lau
-跛脚佬	bai giok lau
+仇人	siu nzin	25000
+奴隶	nu ti	25000
+做先礼ケ人	zo then li ge nzin	25000
+劏猪佬	tong zu lau	25000
+乞儿佬	hat r lau	25000
+跛脚佬	bai giok lau	25000
 跛	bai
 痀	keu
-痀腰	keu jau
+痀腰	keu jau	25000
 拈	nziam
-撮人佬	cot nzin lau
+撮人佬	cot nzin lau	25000
 撮	cot
-主席	zu cit
-部长	pu zong
-省长	then zong
-书记	su gi
-县长	jen zong
-区长	ki zong
-百姓	bak thiang
-模范	mu fan
-屋家	quk ka
-屋下	quk ka
+主席	zu cit	25000
+部长	pu zong	25000
+省长	then zong	25000
+书记	su gi	25000
+县长	jen zong	25000
+区长	ki zong	25000
+百姓	bak thiang	25000
+模范	mu fan	25000
+屋家	quk ka	500000
+屋下	quk ka	25000
 阆	nong
-间阆	gan nong
-间巷	gan hong
-正间	zin gan
-烟囱	jen tung
+间阆	gan nong	25000
+间巷	gan hong	25000
+正间	zin gan	25000
+烟囱	jen tung	25000
 棚	pang
-粪缸	bun gong
-禾场	vo tang
+粪缸	bun gong	25000
+禾场	vo tang	25000
 场	tang
 橑	liau
-鸡置	gai zi
+鸡置	gai zi	25000
 擸	lap
-屋檐	quk jam
-檐阶	quk gai
-屋背	quk boi
-作栋	zok tung
-桁条	hang tiau
-模板	mu ban
-门闩	mun thon
-门闩棍	mun thon gun
-门槛	mun kam
-门槛	mun kiam
-光窗	gong cung
+屋檐	quk jam	25000
+檐阶	quk gai	25000
+屋背	quk boi	25000
+作栋	zok tung	25000
+桁条	hang tiau	25000
+模板	mu ban	25000
+门闩	mun thon	25000
+门闩棍	mun thon gun	25000
+门槛	mun kam	25000
+门槛	mun kiam	25000
+光窗	gong cung	25000
 窑	jau
-壁钉	biak dang
-土坯	tu poi
+壁钉	biak dang	25000
+土坯	tu poi	25000
 滂	pang
-火水	fo sui
-鬼祟	gui sui
-岔路	ca lu
-车轮	ca lun
-车轮	ca lin
-轴承	cuk sin
+火水	fo sui	25000
+鬼祟	gui sui	25000
+岔路	ca lu	25000
+车轮	ca lun	25000
+车轮	ca lin	25000
+轴承	cuk sin	25000
 凹	nziap
 凹	ngap
-凹墿	nziap dok
-凹墿	ngap dok
-坎墿	kam dok
+凹墿	nziap dok	25000
+凹墿	ngap dok	25000
+坎墿	kam dok	25000
 撩	liau
-茅苓屋	mau lem quk
+茅苓屋	mau lem quk	25000
 苓	lem
 衫	tham
-冷褂	lang ga
+冷褂	lang ga	25000
 褂	ga
-蓑衣	tho ji
+蓑衣	tho ji	25000
 纽	neu
-衫楁	tham gak
+衫楁	tham gak	25000
 楁	gak
 欜	nong
-裤欜	fu nong
+裤欜	fu nong	25000
 榤	kak
-裤榤	fu kak
-裤杰	fu ket
-口水瓜	heu sui ga
-口水瓜	keu sui ga
+裤榤	fu kak	25000
+裤杰	fu ket	25000
+口水瓜	heu sui ga	25000
+口水瓜	keu sui ga	25000
 缠	cen
 缠	can
-缠脚	can giok
-缠脚	cen giok
-补拿	bu na
-木屐	muk kiak
+缠脚	can giok	25000
+缠脚	cen giok	25000
+补拿	bu na	25000
+木屐	muk kiak	25000
 袜	mat
-纹帐	min zong
+纹帐	min zong	25000
 纹	min
-眠帐	min zong
-手鈪	siu qak
+眠帐	min zong	25000
+手鈪	siu qak	25000
 鈪	qak
-碗栈	von can
+碗栈	von can	25000
 箸	cu
 箸	zu
-饭匙	fan si
-蒲生	pu thang
-火钵	fo bat
-灰摥	foi tong
-火挟	fo gap
-柴劈	cai piak
-茶罂	ca qang
+饭匙	fan si	25000
+蒲生	pu thang	25000
+火钵	fo bat	25000
+灰摥	foi tong	25000
+火挟	fo gap	25000
+柴劈	cai piak	25000
+茶罂	ca qang	25000
 罇	zun
 瓶	piang
-盘儿	pun r
+盘儿	pun r	25000
 罂	qang
 翁	qang
-罂煲	qang bau
+罂煲	qang bau	25000
 煲	bau
 盆	pun
 缸	gong
-桶箍	tung ku
-簸箕	boi gi
-畚箕	bun gi
-箩盖	lo gak
-箩隔	lo gak
+桶箍	tung ku	25000
+簸箕	boi gi	25000
+畚箕	bun gi	25000
+箩盖	lo gak	25000
+箩隔	lo gak	25000
 筛	thi
 潲	thau
 尖	ziam
-砧板	zem ban
+砧板	zem ban	25000
 凳	den
-眠床	min cong
+眠床	min cong	25000
 篦	bi
 梳	tho
 枧	gan
-带儿	dai r
+带儿	dai r	25000
 索	thok
 结	git
 结	get
-火充	fo cung
-火柴	fo cai
-撑棍	cang gun
-秤砣	cin to
-秤盘	cin pun
-酒汲	ziu gep
+火充	fo cung	25000
+火柴	fo cai	25000
+撑棍	cang gun	25000
+秤砣	cin to	25000
+秤盘	cin pun	25000
+酒汲	ziu gep	25000
 锑	toi
-锑锅	toi go
-胎锅	toi go
+锑锅	toi go	25000
+胎锅	toi go	25000
 摥	tong
-摥拍	tong pak
-熨斗	vui deu
-耳挖	nzi vet
+摥拍	tong pak	25000
+熨斗	vui deu	25000
+耳挖	nzi vet	25000
 锹	ciau
-锹掰	ciau bai
-摥耙	tong pa
-锄头	co teu
-辘轴	luk cuk
-禾架	vo ga
-担边	dan ben
-插箕	cap gi
-铡刀	cet dau
-禾簝	vo liau
-石碾	sak len
-浮筒儿	feu tung r
-䉂儿	lui r
+锹掰	ciau bai	25000
+摥耙	tong pa	25000
+锄头	co teu	25000
+辘轴	luk cuk	25000
+禾架	vo ga	25000
+担边	dan ben	25000
+插箕	cap gi	25000
+铡刀	cet dau	25000
+禾簝	vo liau	25000
+石碾	sak len	25000
+浮筒儿	feu tung r	25000
+䉂儿	lui r	25000
 䉂	lui
-钓钩	diau geu
+钓钩	diau geu	25000
 罾	zen
 挟	giap
-蛇挟	sa giap
-树槌	su cui
-斧头	bu teu
-潜锹	ciam ciau
+蛇挟	sa giap	25000
+树槌	su cui	25000
+斧头	bu teu	25000
+潜锹	ciam ciau	25000
 锯	gi
-锯铗	gi giap
+锯铗	gi giap	25000
 铇	pau
 凿	cok
-钻儿	zon r
-批摥	pai tong
-铁跕	tet zam
-铁钳	tet kiam
-老虎钳	lau fu kiam
-火钳	fo kiam
-榫头	thun teu
+钻儿	zon r	25000
+批摥	pai tong	25000
+铁跕	tet zam	25000
+铁钳	tet kiam	25000
+老虎钳	lau fu kiam	25000
+火钳	fo kiam	25000
+榫头	thun teu	25000
 楔	thiap
-机器	gi si
-㧡担	kai dan
+机器	gi si	25000
+㧡担	kai dan	25000
 㧡	kai
-打谷机	da guk gi
-收割机	siu got gi
-打禾机	da vo gi
-攞筢	la pa
-钩镰	geu liam
+打谷机	da guk gi	25000
+收割机	siu got gi	25000
+打禾机	da vo gi	25000
+攞筢	la pa	25000
+钩镰	geu liam	25000
 圩	si
-先礼	then li
-铅笔	jen bit
-水笔	sui bit
-浆糊	ziong fu
-对子	dui zu
+先礼	then li	25000
+铅笔	jen bit	25000
+水笔	sui bit	25000
+浆糊	ziong fu	25000
+对子	dui zu	25000
 印	jang
 印	jin
-掞盐逸(荡秋千)	jam jam jat
-内盐逸(荡秋千)	nui jam jat
-纸鹞	zi jau
-风筝	fung zang
-纸鸢	zi jon
-纸鸢	zi jen
+掞盐逸(荡秋千)	jam jam jat	25000
+内盐逸(荡秋千)	nui jam jat	25000
+纸鹞	zi jau	25000
+风筝	fung zang	25000
+纸鸢	zi jon	25000
+纸鸢	zi jen	25000
 扯	ca
-世界	se gai
-世界	si gai
-村寨	cun cai
-魂魄	fun pak
+世界	se gai	25000
+世界	si gai	25000
+村寨	cun cai	25000
+魂魄	fun pak	25000
 香	song
-香炉钵	song lu bat
-纸炮	zi pau
-风俗	fung cuk
-拣日子	gan nzit zu
-年纪	nzien gi
-去礼	si li
-下更水	ha gang sui
-带有身ケ分娘嫲	dai jiu sin ge bun nziong ma
-有身	jiu sin
-拜三朝	bai tham zau
-对岁	doi thoi
-办十二朝	pan sip nzi zau
-金元宝	gim nzien bau
-跨火钵	kia fo bat
-發冷	bot lang
+香炉钵	song lu bat	25000
+纸炮	zi pau	25000
+风俗	fung cuk	25000
+拣日子	gan nzit zu	25000
+年纪	nzien gi	25000
+去礼	si li	25000
+下更水	ha gang sui	25000
+带有身ケ分娘嫲	dai jiu sin ge bun nziong ma	25000
+有身	jiu sin	25000
+拜三朝	bai tham zau	25000
+对岁	doi thoi	25000
+办十二朝	pan sip nzi zau	25000
+金元宝	gim nzien bau	25000
+跨火钵	kia fo bat	25000
+發冷	bot lang	25000
 屙	qo
-屙痢肚	qo li du
-屙飙	qo biau
-發瘟	bot vun
-發酒疯	bot ziu fung
-發羊癫	bot jong den
-發抽筋	bot ciu gin
-烂疤	lan ba
-结厣	get jam
-發财	bot coi
-贡脓	gung nung
-萝卜手	lo pet siu
-萝卜脚	lo pet giok
-热痱	nziet mui
-鸡眼	gai ngan
+屙痢肚	qo li du	25000
+屙飙	qo biau	25000
+發瘟	bot vun	25000
+發酒疯	bot ziu fung	25000
+發羊癫	bot jong den	25000
+發抽筋	bot ciu gin	25000
+烂疤	lan ba	25000
+结厣	get jam	25000
+發财	bot coi	25000
+贡脓	gung nung	25000
+萝卜手	lo pet siu	25000
+萝卜脚	lo pet giok	25000
+热痱	nziet mui	25000
+鸡眼	gai ngan	25000
 抐	nun
-發青更	bot ciang gang
-龅牙	pau nga
-淤血	qam set
-罯血	qam set
+發青更	bot ciang gang	25000
+龅牙	pau nga	25000
+淤血	qam set	25000
+罯血	qam set	25000
 罯	qam set
-留医	liu ji
-晕车	fun ca
-中暑	zung cu
-上火	song fo
-發痨瘦	bot lau theu
-单追	dan zui
-独眼龙	tuk ngan lung
-近视眼	kiun si ngan
+留医	liu ji	25000
+晕车	fun ca	25000
+中暑	zung cu	25000
+上火	song fo	25000
+發痨瘦	bot lau theu	25000
+单追	dan zui	25000
+独眼龙	tuk ngan lung	25000
+近视眼	kiun si ngan	25000
 甚	sim
-甚视眼	sim si ngan
-摄舐眼	sap se ngan
-笡眼	cia ngan
+甚视眼	sim si ngan	25000
+摄舐眼	sap se ngan	25000
+笡眼	cia ngan	25000
 沾	zam
-沾米	zam mi
-糯米	no mi
+沾米	zam mi	25000
+糯米	no mi	25000
 攋	lat
 㸊	lat
 㕇	lap
 㡴	lap
 坜	lak
 忇	liak
-饭㸊	fan lat
+饭㸊	fan lat	25000
 粄	ban
-油餈	jiu ci
+油餈	jiu ci	25000
 莞	van
 莞	gon
-糖完	tang van
-糖环	tong van
-饲料	cu liau
+糖完	tang van	25000
+糖环	tong van	25000
+饲料	cu liau	25000
 燶	nung
-燶饭	nung fan
+燶饭	nung fan	25000
 馊	theu
-发粄	fat ban
-咸卷	ham gen
-肉丸	nziuk jen
+发粄	fat ban	25000
+咸卷	ham gen	25000
+肉丸	nziuk jen	25000
 荫	jim
-脚印	giok jang
-揞递耳朵	qem ti nzi gung
-应声	jin sang
+脚印	giok jang	25000
+揞递耳朵	qem ti nzi gung	25000
+应声	jin sang	25000
 罪	cui
-惯世	gan se
-共产党	kiung than dong
-政治	zin ci
-政治	zin zi
-卫生	vui thang
-平等	pin den
-企业	ki nziap
-技术	ki sut
-利益	li jit
-整风	zin fung
-态度	tai tu
-经验	gin nziam
-意见	ji gen
-计划	ge vak
-错误	co ngu
-错误	co mu
-缺点	ket diam
-证据	zin ki
-觉悟	gok ngu
-觉悟	gok mu
-成分	sin fun
-元旦	jen dan
-立场	lip cong
-成绩	sin zit
-水利	sui li
-试验田	si nziam ten
-卫星	vui thin
-佮伙	gap fo
-倒闭	kep deu
-倒闭	dau bi
-得转本	det zon bun
-找散纸	zau than zi
-分钱	bun cen
-一元纸	jit mun zi
-五元纸	ngh mun zi
-十元纸	sip mun zi
-二十元纸	nzi sip mun zi
-五十元纸	ngh sip mun zi
-百元纸	bak mun zi
-磅秤	bong cin
-放朝	fong zau
-放夜	fong ja
-偷走	teu zeu
-暑假	cu ga
-惯尺	gan cak
-胶擦	gau cat
-笔踏	bit tap
-笔筒	bit tung
+惯世	gan se	25000
+共产党	kiung than dong	25000
+政治	zin ci	25000
+政治	zin zi	25000
+卫生	vui thang	25000
+平等	pin den	25000
+企业	ki nziap	25000
+技术	ki sut	25000
+利益	li jit	25000
+整风	zin fung	25000
+态度	tai tu	25000
+经验	gin nziam	25000
+意见	ji gen	25000
+计划	ge vak	25000
+错误	co ngu	25000
+错误	co mu	25000
+缺点	ket diam	25000
+证据	zin ki	25000
+觉悟	gok ngu	25000
+觉悟	gok mu	25000
+成分	sin fun	25000
+元旦	jen dan	25000
+立场	lip cong	25000
+成绩	sin zit	25000
+水利	sui li	25000
+试验田	si nziam ten	25000
+卫星	vui thin	25000
+佮伙	gap fo	25000
+倒闭	kep deu	25000
+倒闭	dau bi	25000
+得转本	det zon bun	25000
+找散纸	zau than zi	25000
+分钱	bun cen	25000
+一元纸	jit mun zi	25000
+五元纸	ngh mun zi	25000
+十元纸	sip mun zi	25000
+二十元纸	nzi sip mun zi	25000
+五十元纸	ngh sip mun zi	25000
+百元纸	bak mun zi	25000
+磅秤	bong cin	25000
+放朝	fong zau	25000
+放夜	fong ja	25000
+偷走	teu zeu	25000
+暑假	cu ga	25000
+惯尺	gan cak	25000
+胶擦	gau cat	25000
+笔踏	bit tap	25000
+笔筒	bit tung	25000
 肆	thu
-肄业	thu nziap
-肄业	ji nziap
+肄业	thu nziap	25000
+肄业	ji nziap	25000
 肄	ji
-一捺	jit na
-一挑	jit tiau
-一画	jit fa
-偏旁	pen pong
-弹榄角核	dek lam gok fut
-打水撇	da sui pet
-撇水撇	pet sui pet
-跳飞机	tiau fui gi
-跳绳	tiau sun
-搒掹	bang mang
-搒缆	bang lam
-㔷伏儿	biang buk r
-㔷伏儿	biang bung
-㔷伏儿	biang pung
-㔷伏儿	biang puk r
+一捺	jit na	25000
+一挑	jit tiau	25000
+一画	jit fa	25000
+偏旁	pen pong	25000
+弹榄角核	dek lam gok fut	25000
+打水撇	da sui pet	25000
+撇水撇	pet sui pet	25000
+跳飞机	tiau fui gi	25000
+跳绳	tiau sun	25000
+搒掹	bang mang	25000
+搒缆	bang lam	25000
+㔷伏儿	biang buk r	25000
+㔷伏儿	biang bung	25000
+㔷伏儿	biang pung	25000
+㔷伏儿	biang puk r	25000
 㔷	biang
-告杰落	gau ket lok
-考手儿	kau siu r
-石头剪刀布	sak teu zen dau bu
-不倒翁	but dau jung
-麻雀	ma ziok
-杰炮	ket pau
-杰炮儿	ket pau r
-𤌴炮	ket pau
-水唧筒	sui zet tung
+告杰落	gau ket lok	25000
+考手儿	kau siu r	25000
+石头剪刀布	sak teu zen dau bu	25000
+不倒翁	but dau jung	25000
+麻雀	ma ziok	25000
+杰炮	ket pau	25000
+杰炮儿	ket pau r	25000
+𤌴炮	ket pau	25000
+水唧筒	sui zet tung	25000
 唧	zet
-影相	jang thiong
-作棋	zok ki
-老帅	lau thai
-坐上	co song
-坐落	co lok
+影相	jang thiong	25000
+作棋	zok ki	25000
+老帅	lau thai	25000
+坐上	co song	25000
+坐落	co lok	25000
 梗	gang
 梗	kang
 迳	gang
 迳	kang
 卒	zut
 车	gi
-牌儿	pe r
-打牌儿	da pe r
-打扑克	da puk ket
-A(烟儿)	jen r
-Q(嫲儿)	ma r
-K(卿)	kin
-J(勾)	ngeu
+牌儿	pe r	25000
+打牌儿	da pe r	25000
+打扑克	da puk ket	25000
+A(烟儿)	jen r	25000
+Q(嫲儿)	ma r	25000
+K(卿)	kin	25000
+J(勾)	ngeu	25000
 觅	met
-翻困斗	fan kun deu
-夜(古音)	la
-夜暮	la ma
-落暮	la ma
-薄暮	la ma
+翻困斗	fan kun deu	25000
+夜(古音)	la	25000
+夜暮	la ma	25000
+落暮	la ma	25000
+薄暮	la ma	25000
 漏	leu
-水推	sui tui
-水冲	sui cung
-结冰	get ben
-浸死	zim thi
-爆罅	bau la
+水推	sui tui	25000
+水冲	sui cung	25000
+结冰	get ben	25000
+浸死	zim thi	25000
+爆罅	bau la	25000
 粘	nziam
 粘	net
-粘手	nziam siu
-粘手	net siu
+粘手	nziam siu	25000
+粘手	net siu	25000
 铺	pia
-铺铺散	pia pia than
+铺铺散	pia pia than	25000
 叿	hung
 䪦	gong
 㧻	duk
@@ -1378,22 +1378,22 @@ J(勾)	ngeu
 碾	ngan
 溓	liam
 黦	mut
-钩嘣	ngeu bung
+钩嘣	ngeu bung	25000
 嘣	bung
 扑	buk
-扑ん	bung
-扑通	bung
+扑ん	bung	25000
+扑通	bung	25000
 挭	gang
-挭嘣	gang bung
-洗身子儿	the sin zu r
+挭嘣	gang bung	25000
+洗身子儿	the sin zu r	25000
 沕	mi
-沕水	mi sui
-踩水	cai sui
-打仰铲	da ngong can
+沕水	mi sui	25000
+踩水	cai sui	25000
+打仰铲	da ngong can	25000
 搒	bang
 跌	det
 跤	gau
-跌跤	det gau
+跌跤	det gau	25000
 姣	gau
 饺	gau
 蛟	gau
@@ -1432,11 +1432,11 @@ J(勾)	ngeu
 䪯	cem
 挻	can
 跉	lin
-跉倾	lin kin
+跉倾	lin kin	25000
 䨿	thap
-嗒䨿	dap thap
-答杀	dap that
-佮煞	gap thap
+嗒䨿	dap thap	25000
+答杀	dap that	25000
+佮煞	gap thap	25000
 觇	dam
 㨮	deu
 逐	diak
@@ -1452,649 +1452,649 @@ J(勾)	ngeu
 㝗	long
 惃	fun
 搄	gin
-搄人	gin nzin
+搄人	gin nzin	25000
 刏	ge
 噭	giau
 牁	go
 霅	thap
-霅碎(破碎)	thap thui
-矮㾑㾑	qai dep dep
-矮䂐䂐	qai dut dut
+霅碎(破碎)	thap thui	25000
+矮㾑㾑	qai dep dep	25000
+矮䂐䂐	qai dut dut	25000
 揜	qem
 盫	qem
-盫仆	qem puk
+盫仆	qem puk	25000
 倗	pen
-拖蹋	to tep
+拖蹋	to tep	25000
 択	tak
-抌(用力踩地)	dem
+抌(用力踩地)	dem	25000
 梛	na
 垏	lut
 硉	lut
 䢖	lut
 葎	lut
-沉底	cin dai
+沉底	cin dai	25000
 捩	lit
 捻	nem
-捩捩转	lit lit zon
-捻乌火	nem vu fo
-捻乌灯	nem vu den
-熄火	thit fo
-熄灯	thi den
-馧死矣	vut thi qe
+捩捩转	lit lit zon	25000
+捻乌火	nem vu fo	25000
+捻乌灯	nem vu den	25000
+熄火	thit fo	25000
+熄灯	thi den	25000
+馧死矣	vut thi qe	25000
 骾	kang
-记得	gi det
-大忘形	tai mong sin
-心痛	thim tung
+记得	gi det	25000
+大忘形	tai mong sin	25000
+心痛	thim tung	25000
 惗	nem
-心仍	thim jin
-心仍	thim nzin
-发恶	bot qok
-焗气	guk si
-火起	fo si
+心仍	thim jin	25000
+心仍	thim nzin	25000
+发恶	bot qok	25000
+焗气	guk si	25000
+火起	fo si	25000
 㜣	nen
-咧㜣	le nen
-头那惃	teu na fun
-头那昏	teu na fun
-冇知人事	mau di nzin thu
-气紧	si gin
-屙屎	qo si
-肚胈坏	du pat fai
-迣倒	ce dau
-发癫	bot den
-过位	go vui
-冇在	mau coi
-少年亡	sau nzien vong
-少年亡	sau nzien mong
-发瘟死	bot vun thi
-救生矣	giu thang qe
-做媒	zo moi
-卜卦	puk ga
-打醮	da ziau
-喃无	nam mo
-侧头	zet teu
-扭面	niu men
-捩面	lit men
-笑ヰヰ	thiau ve ve
-叫嘴	giau zoi
-噭嘴	giau zoi
-唓大炮	ce tai pau
+咧㜣	le nen	25000
+头那惃	teu na fun	25000
+头那昏	teu na fun	25000
+冇知人事	mau di nzin thu	25000
+气紧	si gin	25000
+屙屎	qo si	25000
+肚胈坏	du pat fai	25000
+迣倒	ce dau	25000
+发癫	bot den	500000
+过位	go vui	25000
+冇在	mau coi	25000
+少年亡	sau nzien vong	25000
+少年亡	sau nzien mong	25000
+发瘟死	bot vun thi	25000
+救生矣	giu thang qe	25000
+做媒	zo moi	25000
+卜卦	puk ga	25000
+打醮	da ziau	25000
+喃无	nam mo	25000
+侧头	zet teu	25000
+扭面	niu men	25000
+捩面	lit men	25000
+笑ヰヰ	thiau ve ve	25000
+叫嘴	giau zoi	25000
+噭嘴	giau zoi	25000
+唓大炮	ce tai pau	25000
 唓	ce
-应承	jin sin
-讲分汝人听	gong bun nzia r tang
-讲分尔听	gong bun nzi tang
-同尔惗下儿	tung nzi nem ha r
-做其嘛	zo gi ma
-告状	gau cong
+应承	jin sin	25000
+讲分汝人听	gong bun nzia r tang	25000
+讲分尔听	gong bun nzi tang	25000
+同尔惗下儿	tung nzi nem ha r	25000
+做其嘛	zo gi ma	25000
+告状	gau cong	25000
 喫	ke
-撮人	cot nzin
-冇分知	mau bun di
-䪯苦	cem ku
-争交	zang gau
-眯紧嘴来	mi gin zoi loi
+撮人	cot nzin	25000
+冇分知	mau bun di	25000
+䪯苦	cem ku	25000
+争交	zang gau	25000
+眯紧嘴来	mi gin zoi loi	25000
 敨	teu
-咧口水	le heu sui
-盪嘴	long zoi
+咧口水	le heu sui	25000
+盪嘴	long zoi	25000
 盪	long
-打哈啾	da hap ciu
-打哈浪	da hap long
-斟嘴	zim zoi
-抻手	cun siu
-抻脚	cun giok
+打哈啾	da hap ciu	25000
+打哈浪	da hap long	25000
+斟嘴	zim zoi	25000
+抻手	cun siu	25000
+抻脚	cun giok	25000
 㧒	qet
 餩	qet
 噎	qet
-餩啄	qet duk
+餩啄	qet duk	25000
 啄	duk
-拂眼	fut ngan
-眼拂拂	ngan fut fut
-眯眼	mi ngan
-流眼泪水	leu ngan lui sui
-漏眼泪水	leu ngan lui sui
-漏眼露水	leu ngan lu sui
-听倒	tang dau
-看倒	kon dau
+拂眼	fut ngan	25000
+眼拂拂	ngan fut fut	25000
+眯眼	mi ngan	25000
+流眼泪水	leu ngan lui sui	25000
+漏眼泪水	leu ngan lui sui	25000
+漏眼露水	leu ngan lu sui	25000
+听倒	tang dau	500000
+看倒	kon dau	25000
 嗅	pi
-鼻倒	pi dau
-敨㑰	teu kioi
+鼻倒	pi dau	25000
+敨㑰	teu kioi	25000
 㑰	kioi
-䟘身	hong sin
-迒升	hong sin
-发梦	bot mung
-涿眼睡	duk ngan soi
-督眼睡	duk ngan soi
-啮牙	ngat nga
-等便	den pen
-底水	dai sui
-沕落去	mi lok si
-打棚打类	da pang da lui
-屙尿	qo nziau
+䟘身	hong sin	500000
+迒升	hong sin	25000
+发梦	bot mung	25000
+涿眼睡	duk ngan soi	25000
+督眼睡	duk ngan soi	25000
+啮牙	ngat nga	25000
+等便	den pen	25000
+底水	dai sui	25000
+沕落去	mi lok si	25000
+打棚打类	da pang da lui	25000
+屙尿	qo nziau	25000
 漦	lai
-漦尿	lai nziau
-去村	si cun
-碰倒	pung dau
-逢倒	pung dau
-着鬼迷	cok gui mui
-蓬眯头	pung mi teu
-盖递头	goi ti teu
-着人哈	cok nzin ha
+漦尿	lai nziau	25000
+去村	si cun	25000
+碰倒	pung dau	25000
+逢倒	pung dau	25000
+着鬼迷	cok gui mui	25000
+蓬眯头	pung mi teu	25000
+盖递头	goi ti teu	25000
+着人哈	cok nzin ha	25000
 摸	mia
-摸暗么	mia qam mo
+摸暗么	mia qam mo	25000
 僅	gun
-僅知摸	gun di mia
-擸杂	lap cap
-腊杂	lap cap
-挤落去	ziam lok si
-尖落去	ziam lok si
+僅知摸	gun di mia	25000
+擸杂	lap cap	25000
+腊杂	lap cap	25000
+挤落去	ziam lok si	25000
+尖落去	ziam lok si	25000
 躐	liap
-躐上去	liap song si
-趜上去	giuk song si
+躐上去	liap song si	25000
+趜上去	giuk song si	25000
 踂	diap
-捞阿僬儿	lau qa ziau r
-著鞋	zok hai
-光身	gong sin
-脱零光	tot lin gong
+捞阿僬儿	lau qa ziau r	25000
+著鞋	zok hai	25000
+光身	gong sin	25000
+脱零光	tot lin gong	25000
 搬	bin
 併	bin
-併凳儿	bin den r
-搬凳儿	bin den r
+併凳儿	bin den r	25000
+搬凳儿	bin den r	25000
 㩒	kim
-咯哚	gut dok
-揹人	bi nzin
+咯哚	gut dok	25000
+揹人	bi nzin	25000
 揹	bi
-炙火	zak fo
+炙火	zak fo	25000
 歕	pun
-歕乌火	pun vu fo
+歕乌火	pun vu fo	25000
 湓	put
 捊	bui
-捊紧来	bui gin loi
-捊做	bui zo
-晾衫裤	long tham fu
-傍饭	bong fan
-影倒吾	jang dau ngai
-㧻穿窿	duk con lung
-拾东西	zap dung thi
-收倒	siu dau
+捊紧来	bui gin loi	25000
+捊做	bui zo	25000
+晾衫裤	long tham fu	25000
+傍饭	bong fan	25000
+影倒吾	jang dau ngai	25000
+㧻穿窿	duk con lung	25000
+拾东西	zap dung thi	25000
+收倒	siu dau	500000
 搤	jat
 搤	jak
-搤手	jat siu
-搤手	jak siu
+搤手	jat siu	25000
+搤手	jak siu	25000
 揇	nam
-搬头揇颈	ban teu nam giang
-揇迒升	nam hong sin
+搬头揇颈	ban teu nam giang	25000
+揇迒升	nam hong sin	25000
 上	hong
-握紧	qak gin
-泼开去	bat hoi si
-掰开	mak hoi
+握紧	qak gin	25000
+泼开去	bat hoi si	25000
+掰开	mak hoi	25000
 拈	diam
-一遮	jit za
-挜遮东西食	ja za dung thi sit
-扑手	pok siu
-拔开去	pat hoi si
-揞紧耳公	qem gin nzi gung
+一遮	jit za	25000
+挜遮东西食	ja za dung thi sit	25000
+扑手	pok siu	25000
+拔开去	pat hoi si	25000
+揞紧耳公	qem gin nzi gung	25000
 撚	nen
 揿	kim
-揿紧	kim gin
+揿紧	kim gin	25000
 䠽	hoi
 勒	lak
 摙	len
 镊	nziap
-镊迒升	nziap hong sin
+镊迒升	nziap hong sin	25000
 扯	ce
-闩门地铺	con mun ti pu
+闩门地铺	con mun ti pu	25000
 橧	zen
 綯	tau
-綯索	tau thok
-折被	zat pi
-挖耳公	vet nzi gung
-冇着灯	mau cok den
+綯索	tau thok	25000
+折被	zat pi	25000
+挖耳公	vet nzi gung	25000
+冇着灯	mau cok den	25000
 捝	dui
-捝乌灯	dui vu den
-撑移遮	cang ji za
-迎移遮	nziang ji za
-绾东西	van dung thi
-劏猪	tong zu
-打记认	da gi nzin
-记认	gi nzin
-安纽扣	qon neu keu
-放火	fong fo
-破开	po hoi
-破开边	po hoi ben
+捝乌灯	dui vu den	25000
+撑移遮	cang ji za	25000
+迎移遮	nziang ji za	25000
+绾东西	van dung thi	25000
+劏猪	tong zu	25000
+打记认	da gi nzin	25000
+记认	gi nzin	25000
+安纽扣	qon neu keu	25000
+放火	fong fo	25000
+破开	po hoi	25000
+破开边	po hoi ben	25000
 徛	ki
-徛稳	ki vun
+徛稳	ki vun	25000
 整	zang
-整热来食	zang nziet loi sit
-上价	hong ga
-巷价	hong ga
-舌抵	set dai
-蚀抵	set dai
-折本	set bun
+整热来食	zang nziet loi sit	25000
+上价	hong ga	25000
+巷价	hong ga	25000
+舌抵	set dai	25000
+蚀抵	set dai	25000
+折本	set bun	25000
 折	set
-蚀本	set bun
-整噻	zang thai
+蚀本	set bun	25000
+整噻	zang thai	500000
 噻	thai
 才	coi
-争好远才	zang hau jen coi
-僅知	gun di
-闪开	sam hoi
-併空	bin kung
-好得係尔	hau det he nzi
-搏命	bok miang
-冇服	mau fuk
-青天老爷	ciang ten lau ja
-行贿	hang kui
-打靶	da ba
-坐监	co gam
-哞监	meu gam
-探监	tam gam
-捧大脚	bung tai giok
-过家料	go ga liau
-看得起	kon det si
-看冇起	kon mau si
-头嗒嗒	teu dap dap
-漉漉转	luk luk zon
-打眼解	da ngan gai
-嘴长长	zoi cong cong
-嘴嗲嗲	zoi dia dia
-怒嘴	nu zoi
-眨眼	jap ngan
-烂叫	lan giau
-烂叫包	lan giau bau
-讲笑	gong thiau
-握手	qak siu
-握手	vok siu
-甩手	fit siu
-叉紧手	ca gin siu
-紧手	gin siu
-敲紧手	kau gin siu
-骨凿	gut cok
-刮凿	gat cok
-揞紧	qem gin
+争好远才	zang hau jen coi	25000
+僅知	gun di	25000
+闪开	sam hoi	25000
+併空	bin kung	25000
+好得係尔	hau det he nzi	25000
+搏命	bok miang	25000
+冇服	mau fuk	25000
+青天老爷	ciang ten lau ja	25000
+行贿	hang kui	25000
+打靶	da ba	25000
+坐监	co gam	25000
+哞监	meu gam	25000
+探监	tam gam	25000
+捧大脚	bung tai giok	25000
+过家料	go ga liau	25000
+看得起	kon det si	25000
+看冇起	kon mau si	25000
+头嗒嗒	teu dap dap	25000
+漉漉转	luk luk zon	25000
+打眼解	da ngan gai	25000
+嘴长长	zoi cong cong	25000
+嘴嗲嗲	zoi dia dia	25000
+怒嘴	nu zoi	25000
+眨眼	jap ngan	25000
+烂叫	lan giau	25000
+烂叫包	lan giau bau	25000
+讲笑	gong thiau	25000
+握手	qak siu	25000
+握手	vok siu	25000
+甩手	fit siu	25000
+叉紧手	ca gin siu	25000
+紧手	gin siu	25000
+敲紧手	kau gin siu	25000
+骨凿	gut cok	25000
+刮凿	gat cok	25000
+揞紧	qem gin	25000
 砑	nga
 惄	nuk
-搦喏	nzit nziak tung
-搦喏动	nit nak tung
-搦喏动	nit nziak tung
-搦惄动	nit nuk tung
-动得敢势	tung det gam se
-敢势	gam se
+搦喏	nzit nziak tung	25000
+搦喏动	nit nak tung	25000
+搦喏动	nit nziak tung	25000
+搦惄动	nit nuk tung	25000
+动得敢势	tung det gam se	25000
+敢势	gam se	25000
 势	se
-印掞动	jin jam tung
-印厌动	jin jam tung
-齐家落力	ce ga lok lit
-落力	lok lit
-眯眯摸摸	mi mi mo mo
+印掞动	jin jam tung	25000
+印厌动	jin jam tung	25000
+齐家落力	ce ga lok lit	25000
+落力	lok lit	500000
+眯眯摸摸	mi mi mo mo	25000
 蹃	nak
-冇时停	mau si tin
-颤脚	tan giok
-紧係颤	gin he tan
-嘢嘢曳曳	je je je je
-四边磷	thi ben lin
+冇时停	mau si tin	25000
+颤脚	tan giok	25000
+紧係颤	gin he tan	25000
+嘢嘢曳曳	je je je je	25000
+四边磷	thi ben lin	25000
 磷	lin
-行来行去	hang loi hang si
-慢摸	man mo
+行来行去	hang loi hang si	25000
+慢摸	man mo	25000
 趱	zan
-行开	hang hoi
-走汝个	zeu nzia ge
-行近路	hang kiun lu
-戾戾转	lit lit zon
-唰鼻齈	sot pi nung
-缠迒升	cen hong sin
-要紧	jau gin
-紧係惗倒	gin he nem dau
-好望	hau mong
-难得	nan det
-嫌之嫌北	sam zi sam bet
-记紧	gi gin
-看小	kon thiau
-看好	kon hau
-焗火	guk fo
-翻生	fan thang
-炒旧饭	cau kiu fan
-旧饭	kiu fan
-解放	gai fong
-领导	liang tau
-挂帅	ga thai
-动员	tung jen
-号召	hau zau
-失败	sit pai
-侵略	cim liok
-压逼	qat bit
-剥削	bok thiok
-下放	ha fong
-招待	zau toi
-保证	bau zin
-乌色	vu thet
-红色	fung thet
-紫色	cu thet
-镜儿	giang r
+行开	hang hoi	25000
+走汝个	zeu nzia ge	25000
+行近路	hang kiun lu	25000
+戾戾转	lit lit zon	25000
+唰鼻齈	sot pi nung	25000
+缠迒升	cen hong sin	25000
+要紧	jau gin	500000
+紧係惗倒	gin he nem dau	25000
+好望	hau mong	25000
+难得	nan det	25000
+嫌之嫌北	sam zi sam bet	25000
+记紧	gi gin	25000
+看小	kon thiau	25000
+看好	kon hau	25000
+焗火	guk fo	25000
+翻生	fan thang	25000
+炒旧饭	cau kiu fan	25000
+旧饭	kiu fan	25000
+解放	gai fong	25000
+领导	liang tau	25000
+挂帅	ga thai	25000
+动员	tung jen	25000
+号召	hau zau	25000
+失败	sit pai	25000
+侵略	cim liok	25000
+压逼	qat bit	25000
+剥削	bok thiok	25000
+下放	ha fong	25000
+招待	zau toi	25000
+保证	bau zin	25000
+乌色	vu thet	25000
+红色	fung thet	25000
+紫色	cu thet	25000
+镜儿	giang r	25000
 涩	giap
 淡	tam
-鲜美	then mui
+鲜美	then mui	25000
 熏	hen
-臭尿	ciu nziau
-臭尿熏	ciu nziau hen
-窄嗨㗱㗱	kiap hai zip zip
-㗱㗱	zip zip
-一窝一窟	jit vo jit fut
-著翻矣	zok fan qe
-拈倒	diam dau
-秽死	ve thi
-秽死矣	ve thi qe
-浼死	me thi
-浼死矣	me thi qe
-刀瘑欸	dau go qe
+臭尿	ciu nziau	25000
+臭尿熏	ciu nziau hen	25000
+窄嗨㗱㗱	kiap hai zip zip	25000
+㗱㗱	zip zip	25000
+一窝一窟	jit vo jit fut	25000
+著翻矣	zok fan qe	25000
+拈倒	diam dau	25000
+秽死	ve thi	25000
+秽死矣	ve thi qe	25000
+浼死	me thi	25000
+浼死矣	me thi qe	25000
+刀瘑欸	dau go qe	25000
 拫	hen
-尔莫吭其	nzi muk hang gi
+尔莫吭其	nzi muk hang gi	25000
 亢	gong
-亢該	gong gai
-係亢該	he gong gai
+亢該	gong gai	25000
+係亢該	he gong gai	25000
 寥	lau
-潮湿	cau sip
-不啲多	but dit do
-非啲多	bui dit do
-真架多	zin ga
-真架	zin ga
-冇得闲	mau det han
-得闲	det han
-颈渴	giang hot
-眼睡	ngan soi
-㑰开㗼㗼	kioi hoi nziap nziap
+潮湿	cau sip	25000
+不啲多	but dit do	25000
+非啲多	bui dit do	25000
+真架多	zin ga	25000
+真架	zin ga	25000
+冇得闲	mau det han	25000
+得闲	det han	25000
+颈渴	giang hot	25000
+眼睡	ngan soi	25000
+㑰开㗼㗼	kioi hoi nziap nziap	25000
 㗼	nziap
-打肝跃	打 gon jok
-喉咙㸊	heu lung lat
-喉咙䠽	heu lung hoi
-䠽过該	hoi go gai
+打肝跃	打 gon jok	25000
+喉咙㸊	heu lung lat	25000
+喉咙䠽	heu lung hoi	25000
+䠽过該	hoi go gai	25000
 㥛	git
 㥛	gik
 撽	gik
 撽	git
-合着	hap zok
+合着	hap zok	25000
 着	zok
 倾	kin
 僸	kin
-僸使	kin thu
+僸使	kin thu	25000
 咛	nen
-咛声发财	nen sang fat coi
-咛久	nen giu
-乖过该	goi go gai
-整济	zang ce
-整齐	zin ce
-权形	ken sin
-听讲	tang gong
-只管	zi gon
-欣贤	sun sen
-旬瑄	sun sen
-做生	zo thang
-孤丝	gu thi
-难教	nan gau
-敢戆	gam ngong
-谵憎	zam zen
-沾煎	zam zen
+咛声发财	nen sang fat coi	25000
+咛久	nen giu	25000
+乖过该	goi go gai	25000
+整济	zang ce	25000
+整齐	zin ce	25000
+权形	ken sin	25000
+听讲	tang gong	25000
+只管	zi gon	25000
+欣贤	sun sen	25000
+旬瑄	sun sen	25000
+做生	zo thang	25000
+孤丝	gu thi	25000
+难教	nan gau	25000
+敢戆	gam ngong	25000
+谵憎	zam zen	25000
+沾煎	zam zen	25000
 婗	nge
-莫做声	muk zo sang
-高悭	gau gan
-高间	gau gan
-巧嘻	kiau si
-巧许	kiau si
-慊许	kiap si
-慊嘻	kiap si
-业侕	nziap nzie
+莫做声	muk zo sang	25000
+高悭	gau gan	25000
+高间	gau gan	25000
+巧嘻	kiau si	25000
+巧许	kiau si	25000
+慊许	kiap si	25000
+慊嘻	kiap si	25000
+业侕	nziap nzie	25000
 侕	nzie
-棒颈	bang giang
-䏠𢶍	lap cap
-䏠杂	lap cap
+棒颈	bang giang	25000
+䏠𢶍	lap cap	25000
+䏠杂	lap cap	25000
 㕸	liap
 肭	nep
-肥嗨肭肭矣	pui hai nep nep qe
+肥嗨肭肭矣	pui hai nep nep qe	25000
 粘	nep
-闹热	nau nziet
-顶得	din det
-抵得	dai det
-拔烂	bat lan
-朦邪邪	mung thia thia
-止止管管	zi zi gon gon
-皑板	ngoi ban
-痴痴啐啐	ci ci cut cut
+闹热	nau nziet	25000
+顶得	din det	25000
+抵得	dai det	25000
+拔烂	bat lan	25000
+朦邪邪	mung thia thia	25000
+止止管管	zi zi gon gon	25000
+皑板	ngoi ban	25000
+痴痴啐啐	ci ci cut cut	25000
 啐	cut
-好逞	hau sin
+好逞	hau sin	25000
 逞	sin
-恶教	qok gau
-怄斗	qeu deu
-真架得	zin ga det
-發恇	bot kong
+恶教	qok gau	25000
+怄斗	qeu deu	25000
+真架得	zin ga det	25000
+發恇	bot kong	25000
 恇	kong
-咛逞	nen sin
-敢逞	gam sin
+咛逞	nen sin	25000
+敢逞	gam sin	25000
 咁	gan
-好搞	hau gau
+好搞	hau gau	25000
 伢	nga
-伢㑰	nga kioi
-不啲㑰	but dit kioi
-一方长	jit pang cong
+伢㑰	nga kioi	25000
+不啲㑰	but dit kioi	25000
+一方长	jit pang cong	25000
 方	pang
 芳	pang
-一𨂾长	jit nam cong
+一𨂾长	jit nam cong	25000
 石	dam
-一抓	jit za
-一堀	jit kut
+一抓	jit za	25000
+一堀	jit kut	25000
 堀	kut
-一督	jit duk
+一督	jit duk	25000
 督	duk
-一瘩	jit dap
-只钟	zak zung
-介窿	gai lung
-下儿	han
-让边样	nziong ben jong
-哪窿	nai lung
-奈窿	nai lung
-还过系吁	han go he qu
-争啲儿	zang dit r
-扯长	ca cong
-来嫽	loi liau
+一瘩	jit dap	25000
+只钟	zak zung	25000
+介窿	gai lung	25000
+下儿	han	25000
+让边样	nziong ben jong	25000
+哪窿	nai lung	25000
+奈窿	nai lung	25000
+还过系吁	han go he qu	25000
+争啲儿	zang dit r	25000
+扯长	ca cong	25000
+来嫽	loi liau	25000
 嫽	lau
-跟首	gen siu
+跟首	gen siu	25000
 坂	bon
-坂尾	bon mui
-还有	han jiu
-接紧	ziap gin
+坂尾	bon mui	25000
+还有	han jiu	25000
+接紧	ziap gin	25000
 自	thu
 咁	gam
-盟填才	men ten coi
-冇填才	mau ten coi
-捞过	lau go
-捞过係	lau go he
-也不知	ja but di
-假使讲	ga thu gong
-处係	cu he
-为了	vui liau
-燥爽	zau thong
-志诚	zi sin
-至诚	zi sin
+盟填才	men ten coi	25000
+冇填才	mau ten coi	25000
+捞过	lau go	25000
+捞过係	lau go he	25000
+也不知	ja but di	25000
+假使讲	ga thu gong	25000
+处係	cu he	25000
+为了	vui liau	25000
+燥爽	zau thong	25000
+志诚	zi sin	25000
+至诚	zi sin	25000
 吂	mang
 搕	kep
-搕斗	kep deu
+搕斗	kep deu	25000
 瘭	piau
-迒瘭	hong piau
-上瘭	hong piau
+迒瘭	hong piau	25000
+上瘭	hong piau	25000
 啩	gak
-鱼啩	ngh gak
+鱼啩	ngh gak	25000
 撗	vang
 邟	kang
 䟘	hong
-拔开去	bat hoi si
+拔开去	bat hoi si	25000
 拔	bat
-拨款	but kan
-拨钱	but cen
+拨款	but kan	25000
+拨钱	but cen	25000
 绂	but
-绂满来	but man
+绂满来	but man	25000
 胫	gang
 遐	gai
 㪛	sim
 㪛	sin
-㪛迒升	sim hong sin
-㪛迒升	sin hong sin
-抌脚	dem giok
+㪛迒升	sim hong sin	25000
+㪛迒升	sin hong sin	25000
+抌脚	dem giok	25000
 挨	qe
 摞	lo
 攞	la
-之䏟罅	zi bet la
+之䏟罅	zi bet la	25000
 捰	la
-捰草	la cau
-罅草	la cau
-敛捡	liam giam
-廉捡	liam giam
-领捡	liang giam
+捰草	la cau	25000
+罅草	la cau	25000
+敛捡	liam giam	25000
+廉捡	liam giam	25000
+领捡	liang giam	25000
 殃	qong
-莫敢尢呢	muk gam qong ni
-浪世	nong se
-出浪世	cut nong se
-囊世	nong se
-大声囔	tai sang nang
+莫敢尢呢	muk gam qong ni	25000
+浪世	nong se	25000
+出浪世	cut nong se	25000
+囊世	nong se	25000
+大声囔	tai sang nang	25000
 囔	nang
-裤莨	fu nong
+裤莨	fu nong	25000
 莨	nong
-千祈	cen ki
-千亓	cen ki
-千其	cen ki
+千祈	cen ki	25000
+千亓	cen ki	25000
+千其	cen ki	25000
 刓	ngan
 䬧	ngen
-殒欸矣	jen qe qe
-殒矣	jen qe
-栋栋徛来	dung dung ki loi
-睥倒免	pe dau men
+殒欸矣	jen qe qe	25000
+殒矣	jen qe	25000
+栋栋徛来	dung dung ki loi	25000
+睥倒免	pe dau men	25000
 𠜱	pai
-讶喳	nga ca
+讶喳	nga ca	25000
 喳	ca
-煞胜	that thang
-壅稳来	qung vun loi
+煞胜	that thang	25000
+壅稳来	qung vun loi	25000
 壅	qung
-咟烟	bak jen
-酸忟忟	thon vin vin
+咟烟	bak jen	25000
+酸忟忟	thon vin vin	25000
 忟	vin
-腥忟忟	thiang vin vin
-腥嗨忟忟	thiang hai vin vin
+腥忟忟	thiang vin vin	25000
+腥嗨忟忟	thiang hai vin vin	25000
 等	den
 伲	ne
 妮	ne
 倪	ne
 侱	tin
-在哪人家侱	coi nai nzin ka tin
-哪人家	nai nzin ka
-渠家	gia ka
-我家	nga ka
-吾人家	ngai r ka
-汝家	nzia ka
+在哪人家侱	coi nai nzin ka tin	25000
+哪人家	nai nzin ka	25000
+渠家	gia ka	25000
+我家	nga ka	25000
+吾人家	ngai r ka	25000
+汝家	nzia ka	25000
 弥	me
-弥吾著	me ngai zu
-弥尔著	me nzi zu
-弥其著	me gi zu
-弥吾人著	me ngai r zu
-弥汝人著	me nzia r zu
-弥渠人著	me gia r zu
-侉著难吁	ka zu nan qu
-侉著	ka zu
+弥吾著	me ngai zu	25000
+弥尔著	me nzi zu	25000
+弥其著	me gi zu	25000
+弥吾人著	me ngai r zu	25000
+弥汝人著	me nzia r zu	25000
+弥渠人著	me gia r zu	25000
+侉著难吁	ka zu nan qu	25000
+侉著	ka zu	25000
 侉	ka
 扞	gan
-扞交	gan gau
+扞交	gan gau	25000
 甯	nen
 僭	zam
-僭曾	zam zen
-谵曾	zam zen
+僭曾	zam zen	25000
+谵曾	zam zen	25000
 碰	pung
 逢	pung
-甯声发财	nen sang fat coi
-咛声	nen sang
-甯声	nen sang
+甯声发财	nen sang fat coi	25000
+咛声	nen sang	25000
+甯声	nen sang	25000
 偌	nzia
 揃	zen
-捊迒升	bui hong sin
-荫唧	jim zit
-酸醋	thon thu
+捊迒升	bui hong sin	25000
+荫唧	jim zit	25000
+酸醋	thon thu	25000
 㖨	luk
 䜙	ngam
-䜙缠	ngam can
+䜙缠	ngam can	25000
 谵	zam
-谵增	zam zen
+谵增	zam zen	25000
 作	zok
-苴满	ca man
-高甘	gau gam
-敢呭	gam se
+苴满	ca man	25000
+高甘	gau gam	25000
+敢呭	gam se	25000
 谔	ngak
 頷	ngap
-心吟	thim nzim
+心吟	thim nzim	25000
 吟	nzim
 俍	long
-敢俍	gam long
+敢俍	gam long	25000
 溹	thok
-溹水	thok sui
-溹落去	thok lok si
-别二埕	pet nzi tang
+溹水	thok sui	25000
+溹落去	thok lok si	25000
+别二埕	pet nzi tang	25000
 帖	diap
 论	lun
 秾	nziung
 哢	nziung
 搁	gok
 搉	gok
-搁来埕来	gok loi tang loi
-踔在埕	dok coi tang
+搁来埕来	gok loi tang loi	25000
+踔在埕	dok coi tang	25000
 拎	len
 翏	lau
-差火	ca fo
+差火	ca fo	25000
 嘢	nzie
-儆嘴	kiang zoi
-迒过係	hong go he
+儆嘴	kiang zoi	25000
+迒过係	hong go he	25000
 吾	ngai
 我	nga
 尔	nzi
 汝	nzia
 其	gi
 渠	gia
-冇係	mau he
+冇係	mau he	25000
 系	he
 係	he
 有	jiu
 要	qoi
-人家	ngh ga
-人家家人	ngh ga ka nzin
-鱼家	ngh ga
-鱼家家人	ngh ga ka nzin
-阿只	qa zak
-这只	jit zak
+人家	ngh ga	25000
+人家家人	ngh ga ka nzin	25000
+鱼家	ngh ga	25000
+鱼家家人	ngh ga ka nzin	25000
+阿只	qa zak	25000
+这只	jit zak	25000
 这	git
-阿埕	qa tang
+阿埕	qa tang	25000
 埕	tang
 敢	gam
-敢样子	gam nziong zu
-奈人	nai nzin
-奈样	nai jong
-哪样	nai jong
-真架係	zin ga he
-真架係个	zin ga he ge
-几多	gi do
-几多只	gi do zak
-几只	gi zak
-几时	gi si
-奈只	nai zak
-奈埕	nai tang
-总之呢	zung di ni
-总抵呢	zung di ni
-著有	zu jiu
-知得	di det
+敢样子	gam nziong zu	25000
+奈人	nai nzin	25000
+奈样	nai jong	25000
+哪样	nai jong	500000
+真架係	zin ga he	25000
+真架係个	zin ga he ge	25000
+几多	gi do	25000
+几多只	gi do zak	25000
+几只	gi zak	500000
+几时	gi si	25000
+奈只	nai zak	25000
+奈埕	nai tang	25000
+总之呢	zung di ni	25000
+总抵呢	zung di ni	25000
+著有	zu jiu	25000
+知得	di det	500000
 著	zu
-著知得係	zu di det he
-著知得	zu di det
-著係	zu he
-其个	gi ge
-渠个	gia ge
-汝个	nzia ge
-我个	nga ge
-哪儿其个	nai r gi ge
-哪儿	nai r
-係該	he gai
+著知得係	zu di det he	25000
+著知得	zu di det	25000
+著係	zu he	500000
+其个	gi ge	500000
+渠个	gia ge	25000
+汝个	nzia ge	25000
+我个	nga ge	500000
+哪儿其个	nai r gi ge	25000
+哪儿	nai r	25000
+係該	he gai	25000
 該	gai
 喂	voi
 喂	ve
-棉田	men ten
+棉田	men ten	25000
 咵	ka
 咔	ka
 打	da
@@ -2102,7 +2102,7 @@ J(勾)	ngeu
 迒	hong
 个	ge
 在	coi
-在埕	coi tang
+在埕	coi tang	25000
 也	ja
 矣	qe
 欸	qe
@@ -2110,19 +2110,19 @@ J(勾)	ngeu
 晓	sau
 会	voi
 计	gai
-计倒	gai dau
+计倒	gai dau	25000
 啲	dit
 开	hoi
 紧	gin
 着	cok
 吤	gai
 嗘	gai
-汝姆	nzia me
-汝父	nzia ba
-汝公	nzia gung
-汝婆	nzia po
-瘑髍	go mo
-过迥	go fang
+汝姆	nzia me	25000
+汝父	nzia ba	25000
+汝公	nzia gung	25000
+汝婆	nzia po	25000
+瘑髍	go mo	25000
+过迥	go fang	25000
 迥	fang
 𤊶	lat
 辣	lat
@@ -2133,23 +2133,23 @@ J(勾)	ngeu
 咟	bak
 㜣	nem
 核	fuk
-之䏟䏢	zi bet be
-肢屄	zi bet
+之䏟䏢	zi bet be	25000
+肢屄	zi bet	25000
 䏟	bet
 屄	bet
 䏢	be
 嗨	hai
 胲	hak
-膦僖	lin si
-膦屎	lin si
+膦僖	lin si	25000
+膦屎	lin si	25000
 鸟	diau
-扚啜	diau cot
-扚戳	diau cok
+扚啜	diau cot	25000
+扚戳	diau cok	25000
 啜	cot
 戳	cok
 朘	zoi
 腬	neu
-朘腬	zoi neu
+朘腬	zoi neu	25000
 劏	tong
 嫲	ma
 佬	lau
@@ -2169,7 +2169,7 @@ J(勾)	ngeu
 儜	nang
 侫	nang
 謃	thin
-謃响颤	thin thang tan
+謃响颤	thin thang tan	25000
 弞	sin
 哂	sin
 蓬	pung
@@ -2180,7 +2180,7 @@ J(勾)	ngeu
 搕	qep
 搕	kap
 劜	jak
-泥湴	nai pang
+泥湴	nai pang	25000
 湴	pang
 渍	zit
 炳	piang
@@ -2211,241 +2211,241 @@ J(勾)	ngeu
 㰽	qen
 吂	men
 覗	thi
-䁙倒	qen dau
-吂曾	men ten
-吂有才	men jiu coi
-还免	han men
-还吂	han men
-噭咷	kiau diau
+䁙倒	qen dau	25000
+吂曾	men ten	25000
+吂有才	men jiu coi	25000
+还免	han men	25000
+还吂	han men	25000
+噭咷	kiau diau	25000
 惶	kong
 夜	la
-醒水	thiang sui
+醒水	thiang sui	25000
 唵	qan
 嗡	qang
-讲个	gong ge
-係个哇	he ge va
+讲个	gong ge	500000
+係个哇	he ge va	500000
 喝	ho
-喝其	ho gi
+喝其	ho gi	25000
 啓	ke
-其喂	gi ve
-啓下儿人喂	ke han nzin ve
-啓下儿	ke ha r
-啓下儿	ke han
-差粒粒儿	ca nap nam
-差点点	ca niam niam
-侉冇係	ka mau he
+其喂	gi ve	25000
+啓下儿人喂	ke han nzin ve	25000
+啓下儿	ke ha r	25000
+啓下儿	ke han	25000
+差粒粒儿	ca nap nam	25000
+差点点	ca niam niam	25000
+侉冇係	ka mau he	25000
 冇	mau
-冇有	mau jiu
-哪儿唔	nan ngh
-哪儿唔知	nan ngh di
-哪儿	nan
-哪儿	nan ngh
-㑰嗨业业	kioi hai nziap nziap
-㑰嗨哈哈	kioi hai hop hop
+冇有	mau jiu	500000
+哪儿唔	nan ngh	25000
+哪儿唔知	nan ngh di	25000
+哪儿	nan	25000
+哪儿	nan ngh	25000
+㑰嗨业业	kioi hai nziap nziap	25000
+㑰嗨哈哈	kioi hai hop hop	25000
 哈	hop
-监得	gam det
-倪儿	neng
-倪儿	ne r
-敢雀	gam ziok
-莫敢	mok gam
-莫敢	muk gam
-恁係啰	nim he lo
-筢灰	pa foi
-契弟	ke ti
-契弟	ki ti
-膎僖	hai si
-开免	hoi men
-开吂	hoi men
-吂才	men coi
-免才	men coi
-吂曾才	men ten coi
-免填才	men ten coi
+监得	gam det	25000
+倪儿	neng	25000
+倪儿	ne r	25000
+敢雀	gam ziok	25000
+莫敢	mok gam	25000
+莫敢	muk gam	25000
+恁係啰	nim he lo	25000
+筢灰	pa foi	25000
+契弟	ke ti	25000
+契弟	ki ti	25000
+膎僖	hai si	25000
+开免	hoi men	25000
+开吂	hoi men	25000
+吂才	men coi	25000
+免才	men coi	25000
+吂曾才	men ten coi	25000
+免填才	men ten coi	25000
 免	men
-吾去	ngai si
-尔去	nzi si
-其去	gi si
-汝人去	nzia r si
-渠人去	gia r si
-吾人去	ngai r si
-去嫽	si liau
-时认	si nzin
-寔认	si nzin
+吾去	ngai si	25000
+尔去	nzi si	25000
+其去	gi si	25000
+汝人去	nzia r si	25000
+渠人去	gia r si	25000
+吾人去	ngai r si	25000
+去嫽	si liau	25000
+时认	si nzin	25000
+寔认	si nzin	25000
 寔	si
 开	kai
 急	zi
-急啲該	zi dit gai
+急啲該	zi dit gai	25000
 腍	nem
 蹶	ket
 竭	ket
-竭羹	ket gang
-欸矣	qe qe
+竭羹	ket gang	25000
+欸矣	qe qe	25000
 膝	thit
-膝头	thit teu
-其哦	gi qo
-其噢	gi qo
-尔哦	nzi qo
-尔噢	nzi qo
-吾哦	ngai qo
-吾噢	ngai qo
-齐家噢	ce ga qo
-齐家哦	ce ga qo
-大家哦	tai ga qo
-大家噢	tai ga qo
-诶诶诶	qe qe qe
-係个也	he ge ja
-个也	ge ja
+膝头	thit teu	25000
+其哦	gi qo	25000
+其噢	gi qo	25000
+尔哦	nzi qo	25000
+尔噢	nzi qo	25000
+吾哦	ngai qo	25000
+吾噢	ngai qo	25000
+齐家噢	ce ga qo	25000
+齐家哦	ce ga qo	25000
+大家哦	tai ga qo	25000
+大家噢	tai ga qo	25000
+诶诶诶	qe qe qe	25000
+係个也	he ge ja	25000
+个也	ge ja	25000
 嫽	liau
-哔哩哔哩	bi li bi li
-哔哩哔哩	bi li
+哔哩哔哩	bi li bi li	25000
+哔哩哔哩	bi li	25000
 圂	vun
-圂紧	vun gin
+圂紧	vun gin	25000
 咖	ka
 啡	fi
 颔	ngam
 頕	dam
-自在	thu cai
+自在	thu cai	25000
 煏	bit
 炤	zau
 涆	hon
 讵	gio
 Q	kiu
-QQ	kiu kiu
+QQ	kiu kiu	25000
 叮	den
-i管家	qai gon ga
-谷歌	gu go
-360	tham luk lang
+i管家	qai gon ga	25000
+谷歌	gu go	25000
+360	tham luk lang	25000
 捋	lot
-捋喉	lot heu
-做儿	zong
-window	vin deu si
-紊斗斯	vin deu si
-AK47	qe ke thi cit
-AK47	qa ka thi cit
-Scar	si ga
-jelly	ze li
-握普主	qak pu zu
-阿婆主	qa po zu
-yyds	jun jen ge sin
-永远个神	jun jen ge sin
-microsoft	mai ko lo sok fu to
-intel	jin te li
-英替里	jin te li
-卖科罗烁乎拖	mai ko lo sok fu to
+捋喉	lot heu	25000
+做儿	zong	25000
+window	vin deu si	25000
+紊斗斯	vin deu si	25000
+AK47	qe ke thi cit	25000
+AK47	qa ka thi cit	25000
+Scar	si ga	25000
+jelly	ze li	25000
+握普主	qak pu zu	25000
+阿婆主	qa po zu	25000
+yyds	jun jen ge sin	25000
+永远个神	jun jen ge sin	25000
+microsoft	mai ko lo sok fu to	25000
+intel	jin te li	25000
+英替里	jin te li	25000
+卖科罗烁乎拖	mai ko lo sok fu to	25000
 僗	lau
 批	pai
 松	thung
 䖡	nuk
 肨	pang
-坑珓	gong kau
+坑珓	gong kau	25000
 㪞	mau
-厌恶	jam vu
+厌恶	jam vu	25000
 婼	nzia
-事在	thu cai
+事在	thu cai	25000
 在	cai
-争在	zang cai
-自在	cu cai
-PPT	pi pi ti
-alpha	qa qe fat
-beta	be ta
+争在	zang cai	25000
+自在	cu cai	25000
+PPT	pi pi ti	25000
+alpha	qa qe fat	25000
+beta	be ta	25000
 x	qet si
 y	vai
-PC	pi si
-x轴	qet si cuk
-y轴	vai cuk
+PC	pi si	25000
+x轴	qet si cuk	25000
+y轴	vai cuk	25000
 +	ga
 -	gam
 =	den ji
 々	tung
 々	den ji
-(＞﹏＜)	song thim
-^_^	hoi thim
-^_^	koi thim
-啧啧啧	ze ze ze
-2333	thiau
-wwww	thiau
-(草)	thiau
-VIP	vi qai pi
-Q币	kiu bi
-5G	ngh zi
-4G	thi zi
-Wifi	vai fai
-NFC	qen qet fu si
-12键输入	sip nzi ken su nzip
-九宫格	giu giung gak
-屏幕	pin muk
-屏幕	pin mu
-笋嫩	thun nun
+(＞﹏＜)	song thim	25000
+^_^	hoi thim	25000
+^_^	koi thim	25000
+啧啧啧	ze ze ze	25000
+2333	thiau	25000
+wwww	thiau	25000
+(草)	thiau	25000
+VIP	vi qai pi	25000
+Q币	kiu bi	25000
+5G	ngh zi	25000
+4G	thi zi	25000
+Wifi	vai fai	25000
+NFC	qen qet fu si	25000
+12键输入	sip nzi ken su nzip	25000
+九宫格	giu giung gak	25000
+屏幕	pin muk	25000
+屏幕	pin mu	25000
+笋嫩	thun nun	25000
 关	gan
-砱脚	lang giok
-硽脚	qang giok
-䟰脚	qang giok
-打滑塌	da vat tap
-滑塌	vat tap
-里捞蹸	li lau lin
-里捞	li lau
-半烂灿	ban lan can
+砱脚	lang giok	25000
+硽脚	qang giok	25000
+䟰脚	qang giok	25000
+打滑塌	da vat tap	25000
+滑塌	vat tap	25000
+里捞蹸	li lau lin	25000
+里捞	li lau	25000
+半烂灿	ban lan can	25000
 掣	zai
-握掣	qak zai
-刹掣	that zai
-砖榤	zon kak
-竹棍	zuk gun
-竹鞭	zuk bin
+握掣	qak zai	25000
+刹掣	that zai	25000
+砖榤	zon kak	25000
+竹棍	zuk gun	25000
+竹鞭	zuk bin	25000
 踭	zang
-海碗	hoi von
+海碗	hoi von	25000
 夫	bu
-夫娘嫲	bu nziong ma
-夫娘	bu nziong
-反鬼	fan gui
+夫娘嫲	bu nziong ma	25000
+夫娘	bu nziong	25000
+反鬼	fan gui	25000
 烦	ban
-轻平	kiang pin
-哏哏滚	hen hen gun
-哏哏	hen hen
-一铺	jit pu
+轻平	kiang pin	25000
+哏哏滚	hen hen gun	25000
+哏哏	hen hen	25000
+一铺	jit pu	25000
 葫	ku
-葫儿	kun
-栲叉	kau ca
-繁澜	pan lan
+葫儿	kun	25000
+栲叉	kau ca	25000
+繁澜	pan lan	25000
 挼	nui
-辉定	kui tin
-挥定	kui tin
-靓水	ziang sui
-人家家	ngh ga ka
-一侪	jit tha
+辉定	kui tin	25000
+挥定	kui tin	25000
+靓水	ziang sui	25000
+人家家	ngh ga ka	25000
+一侪	jit tha	25000
 侪	tha
-帮啷	bong long
-勒石	lak sak
-自间	zi gan
-子家儿	zi gan
-子家儿	zu gan
-子家儿	zi ga r
-子家儿	zu ga r
-硽脚	qam giok
-让免	nziong men
-让弥儿	nziong me r
-肕皮	nziun pi
-韧皮	nziun pi
-娇领	giau liang
-侹嘴	ten zoi
-一家啦	jit ga la
-俍嘡	long dong
-笋嫩儿	thun nun r
-蚊嫩儿	mun nun r
-着火炳	cok fo piang
-摙出	len cut
-拎出	lem cut
-拎衫袋	lem tham toi
+帮啷	bong long	25000
+勒石	lak sak	25000
+自间	zi gan	25000
+子家儿	zi gan	25000
+子家儿	zu gan	25000
+子家儿	zi ga r	25000
+子家儿	zu ga r	25000
+硽脚	qam giok	25000
+让免	nziong men	25000
+让弥儿	nziong me r	25000
+肕皮	nziun pi	25000
+韧皮	nziun pi	25000
+娇领	giau liang	25000
+侹嘴	ten zoi	25000
+一家啦	jit ga la	25000
+俍嘡	long dong	25000
+笋嫩儿	thun nun r	25000
+蚊嫩儿	mun nun r	25000
+着火炳	cok fo piang	25000
+摙出	len cut	25000
+拎出	lem cut	25000
+拎衫袋	lem tham toi	25000
 諁	zot
 蒌	neu
-蛤蒌	gep neu
-哈蒌	gep neu
-蕨蒌	get neu
+蛤蒌	gep neu	25000
+哈蒌	gep neu	25000
+蕨蒌	get neu	25000
 葇	neu
 薷	neu
-吱吱唧唧	zi zi zet zet
-吱吱諁諁	zi zi zot zot
-啜啜	zot zot
+吱吱唧唧	zi zi zet zet	25000
+吱吱諁諁	zi zi zot zot	25000
+啜啜	zot zot	25000
 董	dung
-董系	dung he
+董系	dung he	25000
 拶	zat
 拽	zoi
 揤	zit
@@ -2504,1291 +2504,1410 @@ X	qet si
 Y	vai
 Z	si
 Z	ji set
-さん	sang
-Ca	ka
-tmd	ta ma de
-md	ma de
-woc	vo kau
-bg	set tong
-bp	set qat
-OR	qeu qa
-deepseek	di si	1000
-deepseek	di thok	1000
-chatgpt	cat zi pi ti	1000
-GPT	zi pi ti	1000
-gpt	zi pi ti	1000
-gemini	ze mi ni	1000
-claude	ke lau de	1000
-claude	ke lau	1000
-claude code	ke lau keu de	1000
-code	keu de	1000
-Linux	li nak si	1000
-linux	li nak si	1000
+さん	sang	25000
+Ca	ka	25000
+tmd	ta ma de	25000
+md	ma de	25000
+woc	vo kau	25000
+bg	set tong	25000
+bp	set qat	25000
+OR	qeu qa	25000
+deepseek	di si	25000
+deepseek	di thok	25000
+chatgpt	cat zi pi ti	25000
+GPT	zi pi ti	25000
+gpt	zi pi ti	25000
+gemini	ze mi ni	25000
+claude	ke lau de	25000
+claude	ke lau	25000
+claude code	ke lau keu de	25000
+code	keu de	25000
+Linux	li nak si	25000
+linux	li nak si	25000
 
 # === 4. 原有无注音词条（已去重，由主字典自动反推读音） ===
-花楼沟
-反洪
-行脚钱
-水脚
-热水
-冷水
-冬下天
-天冷天
-旧背年
-前年时
-五月节
-六月六
-七月十四
-八月十五
-三十分夜
-正月
-上只月
-下只月
-今日
-参日
-前分日
-大前分日
-对去介日
-后日
-大后日
-对转介日
-日间头
-日辰头
-夜间头
-落暗
-昼间头
-上昼
-谷雨
-立夏
-小满
-芒种
-夏至
-小暑
-大暑
-立秋
-处暑
-白露
-秋分
-寒露
-霜降
-立冬
-小雪
-大雪
-冬至
-小寒
-大寒
-回南天
-拜月光
-烧衣
-上半年
-下半年
-月初
-月半
-月底
-对时
-双抢
-六月春
-秋收
-早秋
-晚秋
-割禾
-打谷
-鸡屎
-鸭屎
-草皮灰
-铲草皮
-大象
+花楼沟		150000
+反洪		150000
+行脚钱		150000
+水脚		150000
+热水		150000
+冷水		150000
+冬下天		150000
+天冷天		150000
+旧背年		150000
+前年时		150000
+五月节		150000
+六月六		150000
+七月十四		150000
+八月十五		150000
+三十分夜		150000
+正月		150000
+上只月		150000
+下只月		150000
+今日		150000
+参日		150000
+前分日		150000
+大前分日		150000
+对去介日		150000
+后日		150000
+大后日		150000
+对转介日		150000
+日间头		150000
+日辰头		150000
+夜间头		150000
+落暗		150000
+昼间头		150000
+上昼		150000
+谷雨		150000
+立夏		150000
+小满		150000
+芒种		150000
+夏至		150000
+小暑		150000
+大暑		150000
+立秋		150000
+处暑		150000
+白露		150000
+秋分		150000
+寒露		150000
+霜降		150000
+立冬		150000
+小雪		150000
+大雪		150000
+冬至		150000
+小寒		150000
+大寒		150000
+回南天		150000
+拜月光		150000
+烧衣		150000
+上半年		150000
+下半年		150000
+月初		150000
+月半		150000
+月底		150000
+对时		150000
+双抢		150000
+六月春		150000
+秋收		150000
+早秋		150000
+晚秋		150000
+割禾		150000
+打谷		150000
+鸡屎		150000
+鸭屎		150000
+草皮灰		150000
+铲草皮		150000
+大象		150000
 熊
-山猪
-箭猪
-刺猬
-麝香
-野猫
-狐狸
-鸡公
-鸡嫲
-鸡乱
-山鸡
-田鸡
-鸟儿
-大雁
+山猪		150000
+箭猪		150000
+刺猬		150000
+麝香		150000
+野猫		150000
+狐狸		150000
+鸡公		150000
+鸡嫲		150000
+鸡乱		150000
+山鸡		150000
+田鸡		150000
+鸟儿		150000
+大雁		150000
 察
-白鹭
-白鹤
-鸳鸯
-青翠
-鹧鸪儿
-斑鸠
-四脚蛇
-狗嫲蛇
-盐蛇儿
-水南蛇
-金包铁
-银包铁
-草花蛇
-青竹蛇
-泥蛇
-黄狗牯
-竹筒蜂
-地蜜儿
-草鞋蜂
-阿啤虫
-臭屁虫
-喷屎公
-志蚱虫
-花罗虫
-阿惯娇
-牛角虫
-牛拜
-沙虫
-落心虫
-冻木虫
-谷虫
-冻毛虫
-蚕虫
-鲤嫲
-鲫鱼
-弯鱼
-大头鱼
-塘角鱼
-黄阿角
-划哥鱼
-秤星鱼
-斑鱼
-黄鳝
-胡鳅鱼
-鱼鳞
-鱼刺
-鱼鳍
-膜儿
+白鹭		150000
+白鹤		150000
+鸳鸯		150000
+青翠		150000
+鹧鸪儿		150000
+斑鸠		150000
+四脚蛇		150000
+狗嫲蛇		150000
+盐蛇儿		150000
+水南蛇		150000
+金包铁		150000
+银包铁		150000
+草花蛇		150000
+青竹蛇		150000
+泥蛇		150000
+黄狗牯		150000
+竹筒蜂		150000
+地蜜儿		150000
+草鞋蜂		150000
+阿啤虫		150000
+臭屁虫		150000
+喷屎公		150000
+志蚱虫		150000
+花罗虫		150000
+阿惯娇		150000
+牛角虫		150000
+牛拜		150000
+沙虫		150000
+落心虫		150000
+冻木虫		150000
+谷虫		150000
+冻毛虫		150000
+蚕虫		150000
+鲤嫲		150000
+鲫鱼		150000
+弯鱼		150000
+大头鱼		150000
+塘角鱼		150000
+黄阿角		150000
+划哥鱼		150000
+秤星鱼		150000
+斑鱼		150000
+黄鳝		150000
+胡鳅鱼		150000
+鱼鳞		150000
+鱼刺		150000
+鱼鳍		150000
+膜儿		150000
 网
-畜生
-崽儿
-孵窦
-赖孵鸡
-鸡春
-箭𧊅
-柏树
-松树
-松光
-松毛
-松鸡果
-杉树
-樟树
-臭珠
-枫树
-漆树
-磁漆
-棕树
-桑树
-榕树
-桐油树
-木棉树
-树头
-树够
-蕉果
-香蕉
-板栗
-桃儿果
-梅儿果
-柿饼果
-梨儿果
-桃李果
-雪梨
-沙梨
-青梨
-杨梅
-稔儿
-枇杷
-沙田柚
-橙子
-桔子
-柑子
-石榴果
-甘蔗
-竹蔗
-水露菜
-水葫芦
-毒蒜
-米粽叶
-金银花
-黄果树
-五倍子
-车前草
-金针花
-狗尾草
-木耳
-香菇
-秧苗
-早春谷
-出谷
-浪花
-谷芒
-谷粒
-苞粟梗
-麦儿
-鸭脚粟
-高粱粟
-狗尾粟
-麦豆
-豆角
-豆芽
-地豆
-青菜
-白菜
-芥菜
-菠菜
-番茄
-海瓜
-胡麦菜
-竹筒青
-玻璃生
-牛牙白
-同勺菜
-菜心
-唐蒿菜
-韭菜
-葱子
-姜嫲
-油麻
-冬瓜
-石瓜
-金瓜
-黄瓜
-青瓜
-丝瓜
-瓜米
-番薯
-百眼芋
-马铃薯
-田勾儿
-葫芦儿
-油甘果
-瓜米儿
-葵花米
-發沙虫
-野芋
-木薯
-荷包豆
-木瓜
-洋葱
-灯笼椒
-胡椒粉
-油麦梗
-咸卜
-西蓝花
-薯叶
-雷公根
-路边青
-臭草
-田基草
-五色花
-牛尾果
-黄霜簕
-狗儿树
-甘果儿
-桉树
-扇树
-锥子树
-榄儿树
-桂树
-葡萄树
-榄角树
-牛脚果树
-洗手果
-枣子
-枣儿
-龙眼果
-芒果
-菠萝
-黄皮果
-无花果
-万寿果
-牛脚果
-罗汉果
-仙人掌
-金针薯
-脑心
-脑浆
-头发毛
-鸡毛燕
-太阳穴
-面墩骨
-酒杯窝
-耳公
-耳垂儿
+畜生		150000
+崽儿		150000
+孵窦		150000
+赖孵鸡		150000
+鸡春		150000
+箭𧊅		150000
+柏树		150000
+松树		150000
+松光		150000
+松毛		150000
+松鸡果		150000
+杉树		150000
+樟树		150000
+臭珠		150000
+枫树		150000
+漆树		150000
+磁漆		150000
+棕树		150000
+桑树		150000
+榕树		150000
+桐油树		150000
+木棉树		150000
+树头		150000
+树够		150000
+蕉果		150000
+香蕉		150000
+板栗		150000
+桃儿果		150000
+梅儿果		150000
+柿饼果		150000
+梨儿果		150000
+桃李果		150000
+雪梨		150000
+沙梨		150000
+青梨		150000
+杨梅		150000
+稔儿		150000
+枇杷		150000
+沙田柚		150000
+橙子		150000
+桔子		150000
+柑子		150000
+石榴果		150000
+甘蔗		150000
+竹蔗		150000
+水露菜		150000
+水葫芦		150000
+毒蒜		150000
+米粽叶		150000
+金银花		150000
+黄果树		150000
+五倍子		150000
+车前草		150000
+金针花		150000
+狗尾草		150000
+木耳		150000
+香菇		150000
+秧苗		150000
+早春谷		150000
+出谷		150000
+浪花		150000
+谷芒		150000
+谷粒		150000
+苞粟梗		150000
+麦儿		150000
+鸭脚粟		150000
+高粱粟		150000
+狗尾粟		150000
+麦豆		150000
+豆角		150000
+豆芽		150000
+地豆		150000
+青菜		150000
+白菜		150000
+芥菜		150000
+菠菜		150000
+番茄		150000
+海瓜		150000
+胡麦菜		150000
+竹筒青		150000
+玻璃生		150000
+牛牙白		150000
+同勺菜		150000
+菜心		150000
+唐蒿菜		150000
+韭菜		150000
+葱子		150000
+姜嫲		150000
+油麻		150000
+冬瓜		150000
+石瓜		150000
+金瓜		150000
+黄瓜		150000
+青瓜		150000
+丝瓜		150000
+瓜米		150000
+番薯		150000
+百眼芋		150000
+马铃薯		150000
+田勾儿		150000
+葫芦儿		150000
+油甘果		150000
+瓜米儿		150000
+葵花米		150000
+發沙虫		150000
+野芋		150000
+木薯		150000
+荷包豆		150000
+木瓜		150000
+洋葱		150000
+灯笼椒		150000
+胡椒粉		150000
+油麦梗		150000
+咸卜		150000
+西蓝花		150000
+薯叶		150000
+雷公根		150000
+路边青		150000
+臭草		150000
+田基草		150000
+五色花		150000
+牛尾果		150000
+黄霜簕		150000
+狗儿树		150000
+甘果儿		150000
+桉树		150000
+扇树		150000
+锥子树		150000
+榄儿树		150000
+桂树		150000
+葡萄树		150000
+榄角树		150000
+牛脚果树		150000
+洗手果		150000
+枣子		150000
+枣儿		150000
+龙眼果		150000
+芒果		150000
+菠萝		150000
+黄皮果		150000
+无花果		150000
+万寿果		150000
+牛脚果		150000
+罗汉果		150000
+仙人掌		150000
+金针薯		150000
+脑心		150000
+脑浆		150000
+头发毛		150000
+鸡毛燕		150000
+太阳穴		150000
+面墩骨		150000
+酒杯窝		150000
+耳公		150000
+耳垂儿		150000
 眼
-眼皮
-眼角
-鼻梁
-大牙
-食指
-中指
-无名指
-手尾指儿
-手崽儿
-多手儿
-手甲
-手纹
-手印
-拳头
+眼皮		150000
+眼角		150000
+鼻梁		150000
+大牙		150000
+食指		150000
+中指		150000
+无名指		150000
+手尾指儿		150000
+手崽儿		150000
+多手儿		150000
+手甲		150000
+手纹		150000
+手印		150000
+拳头		150000
 脚
-脚眼
-脚趾
-膝头
-之䏟液
-之䏟窿
-尾椎骨
-上祖公
-阿公太
-阿婆太
-公白
-婆白
-阿叔
-阿爸
-阿姆
-阿嫂
-后来娭
-两公婆
-阿嫂儿
-兄弟
-姊妹
-姊夫
-姐夫
-赖子
-赖儿
-晚崽
-晚妹
-细妹
-雪子
-阿伯
-伯姆
-叔姆儿
-侄儿
-侄女
-大姑
-阿姑
-大姑爷
-姑爷儿
-大姨
-阿姨儿
-大姨昌
-姐公
-姐婆
-大舅
-舅爷
-舅姆
-外甥
-家官爷
-家官婆
-昌年婆
-昌年佬
-契爷
-契娭
-亲家
-城市人
-乡下人
-八婆
-剃头
-剃头佬
-轿夫佬
-脚筋
-和尚
-尼姑
-继父
-亲家爷
-亲家娭
-阿姆家
-老儿
-老孊
-老孊儿
-大只人
-细只人
-男子佬
-后生
-妹儿
-寡牯佬
-捡妹
-寡母婆
-孤寒崽
-医师
-先生
-校长
-师傅
-徒弟
-学生
-恩人
-长工
-短工
-匠人
-木工佬
-银匠
-打铁佬
-补镬佬
-厨师
-问食佬
-哑佬
-盲眼佬
-痀腰佬儿
-耳聋佬
-傻佬
-三八货
-花面龟
-发癫佬
-发癫嫲
-鬼公
-鬼婆
-仙婆
-道佬儿
-吹笛佬
-土匪头
-贼佬
-白拈
-总理
-乡长
-社长
-社员
-党员
-团员
-同志
-干部
-当事人
-群众
-人民
-工人
-英雄
-学校
-书房
-礼堂
-课堂
-教室
-办公室
-办公厅
-商店
-旅社
-幼儿园
-监牢
-灶下
-灶头
-草屋
-灰屋
-屋栋顶
+脚眼		150000
+脚趾		150000
+膝头		150000
+之䏟液		150000
+之䏟窿		150000
+尾椎骨		150000
+上祖公		150000
+阿公太		150000
+阿婆太		150000
+公白		150000
+婆白		150000
+阿叔		150000
+阿爸		150000
+阿姆		150000
+阿嫂		150000
+后来娭		150000
+两公婆		150000
+阿嫂儿		150000
+兄弟		150000
+姊妹		150000
+姊夫		150000
+姐夫		150000
+赖子		150000
+赖儿		150000
+晚崽		150000
+晚妹		150000
+细妹		150000
+雪子		150000
+阿伯		150000
+伯姆		150000
+叔姆儿		150000
+侄儿		150000
+侄女		150000
+大姑		150000
+阿姑		150000
+大姑爷		150000
+姑爷儿		150000
+大姨		150000
+阿姨儿		150000
+大姨昌		150000
+姐公		150000
+姐婆		150000
+大舅		150000
+舅爷		150000
+舅姆		150000
+外甥		150000
+家官爷		150000
+家官婆		150000
+昌年婆		150000
+昌年佬		150000
+契爷		150000
+契娭		150000
+亲家		150000
+城市人		150000
+乡下人		150000
+八婆		150000
+剃头		150000
+剃头佬		150000
+轿夫佬		150000
+脚筋		150000
+和尚		150000
+尼姑		150000
+继父		150000
+亲家爷		150000
+亲家娭		150000
+阿姆家		150000
+老儿		150000
+老孊		150000
+老孊儿		150000
+大只人		150000
+细只人		150000
+男子佬		150000
+后生		150000
+妹儿		150000
+寡牯佬		150000
+捡妹		150000
+寡母婆		150000
+孤寒崽		150000
+医师		150000
+先生		150000
+校长		150000
+师傅		150000
+徒弟		150000
+学生		150000
+恩人		150000
+长工		150000
+短工		150000
+匠人		150000
+木工佬		150000
+银匠		150000
+打铁佬		150000
+补镬佬		150000
+厨师		150000
+问食佬		150000
+哑佬		150000
+盲眼佬		150000
+痀腰佬儿		150000
+耳聋佬		150000
+傻佬		150000
+三八货		150000
+花面龟		150000
+发癫佬		150000
+发癫嫲		150000
+鬼公		150000
+鬼婆		150000
+仙婆		150000
+道佬儿		150000
+吹笛佬		150000
+土匪头		150000
+贼佬		150000
+白拈		150000
+总理		150000
+乡长		150000
+社长		150000
+社员		150000
+党员		150000
+团员		150000
+同志		150000
+干部		150000
+当事人		150000
+群众		150000
+人民		150000
+工人		150000
+英雄		150000
+学校		150000
+书房		150000
+礼堂		150000
+课堂		150000
+教室		150000
+办公室		150000
+办公厅		150000
+商店		150000
+旅社		150000
+幼儿园		150000
+监牢		150000
+灶下		150000
+灶头		150000
+草屋		150000
+灰屋		150000
+屋栋顶		150000
 梁
-围园
-楼梯
-门轨儿
-天井
-火砖
-砖坯
-瓦光
-检漏
-车路
-公路
-单车
-斗车
-竹排
-木排
-船篙
-城肚
-巷口儿
-大路
-柏油路
-路唇边
-大路唇
-后机动
-救护车
-摩托车
-摩托儿
-三脚鸡
-鸡公车
-横屋
-客厅
-跳首
-仙桥
-镜屏
-走廊
-私塾
-禾撩
-牛撩
-棉衫
-褂儿
-衫袖
-纽扣
-衫纽
-衫袋
-大裤
-裤头
-裤脚
-裤带
-凉靴
-靴踭
-手袜
-单被
-棉被
-被面
+围园		150000
+楼梯		150000
+门轨儿		150000
+天井		150000
+火砖		150000
+砖坯		150000
+瓦光		150000
+检漏		150000
+车路		150000
+公路		150000
+单车		150000
+斗车		150000
+竹排		150000
+木排		150000
+船篙		150000
+城肚		150000
+巷口儿		150000
+大路		150000
+柏油路		150000
+路唇边		150000
+大路唇		150000
+后机动		150000
+救护车		150000
+摩托车		150000
+摩托儿		150000
+三脚鸡		150000
+鸡公车		150000
+横屋		150000
+客厅		150000
+跳首		150000
+仙桥		150000
+镜屏		150000
+走廊		150000
+私塾		150000
+禾撩		150000
+牛撩		150000
+棉衫		150000
+褂儿		150000
+衫袖		150000
+纽扣		150000
+衫纽		150000
+衫袋		150000
+大裤		150000
+裤头		150000
+裤脚		150000
+裤带		150000
+凉靴		150000
+靴踭		150000
+手袜		150000
+单被		150000
+棉被		150000
+被面		150000
 席
-枕头
-笠嫲
-包袱
-戒指儿
-首饰
-发簪
-手表
-耳环
-银浸
-手袖
-夹靴
-拖靴
-扣针
-移遮
-水衣
-碗柜
-饭勺
-瓢羹
-镬头
-镬铲
-火吹筒
-打气筒
-气筒
-勺嫲
-米筛
-谷筛
-刀柄
-长凳
-墩头
-椅儿
-梁梯
-拖斗
-盒儿
-篮儿
-米筒
-米升
-扫把
-蛇皮袋
-电筒
-蜡烛
-竹篙
-秤杆
-厘顶秤
+枕头		150000
+笠嫲		150000
+包袱		150000
+戒指儿		150000
+首饰		150000
+发簪		150000
+手表		150000
+耳环		150000
+银浸		150000
+手袖		150000
+夹靴		150000
+拖靴		150000
+扣针		150000
+移遮		150000
+水衣		150000
+碗柜		150000
+饭勺		150000
+瓢羹		150000
+镬头		150000
+镬铲		150000
+火吹筒		150000
+打气筒		150000
+气筒		150000
+勺嫲		150000
+米筛		150000
+谷筛		150000
+刀柄		150000
+长凳		150000
+墩头		150000
+椅儿		150000
+梁梯		150000
+拖斗		150000
+盒儿		150000
+篮儿		150000
+米筒		150000
+米升		150000
+扫把		150000
+蛇皮袋		150000
+电筒		150000
+蜡烛		150000
+竹篙		150000
+秤杆		150000
+厘顶秤		150000
 舀
-漏斗
-耳儿
+漏斗		150000
+耳儿		150000
 釉
-射箭
-弓箭
-红缨枪
-尿桶
-桶吊
-衫柜
-台盆
-椅便
-凳崽儿
+射箭		150000
+弓箭		150000
+红缨枪		150000
+尿桶		150000
+桶吊		150000
+衫柜		150000
+台盆		150000
+椅便		150000
+凳崽儿		150000
 垫
-垫被
-草席
-竹席
-晒衫架
-晒衫挂
-衫叉
-脚盆
-草角
-泥刀
-灰拍
-洗身
-香枧
-洗衫粉
-火水灯
+垫被		150000
+草席		150000
+竹席		150000
+晒衫架		150000
+晒衫挂		150000
+衫叉		150000
+脚盆		150000
+草角		150000
+泥刀		150000
+灰拍		150000
+洗身		150000
+香枧		150000
+洗衫粉		150000
+火水灯		150000
 犁
 耙
-谷耙
-手扶儿
-手拖
-中拖
-拖拉机
+谷耙		150000
+手扶儿		150000
+手拖		150000
+中拖		150000
+拖拉机		150000
 杠
-风柜
-镰子
-拦江网
-虾挟儿
-扁笠
-䉂公
-墨斗
-铁锤
-铁线
-树板
-算盘
-印儿
-古儿
-二胡
-二弦
-横箫
-鸡儿
-国家
-社头伯公
-庙屋
-看日子
-宝儿
-鸡钱
-纸宝蜡烛香
-烧香
-送嫁娘
-打脉
-药单
-捡药
-煲药
+风柜		150000
+镰子		150000
+拦江网		150000
+虾挟儿		150000
+扁笠		150000
+䉂公		150000
+墨斗		150000
+铁锤		150000
+铁线		150000
+树板		150000
+算盘		150000
+印儿		150000
+古儿		150000
+二胡		150000
+二弦		150000
+横箫		150000
+鸡儿		150000
+国家		150000
+社头伯公		150000
+庙屋		150000
+看日子		150000
+宝儿		150000
+鸡钱		150000
+纸宝蜡烛香		150000
+烧香		150000
+送嫁娘		150000
+打脉		150000
+药单		150000
+捡药		150000
+煲药		150000
 煲
-药片
-药粉
-吊针
-打针
-吃热
-食热
-食昼
-食夜
-烧酒
-灰水粽
-臭馊
-月饼
-肚货
-猪下水
-粉肠
-大肠
-猪湿
-豆腐
-豆豉
-火机
-共产主义
-社会主义
-资本主义
-工人阶级
-共青团
-经济
-教育
-政府
-革命
-运动
-政策
-民主
-自由
-和平
-工业
-工厂
-困难
-优点
-任务
-报告
-思想
-国庆节
-儿童节
-问题
-科学
-火箭
-摆摊
-旷课
-寒假
-讲台
-黑板擦
-温习
-默写
-一点
-一横
-一竖
-一撇
-一勾
-单人旁
-双人旁
-方框旁
-宝盖头
-假宝盖
-竖心旁
-硬狗耳
-狗耳旁
-左狗耳
-右狗耳
-反文旁
-提土旁
-竹枝头
-火字旁
-四点底
-病床边
-走之底
-扭丝旁
-提手旁
-草字头
-踢鸡毛燕儿
-打石儿
-卒过河当车使
-京剧
-桂剧
-演员
-天朦朦光
-天光
-落岭
-打水鼓
-光头勺
-四边摆
-生镥
-生硵
-欢喜
-得冇
-到下儿
-惗倒
-舍得
-惊跳
-怕丑
-冇面
-发愁
-反鬼
-要紧
-心服
-凉倒
-屙飙
-转老屋
-八字佮
-招上门
-带有身
-做月
-拱手
-保佑
-当天拜
-绝鬼
-挂纸
-铲地
-仰头
-转头
-搬古儿
-咒骂
-问食
-打交
-剪手甲
-打侧睡
-仰天睡
-伏紧睡
-座枕
-发梦话
-开夜车
-行亲戚
-去圩
-过油镬
-炒热
-熬汤
-冇著鞋
-光咧脚
-结屋
-放石炮
-打夯
-敬水
-打鞋底
-绱鞋
-抁谷
-惯苗
-搒草
-落肥
+药片		150000
+药粉		150000
+吊针		150000
+打针		150000
+吃热		150000
+食热		150000
+食昼		150000
+食夜		150000
+烧酒		150000
+灰水粽		150000
+臭馊		150000
+月饼		150000
+肚货		150000
+猪下水		150000
+粉肠		150000
+大肠		150000
+猪湿		150000
+豆腐		150000
+豆豉		150000
+火机		150000
+共产主义		150000
+社会主义		150000
+资本主义		150000
+工人阶级		150000
+共青团		150000
+经济		150000
+教育		150000
+政府		150000
+革命		150000
+运动		150000
+政策		150000
+民主		150000
+自由		150000
+和平		150000
+工业		150000
+工厂		150000
+困难		150000
+优点		150000
+任务		150000
+报告		150000
+思想		150000
+国庆节		150000
+儿童节		150000
+问题		150000
+科学		150000
+火箭		150000
+摆摊		150000
+旷课		150000
+寒假		150000
+讲台		150000
+黑板擦		150000
+温习		150000
+默写		150000
+一点		150000
+一横		150000
+一竖		150000
+一撇		150000
+一勾		150000
+单人旁		150000
+双人旁		150000
+方框旁		150000
+宝盖头		150000
+假宝盖		150000
+竖心旁		150000
+硬狗耳		150000
+狗耳旁		150000
+左狗耳		150000
+右狗耳		150000
+反文旁		150000
+提土旁		150000
+竹枝头		150000
+火字旁		150000
+四点底		150000
+病床边		150000
+走之底		150000
+扭丝旁		150000
+提手旁		150000
+草字头		150000
+踢鸡毛燕儿		150000
+打石儿		150000
+卒过河当车使		150000
+京剧		150000
+桂剧		150000
+演员		150000
+天朦朦光		150000
+天光		150000
+落岭		150000
+打水鼓		150000
+光头勺		150000
+四边摆		150000
+生镥		150000
+生硵		150000
+欢喜		150000
+得冇		150000
+到下儿		150000
+惗倒		150000
+舍得		150000
+惊跳		150000
+怕丑		150000
+冇面		150000
+发愁		150000
+反鬼		150000
+要紧		150000
+心服		150000
+凉倒		150000
+屙飙		150000
+转老屋		150000
+八字佮		150000
+招上门		150000
+带有身		150000
+做月		150000
+拱手		150000
+保佑		150000
+当天拜		150000
+绝鬼		150000
+挂纸		150000
+铲地		150000
+仰头		150000
+转头		150000
+搬古儿		150000
+咒骂		150000
+问食		150000
+打交		150000
+剪手甲		150000
+打侧睡		150000
+仰天睡		150000
+伏紧睡		150000
+座枕		150000
+发梦话		150000
+开夜车		150000
+行亲戚		150000
+去圩		150000
+过油镬		150000
+炒热		150000
+熬汤		150000
+冇著鞋		150000
+光咧脚		150000
+结屋		150000
+放石炮		150000
+打夯		150000
+敬水		150000
+打鞋底		150000
+绱鞋		150000
+抁谷		150000
+惯苗		150000
+搒草		150000
+落肥		150000
 圂
-戽水
-耘田
+戽水		150000
+耘田		150000
 捞
-煠米粽
-米粽
-散圩
-做得过
-抵手
-讲好
-翻面
-死赖
-过堂
-家务事
-摆酒
-请帖
-出菜
-拉平
-做作
-摆老脚
-装傻
-诈懵
-出洋相
-丑死人
-出奇
-客气
-冇做声
-死食
-贪食
-冇蓬
-心肝反
-合心水
-心水
-啱适
-咛多
-矣係冇
-矣ケ
-矣个
-矣那
-紧多
-一沓
-一榤
-头摆
-下摆儿
-往摆
-埕只
-咁样
-奈日
-真架係ケ
-紧得紧
-至好
-一下
-同紧尔行
-特钉
-另事
-另自
-好得係
-跟紧
-發火起
-子嫂
-刀瘑矣
-湖洋田
-回洋田
-迣倒
-落水微
-甚止
-哽倒矣
-迳谷
-胫倒东西矣
-攮下来
-渠人家
-汝人家
-弥有
-弥著
-殒矣
-死矣
-济矣
-济冇济
-偌么过
-阴质
-佇俍
-恁俍
-剐倒
-剐倒手儿矣
-吾系
-我系
-尔系
-渠系
-汝系
-吾人系
-渠人系
-汝人系
-烂䏢
-烂膎
-䏢罅
-䏢坜
-之䏟罅
-之䏟坜
-膎罅
-膎䏢
-膎坜
-契弟勺
-倒其个
-瘑髍倒其个
-發太憎
-發太箭
-难得佮煞吁
-难得吁
-难得
-看倒尔哦
-吾佟
-吾人佟係
-吾人佟
-吾人著佟係
-尔佟
-汝人佟
-汝人佟係
-汝人著佟係
-其佟
-渠人佟係
-渠人佟
-渠人著佟係
-著佟係
-冇佟係
-冇止
-冇止吆个
-盛指
-尔莫敢
-其冇敢个
-莫敢盛指
-敢吆
-敢逞作該也
-尔怕汝家非有钱
-我著怕
-其著怕
-著怕
-非有
-倒其
-其呜
-其吁
-係冇个
-係冇
-係冇也
-著冇係
-著冇係个呢
-个呢
-冇該冇
-著係哇
-个呜
-个哦
-个呭
-係无呭
-係无ぜ
-係冇ゼ
-係无ゼ
-係矣咯
-係矣个哇
-著冇
+煠米粽		150000
+米粽		150000
+散圩		150000
+做得过		150000
+抵手		150000
+讲好		150000
+翻面		150000
+死赖		150000
+过堂		150000
+家务事		150000
+摆酒		150000
+请帖		150000
+出菜		150000
+拉平		150000
+做作		150000
+摆老脚		150000
+装傻		150000
+诈懵		150000
+出洋相		150000
+丑死人		150000
+出奇		150000
+客气		150000
+冇做声		150000
+死食		150000
+贪食		150000
+冇蓬		150000
+心肝反		150000
+合心水		150000
+心水		150000
+啱适		150000
+咛多		150000
+矣係冇		150000
+矣ケ		150000
+矣个		150000
+矣那		150000
+紧多		150000
+一沓		150000
+一榤		150000
+头摆		150000
+下摆儿		150000
+往摆		150000
+埕只		150000
+咁样		150000
+奈日		150000
+真架係ケ		150000
+紧得紧		150000
+至好		150000
+一下		150000
+同紧尔行		150000
+特钉		150000
+另事		150000
+另自		150000
+好得係		150000
+跟紧		150000
+發火起		150000
+子嫂		150000
+刀瘑矣		150000
+湖洋田		150000
+回洋田		150000
+迣倒		150000
+落水微		150000
+甚止		150000
+哽倒矣		150000
+迳谷		150000
+胫倒东西矣		150000
+攮下来		150000
+渠人家		150000
+汝人家		150000
+弥有		150000
+弥著		150000
+殒矣		150000
+死矣		150000
+济矣		150000
+济冇济		150000
+偌么过		150000
+阴质		150000
+佇俍		150000
+恁俍		150000
+剐倒		150000
+剐倒手儿矣		150000
+吾系		150000
+我系		150000
+尔系		150000
+渠系		150000
+汝系		150000
+吾人系		150000
+渠人系		150000
+汝人系		150000
+烂䏢		150000
+烂膎		150000
+䏢罅		150000
+䏢坜		150000
+之䏟罅		150000
+之䏟坜		150000
+膎罅		150000
+膎䏢		150000
+膎坜		150000
+契弟勺		150000
+倒其个		150000
+瘑髍倒其个		150000
+發太憎		150000
+發太箭		150000
+难得佮煞吁		150000
+难得吁		150000
+难得		150000
+看倒尔哦		150000
+吾佟		150000
+吾人佟係		150000
+吾人佟		150000
+吾人著佟係		150000
+尔佟		150000
+汝人佟		150000
+汝人佟係		150000
+汝人著佟係		150000
+其佟		150000
+渠人佟係		150000
+渠人佟		150000
+渠人著佟係		150000
+著佟係		150000
+冇佟係		150000
+冇止		150000
+冇止吆个		150000
+盛指		150000
+尔莫敢		150000
+其冇敢个		150000
+莫敢盛指		150000
+敢吆		150000
+敢逞作該也		150000
+尔怕汝家非有钱		150000
+我著怕		150000
+其著怕		150000
+著怕		150000
+非有		150000
+倒其		150000
+其呜		150000
+其吁		150000
+係冇个		150000
+係冇		150000
+係冇也		150000
+著冇係		150000
+著冇係个呢		150000
+个呢		150000
+冇該冇		150000
+著係哇		150000
+个呜		150000
+个哦		150000
+个呭		150000
+係无呭		150000
+係无ぜ		150000
+係冇ゼ		150000
+係无ゼ		150000
+係矣咯		150000
+係矣个哇		150000
+著冇		150000
 著
-之家
-著冇恇
-啲該也
-啲該
-介啲
-亚啲
-这啲
-哪啲也
-这啲儿
-亚啲儿
-介啲儿
-埕啲儿
-尔又係
-其又係
-我又係
-係哪人也
-又係哪埕也
-又係做該个也
-係做該个也
-又係哪人也
-又作該也
-又作該矣
-又做啲該
-又做
-又去
-又發性矣
-咁盛指作該
-敢盛指
-咁盛指
-吾记紧矣
-尔记紧吆
-记紧吆
-记紧舀
-吆噜
-矣喻
-个喻
-个噜
-矣吆
-同吾
-同尔
-同其
-同吾人
-同汝人
-同渠人
-捞吾
-捞尔
-捞其
-捞人
-捞吾人
-捞渠人
-捞汝人
-同吾去
-同尔去
-同其去
-同汝人去
-同渠人去
-汝人又係
-渠人又係
-吾人又係
-又冇係
-董冇係
-渠瘟
-汝瘟
-發汝瘟
-發渠瘟
-太瘟
-發太瘟
-瘑髍绝代
-咁盲
-敢盲
-作該尔
-作該其
-渠姆
-渠爸
-渠老妹
-渠公
-渠婆
-渠姨昌
-姨昌
-渠姨夫
-渠乃之公
-乃之公
-之公
-渠乃其个
-渠乃儿
-只㜣
-偌么过腍
-只䏢
-只膎
-㜣罩
-㜣头
-㜣水
-喂㜣
-食开吂
-食开免
-煮饭食
-煮夜食
-煮朝食
-煮朝
-煮夜
-煮昼
-煮昼食
-食开昼
-食开夜
-食开朝
-蹶迒身
-䏢毛
-䏢液
-膦毛
-捽屎窟
-跌烂欸矣
-勒拆毛
-脚嫲公
-手嫲公
-早晨
-咁昼
-敢昼
-好昼矣
-好昼
-昼欸矣
-尔还吂
-其还吂
-尔还免
-其还免
-吾还吂
-吾还免
-还吂才
-还免才
-才哦
-在哦
-在也
-也冇知
-也冇正
-也冇正知得
-冇知得
-冇渴
-冇颈渴
-冇食
-好著冇好
-好著冇好食
-好著冇好料
-好著冇好嫽
-冇好嫽个
-做济开
-做济免
-做齐吂
-做济开吂
-做齐开免
-做齐开吂
-做济开免
-齐开免
-齐开吂
-济开吂
-济开免
-济开
-齐开
-冇正得
-冇正有
-有冇
-有冇尔
-有冇其
-係冇其
-係冇尔
-冇行
-冇来
-冇去
-著去
-去著去
-去著
-也冇
-迒过係吁
-个係
-过該
-今架
-今架係
-靡係喔
+之家		150000
+著冇恇		150000
+啲該也		150000
+啲該		150000
+介啲		150000
+亚啲		150000
+这啲		150000
+哪啲也		150000
+这啲儿		150000
+亚啲儿		150000
+介啲儿		150000
+埕啲儿		150000
+尔又係		150000
+其又係		150000
+我又係		150000
+係哪人也		150000
+又係哪埕也		150000
+又係做該个也		150000
+係做該个也		150000
+又係哪人也		150000
+又作該也		150000
+又作該矣		150000
+又做啲該		150000
+又做		150000
+又去		150000
+又發性矣		150000
+咁盛指作該		150000
+敢盛指		150000
+咁盛指		150000
+吾记紧矣		150000
+尔记紧吆		150000
+记紧吆		150000
+记紧舀		150000
+吆噜		150000
+矣喻		150000
+个喻		150000
+个噜		150000
+矣吆		150000
+同吾		150000
+同尔		150000
+同其		150000
+同吾人		150000
+同汝人		150000
+同渠人		150000
+捞吾		150000
+捞尔		150000
+捞其		150000
+捞人		150000
+捞吾人		150000
+捞渠人		150000
+捞汝人		150000
+同吾去		150000
+同尔去		150000
+同其去		150000
+同汝人去		150000
+同渠人去		150000
+汝人又係		150000
+渠人又係		150000
+吾人又係		150000
+又冇係		150000
+董冇係		150000
+渠瘟		150000
+汝瘟		150000
+發汝瘟		150000
+發渠瘟		150000
+太瘟		150000
+發太瘟		150000
+瘑髍绝代		150000
+咁盲		150000
+敢盲		150000
+作該尔		150000
+作該其		150000
+渠姆		150000
+渠爸		150000
+渠老妹		150000
+渠公		150000
+渠婆		150000
+渠姨昌		150000
+姨昌		150000
+渠姨夫		150000
+渠乃之公		150000
+乃之公		150000
+之公		150000
+渠乃其个		150000
+渠乃儿		150000
+只㜣		150000
+偌么过腍		150000
+只䏢		150000
+只膎		150000
+㜣罩		150000
+㜣头		150000
+㜣水		150000
+喂㜣		150000
+食开吂		150000
+食开免		150000
+煮饭食		150000
+煮夜食		150000
+煮朝食		150000
+煮朝		150000
+煮夜		150000
+煮昼		150000
+煮昼食		150000
+食开昼		150000
+食开夜		150000
+食开朝		150000
+蹶迒身		150000
+䏢毛		150000
+䏢液		150000
+膦毛		150000
+捽屎窟		150000
+跌烂欸矣		150000
+勒拆毛		150000
+脚嫲公		150000
+手嫲公		150000
+早晨		150000
+咁昼		150000
+敢昼		150000
+好昼矣		150000
+好昼		150000
+昼欸矣		150000
+尔还吂		150000
+其还吂		150000
+尔还免		150000
+其还免		150000
+吾还吂		150000
+吾还免		150000
+还吂才		150000
+还免才		150000
+才哦		150000
+在哦		150000
+在也		150000
+也冇知		150000
+也冇正		150000
+也冇正知得		150000
+冇知得		150000
+冇渴		150000
+冇颈渴		150000
+冇食		150000
+好著冇好		150000
+好著冇好食		150000
+好著冇好料		150000
+好著冇好嫽		150000
+冇好嫽个		150000
+做济开		150000
+做济免		150000
+做齐吂		150000
+做济开吂		150000
+做齐开免		150000
+做齐开吂		150000
+做济开免		150000
+齐开免		150000
+齐开吂		150000
+济开吂		150000
+济开免		150000
+济开		150000
+齐开		150000
+冇正得		150000
+冇正有		150000
+有冇		150000
+有冇尔		150000
+有冇其		150000
+係冇其		150000
+係冇尔		150000
+冇行		150000
+冇来		150000
+冇去		150000
+著去		150000
+去著去		150000
+去著		150000
+也冇		150000
+迒过係吁		150000
+个係		150000
+过該		150000
+今架		150000
+今架係		150000
+靡係喔		150000
 有
-紧得
-冇着
-啲冇
-冇著
-哔哩哔哩
-冇正
-啡哩花啦
-啡哩花冷
-颔頕
-巴坜
-扳巴坜
-並蹦响
-並蹦
-更另
-事在
-青里更另
-青漓更另
-有阵
-有儭
-收款码
-收付款
-收付
-扫码
-微信扫码
-扫码支付
-扫码收钱
-二维码
-沪江网校
-叮叮
-央视频
-便签
-电子书
-云服务
-穿越火线
-黎明危机
-明日之后
-英雄联盟
-王者荣耀
-健康系统
-付款码
-QQ登录
-QQ空间
-发说说
-说说
-QQ密码
-群主
-群号
-群管理员
-QQ好友
-点赞
-为尔点赞
-科学上网
-翻墙
-叶月绘梨依
-绘梨依
-喉连
-做儿該
-一键三连
-铁路12306
-联想
-笋啩虫
-僗过
-多之
-多之整
-摼书包
-臭肨肨
-啧啧称赞
-大王卡
-5G网络
-5G手机
-4G网络
-4G手机
-4G流量
-网卡亢該
-开热点
-开手机热点
-拉黑
-乌名单
-黑名单
-饭卡
-充饭卡
-充话费
-充Q币
-买英雄
-买英雄皮肤
-搞游戏
-搞手机
-熄屏
-乌屏
-光屏
-撚乌
-撚乌开
-撚乌屏幕
-时辰钟
-定判
-定准
-㪞崩
-整殒开
-整殒
-摁䏟
-摁屄
-烂之䏟
-之䏟货
-䏢货
-臭膎
-臭䏢
-排插
-插头
-闸刀
-跳闸
-脚踏
-前掣
-后掣
-芯缩绞
-芯缩带
-竹榤
-苏芒
-树梗
-鞋踭
-踭䐨
-㬹䐨
-堂蒸饭
-坏坏子
-绝绝子
-甜甜子
-太㖨
-析食
-一下间
-一下子
-一下家伙
-咁烦得
-咁烦
-於下去
-於下
-沌出去
-沌出
-好声好气
-吾咋讲
-咋讲
-时系
-是系
-卒稳
-瓮卒
-咟怪
-胡明白事
-上枪
-水窦
-让免得
-咁韧
-其定
-事定
-老踔
-有排
-不的帝
-三年三介月
-真装货
-真装
-定盼
-专门
-莫订只
-订只
-凑阵
-凑齐
-凑倒
-凑得
-炳倒矣
-炳倒
-拎倒 lem dau
-吱吱
-董冇
-壁啱
-灯茄
+紧得		150000
+冇着		150000
+啲冇		150000
+冇著		150000
+哔哩哔哩		150000
+冇正		150000
+啡哩花啦		150000
+啡哩花冷		150000
+颔頕		150000
+巴坜		150000
+扳巴坜		150000
+並蹦响		150000
+並蹦		150000
+更另		150000
+事在		150000
+青里更另		150000
+青漓更另		150000
+有阵		150000
+有儭		150000
+收款码		150000
+收付款		150000
+收付		150000
+扫码		150000
+微信扫码		150000
+扫码支付		150000
+扫码收钱		150000
+二维码		150000
+沪江网校		150000
+叮叮		150000
+央视频		150000
+便签		150000
+电子书		150000
+云服务		150000
+穿越火线		150000
+黎明危机		150000
+明日之后		150000
+英雄联盟		150000
+王者荣耀		150000
+健康系统		150000
+付款码		150000
+QQ登录		150000
+QQ空间		150000
+发说说		150000
+说说		150000
+QQ密码		150000
+群主		150000
+群号		150000
+群管理员		150000
+QQ好友		150000
+点赞		150000
+为尔点赞		150000
+科学上网		150000
+翻墙		150000
+叶月绘梨依		150000
+绘梨依		150000
+喉连		150000
+做儿該		150000
+一键三连		150000
+铁路12306		150000
+联想		150000
+笋啩虫		150000
+僗过		150000
+多之		150000
+多之整		150000
+摼书包		150000
+臭肨肨		150000
+啧啧称赞		150000
+大王卡		150000
+5G网络		150000
+5G手机		150000
+4G网络		150000
+4G手机		150000
+4G流量		150000
+网卡亢該		150000
+开热点		150000
+开手机热点		150000
+拉黑		150000
+乌名单		150000
+黑名单		150000
+饭卡		150000
+充饭卡		150000
+充话费		150000
+充Q币		150000
+买英雄		150000
+买英雄皮肤		150000
+搞游戏		150000
+搞手机		150000
+熄屏		150000
+乌屏		150000
+光屏		150000
+撚乌		150000
+撚乌开		150000
+撚乌屏幕		150000
+时辰钟		150000
+定判		150000
+定准		150000
+㪞崩		150000
+整殒开		150000
+整殒		150000
+摁䏟		150000
+摁屄		150000
+烂之䏟		150000
+之䏟货		150000
+䏢货		150000
+臭膎		150000
+臭䏢		150000
+排插		150000
+插头		150000
+闸刀		150000
+跳闸		150000
+脚踏		150000
+前掣		150000
+后掣		150000
+芯缩绞		150000
+芯缩带		150000
+竹榤		150000
+苏芒		150000
+树梗		150000
+鞋踭		150000
+踭䐨		150000
+㬹䐨		150000
+堂蒸饭		150000
+坏坏子		150000
+绝绝子		150000
+甜甜子		150000
+太㖨		150000
+析食		150000
+一下间		150000
+一下子		150000
+一下家伙		150000
+咁烦得		150000
+咁烦		150000
+於下去		150000
+於下		150000
+沌出去		150000
+沌出		150000
+好声好气		150000
+吾咋讲		150000
+咋讲		150000
+时系		150000
+是系		150000
+卒稳		150000
+瓮卒		150000
+咟怪		150000
+胡明白事		150000
+上枪		150000
+水窦		150000
+让免得		150000
+咁韧		150000
+其定		150000
+事定		150000
+老踔		150000
+有排		150000
+不的帝		150000
+三年三介月		150000
+真装货		150000
+真装		150000
+定盼		150000
+专门		150000
+莫订只		150000
+订只		150000
+凑阵		150000
+凑齐		150000
+凑倒		150000
+凑得		150000
+炳倒矣		150000
+炳倒		150000
+拎倒 lem dau		150000
+吱吱		150000
+董冇		150000
+壁啱		150000
+灯茄		150000
+食饭	sit pan	500000
+讲话	gong va	500000
+屋家话	quk ka va	500000
+客家人	hak ga nzin	500000
+客家话	hak ga va	500000
+遇倒	nzi dau	500000
+睥倒	pe dau	500000
+无知	vu di	500000
+无有	vu jiu	500000
+吂有	men jiu	500000
+咁样	gam jong	500000
+咁多	gam do	500000
+哪样子	nai jong zu	500000
+返转	fan zon	500000
+细人	the nzin	500000
+阿婆	qo po	500000
+咁样子	gam jong zu	500000
+敢啱	gam ngam	500000
+假使	ga thu	500000
+无识	mo sit	500000
+无识	vu sit	500000
+试下子	ci ha zu	500000
+罢矣	ba qe	500000
+紧惗	gin nem	500000
+查倒	ca dau	500000
+讲倒	gong dau	500000
+客话	hak va	500000
+客音	hak jim	500000
+方典	fong den	200000
+客音方典	hak jim fong den	500000
+梅县腔	moi jen kiong	200000
+四县腔	thi jen kiong	200000
+做无成	zo vu sin	300000
+爱去	qoi ki	500000
+爱去	qoi si	500000
+无係	vu he	500000
+无係	mo he	500000
+无系	vu he	500000
+佟係	dung he	500000
+下子	ha zu	300000
+无知	mo di	500000
+无有	mo jiu	500000
+无晓	mo sau	500000
+无晓	vu sau	500000
+做无成	zo mo sin	300000
+无系	mo he	500000
+无知得	mo di det	500000
+无知得	vu di det	500000
+自家	zi ga	600000
+我家	nga ga	500000
+吾个	ngai ge	500000
+尔个	nzi ge	500000
+喊做	ham zo	500000
+喊做	hem zo	500000
+无个话	mo ge va	500000
+转屋家	zon quk ka	500000
+可无可以	ko mo ko ji	500000
+无要紧	mo jau gin	500000
+无办法	mo pan fat	500000
+无使	mo su	500000
+无使	mo si	500000
+无会	mo voi	500000
+无会	mo fui	500000
+无明白	mo min pak	500000
+著不过	zu but go	500000
+好识不识	hau sit but sit	300000
+弥著	me zu	500000
+靡係	me he	500000
+靡系	me he	500000
+係靡	he me	500000
+系靡	he me	500000
+係吁	he qu	450000
+系吁	he qu	450000
+係呜	he qu	450000
+系呜	he qu	450000
+佟系	dung he	450000
+除开	cu hoi	450000
+故所	gu tho	400000
+恁多	nzim do	400000
+恁大	nzim tai	400000
+恁久	nzim giu	400000
+恁好	nzim hau	400000
+偌多	nzia do	400000
+偌大	nzia tai	400000
+偌久	nzia giu	400000
+偌好	nzia hau	400000
+偌远	nzia jen	400000
+亢该	hong gai	500000
+亢该	gong gai	500000
+亢該	hong gai	500000
+系亢该	he hong gai	500000
+系亢该	he gong gai	500000
+系亢該	he hong gai	500000
+系亢該	he gong gai	500000
+係亢該	he hong gai	500000
+迒过系	hong go he	500000
+杭过系	hong go he	450000
+杭过	hong go	450000
+毋过	mh go	500000
+毋单止	mh dan zi	400000
+毋管	mh gon	500000
+完只	van zak	350000
+学晓	hok sau	400000
+前先	cen then	400000
+埕先	tang then	400000
+打小	da thiau	350000
+打上高	da song gau	350000
+作木该	zok muk gai	400000
+做木该	zo muk gai	400000
+系无咯	he mo lo	450000
+系无咯	he mo lok	450000
+係无咯	he mo lo	450000
+係无咯	he mo lok	450000
+为开	vui hoi	550000
+平常时	pin song si	550000
+想爱	thiong qoi	550000
+爱使	qoi thu	500000
+去念	si nziam	550000
+无晓读	mo sau tuk	500000

@@ -1,5 +1,6 @@
 package com.hazukieq.hkrime.core.panel
 
+import com.hazukieq.hkrime.core.Rime
 import com.hazukieq.hkrime.core.multikey.CandidateSelection
 
 /**
@@ -20,6 +21,7 @@ internal object RecommendationLayer {
     private const val CONFIRM_ZONE1_WORD_LIMIT = 12
     private const val CONFIRM_SINGLE_SYLLABLE_WORD_LIMIT = 4
     private const val CONFIRM_ZONE2_CHAR_LIMIT = 16
+    private const val PANEL_FIRST_SCREEN_CHARS = 8
 
     data class Result(
         val barEntries: List<CandidateItem>,
@@ -59,23 +61,42 @@ internal object RecommendationLayer {
                 firstSegmentSyllables,
             )
         }
-        val recommend = if (wantGroups) recommendWords(ordered, fallbackChars) else emptyList()
         val barWithPrefix = if (mapFallbackLetters && prefixCandidates.isNotEmpty()) {
             injectPrefixSentences(barEntries, prefixCandidates, remaining, BAR_ITEMS, maxInject = 2, minGapChars = 2)
         } else {
             barEntries
         }
-        val finalBar = if (mapFallbackLetters) {
+        val rerankedBar = if (mapFallbackLetters) {
             NeuralLmReranker.rerankBar(barWithPrefix, remaining)
         } else {
             barWithPrefix
         }
-        val recommendWithPrefix = if (mapFallbackLetters && prefixCandidates.isNotEmpty()) {
-            injectPrefixSentences(recommend, prefixCandidates, remaining, recommend.size + 4, maxInject = 4, minGapChars = 1)
+        val bestBarSentence = rerankedBar.firstOrNull { it.text.length >= 5 }
+        val barStaggered = if (mapFallbackLetters && bestBarSentence != null) {
+            buildStaggeredPrefixes(bestBarSentence, remaining, inputBinder, maxCuts = 2)
         } else {
-            recommend
+            emptyList()
         }
-        return Result(barEntries = finalBar, recommend = recommendWithPrefix)
+        val finalBar = if (bestBarSentence != null && barStaggered.isNotEmpty()) {
+            val rest = limitLongSentences(rerankedBar.filterNot { it.text == bestBarSentence.text }, maxLongSentences = 0)
+            (listOf(bestBarSentence) + barStaggered + rest).distinctBy { it.text }.take(BAR_ITEMS)
+        } else {
+            limitLongSentences(rerankedBar, maxLongSentences = 1).take(BAR_ITEMS)
+        }
+
+        val recommend = if (wantGroups) {
+            buildStaggeredRecommend(
+                ordered = ordered,
+                bestSentence = bestBarSentence,
+                fallbackChars = fallbackChars,
+                remaining = remaining,
+                inputBinder = inputBinder,
+                mapFallbackLetters = mapFallbackLetters,
+            )
+        } else {
+            emptyList()
+        }
+        return Result(barEntries = finalBar, recommend = recommend)
     }
 
     /**
@@ -95,13 +116,29 @@ internal object RecommendationLayer {
         exactCount: Int,
         wantGroups: Boolean,
     ): Result {
+        // 先由端側 NeuralLM 對同跨度同長整句精排，再收束 >=5 字長句為唯一最優 1 條。
+        val rerankedEngine = if (exactCount >= 3 && engineWords.size >= 2) {
+            NeuralLmReranker.rerankBar(engineWords, "", codeLenOverride = codeLength)
+        } else {
+            engineWords
+        }
+        val rerankedBar = if (exactCount >= 3 && barEngineWords.size >= 2) {
+            NeuralLmReranker.rerankBar(barEngineWords, "", codeLenOverride = codeLength)
+        } else {
+            barEngineWords
+        }
         val recommend = if (wantGroups) {
-            tierConfirmed(engineWords, firstChars, confirmedExactEnd, codeLength, exactCount)
+            limitLongSentences(
+                tierConfirmed(rerankedEngine, firstChars, confirmedExactEnd, codeLength, exactCount),
+                maxLongSentences = 1,
+            )
         } else {
             emptyList()
         }
-        val bar = tierConfirmed(barEngineWords, firstChars, confirmedExactEnd, codeLength, exactCount)
-            .take(BAR_ITEMS)
+        val bar = limitLongSentences(
+            tierConfirmed(rerankedBar, firstChars, confirmedExactEnd, codeLength, exactCount),
+            maxLongSentences = 1,
+        ).take(BAR_ITEMS)
         return Result(barEntries = bar, recommend = recommend)
     }
 
@@ -151,17 +188,26 @@ internal object RecommendationLayer {
 
             var l1Count = 0
             for (item in overAll) {
-                if (l1Count >= 2) break
+                if (l1Count >= 1) break
                 if (addZone1(item)) l1Count++
             }
+            val exactZone1Cap = if (exactCount >= 5) 1 else CONFIRM_ZONE1_WORD_LIMIT
+            var exactAdded = 0
             for (item in exactWords) {
-                if (!addZone1(item)) break
+                if (exactAdded >= exactZone1Cap) break
+                if (addZone1(item)) exactAdded++
             }
+            // 長句確認態下，首句後最多留 3 個不同長度的前綴詞，緊接著立刻露出一行首段單字（不用翻屏、不用去左列點音節）
+            val prefixCap = if (exactCount >= 5) 3 else CONFIRM_ZONE1_WORD_LIMIT
+            var prefixAdded = 0
             for (item in sortedPrefixMulti) {
-                if (!addZone1(item)) break
+                if (prefixAdded >= prefixCap) break
+                if (addZone1(item)) prefixAdded++
             }
 
-            return (zone1 + headChars + exactWords + sortedPrefixMulti + overAll + tailChars + tailNonWords)
+            val quickChars = headChars.take(PANEL_FIRST_SCREEN_CHARS)
+            val restChars = headChars.drop(PANEL_FIRST_SCREEN_CHARS)
+            return (zone1 + quickChars + sortedPrefixMulti + exactWords + overAll + restChars + tailChars + tailNonWords)
                 .distinctBy { it.text }
         }
 
@@ -197,7 +243,183 @@ internal object RecommendationLayer {
             ).distinctBy { it.text }
     }
 
-    /** 展開面板常規態推薦分檔：30 詞（2 字 / 3 字 / 4+ 字各 10，不足順補）+ 10 單字。 */
+    private const val SENTENCE_SEGMENTS_PROPERTY = "hkrime_sentence_segments"
+
+    internal data class WordSegment(val text: String, val keySpan: Int)
+
+    /** 解析引擎導出的 Top-5 整句真實 Viterbi 詞邊界（`text|w1:len1,w2:len2,...`）。 */
+    internal fun parseSentenceSegments(raw: String?, sentenceText: String): List<WordSegment> {
+        if (raw.isNullOrBlank() || sentenceText.isEmpty()) return emptyList()
+        for (line in raw.lineSequence()) {
+            val sep = line.indexOf('|')
+            if (sep <= 0) continue
+            if (line.substring(0, sep) != sentenceText) continue
+            val parts = line.substring(sep + 1).split(',')
+            val out = ArrayList<WordSegment>(parts.size)
+            for (part in parts) {
+                val colon = part.lastIndexOf(':')
+                if (colon <= 0) return emptyList()
+                val word = part.substring(0, colon)
+                val span = part.substring(colon + 1).toIntOrNull() ?: return emptyList()
+                if (word.isEmpty() || span <= 0) return emptyList()
+                out.add(WordSegment(word, span))
+            }
+            return if (out.size >= 2) out else emptyList()
+        }
+        return emptyList()
+    }
+
+    /**
+     * 嚴格沿引擎真實 Viterbi 詞邊界（絕不劈詞、絕不按字數硬截）挑選自然階梯前綴：
+     * - 最多 1 條自然「前半句」（>= 5 字、最接近整句 55% 位置的真實詞邊界，不連佔多整行）；
+     * - 最多 2 條「首詞短語」（2~4 字的真實詞邊界，如「中国成功」「中国」，同行並排）。
+     * 每個前綴直接繼承引擎精確原碼跨度 [CandidateSelection.InputSpan]，點擊即安全消費、支持 DEL 撤回。
+     */
+    internal fun buildStaggeredPrefixes(
+        bestSentence: CandidateItem,
+        remaining: String,
+        inputBinder: CandidateSelection.InputBinder,
+        maxCuts: Int = 3,
+        segmentsRaw: String? = runCatching { Rime.getProperty(SENTENCE_SEGMENTS_PROPERTY) }.getOrNull(),
+    ): List<CandidateItem> {
+        val text = bestSentence.text
+        val n = text.length
+        if (n < 5) return emptyList()
+        val segments = parseSentenceSegments(segmentsRaw, text)
+        if (segments.size < 2) return emptyList()
+
+        val reading = bestSentence.inputSpan?.reading?.ifBlank { bestSentence.comment } ?: bestSentence.comment
+        val syls = reading.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val hasSyls = syls.size == n
+
+        // 累積所有真實詞邊界前綴（不含整句本身）
+        data class BoundaryPrefix(val prefixText: String, val charLen: Int, val keyEnd: Int)
+        val allBoundaries = ArrayList<BoundaryPrefix>(segments.size - 1)
+        val sb = StringBuilder(n)
+        var cumKey = 0
+        for (i in 0 until segments.size - 1) {
+            val seg = segments[i]
+            sb.append(seg.text)
+            cumKey += seg.keySpan
+            if (sb.length >= 2 && cumKey in 2 until remaining.length) {
+                allBoundaries.add(BoundaryPrefix(sb.toString(), sb.length, cumKey))
+            }
+        }
+        if (allBoundaries.isEmpty()) return emptyList()
+
+        val chosen = ArrayList<BoundaryPrefix>(maxCuts)
+        // 1) 最多 1 條自然「前半句」（>= 5 字、最接近 0.55 * n）
+        val targetMid = n * 0.55
+        val bestHalf = allBoundaries
+            .filter { it.charLen >= 5 }
+            .minByOrNull { kotlin.math.abs(it.charLen - targetMid) }
+        if (bestHalf != null && chosen.size < maxCuts) {
+            chosen.add(bestHalf)
+        }
+        // 2) 最多 2 條首詞/短語（2~4 字，按長度降序，如「中国成功」「中国」）
+        val shortOnes = allBoundaries
+            .filter { it.charLen in 2..4 }
+            .sortedByDescending { it.charLen }
+        for (bp in shortOnes) {
+            if (chosen.size >= maxCuts) break
+            if (chosen.none { it.charLen == bp.charLen }) {
+                chosen.add(bp)
+            }
+        }
+
+        return chosen.map { bp ->
+            val prefixReading = if (hasSyls) {
+                syls.subList(0, bp.charLen).joinToString(" ")
+            } else {
+                remaining.substring(0, bp.keyEnd)
+            }
+            val rawItem = CandidateItem(
+                text = bp.prefixText,
+                comment = prefixReading,
+                index = -1,
+                inputSpan = InputCodeSpan(
+                    code = remaining,
+                    end = bp.keyEnd,
+                    reading = prefixReading,
+                ),
+            )
+            // 優先使用引擎精確詞邊界 span（不依賴二次猜測）
+            if (rawItem.inputSpan != null) rawItem else inputBinder.bind(rawItem)
+        }
+    }
+
+    /**
+     * 展開面板常規態「1 條最優整句 + 1 條自然半句 + 首詞短語 + 首音節對齊單字 + 其餘短詞與單字」編排：
+     * - 整句置頂第 1 位，絕不被無關二字雜詞擠下；
+     * - 嚴格按引擎真實詞邊界出 1 條自然半句 + 1~2 條首詞短語（絕不劈詞）；
+     * - 單字區優先對齊最優整句的首音節（如 `zung` 先出「中/終/種/眾」），再補同鍵高頻單字，
+     *   確保迫切選單字時在首屏即可一眼點中，無需點左列或翻屏。
+     */
+    private fun buildStaggeredRecommend(
+        ordered: List<CandidateItem>,
+        bestSentence: CandidateItem?,
+        fallbackChars: List<CandidateItem>,
+        remaining: String,
+        inputBinder: CandidateSelection.InputBinder,
+        mapFallbackLetters: Boolean,
+    ): List<CandidateItem> {
+        val base = recommendWords(ordered, fallbackChars)
+        if (bestSentence == null || bestSentence.text.length < 5) return base
+
+        val staggered = if (mapFallbackLetters) {
+            buildStaggeredPrefixes(bestSentence, remaining, inputBinder, maxCuts = 3)
+        } else {
+            emptyList()
+        }
+        val bestFirstSyl = (bestSentence.inputSpan?.reading?.ifBlank { bestSentence.comment } ?: bestSentence.comment)
+            .trim()
+            .substringBefore(' ')
+            .lowercase()
+        val allChars = (base.filter { it.text.length == 1 } + fallbackChars.filter { it.text.length == 1 })
+            .distinctBy { it.text }
+        val alignedChars = if (bestFirstSyl.isNotEmpty()) {
+            val matched = allChars.filter { c ->
+                val r = (c.inputSpan?.reading?.ifBlank { c.comment } ?: c.comment).trim().lowercase()
+                r == bestFirstSyl
+            }
+            val others = allChars.filterNot { c ->
+                val r = (c.inputSpan?.reading?.ifBlank { c.comment } ?: c.comment).trim().lowercase()
+                r == bestFirstSyl
+            }
+            matched + others
+        } else {
+            allChars
+        }
+        val quickChars = alignedChars.take(PANEL_FIRST_SCREEN_CHARS)
+        val shortWords = base.filter { it.text.length in 2..4 }
+        val restChars = alignedChars.drop(quickChars.size)
+        return (listOf(bestSentence) + staggered + quickChars + shortWords + restChars)
+            .distinctBy { it.text }
+    }
+
+    /**
+     * 長句（>= 5 字）精簡約束（全方案通用）：
+     * 引擎內部已完成 N-best + NeuralLM 精排，展示層對 >= 5 字的長句只保留模型判定最優的
+     * [maxLongSentences] 條（默認 1 條），避免多條僅差 1~2 字的長句霸屏，讓 4/3/2 字短詞與單字形成長短階梯。
+     */
+    internal fun limitLongSentences(
+        items: List<CandidateItem>,
+        maxLongSentences: Int = 1,
+    ): List<CandidateItem> {
+        var longKept = 0
+        val out = ArrayList<CandidateItem>(items.size)
+        for (item in items) {
+            if (item.text.length >= 5) {
+                if (longKept >= maxLongSentences) continue
+                longKept++
+            }
+            out.add(item)
+        }
+        return out
+    }
+
+    /** 展開面板常規態推薦分檔：30 詞（2 字 / 3 字 / 4+ 字各 10，不足順補）+ 10 單字；
+     *  >= 5 字長句僅保留最優 1 條，4 字詞保留成語/四字詞，與 3/2 字詞形成長短階梯。 */
     internal fun recommendWords(
         engineCandidates: List<CandidateItem>,
         fallbackChars: List<CandidateItem> = emptyList(),
@@ -216,7 +438,7 @@ internal object RecommendationLayer {
             if (chars.size < PanelTuning.RECOMMEND_CHARS) chars.add(item)
         }
 
-        CandidateRanking.fullBarOrder(engineCandidates).forEach { item ->
+        limitLongSentences(CandidateRanking.fullBarOrder(engineCandidates), maxLongSentences = 1).forEach { item ->
             when {
                 CandidateRanking.isWordLike(item.text) ||
                     (item.text.length >= 2 && item.comment.isNotBlank() && item.text.any { it.isLetter() }) -> addWord(item)

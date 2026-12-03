@@ -7,8 +7,8 @@
 | App 库 | `app/libs/arm64-v8a/librime_jni.so` |
 | 构建入口 | `../rime-jni/script/build.sh`，默认 Release |
 | 引擎 | librime 1.17.0，仅保留 octagram 合并插件（已裁剪 Lua/charcode/libiconv 与桌面端冷门 Gear），内置 ONCT 音位槽解码器、v2 方案编译器与零依赖 C++ INT8 神经精排引擎（ARM64 NEON + Continuous Cache） |
-| 大小 | 4,914,896 字节 |
-| SHA-256 | `339496bfbe5e1ffe96651ca1fe284bb7c1f76598bf5af5cc0c547031a4fc65a2` |
+| 大小 | 4,918,744 字节 |
+| SHA-256 | `bc37fca58ca627deca4b8fe24e43644c26d13c6091f3b08bc147912a86cffebb` |
 | JNI 契约 | 源码声明 91，导出 91，缺失/额外/`Java_com_osfans_trime_` 残留均为 0（含 5 个通用 `neural_lm_*` 接口） |
 | ELF LOAD 对齐 | 三个 LOAD 段均为 `0x4000`（16 KB），由 `-Wl,-z,max-page-size=16384` 生成 |
 
