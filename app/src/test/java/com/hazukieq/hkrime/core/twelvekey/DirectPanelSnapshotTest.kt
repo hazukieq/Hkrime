@@ -117,9 +117,31 @@ class DirectPanelSnapshotTest {
             candidatesOverride = engineCandidates,
         )
 
-        assertEquals(listOf("全部", "~'ji", "~i'mu"), snap.groups.map { it.reading })
+        assertEquals(listOf("全部", "+ '", "+ i"), snap.groups.map { it.reading })
         assertEquals("pa'ji", snap.groups[1].items[0].comment)
         assertEquals(listOf("pai'mu", "pai'mu"), snap.groups[2].items.map { it.comment })
+    }
+
+    @Test
+    fun radicalPinyinUniqueCompletionCommentsGroupByNextKeyConsistently() {
+        val local = TwelveKeySnapshotBuilder.Local(
+            input = "gu",
+            consumedEnd = 0,
+            remaining = "gu",
+            segmentsKey = "",
+            rawPreedit = "gu",
+        )
+        val engineCandidates = listOf(
+            CandidateItem("𱉔", "~'e", 0, engineSpan = EngineCandidateSpan(0, 2, "~'e")),
+            CandidateItem("𰏶", "~'ba", 1, engineSpan = EngineCandidateSpan(0, 2, "~'ba")),
+            CandidateItem("𭙤", "~o'gui", 2, engineSpan = EngineCandidateSpan(0, 2, "~o'gui")),
+        )
+        val snap = DirectPanelSnapshotBuilder.build(
+            local = local,
+            candidatesOverride = engineCandidates,
+        )
+
+        assertEquals(listOf("全部", "+ '", "+ o"), snap.groups.map { it.reading })
     }
 
     @Test

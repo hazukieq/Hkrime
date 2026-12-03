@@ -271,10 +271,11 @@ class TouchPreeditPopupWindow(private val appContext: Context) {
 
     private fun buildLiveDisplayState(): TouchPreeditDisplayState {
         val comp = Rime.getComposition() ?: return TouchPreeditDisplayState.EMPTY
-        val raw = comp.text.orEmpty()
+        val schemaId = Rime.getSchemaId()
+        val raw = com.hazukieq.hkrime.core.panel.TableDisplayXlit.apply(schemaId, comp.text.orEmpty())
         if (raw.isEmpty()) return TouchPreeditDisplayState.EMPTY
         val caps = KeyboardLayoutResolver.capabilitiesOf(
-            Rime.getSchemaKeyboardType(Rime.getSchemaId()),
+            Rime.getSchemaKeyboardType(schemaId),
         )
         val materialize = caps.materializePreeditFromCandidate && !caps.useTwelveKeySession
         val topComment = if (materialize) {

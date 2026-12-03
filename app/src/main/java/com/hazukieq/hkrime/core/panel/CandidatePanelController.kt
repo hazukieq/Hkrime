@@ -8,13 +8,9 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.flexbox.AlignItems
-import com.google.android.flexbox.FlexDirection
-import com.google.android.flexbox.FlexWrap
-import com.google.android.flexbox.FlexboxLayoutManager
-import com.google.android.flexbox.JustifyContent
 import com.hazukieq.hkrime.R
 import com.hazukieq.hkrime.core.multikey.CandidateSelection
 import com.hazukieq.hkrime.core.multikey.MultiKeyProfile
@@ -71,34 +67,21 @@ class CandidatePanelController(
 
     init {
         this.groupList?.apply {
+            setHasFixedSize(true)
             layoutManager = LinearLayoutManager(context)
             adapter = groupAdapter
             itemAnimator = null
         }
         grid?.apply {
-            // 官方 FlexboxLayoutManager：Row + Wrap 的流式候選；覆寫 onItemsChanged 清理舊 flexLine 緩存，
-            // 避免數據集驟縮（如 60 項 → 1 項）時 FlexboxLayoutManager 觸發 IndexOutOfBoundsException。
-            layoutManager = object : FlexboxLayoutManager(context) {
-                override fun onItemsChanged(recyclerView: RecyclerView) {
-                    removeAllViews()
-                    super.onItemsChanged(recyclerView)
+            setHasFixedSize(true)
+            // 原生 GridLayoutManager(12) + O(1) SpanSizeLookup：僅測量視口可見卡片，
+            // 徹底消除 FlexboxLayoutManager 首幀全量測量生僻字導致的 150~850ms 掉幀。
+            layoutManager = GridLayoutManager(context, CandidatePanelAdapter.SPAN_COUNT).apply {
+                spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                    override fun getSpanSize(position: Int): Int = gridAdapter.spanSizeFor(position)
+                }.apply {
+                    isSpanIndexCacheEnabled = true
                 }
-
-                override fun onLayoutChildren(
-                    recycler: RecyclerView.Recycler,
-                    state: RecyclerView.State,
-                ) {
-                    try {
-                        super.onLayoutChildren(recycler, state)
-                    } catch (_: IndexOutOfBoundsException) {
-                        removeAllViews()
-                    }
-                }
-            }.apply {
-                flexDirection = FlexDirection.ROW
-                flexWrap = FlexWrap.WRAP
-                justifyContent = JustifyContent.FLEX_START
-                alignItems = AlignItems.FLEX_START
             }
             adapter = gridAdapter
             itemAnimator = null
@@ -266,6 +249,7 @@ class CandidatePanelController(
 
     /** 每次按鍵/上屏後由上層調用：整個面板只讀這一份快照。 */
     fun submit(next: PanelSnapshot, preserveReading: Boolean = false) {
+        if (isShown && next == snapshot) return
         val prevInput = snapshot.input
         val prevRemaining = snapshot.remaining
         val prevDepth = snapshot.phonetics.size
@@ -369,7 +353,7 @@ class CandidatePanelController(
         groupAdapter.submit(leftItems)
         gridAdapter.setShowComment(true)
         val savedGridAnchor = if (!scrollGrid) {
-            (grid?.layoutManager as? FlexboxLayoutManager)?.findFirstVisibleItemPosition()
+            (grid?.layoutManager as? GridLayoutManager)?.findFirstVisibleItemPosition()
                 ?: RecyclerView.NO_POSITION
         } else {
             RecyclerView.NO_POSITION

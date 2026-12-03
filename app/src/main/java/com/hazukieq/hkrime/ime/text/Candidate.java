@@ -592,18 +592,34 @@ public class Candidate extends View {
     if (numCandidates <= 0 || candidates == null) {
       final String composingInput = Rime.isComposing() ? Rime.RimeGetInput() : null;
       if (composingInput != null && !composingInput.isEmpty()) {
-        // 組字中但引擎無候選（如五筆空碼 pphj）：候選條展示當前編碼供直接上屏，右側保持展開箭頭而非隱藏鍵盤。
+        final String schemaId = Rime.getSchemaId();
+        final com.hazukieq.hkrime.core.panel.InputPipeline pipeline =
+            com.hazukieq.hkrime.core.panel.InputPipeline.fromLoadedDirectSchema(schemaId);
+        if (pipeline == com.hazukieq.hkrime.core.panel.InputPipeline.TABLE) {
+          // 碼表方案無匹配候選（如五筆空碼 / 五筆畫過長）：對齊搜狗等主流輸入法，
+          // preedit 保留映射後的編碼，候選條留空（右側保留收起鍵盤箭頭，不塞假候選）。
+          final int rightMost = avail - edge - symbolBoxSize;
+          computedCandidates.add(
+              new ComputedCandidate.Symbol(
+                  HIDE_KEYBOARD_BUTTON, symbolRect(rightMost, symbolBoxSize)));
+          ensureBarHeight();
+          Trime.getService().setCandidateExPage(false);
+          return;
+        }
+        // 非碼表直出方案組字中但引擎無候選：候選條展示當前編碼供直接上屏，右側保持展開箭頭。
+        final String displayInput =
+            com.hazukieq.hkrime.core.panel.TableDisplayXlit.apply(schemaId, composingInput);
         final int arrowLeft = avail - edge - symbolBoxSize;
         final int x = edge / 2;
         final float maxWordWidth = Math.max(0f, arrowLeft - candidateSpacing - x);
         final float textWidth =
             Math.min(
                 maxWordWidth,
-                graphicUtils.measureText(candidatePaint, composingInput, candidateFont)
+                graphicUtils.measureText(candidatePaint, displayInput, candidateFont)
                     + candidatePadding * 2);
         computedCandidates.add(
             new ComputedCandidate.Word(
-                composingInput,
+                displayInput,
                 "",
                 new Rect(x, 0, (int) (x + textWidth), getMeasuredHeight()),
                 false));

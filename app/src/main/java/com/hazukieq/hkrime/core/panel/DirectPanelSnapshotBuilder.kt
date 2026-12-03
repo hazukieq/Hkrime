@@ -103,8 +103,13 @@ object DirectPanelSnapshotBuilder {
 
         val bar = RecommendationLayer.limitLongSentences(displayFlat, maxLongSentences = 1)
             .take(PanelTuning.BAR_ITEMS)
-        val fallback = if (displayFlat.isEmpty() && local.remaining.isNotEmpty()) {
-            Fallback(rawCode = local.remaining, letters = local.remaining)
+        val fallback = if (displayFlat.isEmpty() && local.remaining.isNotEmpty() && resolvedPipeline != InputPipeline.TABLE) {
+            val mapped = if (candidatesOverride == null) {
+                TableDisplayXlit.apply(runCatching { Rime.getSchemaId() }.getOrNull(), local.remaining)
+            } else {
+                local.remaining
+            }
+            Fallback(rawCode = mapped, letters = mapped)
         } else {
             null
         }

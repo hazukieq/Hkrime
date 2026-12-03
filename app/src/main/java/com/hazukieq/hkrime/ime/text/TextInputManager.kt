@@ -138,6 +138,7 @@ class TextInputManager private constructor() :
     private var quickSheetPanelController: com.hazukieq.hkrime.ime.panel.QuickSheetPanelController? = null
     private var clipChangeListener: ClipboardManager.OnPrimaryClipChangedListener? = null
     private var directExpandJob: kotlinx.coroutines.Job? = null
+    private var lastDirectContextKey: String = ""
     private var candidateBarBinder: CandidateBarBinder? = null
 
 
@@ -151,7 +152,7 @@ class TextInputManager private constructor() :
     var shouldResetAsciiMode: Boolean = false
 
     companion object {
-        private const val FAST_DIRECT_PANEL_CANDIDATES = 60
+        // 歷史兩段式（60→600）會導致形碼/拆字方案左列二次閃爍重排，改為後台單次完整快照。
         /** Delimiter regex for key property group, their format like `{property_1: value_1, property_2: value_2}` */
         private val DELIMITER_PROPERTY_GROUP = """^(\{[^{}]+\}).*$""".toRegex()
         /** Delimiter regex for property key tag, its format like `Escape: ` following a property group like above */
@@ -705,37 +706,48 @@ class TextInputManager private constructor() :
             // 保持鍵盤可見，完整快照到達才展示面板，不在主線程同步枚舉。
             refreshTwelveKey()
         } else {
-            refreshDirectPanelTwoStage(showIfHidden = true, preserveReading = false)
+            refreshDirectPanel(showIfHidden = true, preserveReading = false, reason = "show")
         }
         candidateView?.setPanelOpen(candidatePanelController?.isShown == true)
     }
 
     /**
-     * 非多鍵方案（26 鍵等直出方案）兩段式刷新：
-     * 先同步取前 60 條立即上屏（0 空白幀），再後台補齊至 MAX_CANDIDATES（600，底部「全部」按需拉 1000），
-     * 確保長輸入（如 `zhong hua ren min gong he guo`）在補全詞之外也能直接列出短跨度音節組（`zhong` / `zhong hua`），
-     * 且點擊候選時立即取消後台任務，不阻塞點擊上屏。
+     * 非多鍵方案（26 鍵音碼、雙拼、五筆、部件拆字等直出方案）展開面板單次異步刷新：
+     * - 與多鍵方案對齊：保持鍵盤/當前內容可見，後台一次構建首屏完整快照（CONFIRM_RECOMMEND_LIMIT=120，
+     *   底部「全部」按需懶加載至 CONFIRM_ALL_LIMIT=1000）後一次性提交並展示；
+     * - 徹底消除兩段式刷新（60→600）引起的左列分組跳變與閃爍，同時避免 600 條生僻擴展漢字一次性湧入
+     *   FlexboxLayoutManager 導致主線程掉幀卡死；
+     * - 後續按鍵、點選或收起面板時立即取消在途後台任務。
      */
-    private fun refreshDirectPanelTwoStage(showIfHidden: Boolean, preserveReading: Boolean) {
+    private fun refreshDirectPanel(
+        showIfHidden: Boolean,
+        preserveReading: Boolean,
+        reason: String = "refresh",
+    ) {
         directExpandJob?.cancel()
-        val fastSnapshot = buildDirectSnapshot(FAST_DIRECT_PANEL_CANDIDATES)
-        if (fastSnapshot.isEmpty) {
-            if (!showIfHidden) hideCandidatePanel()
-            return
-        }
-        candidatePanelController?.submit(fastSnapshot, preserveReading = preserveReading)
-        if (showIfHidden && candidatePanelController?.isShown != true) candidatePanelController?.show()
-        val targetLimit = PanelTuning.MAX_CANDIDATES
-        if (fastSnapshot.recommend.size >= FAST_DIRECT_PANEL_CANDIDATES && targetLimit > FAST_DIRECT_PANEL_CANDIDATES) {
-            val expectedKey = fastSnapshot.contextKey
-            directExpandJob = launch(kotlinx.coroutines.Dispatchers.Default) {
-                val fullSnapshot = buildDirectSnapshot(targetLimit)
-                if (fullSnapshot.isEmpty || fullSnapshot.contextKey != expectedKey) return@launch
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                    if (panelWanted && isCandidatePanelShown() && activeInputPipeline().isDirect) {
-                        candidatePanelController?.submit(fullSnapshot, preserveReading = true)
-                    }
+        directExpandJob = launch(kotlinx.coroutines.Dispatchers.Default) {
+            val t0 = System.nanoTime()
+            val fullSnapshot = buildDirectSnapshot(PanelTuning.CONFIRM_RECOMMEND_LIMIT)
+            val buildMs = (System.nanoTime() - t0) / 1_000_000L
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                if (!panelWanted || !activeInputPipeline().isDirect) return@withContext
+                if (fullSnapshot.isEmpty || !Rime.isComposing()) {
+                    if (!showIfHidden) hideCandidatePanel()
+                    return@withContext
                 }
+                if (!showIfHidden && !isCandidatePanelShown()) return@withContext
+                lastDirectContextKey = fullSnapshot.contextKey
+                val tUi = System.nanoTime()
+                candidatePanelController?.submit(fullSnapshot, preserveReading = preserveReading)
+                if (showIfHidden && candidatePanelController?.isShown != true) {
+                    candidatePanelController?.show()
+                }
+                candidateView?.setPanelOpen(candidatePanelController?.isShown == true)
+                val uiMs = (System.nanoTime() - tUi) / 1_000_000L
+                com.hazukieq.hkrime.util.DiagLog.d(
+                    "direct-panel",
+                    "reason=$reason code=${fullSnapshot.input} groups=${fullSnapshot.groups.size} items=${fullSnapshot.recommend.size} hasMore=${fullSnapshot.hasMore} build=${buildMs}ms ui=${uiMs}ms",
+                )
             }
         }
     }
@@ -772,11 +784,13 @@ class TextInputManager private constructor() :
                 Rime.getContexts()
             }
         }
-        refreshDirectPanelTwoStage(showIfHidden = false, preserveReading = true)
+        lastDirectContextKey = ""
+        refreshDirectPanel(showIfHidden = false, preserveReading = true, reason = "railFilter")
     }
 
     fun hideCandidatePanel() {
         panelWanted = false
+        lastDirectContextKey = ""
         directExpandJob?.cancel()
         directExpandJob = null
         if (activeInputPipeline().isDirect) {
@@ -1231,6 +1245,25 @@ class TextInputManager private constructor() :
                 true
             }
         }
+        // 3) 碼表方案（五筆/五筆畫/部件拆字）無匹配候選時按空格或回車：
+        //    對齊搜狗等主流輸入法，清空無效編碼且不上屏原碼（直接為空）。
+        if ((keyCode == KeyEvent.KEYCODE_SPACE || keyCode == KeyEvent.KEYCODE_ENTER) &&
+            !isMultiKeyMode() &&
+            !Rime.isAsciiMode() &&
+            Rime.isComposing() &&
+            activeInputPipeline() == com.hazukieq.hkrime.core.panel.InputPipeline.TABLE
+        ) {
+            val isEmptyTable = withEngineLock {
+                val cands = Rime.getCandidates()
+                cands == null || cands.isEmpty()
+            }
+            if (isEmptyTable) {
+                withEngineLock { Rime.clearComposition() }
+                hideCandidatePanel()
+                trime.updateComposing()
+                return true
+            }
+        }
         return false
     }
 
@@ -1395,12 +1428,20 @@ class TextInputManager private constructor() :
             return
         }
         candidateBarBinder?.clear()
-        if (!isCandidatePanelShown()) return
+        if (!isCandidatePanelShown() && !panelWanted) return
         if (!Rime.isComposing()) {
             hideCandidatePanel()
             return
         }
-        refreshDirectPanelTwoStage(showIfHidden = false, preserveReading = false)
+        // 宿主光標閃爍/重複 onUpdateSelection 等空刷新：若引擎編碼狀態未變且面板已展開，直接跳過，
+        // 避免每隔 1 秒重複重繪面板與左列閃爍。
+        if (isCandidatePanelShown() && lastDirectContextKey.isNotEmpty()) {
+            val currentKey = withEngineLock {
+                runCatching { EngineLocalState.read().contextKey }.getOrDefault("")
+            }
+            if (currentKey == lastDirectContextKey) return
+        }
+        refreshDirectPanel(showIfHidden = !isCandidatePanelShown(), preserveReading = false, reason = "composing")
     }
 
     // ---------- 展開面板：非 12 鍵方案（全字母 26 鍵等） ----------
@@ -1579,8 +1620,9 @@ class TextInputManager private constructor() :
         PreeditPresentation.invalidate(composition.selectedText, composition.phonetics)
         if (isMultiKeyMode()) {
             if (Rime.isComposing()) refreshTwelveKey()
-        } else if (isCandidatePanelShown()) {
-            refreshDirectPanelTwoStage(showIfHidden = false, preserveReading = true)
+        } else if (isCandidatePanelShown() || panelWanted) {
+            lastDirectContextKey = ""
+            refreshDirectPanel(showIfHidden = !isCandidatePanelShown(), preserveReading = true, reason = "option")
         }
     }
 
@@ -1854,6 +1896,23 @@ class TextInputManager private constructor() :
                         if (CompositionInput.shouldIgnoreDelimiter(input, caret, allowWhenEmpty = false)) {
                             textToParse = textToParse.substring(target.length)
                             continue
+                        }
+                        if (!isMultiKeyMode() && !Rime.isAsciiMode() &&
+                            activeInputPipeline() == com.hazukieq.hkrime.core.panel.InputPipeline.TABLE
+                        ) {
+                            val sid = Rime.getSchemaId()
+                            val alpha = Rime.getSchemaValueCached(sid, "table/alphabet")?.toString().orEmpty()
+                            val tableDelim = Rime.getSchemaValueCached(sid, "table/delimiter")?.toString().orEmpty()
+                            val sentenceRaw = Rime.getSchemaValueCached(sid, "lexicon/sentence")
+                            val tableSentence = sentenceRaw == true ||
+                                sentenceRaw?.toString().equals("true", ignoreCase = true)
+                            val cands = Rime.getCandidates()
+                            if ((!alpha.contains('\'') && !tableDelim.contains('\'') && !tableSentence) ||
+                                cands == null || cands.isEmpty()
+                            ) {
+                                textToParse = textToParse.substring(target.length)
+                                continue
+                            }
                         }
                         if (CompositionInput.isCodeLimitReached(input)) {
                             trime.notifyCodeLimitReached()

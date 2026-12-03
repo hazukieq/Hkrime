@@ -14,19 +14,17 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import com.google.android.flexbox.FlexboxLayoutManager
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.hazukieq.hkrime.core.Rime
 import com.hazukieq.hkrime.core.panel.InputCodeSpan
 import com.hazukieq.hkrime.data.Config
 
 /**
- * 候選展開面板右側的流式候選（配合 FlexboxLayoutManager）：只讀快照，整表 submitList 替換。
- *
- * 設計：
- * - 格子寬度由「候選詞」決定（1 字窄、多字寬），拼音只做註腳、放不下就自動縮字；
- * - 底色是比鍵盤淺一層的表面色，圓角 14dp，不加陰影（IME 面板不適合投影）；
- * - 觸摸反饋用 ripple，而不是改變字色。
+ * 候選展開面板右側的高性能分檔網格（配合 GridLayoutManager(spanCount = 12) + O(1) SpanSizeLookup）：
+ * - 僅綁定與測量當前視口可見卡片，徹底消除 FlexboxLayoutManager 首幀全量測量生僻字帶來的掉幀；
+ * - 1~2 字短詞/單字佔 3 span（一行 4 列）、3~4 字詞佔 6 span（一行 2 列）、5+ 字長句與「全部」按鈕佔 12 span（獨佔一行）；
+ * - 底色是比鍵盤淺一層的表面色，圓角 14dp，觸摸反饋用 ripple。
  *
  * 點擊攜帶原碼跨度與快照標識回調統一選擇入口，不在 Adapter 選詞或提交。
  */
@@ -107,6 +105,41 @@ class CandidatePanelAdapter(
 
     companion object {
         private const val MAX_ACTIVE_MARQUEE = 2
+        const val SPAN_COUNT = 12
+
+        /**
+         * O(1) 網格跨度計算（零 Paint.measureText、零字體回退開銷，正確處理 CJK 擴展 B–G 代理對）：
+         * - 1~2 寬字符且注腳 <= 10 → 3 span（一行 4 列）
+         * - 3~4 寬字符（或較長注腳 <= 18）→ 6 span（一行 2 列）
+         * - 5+ 寬字符 / 超長注腳 / 底部「全部」按鈕 → 12 span（獨佔一行）
+         */
+        internal fun computeSpanSize(text: String, comment: String, isLoadAll: Boolean): Int {
+            if (isLoadAll) return SPAN_COUNT
+            val units = visualUnits(text)
+            val commentLen = comment.length
+            return when {
+                units <= 4 && commentLen <= 10 -> 3
+                units <= 8 && commentLen <= 18 -> 6
+                else -> SPAN_COUNT
+            }
+        }
+
+        private fun visualUnits(text: String): Int {
+            var units = 0
+            var i = 0
+            while (i < text.length) {
+                val cp = text.codePointAt(i)
+                i += Character.charCount(cp)
+                units += if (cp <= 0x7F) 1 else 2
+            }
+            return units
+        }
+    }
+
+    fun spanSizeFor(position: Int): Int {
+        val item = items.getOrNull(position) ?: return 3
+        val commentForSpan = if (showComment && !hideComment) item.comment else ""
+        return computeSpanSize(item.text, commentForSpan, item.isLoadAll)
     }
 
     var onLoadAll: (() -> Unit)? = null
@@ -358,38 +391,31 @@ class CandidatePanelAdapter(
             holder.word.isSelected = false
             holder.comment.ellipsize = null
             holder.comment.isSelected = false
-            val actionBg = androidx.core.graphics.ColorUtils.blendARGB(tileColor, ink, 0.08f)
-            val actionBorder = withAlpha(ink, 0.24f)
-            holder.shape.setColor(actionBg)
-            holder.shape.setStroke(borderWidth, actionBorder)
+            // 與候選卡片保持完全一致的表面底色、細邊框與圓角，並隱藏占位注腳讓文字垂直居中。
+            holder.shape.setColor(tileColor)
+            holder.shape.setStroke(borderWidth, tileBorderColor)
             holder.ripple.setColor(ColorStateList.valueOf(rippleColor))
             holder.word.setTextSize(TypedValue.COMPLEX_UNIT_PX, actionSize)
             holder.word.setTextColor(if (item.isLoading) subColor else wordColor)
-            holder.word.setTypeface(wordTypeface, Typeface.BOLD)
+            holder.word.setTypeface(wordTypeface, Typeface.NORMAL)
             holder.word.text = item.text
             holder.box.isEnabled = !item.isLoading
-            val actionWidth = maxOf(holder.word.paint.measureText(item.text).toInt() + padH * 2 + dp(8f), minTileWidth + dp(12f))
             val lp = holder.box.layoutParams
-            if (lp is FlexboxLayoutManager.LayoutParams) {
-                lp.width = actionWidth
+            if (lp is GridLayoutManager.LayoutParams) {
+                lp.width = ViewGroup.LayoutParams.MATCH_PARENT
                 lp.height = ViewGroup.LayoutParams.WRAP_CONTENT
                 lp.marginEnd = gap
                 lp.bottomMargin = gap
             } else {
-                holder.box.layoutParams = FlexboxLayoutManager.LayoutParams(
-                    actionWidth,
+                holder.box.layoutParams = GridLayoutManager.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                 ).apply {
                     marginEnd = gap
                     bottomMargin = gap
                 }
             }
-            if (hideComment || !showComment || !listHasAnyComment) {
-                holder.comment.visibility = View.GONE
-            } else {
-                holder.comment.visibility = View.INVISIBLE
-                holder.comment.text = " "
-            }
+            holder.comment.visibility = View.GONE
             holder.box.setOnClickListener {
                 if (!item.isLoading) onLoadAll?.invoke()
             }
@@ -411,20 +437,20 @@ class CandidatePanelAdapter(
         holder.box.isEnabled = true
         holder.comment.setTextColor(subColor)
         holder.word.text = item.text
-        val wordWidth = holder.word.paint.measureText(item.text)
-        val commentWidth = if (showComment && !hideComment && item.comment.isNotEmpty()) {
-            holder.comment.paint.measureText(item.comment)
+        val commentVisible = showComment && !hideComment && item.comment.isNotEmpty()
+        val span = computeSpanSize(item.text, if (commentVisible) item.comment else "", false)
+        val totalAvailW = resolveMaxTileWidth()
+        val cellInnerAvailW = if (totalAvailW > 0) {
+            (totalAvailW * span / SPAN_COUNT - gap - padH * 2).coerceAtLeast(1)
         } else {
-            0f
+            0
         }
-        val rawWidth = maxOf(
-            maxOf(wordWidth, commentWidth).toInt() + padH * 2,
-            minTileWidth,
-        )
-        val maxTileW = resolveMaxTileWidth()
-        val tileWidth = if (maxTileW > 0) minOf(rawWidth, maxTileW) else rawWidth
-        val innerAvailW = (tileWidth - padH * 2).coerceAtLeast(1)
-        val wordOverflow = wordWidth > innerAvailW + 1f
+        // 僅對可能溢出的長詞/長注腳按需測寬啟用跑馬燈，1~2 字短卡片零 measureText 開銷。
+        val wordOverflow = if (cellInnerAvailW > 0 && item.text.length >= 4) {
+            holder.word.paint.measureText(item.text) > cellInnerAvailW + 1f
+        } else {
+            false
+        }
         holder.wordOverflow = wordOverflow
         holder.word.ellipsize = if (wordOverflow) TextUtils.TruncateAt.MARQUEE else null
         holder.word.gravity = if (wordOverflow) Gravity.START or Gravity.CENTER_VERTICAL else Gravity.CENTER
@@ -432,14 +458,14 @@ class CandidatePanelAdapter(
         holder.word.isSelected = false
 
         val lp = holder.box.layoutParams
-        if (lp is FlexboxLayoutManager.LayoutParams) {
-            lp.width = tileWidth
+        if (lp is GridLayoutManager.LayoutParams) {
+            lp.width = ViewGroup.LayoutParams.MATCH_PARENT
             lp.height = ViewGroup.LayoutParams.WRAP_CONTENT
             lp.marginEnd = gap
             lp.bottomMargin = gap
         } else {
-            holder.box.layoutParams = FlexboxLayoutManager.LayoutParams(
-                tileWidth,
+            holder.box.layoutParams = GridLayoutManager.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply {
                 marginEnd = gap
@@ -461,7 +487,11 @@ class CandidatePanelAdapter(
         } else {
             holder.comment.visibility = View.VISIBLE
             holder.comment.text = item.comment
-            val commentOverflow = commentWidth > innerAvailW + 1f
+            val commentOverflow = if (cellInnerAvailW > 0 && item.comment.length >= 8) {
+                holder.comment.paint.measureText(item.comment) > cellInnerAvailW + 1f
+            } else {
+                false
+            }
             holder.commentOverflow = commentOverflow
             holder.comment.ellipsize = if (commentOverflow) TextUtils.TruncateAt.MARQUEE else null
             holder.comment.gravity = if (commentOverflow) Gravity.START or Gravity.CENTER_VERTICAL else Gravity.CENTER

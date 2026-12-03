@@ -25,8 +25,6 @@ internal object TableDirectRailStrategy : DirectRailStrategy {
                 displayFlat = displayFlat,
                 effectivePreedit = effectivePreedit,
                 remaining = local.remaining,
-                mode = mode,
-                explicitCompletion = ctx.tableRailMode == TableRailMode.COMPLETION_NEXT_KEY,
             )?.let { return it }
         }
 
@@ -52,23 +50,10 @@ internal object TableDirectRailStrategy : DirectRailStrategy {
         displayFlat: List<CandidateItem>,
         effectivePreedit: String,
         remaining: String,
-        mode: DirectPreeditHelper.CommentMode,
-        explicitCompletion: Boolean,
     ): List<SyllableGroup>? {
         if (rawFlat.size != displayFlat.size || displayFlat.isEmpty()) return null
         val prefix = effectivePreedit.trim().ifEmpty { remaining.trim() }
         if (prefix.isEmpty()) return null
-
-        // AUTO 模式下：radical_pinyin 部件拆字（帶 `'` 的 `~'ji / ~i'mu`）保留原樣分組
-        if (!explicitCompletion &&
-            mode == DirectPreeditHelper.CommentMode.SHARED_READINGS &&
-            rawFlat.any {
-                val c = PanelSnapshotCommon.cleanComment(it.comment)
-                c.startsWith("~") && c.contains('\'')
-            }
-        ) {
-            return null
-        }
 
         val exactItems = ArrayList<CandidateItem>()
         val nextBuckets = LinkedHashMap<String, MutableList<CandidateItem>>()
@@ -85,7 +70,11 @@ internal object TableDirectRailStrategy : DirectRailStrategy {
                 rawComment.startsWith(remaining) && rawComment.length > remaining.length ->
                     rawComment.substring(remaining.length).trim()
                 else -> null
-            } ?: return null
+            }
+            if (suffix == null) {
+                // 偶發非補全注釋（如聯想/符號）不打斷整體「+ 下一碼」分桶，仍保留在「全部」中。
+                continue
+            }
 
             if (suffix.isEmpty()) {
                 exactItems.add(disp)
@@ -106,7 +95,7 @@ internal object TableDirectRailStrategy : DirectRailStrategy {
         nextBuckets.entries.take(MAX_GROUPS - 2).forEach { (label, items) ->
             subGroups.add(SyllableGroup(label, emptyList(), items, segment = 0))
         }
-        if (subGroups.size <= 1) return null
+        if (subGroups.isEmpty()) return null
         return listOf(SyllableGroup("全部", emptyList(), displayFlat, segment = 0)) + subGroups
     }
 
@@ -119,7 +108,9 @@ internal object TableDirectRailStrategy : DirectRailStrategy {
         consumedEnd: Int,
     ): String {
         val raw = PanelSnapshotCommon.cleanComment(item.comment)
-        if (mode == DirectPreeditHelper.CommentMode.SHARED_READINGS) {
+        if (mode == DirectPreeditHelper.CommentMode.SHARED_READINGS ||
+            (raw.startsWith("~") && raw.contains('\''))
+        ) {
             return raw
         }
         val span = item.engineSpan

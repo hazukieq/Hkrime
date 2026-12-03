@@ -78,6 +78,57 @@ enum class TableRailMode {
     }
 }
 
+/**
+ * 碼表方案 `table/display_xlit` 顯示映射（數據驅動，如五筆畫 `hspnz → ⼀⼁⼃⼂⼄`）：
+ * 當引擎無匹配候選回退展示原始輸入串（preedit / 候選條空碼 / 展開面板兜底）時，
+ * 仍套用方案聲明的顯示映射，避免裸露底層拉丁碼位。
+ */
+object TableDisplayXlit {
+    @JvmStatic
+    fun apply(schemaId: String?, text: String): String {
+        if (text.isEmpty()) return text
+        val id = schemaId?.trim().orEmpty()
+        if (id.isEmpty() || id == ".default") return text
+        val from = Rime.getSchemaValueCached(id, "table/display_xlit/from")?.toString().orEmpty()
+        val to = Rime.getSchemaValueCached(id, "table/display_xlit/to")?.toString().orEmpty()
+        if (from.isEmpty() || to.isEmpty()) return text
+        val fromCps = codePointsOf(from)
+        val toCps = codePointsOf(to)
+        val n = minOf(fromCps.size, toCps.size)
+        if (n <= 0) return text
+        val sb = StringBuilder(text.length)
+        var i = 0
+        var changed = false
+        while (i < text.length) {
+            val cp = text.codePointAt(i)
+            i += Character.charCount(cp)
+            var mapped = cp
+            for (k in 0 until n) {
+                if (fromCps[k] == cp) {
+                    mapped = toCps[k]
+                    changed = true
+                    break
+                }
+            }
+            sb.appendCodePoint(mapped)
+        }
+        return if (changed) sb.toString() else text
+    }
+
+    private fun codePointsOf(s: String): IntArray {
+        val count = s.codePointCount(0, s.length)
+        val out = IntArray(count)
+        var idx = 0
+        var i = 0
+        while (i < s.length && idx < count) {
+            val cp = s.codePointAt(i)
+            out[idx++] = cp
+            i += Character.charCount(cp)
+        }
+        return out
+    }
+}
+
 /** 直出左列策略的不可變輸入上下文（所有直出策略共用同一契約）。 */
 internal data class DirectRailContext(
     val local: EngineLocalState,

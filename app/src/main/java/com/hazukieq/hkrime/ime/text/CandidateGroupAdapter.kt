@@ -106,6 +106,7 @@ class CandidateGroupAdapter(
     ) : RecyclerView.ViewHolder(pill)
 
     fun submit(list: List<GroupItem>) {
+        if (list == items) return
         columnWidth = measureColumnWidth(list)
         items = list
         notifyDataSetChanged()
