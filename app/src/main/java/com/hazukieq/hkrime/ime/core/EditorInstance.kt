@@ -50,6 +50,7 @@ class EditorInstance(private val ims: InputMethodService) {
         com.hazukieq.hkrime.util.SentenceCorpusRecorder.onCommitText(
             text, editorInfo, Rime.getSchemaId(),
         )
+        com.hazukieq.hkrime.core.panel.NeuralLmReranker.onCommitText(text)
         runCatching { ic.clearMetaKeyStates(KeyEvent.getModifierMetaStateMask()) }
         return true
     }
@@ -269,9 +270,13 @@ class EditorInstance(private val ims: InputMethodService) {
         ic.endBatchEdit()
         if (metaState == 0) {
             if (keyEventCode == KeyEvent.KEYCODE_DEL) {
-                repeat(count) { com.hazukieq.hkrime.util.SentenceCorpusRecorder.onBackspace() }
+                repeat(count) {
+                    com.hazukieq.hkrime.util.SentenceCorpusRecorder.onBackspace()
+                    com.hazukieq.hkrime.core.panel.NeuralLmReranker.onBackspace()
+                }
             } else if (keyEventCode == KeyEvent.KEYCODE_ENTER) {
                 com.hazukieq.hkrime.util.SentenceCorpusRecorder.onEditorBoundary()
+                com.hazukieq.hkrime.core.panel.NeuralLmReranker.onEditorBoundary()
             }
         }
         return true

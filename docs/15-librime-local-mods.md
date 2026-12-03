@@ -21,6 +21,12 @@
 | 0017 学习权重下溢 | `patches/0017-userdb-decay-underflow.patch` | 保留合法极小/下溢为零的学习权重，拒绝溢出与非数值，避免跳过用户词及首键异常日志风暴 |
 | 0018 运行时音位选项 | `patches/0018-onct-runtime-options-slot-filter-and-spans.patch` | 模糊音/纠错与自定义槽规则、真实音节跨度、前缀造句记录 |
 | 0019 造句连接证据 | `patches/0019-sentence-transition-evidence.patch` | 声明式语法方案按相邻词检查连接，句尾频率不证明连接；不支持的路径在 beam 截断前剔除，有支持的单字成分允许记入前缀 |
+| 0020 确认态图剪枝 | `patches/0020-prune-edges-on-confirm.patch` | 确认态建图剪枝同步裁剪 `g->edges`，让 `Poet::MakeSentences` + `.gram` 针对已确认确切音节原生重算整句 |
+| 0021 双拼与码表编译 | `patches/0021-v2-double-pinyin-and-table-display-xlit.patch` | v2 声明式 `double_pinyin:` 范式编译（含零声母/声韵拼合律 preedit 展开与部署期 prism 编译）及 `table/display_xlit` |
+| 0022 26 键首音节剪枝 | `patches/0022-native-first-syllable-graph-pruning-and-options.patch` | 26 键音码原生首音节建图剪枝（`hkrime_first_syllable`）与首音节候选音节导出（`hkrime_first_syllable_options`） |
+| 0023 26 键与多键自动区分 | `patches/0023-runtime-multikey-direct-schema-unification.patch` | 运行时按 `token_atoms` 自动区分 26 键与非 26 键多键（多键禁拆复合声母、26 键放行首字母简拼及原生组句） |
+| 0024 长句前缀最佳句 | `patches/0024-deterministic-prefix-sentences.patch` | 直接从 `Poet::MakeSentences` DP 状态表确定性萃取最多 2 条洁净多词边界前缀句，不依赖 App 历史缓存 |
+| 0025 全多键长句性能 | `patches/0025-multikey-sentence-perf-and-wordgraph-cache.patch` | 全非 26 键多键音码通用优化（`!token_atoms.empty()` 跳过简拼边造句、造句紧预算查询、无 `.gram` 单路径 DP、增量 `word_graph_cache_` 缓存与长串内存用户词库查询），41 键长句延迟压至 O(1) |
 | Octagram 完整词查询 | `patches/octagram/0001-complete-word-transition-evidence.patch` | 可选完整左右词查询，严格最短搭配长度；禁止借用邻词片段或双单字特例作为整句支持 |
 | glog | CMake 与 JNI setup | ENABLE_LOGGING=ON，日志写 userDataDir/logs；部署汇总本次增量 |
 

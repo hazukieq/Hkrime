@@ -11,20 +11,14 @@
 验证必须同时覆盖启用、停用、切回及部分选字后切换；不能用 `applyLearning=false` 代替关闭模式，
 该参数仅关闭学习混排，不会停用完整匹配置顶、补位和字典补充。
 
-## 文件边界
+## 文件边界（全方案通用 → 非 26 键多键通用 → 客语 12 键专属三层严格隔离）
 
-| 文件 | 允许承担的职责 |
+| 目录 / 文件 | 允许承担的职责 |
 |---|---|
-| TwelveKeyPreedit | 音节、解码、词表解析、不可变索引与查询 |
-| TwelveKeySnapshotBuilder | 来源构造、引擎组装、快照投影和推荐 |
-| CandidateInputBoundary / CandidateSelection | 构建时证实并绑定原码跨度；点击时校验原码与快照，禁止重算显示 comment |
-| PreeditPresentation / PanelNavigation | 只读显示帧与左栏活跃组；不选择、不消费编码、不提交 |
-| PanelRow | 展示层左列分组模型 `PanelDisplayGroup` 与 `foldGroupsForDisplay` |
-| CandidateRanking | 候选条与组内排序纯函数 |
-| TwelveKeyTuning | 配额和策略常量及其影响说明 |
-| CompositionSession / PhoneticSelection | 完整原码、已确认拼音段、选字、按操作顺序撤销及提交许可 |
-| TextInputManager | 点击、部分选择、撤销、提交与学习 |
-| CandidatePanelController / adapters | 展示、开合、活跃组与点击回调 |
+| `core/panel/` (`PanelModels`, `PanelTuning`, `PanelSnapshotCommon`, `DirectPanelSnapshotBuilder`, `RecommendationLayer`, `NeuralLmReranker`, `CandidateRanking`, `PanelNavigation`, `CandidateBarBinder`, `CandidatePanelController`) | **全方案通用层**（26 键音码 / 双拼 / 形码 / 非 26 键多键共享）：快照模型、直出构建、推荐三路径编排、端侧神经精排、只读左栏导航与 UI 绑定；严禁反向依赖 `core/twelvekey`（由 `PipelineBoundaryTest` 强守卫） |
+| `core/multikey/` (`MultiKeyController`, `MultiKeySnapshotBuilder`, `MultiKeyProfile`, `MultiKeyTokenBindings`, `CandidateInputBoundary`, `CandidateSelection`, `CompositionSession`, `PhoneticSelection`, `PreeditPresentation`) | **非 26 键多键音码通用层**（9 键 / 12 键 / 14～18 键动态多键共享）：后台异步刷新、逐段确认、原码跨度绑定、DEL 逐级撤回、preedit 具象化；严禁依赖 `core/twelvekey`（`Hakka12KeyHooks` 仅作可选扩展注入） |
+| `core/twelvekey/` (`TwelveKeyPreedit`, `TwelveKeySnapshotBuilder`, `TwelveKeyTuning`, `HakkaDisplayFold`, `OfflineDictionary`) | **客语 12 键专属方言扩展**：客语离线字表/音节集、12 键快照与展示折叠；非客语 12 键方案严禁调用 |
+| `ime/text/TextInputManager` | 点击、部分选择、撤销、提交与学习 |
 
 12 键面板左列由 `confirmGroups` 生成：当前待确认码的「码前缀完整音节 + 下一键首拼」，
 点按回输入层确认/细化；右列固定推荐组（当前确认序列的候选），左右解耦，

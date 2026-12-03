@@ -1,0 +1,224 @@
+package com.hazukieq.hkrime.core.panel
+
+import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.multikey.MultiKeyProfile
+import com.hazukieq.hkrime.core.multikey.MultiKeyTokenBindings
+import com.hazukieq.hkrime.data.AppPrefs
+import com.hazukieq.hkrime.util.DiagLog
+import timber.log.Timber
+import java.io.File
+import java.util.concurrent.Executors
+
+/**
+ * 端側雙語統一輕量神經精排器（INT8 2 層 GRU + 9 維特徵 Fusion MLP）：
+ * - 模型文件完全本地熱加載（`<userDataDir>/models/hkrime_bilingual_lm.bin`），絕不打進公開 APK；
+ * - 無模型文件或開關關閉時零開銷自動降級回純 librime；
+ * - 維護純內存 24 字滾動上下文（遇句末標點或切換輸入框自動清空），只精排多鍵短中碼（2..8 鍵）候選條，
+ *   專治 9 鍵/12 鍵 2..4 鍵純首拼消歧與 `de→的`/`wo→我`/`ge→个` 衝突。
+ */
+object NeuralLmReranker {
+    const val MODEL_REL_PATH = "models/hkrime_bilingual_lm.bin"
+    private const val MAX_CONTEXT_CHARS = 24
+    private const val MAX_RERANK_CANDS = 12
+    private const val SENTENCE_END_PUNCT = "。！？!?；;\n\r"
+
+    private val loaderExec = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "hkrime-neural-lm").apply { isDaemon = true }
+    }
+
+    @Volatile
+    private var loaded: Boolean = false
+
+    @Volatile
+    private var attemptedPath: String? = null
+
+    private val ctxLock = Any()
+    private val contextBuf = StringBuilder(MAX_CONTEXT_CHARS + 8)
+
+    @JvmStatic
+    fun isEnabled(): Boolean = runCatching {
+        AppPrefs.defaultInstance().keyboard.neuralRerankerEnabled
+    }.getOrDefault(true)
+
+    @JvmStatic
+    fun isReady(): Boolean = loaded && isEnabled()
+
+    /** 後台異步嘗試熱加載本地個人模型（若已加載同路徑則跳過）。 */
+    @JvmStatic
+    fun ensureLoadedAsync(userDataDir: String? = null) {
+        if (!isEnabled()) return
+        val dir = userDataDir?.takeIf { it.isNotBlank() }
+            ?: runCatching { Rime.get_user_data_dir() }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?: "/sdcard/hkrime"
+        val file = File(dir, MODEL_REL_PATH)
+        val path = file.absolutePath
+        if (loaded && attemptedPath == path) return
+        if (!file.isFile || file.length() < 1024L) return
+        attemptedPath = path
+        loaderExec.execute {
+            val t0 = System.nanoTime()
+            val ok = runCatching { Rime.neural_lm_load(path) }.getOrDefault(false)
+            loaded = ok
+            val ms = (System.nanoTime() - t0) / 1_000_000.0
+            Timber.i("neural-lm: load ok=%s ms=%.1f path=%s", ok, ms, path)
+        }
+    }
+
+    @JvmStatic
+    fun setEnabled(enabled: Boolean) {
+        if (!enabled && loaded) {
+            loaded = false
+            attemptedPath = null
+            loaderExec.execute { runCatching { Rime.neural_lm_unload() } }
+        } else if (enabled) {
+            ensureLoadedAsync()
+        }
+    }
+
+    @JvmStatic
+    fun onCommitText(text: CharSequence?) {
+        if (text.isNullOrEmpty()) return
+        val s = text.toString()
+        val prefixBefore: String
+        synchronized(ctxLock) {
+            prefixBefore = contextBuf.toString()
+            for (ch in s) {
+                if (ch in SENTENCE_END_PUNCT) {
+                    contextBuf.setLength(0)
+                } else if (isCjkChar(ch)) {
+                    contextBuf.append(ch)
+                }
+            }
+            if (contextBuf.length > MAX_CONTEXT_CHARS) {
+                contextBuf.delete(0, contextBuf.length - MAX_CONTEXT_CHARS)
+            }
+        }
+        // 將本次上屏詞與上屏前的上下文隱狀態寫入 C++ 128 槽 Neural Continuous Cache（異步不阻塞 UI）
+        if (loaded && isEnabled() && s.length in 1..4 && s.all(::isCjkChar)) {
+            val langId = activeLanguageSlot()
+            loaderExec.execute {
+                runCatching { Rime.neural_lm_record_commit(langId, prefixBefore, s) }
+            }
+        }
+    }
+
+    @JvmStatic
+    fun onBackspace() {
+        synchronized(ctxLock) {
+            if (contextBuf.isNotEmpty()) {
+                contextBuf.setLength(contextBuf.length - 1)
+            }
+        }
+    }
+
+    @JvmStatic
+    fun onEditorBoundary() {
+        synchronized(ctxLock) {
+            contextBuf.setLength(0)
+        }
+    }
+
+    internal fun currentPrefix(): String = synchronized(ctxLock) { contextBuf.toString() }
+
+    /**
+     * 對多鍵短中碼（2..8 鍵）候選條進行端側神經精排：
+     * - 僅重排乾淨 CJK（1..4 字、非 OpenCC），其餘條目（符號/顏文字/超長造句）原位不動；
+     * - 若未加載模型或原生庫不可用（如 JVM 單測），零開銷原樣返回。
+     */
+    internal fun rerankBar(
+        barEntries: List<CandidateItem>,
+        remaining: String,
+    ): List<CandidateItem> {
+        if (!loaded || !isEnabled()) return barEntries
+        val cleanLen = remaining.count { it != '\'' && !it.isWhitespace() }
+        if (cleanLen !in 2..8 || barEntries.size < 2) return barEntries
+
+        val eligibleSlots = ArrayList<Int>(MAX_RERANK_CANDS)
+        val texts = ArrayList<String>(MAX_RERANK_CANDS)
+        val matchTypes = ArrayList<Int>(MAX_RERANK_CANDS)
+        val isUserFlags = ArrayList<Int>(MAX_RERANK_CANDS)
+
+        for (i in barEntries.indices) {
+            if (eligibleSlots.size >= MAX_RERANK_CANDS) break
+            val item = barEntries[i]
+            if (item.openccModified) continue
+            val t = item.text
+            if (t.length !in 1..4 || !t.all(::isCjkChar)) continue
+            eligibleSlots.add(i)
+            texts.add(t)
+            // 純首拼判定：多字詞且有效輸入碼長 <= 字數（例如 96 → 我们、33 → 地方）
+            val isAbbrev = t.length >= 2 && cleanLen <= t.length
+            matchTypes.add(if (isAbbrev) 1 else 0)
+            isUserFlags.add(if (item.isUserPhrase) 1 else 0)
+        }
+        if (eligibleSlots.size < 2) return barEntries
+
+        val langId = activeLanguageSlot()
+        val keyAmbiguity = activeKeyAmbiguity()
+        val prefix = currentPrefix()
+
+        val t0 = System.nanoTime()
+        val scores = runCatching {
+            Rime.neural_lm_score_candidates(
+                langId,
+                prefix,
+                texts.toTypedArray(),
+                matchTypes.toIntArray(),
+                isUserFlags.toIntArray(),
+                keyAmbiguity,
+            )
+        }.getOrNull() ?: return barEntries
+        if (scores.size != eligibleSlots.size) return barEntries
+
+        val rankedOrder = eligibleSlots.indices.sortedWith(
+            compareByDescending<Int> { scores[it] }.thenBy { it },
+        )
+        val out = barEntries.toMutableList()
+        for (pos in eligibleSlots.indices) {
+            out[eligibleSlots[pos]] = barEntries[eligibleSlots[rankedOrder[pos]]]
+        }
+        val ms = (System.nanoTime() - t0) / 1_000_000.0
+        if (DiagLog.verbose) {
+            DiagLog.d(
+                "neural-lm",
+                "rerank lang=$langId code=$remaining k=${eligibleSlots.size} top=${out[eligibleSlots[0]].text} ms=${"%.2f".format(ms)}",
+            )
+        }
+        return out
+    }
+
+    /** 由當前活躍音碼方案動態判定雙語槽位，不寫死任何鍵盤布局枚舉。 */
+    private fun activeLanguageSlot(): Int {
+        val schemaId = runCatching { Rime.getSchemaId() }.getOrDefault("")
+        return if (schemaId.contains("hakka", ignoreCase = true)) 1 else 0
+    }
+
+    /** 由運行時按鍵映射動態計算單鍵平均歧義度（1.0=26 鍵，~2.0=14 鍵，~2.5=12 鍵，~3.25=9 鍵）。 */
+    private fun activeKeyAmbiguity(): Float {
+        if (MultiKeyTokenBindings.isActive()) {
+            val vals = MultiKeyTokenBindings.snapshot().values
+            if (vals.isNotEmpty()) {
+                var sum = 0
+                for (v in vals) sum += v.size
+                return (sum.toFloat() / vals.size).coerceIn(1.0f, 5.0f)
+            }
+        }
+        val profile = MultiKeyProfile.active
+        var sum = 0
+        var cnt = 0
+        for (ch in profile.codeKeys) {
+            if (ch == '\'') continue
+            val len = profile.keyLetters(ch).length
+            if (len > 0) {
+                sum += len
+                cnt++
+            }
+        }
+        return if (cnt > 0) (sum.toFloat() / cnt).coerceIn(1.0f, 5.0f) else 1.0f
+    }
+
+    private fun isCjkChar(ch: Char): Boolean {
+        val cp = ch.code
+        return cp in 0x3400..0x9FFF || cp in 0xF900..0xFAFF
+    }
+}

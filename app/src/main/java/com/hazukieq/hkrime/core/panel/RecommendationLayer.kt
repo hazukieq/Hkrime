@@ -18,6 +18,7 @@ internal object RecommendationLayer {
     private const val BAR_ITEMS = PanelTuning.BAR_ITEMS
     private const val FIRST_SEGMENT_CHARS = PanelTuning.FIRST_SEGMENT_CHARS
     private const val CONFIRM_ZONE1_WORD_LIMIT = 12
+    private const val CONFIRM_SINGLE_SYLLABLE_WORD_LIMIT = 4
     private const val CONFIRM_ZONE2_CHAR_LIMIT = 16
 
     data class Result(
@@ -64,12 +65,17 @@ internal object RecommendationLayer {
         } else {
             barEntries
         }
+        val finalBar = if (mapFallbackLetters) {
+            NeuralLmReranker.rerankBar(barWithPrefix, remaining)
+        } else {
+            barWithPrefix
+        }
         val recommendWithPrefix = if (mapFallbackLetters && prefixCandidates.isNotEmpty()) {
             injectPrefixSentences(recommend, prefixCandidates, remaining, recommend.size + 4, maxInject = 4, minGapChars = 1)
         } else {
             recommend
         }
-        return Result(barEntries = barWithPrefix, recommend = recommendWithPrefix)
+        return Result(barEntries = finalBar, recommend = recommendWithPrefix)
     }
 
     /**
@@ -159,10 +165,36 @@ internal object RecommendationLayer {
                 .distinctBy { it.text }
         }
 
-        val (engineMulti, engineOthers) = engineWords.partition(::isRealMultiWord)
-        return (engineMulti.take(CONFIRM_ZONE1_WORD_LIMIT) + headChars +
-            engineMulti.drop(CONFIRM_ZONE1_WORD_LIMIT) + tailChars + engineOthers)
-            .distinctBy { it.text }
+        // 1 確切音節（如 de / ge）或純聲母確認態：
+        // 1) 若引擎原生已將高頻單字（如「的」「个」）排在首部，直接保留其原生高順位，不強行壓到多字詞後面；
+        // 2) 其餘多字詞只佔前 4 格，緊接著立刻展示首段常用單字（確保候選條第一屏一眼可選到高頻單字）；
+        // 3) OpenCC 顏文字/帶釋義條目仍保留在最末長尾區。
+        val isCleanSingleChar: (CandidateItem) -> Boolean = {
+            !it.openccModified && CandidateRanking.isSingleCjkChar(it.text)
+        }
+        val leadingEngineChars = engineWords.takeWhile(isCleanSingleChar)
+        val restEngine = engineWords.drop(leadingEngineChars.size)
+        val engineMulti = ArrayList<CandidateItem>(restEngine.size)
+        val engineSingleChars = ArrayList<CandidateItem>()
+        val engineOthers = ArrayList<CandidateItem>()
+        for (item in restEngine) {
+            when {
+                isRealMultiWord(item) -> engineMulti.add(item)
+                isCleanSingleChar(item) -> engineSingleChars.add(item)
+                else -> engineOthers.add(item)
+            }
+        }
+        val mergedChars = (engineSingleChars + firstChars).distinctBy { it.text }
+        val mergedHeadChars = mergedChars.take(CONFIRM_ZONE2_CHAR_LIMIT)
+        val mergedTailChars = mergedChars.drop(CONFIRM_ZONE2_CHAR_LIMIT)
+        return (
+            leadingEngineChars +
+                engineMulti.take(CONFIRM_SINGLE_SYLLABLE_WORD_LIMIT) +
+                mergedHeadChars +
+                engineMulti.drop(CONFIRM_SINGLE_SYLLABLE_WORD_LIMIT) +
+                mergedTailChars +
+                engineOthers
+            ).distinctBy { it.text }
     }
 
     /** 展開面板常規態推薦分檔：30 詞（2 字 / 3 字 / 4+ 字各 10，不足順補）+ 10 單字。 */

@@ -2,7 +2,9 @@
 
 本文档记录当前工程**真实生效**的候选推荐整体面貌、Native 与 App 的职责边界、各模式下的全部候选来源，以及已清理的历史遗留代码。
 
-> **核心定位**：`librime`（Native 引擎）是唯一核心大脑，负责全部解码、词频、学习、Bigram、语言模型与造句排序；App 侧只做**轻量辅助与展示编排**，不得侵入或破坏引擎主序。
+> **核心定位**：`librime`（Native 引擎）是唯一核心大脑，负责全部解码、词频、学习、Bigram、语言模型与造句排序；端侧轻量神经精排（`NeuralLmReranker` + C++ INT8 GRU/Continuous Cache）在多键短中码上做无硬编码的统一概率插值；App 侧只做**轻量辅助与展示编排**，不得侵入或破坏引擎主序。
+>
+> **全方案与音码双形态原则**：本架构适配**所有 Rime 方案**（音码、双拼、形码、任意语言/方言）。音码方案按运行时 `token_atoms` 与连续指标 `keyAmbiguity`（平均每键音素数）自然分为 **26 键音码**（`keyAmbiguity = 1.0`，直出管线 `core/panel`）与 **非 26 键多键音码**（9 键 / 12 键 / 14～18 键动态多键等，`keyAmbiguity > 1.0`，通用多键管线 `core/multikey`）；客语 12 键（`core/twelvekey`）仅为多键下的一个方言扩展，通用层严禁硬编码任何具体布局或方案名。
 
 ---
 
@@ -66,15 +68,16 @@ flowchart TD
 
 *(注：方案分流由三個獨立快照構建器各司其職，共用通用 UI 與 `RecommendationLayer`：客語 12 鍵走 [TwelveKeySnapshotBuilder.kt](../../app/src/main/java/com/hazukieq/hkrime/core/twelvekey/TwelveKeySnapshotBuilder.kt)；普通話 9 鍵等非客語多鍵方案走 [MultiKeySnapshotBuilder.kt](../../app/src/main/java/com/hazukieq/hkrime/core/twelvekey/MultiKeySnapshotBuilder.kt)（左列同段恆定順序，杜絕選中後重排）；26 鍵等直出方案走 [DirectPanelSnapshotBuilder.kt](../../app/src/main/java/com/hazukieq/hkrime/core/twelvekey/DirectPanelSnapshotBuilder.kt)。)*
 
-### 路径 C：12 键拼音确认态（`phonetics.isNotEmpty()`）
-用户在展开面板左列主动点击音节或声母（由模糊推进至确切）时，由 **Native `librime`（补丁 0020 同步剪枝 `g->indices` 与 `g->edges`）原生重算整句**（直接调动 45 MB 全量词典 + 200 万 `.gram` + `userdb` + `bigram` + `Poet::MakeSentences`），App 侧经 [RecommendationLayer.kt](../../app/src/main/java/com/hazukieq/hkrime/core/twelvekey/RecommendationLayer.kt) 的 `confirmed()` 做三区清晰混排，**绝不自造假词**：
+### 路径 C：非 26 键多键音码确认态（`phonetics.isNotEmpty()`）
+用户在展开面板左列主动点击音节或声母（由模糊推进至确切）时，由 **Native `librime`（补丁 0020 同步剪枝 `g->indices` 与 `g->edges`）原生重算整句**（直接调动全量词典 + `.gram` + `userdb` + `bigram` + `Poet::MakeSentences`），App 侧经 [RecommendationLayer.kt](../../app/src/main/java/com/hazukieq/hkrime/core/panel/RecommendationLayer.kt) 的 `confirmed()` 做清晰混排，**绝不自造假词**：
 
-**确认态三区明确混排顺序（候选条与展开面板共用）**：
-1. **第一区 · 引擎多字真词区（最多 12 个，全在单字之前；仅收 `!openccModified && isWordLike` 真词）**：
-   - **≥2 确切音节**：引擎全码/超长（≤2）→ 引擎精确全确认真词 → 引擎前缀多字真词（按跨度降序，如 `特殊`、`夜间`）；
-   - **1 确切音节**：引擎多字真词原序。
-2. **第二区 · 常用单字区（最多 16 个）**：紧跟在第一区多字真词之后，放首段常用单字（`firstSegmentChars`）前 16 个。
-3. **第三区 · 长尾区**：超出第一区的其余多字词、OpenCC 颜文字/带释义单字与其余生僻单字。
+1. **≥2 确切音节**：第一区（最多 12 个引擎多字真词：全码/超长≤2 → 精确全确认 → 前缀多字降序）→ 第二区（最多 16 个首段常用单字）→ 第三区（长尾与 OpenCC）。
+2. **1 确切音节（如 `de` / `ge`）或纯声母**：**保留引擎原生排在首部的高频单字（如「的」「个」）**，其余引擎多字真词最多占前 4 格，紧接着立刻展示首段常用单字（含 9 键/多键引擎提取单字与 12 键词典单字），确保高频核心单字在候选条第一屏一眼可选，OpenCC 颜文字/带释义条目留在最末长尾区。
+
+### 端侧轻量神经精排（`NeuralLmReranker` · 全音码通用）
+- **实现**：`rime-jni/glue/neural_lm.*`（零外部依赖纯 C++ INT8 2 层 GRU + ARM64 NEON 加速 + 9→16→1 Fusion MLP + 128 槽 Neural Continuous Cache）。
+- **统一概率插值**：融合 GRU 上下文概率、Continuous Cache 隐状态相似度插值（即时适应新词/人名/热梗）、持久化 `user_phrase` 偏置（重启有效、强语境仍可自然覆盖）与运行时连续 `keyAmbiguity`，零硬编码特判。
+- **隐私与降级**：个人模型本地热加载自 `<userDataDir>/models/hkrime_bilingual_lm.bin`（约 1.36 MB），绝不进入 Git 或公开 APK；无模型文件或关闭开关时零开销自动降级回纯 `librime`。
 
 ---
 

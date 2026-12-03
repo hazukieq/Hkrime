@@ -851,6 +851,8 @@ public class Trime extends LifecycleInputMethodService {
   public void onStartInput(EditorInfo info, boolean restarting) {
     super.onStartInput(info, restarting);
     com.hazukieq.hkrime.util.SentenceCorpusRecorder.onEditorBoundary();
+    com.hazukieq.hkrime.core.panel.NeuralLmReranker.onEditorBoundary();
+    com.hazukieq.hkrime.core.panel.NeuralLmReranker.ensureLoadedAsync(null);
     if (textInputManager != null) textInputManager.onEditorSessionChanged();
     if (isHardwareKeyboardModeActive()) {
       getHardwareController().onStartInput(info, getCurrentInputConnection());
@@ -860,6 +862,7 @@ public class Trime extends LifecycleInputMethodService {
   @Override
   public void onFinishInput() {
     com.hazukieq.hkrime.util.SentenceCorpusRecorder.onEditorBoundary();
+    com.hazukieq.hkrime.core.panel.NeuralLmReranker.onEditorBoundary();
     if (hardwareKeyboardController != null) hardwareKeyboardController.onFinishInput();
     if (textInputManager != null) textInputManager.cancelTwelveKeyComposition();
     super.onFinishInput();
@@ -870,6 +873,7 @@ public class Trime extends LifecycleInputMethodService {
     codeLimitNoticeGate.reset();
     // 鍵盤收起時把內存裡的日誌與個人語句緩衝刷盤。
     com.hazukieq.hkrime.util.SentenceCorpusRecorder.onEditorBoundary();
+    com.hazukieq.hkrime.core.panel.NeuralLmReranker.onEditorBoundary();
     com.hazukieq.hkrime.util.LogFileTree.flushNow();
     if (isHardwareKeyboardModeActive()) {
       super.onFinishInputView(finishingInput);

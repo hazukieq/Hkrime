@@ -1,15 +1,15 @@
 # 项目概览
 
-hkrime 是 Trime v3.2.7 的客家话 Android 分支。包名 `com.hazukieq.hkrime`，
+hkrime 是基于 Trime v3.2.7 深度演进的通用 Rime Android 输入法（原生支持所有 Rime 方案：音码、双拼、形码及方言方案；音码方案按运行时按鍵映射自然分为 **26 键**与**非 26 键多键**如 9 键/12 键/14～18 键动态多键）。包名 `com.hazukieq.hkrime`，
 版本名 `3.2.7`、versionCode `20220701`；关于页显示本次编译信息与实际安装包信息。
 
 ## 工程边界
 
 | 位置 | 职责 |
 |---|---|
-| `hkrime/` | App、方案、词典、主题、JVM/设备测试及开发工具 |
-| `rime-jni/` | librime 1.17.0、Lua/charcode/octagram 插件、JNI 胶水与构建 |
-| `rime-jni/librime/` | 独立 Git 源码树，必须含当前本地补丁 |
+| `hkrime/` | App、方案、词典、主题、JVM/设备测试及开发工具（含端侧 LM 离线训练脚本） |
+| `rime-jni/` | librime 1.17.0、octagram 语法插件、JNI 胶水（含纯 C++ INT8 神经精排与 Continuous Cache）与构建 |
+| `rime-jni/librime/` | 独立 Git 源码树，必须含当前本地补丁（`0001`~`0003`、`0006`~`0025`） |
 | `jni-build/`、`backups/` | 只读构建参考与备份，不作为当前产物来源 |
 | `artifacts/`、`dist/` | 本地证据与交付文件；需逐件核验，不代表当前代码已通过验收 |
 | `tools/` | 工作区辅助工具 |
@@ -26,10 +26,10 @@ hkrime 是 Trime v3.2.7 的客家话 Android 分支。包名 `com.hazukieq.hkrim
 | Android | compile/target 33，min 21，arm64-v8a |
 | Native | C++17、NDK 24.0.8215888、SDK CMake 3.22.1、Release |
 | 数据目录 | shared/user 默认均为 `/sdcard/hkrime`，以实际偏好为准 |
-| 方案 | `hakka_jiugong`、`hakka_qwerty`、`ipa_yunlong` |
+| 方案 | 适配全部 Rime 方案（音码 26 键 / 非 26 键多键、双拼、形码等；内置 `hakka`、`rime_ice` 等示例方案） |
 
-12 键以不可变快照连接引擎、候选条、面板和预览。引擎 session 不支持并发访问，
+所有方案均以不可变快照（`PanelSnapshot`）连接引擎、候选条、面板和预览。引擎 session 不支持并发访问，
 所有访问共用 `Rime.ENGINE_LOCK`。候选条使用前 64 条引擎候选，展开面板使用最多 600 条。
-排序和面板语义见 [12](12-candidate-ranking.md)、[17](17-candidate-panel.md)。
+排序和面板语义见 [12](12-candidate-ranking.md)、[17](17-candidate-panel.md)、[21](21-recommendation-architecture.md)。
 
 当前库事实见 [02](02-jni-so.md)，构建与安装见 [03](03-build.md)。

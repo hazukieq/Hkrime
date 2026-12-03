@@ -454,4 +454,54 @@ class InitialDisambiguationTest {
         assertTrue("顏文字必須排在常用單字之後（single=$singleIdx, kaomoji=$kaomojiIdx）", singleIdx == 1 && kaomojiIdx > singleIdx)
         assertTrue("帶註釋單字必須排在常用單字之後（single=$singleIdx, gloss=$glossIdx）", glossIdx > singleIdx)
     }
+
+    @Test fun singleSyllableConfirmKeepsHighFreqCharsVisibleOnFirstBarScreen() {
+        // 1) 普通話 9 鍵確認 de：引擎返回 15 個多字詞 + 單字「的」時，「的」必須出現在候選條前排（不再被 12/120 個多字詞擠出）
+        val multiWords = (1..15).map { idx ->
+            CandidateItem("词$idx", "de ci", idx - 1, engineSpan = EngineCandidateSpan(0, 4, "de ci"))
+        }
+        val deChar = CandidateItem("的", "de", 15, engineSpan = EngineCandidateSpan(0, 2, "de"))
+        val prevProfile = com.hazukieq.hkrime.core.multikey.MultiKeyProfile.active
+        try {
+            com.hazukieq.hkrime.core.multikey.MultiKeyProfile.active =
+                com.hazukieq.hkrime.core.multikey.MultiKeyProfile.Mandarin9Key
+            val snap9 = com.hazukieq.hkrime.core.multikey.MultiKeySnapshotBuilder.build(
+                local = com.hazukieq.hkrime.core.panel.EngineLocalState("3324", 0, "3324", "", "3324"),
+                wantGroups = true,
+                candidatesOverride = multiWords + deChar,
+                phonetics = listOf(PhoneticSelection("de", "33", false)),
+                appRankingEnabled = true,
+                profile = com.hazukieq.hkrime.core.multikey.MultiKeyProfile.Mandarin9Key,
+            )
+            val deBarIdx = snap9.barItems.indexOfFirst { it.text == "的" }
+            assertTrue("9 鍵確認 de 時「的」必須出現在候選條第 5 位以內（actual=$deBarIdx, bar=${snap9.barItems.map { it.text }}）", deBarIdx in 0..4)
+
+            // 2) 若引擎原生已將「的」排在 #0，必須直接保留 #0，不得反壓到多字詞後面
+            val snap9Lead = com.hazukieq.hkrime.core.multikey.MultiKeySnapshotBuilder.build(
+                local = com.hazukieq.hkrime.core.panel.EngineLocalState("3324", 0, "3324", "", "3324"),
+                wantGroups = true,
+                candidatesOverride = listOf(deChar.copy(index = 0)) + multiWords,
+                phonetics = listOf(PhoneticSelection("de", "33", false)),
+                appRankingEnabled = true,
+                profile = com.hazukieq.hkrime.core.multikey.MultiKeyProfile.Mandarin9Key,
+            )
+            assertEquals("引擎原生排首位的「的」必須保持 #0", "的", snap9Lead.barItems.first().text)
+        } finally {
+            com.hazukieq.hkrime.core.multikey.MultiKeyProfile.active = prevProfile
+        }
+
+        // 3) 客語 12 鍵確認 ge：即使有 15 個引擎多字詞，首段單字（含「个」）也必須在候選條第一屏可見
+        val hakkaMulti = (1..15).map { idx ->
+            CandidateItem("客词$idx", "ge ci", idx - 1, engineSpan = EngineCandidateSpan(0, 4, "ge ci"))
+        }
+        val snap12 = TwelveKeySnapshotBuilder.build(
+            local = TwelveKeySnapshotBuilder.Local("iea4", 0, "iea4", "", "iea4"),
+            wantGroups = true,
+            candidatesOverride = hakkaMulti,
+            phonetics = listOf(PhoneticSelection("ge", "ie", false)),
+            appRankingEnabled = true,
+        )
+        val firstSingleInBar = snap12.barItems.indexOfFirst { it.text.length == 1 }
+        assertTrue("12 鍵確認 ge 時首段單字必須出現在候選條前 5 格內（actual=$firstSingleInBar, bar=${snap12.barItems.map { it.text }}）", firstSingleInBar in 0..4)
+    }
 }

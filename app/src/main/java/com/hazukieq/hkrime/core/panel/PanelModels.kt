@@ -75,6 +75,8 @@ data class CandidateItem(
     val engineSpan: EngineCandidateSpan? = null,
     /** 是否經 OpenCC 簡繁/聯想等濾鏡實際改寫（與原詞典文本不同）。 */
     val openccModified: Boolean = false,
+    /** 是否來自 librime 持久化用戶詞庫（`user_phrase`）。 */
+    val isUserPhrase: Boolean = false,
 )
 
 data class EngineCandidateSpan(

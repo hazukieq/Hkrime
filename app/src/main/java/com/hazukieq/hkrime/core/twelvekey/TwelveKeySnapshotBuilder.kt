@@ -142,6 +142,7 @@ object TwelveKeySnapshotBuilder {
                     index = row.getOrNull(5)?.toIntOrNull() ?: index,
                     engineSpan = EngineCandidateSpan.fromRow(row),
                     openccModified = row.getOrNull(6) == "1",
+                    isUserPhrase = row.getOrNull(8) == "1",
                 )
             }
         } else {

@@ -6,10 +6,10 @@
 |---|---|
 | App 库 | `app/libs/arm64-v8a/librime_jni.so` |
 | 构建入口 | `../rime-jni/script/build.sh`，默认 Release |
-| 引擎 | librime 1.17.0，仅保留 octagram 合并插件（已裁剪 Lua/charcode/libiconv 与桌面端冷门 Gear），内置 ONCT 音位槽解码器与 v2 方案编译器 |
-| 大小 | 4,793,880 字节 |
-| SHA-256 | `074ae3ae7edd14fb446936245b3591f93bfebcbe32ddf6b42ed3eebd55052152` |
-| JNI 契约 | 源码声明 86，导出 86，缺失/额外/`Java_com_osfans_trime_` 残留均为 0（新增 `get_phonology_spec`） |
+| 引擎 | librime 1.17.0，仅保留 octagram 合并插件（已裁剪 Lua/charcode/libiconv 与桌面端冷门 Gear），内置 ONCT 音位槽解码器、v2 方案编译器与零依赖 C++ INT8 神经精排引擎（ARM64 NEON + Continuous Cache） |
+| 大小 | 4,952,080 字节 |
+| SHA-256 | `f9d5089c219e4f35a151559f2172759a1abd73b4f332ead46dc4fd9f6dd52221` |
+| JNI 契约 | 源码声明 91，导出 91，缺失/额外/`Java_com_osfans_trime_` 残留均为 0（含 5 个通用 `neural_lm_*` 接口） |
 | ELF LOAD 对齐 | 三个 LOAD 段均为 `0x4000`（16 KB），由 `-Wl,-z,max-page-size=16384` 生成 |
 
 当前 ELF LOAD 对齐与本轮 Debug APK 的 `zipalign -c -P 16 4` 检查均已通过。
@@ -22,8 +22,10 @@ JNI 胶水在 `../rime-jni/glue/`，`rime_api_compat.h` 将全局包装函数转
 `rime_compat.cc` 提供 composition segments 兼容实现。
 
 `candidatesSnapshot` 优先使用 packed 枚举，每项以 `\u0002` 结束，字段以 `\u0001` 分隔：
-`text / comment / start / end / sourceComment / index`。start/end 是引擎候选在原始输入中的真实范围，
-sourceComment 来自穿透 Shadow/Uniquified 包装后的候选，用于读音与学习；显示 comment 独立保留。
+`text / comment / start / end / sourceComment / index / openccModified / syllableSpans / isUserPhrase`。
+其中 `start/end` 是引擎候选在原始输入中的真实范围，`sourceComment` 来自穿透 Shadow/Uniquified 包装后的候选，`syllableSpans` 透传 ONCT 逐音节真实按键顶点，`isUserPhrase` 透传 librime 原生持久化 `user_phrase` 标记（供端侧神经精排做统一概率插值，无硬编码特判）。
+
+端侧轻量神经精排接口（`rime-jni/glue/neural_lm.*`）提供 `neural_lm_load` / `neural_lm_unload` / `neural_lm_is_loaded` / `neural_lm_record_commit` / `neural_lm_score_candidates`，以连续参数 `keyAmbiguity`（平均每键音素数）与语言槽位通用适配全部音码方案（26 键与任意非 26 键多键），个人权重本地热加载，不进入 APK。
 index 是筛选前 menu 的全局下标；`hkrime_initial` 属性保存已确认拼音序列：`~l ~h =man` 中 `~` 按首拼**单元**匹配（`~th` 整段；th/ng/nz 不拆 t/h）、`=` 按完整音节匹配；
 单字母值兼容底层单段探针；非空属性同时让 librime 保留简拼分支（0006），因此它既是过滤器
 也是「确认态」开关。先匹配再截取窗口，

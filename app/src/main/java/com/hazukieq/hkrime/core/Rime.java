@@ -1863,6 +1863,18 @@ public class Rime {
 
   public static native String get_phonology_spec();
 
+  /** [hkrime] 端側輕量雙語神經精排模型（INT8 GRU + Fusion MLP，個人模型本地熱加載）。 */
+  public static native boolean neural_lm_load(String modelPath);
+
+  public static native void neural_lm_unload();
+
+  public static native boolean neural_lm_is_loaded();
+
+  public static native void neural_lm_record_commit(int langId, String prefix, String committedWord);
+
+  public static native float[] neural_lm_score_candidates(
+      int langId, String prefix, String[] candidates, int[] matchTypes, int[] isUserFlags, float keyAmbiguity);
+
   public static native void set_caret_pos(int caret_pos);
 
   public static native boolean select_candidate(int index);
