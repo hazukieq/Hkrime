@@ -28,21 +28,15 @@ internal object DirectPreeditHelper {
      * 或雙拼 `rawPreedit = "我 zhong hua"`）時，剝離已轉出的漢字前綴，保留待選音節串。
      */
     fun pendingPreeditTail(local: EngineLocalState): String {
-        val clean = local.rawPreedit.trim()
+        val clean = local.rawPreedit.trim().replace("\u2038", "")
         if (clean.isEmpty() || local.consumedEnd <= 0 || local.remaining.isEmpty()) return clean
-        val firstRem = local.remaining[0].lowercaseChar()
-        for (i in clean.indices) {
-            if (normalizeToneBase(clean[i]) == firstRem) {
-                return clean.substring(i).trim()
-            }
+        // 剝離前導已選漢字，直接定位到第一個待選拉丁字母/數字；
+        // 避免雙拼（如 `woihjm` → `我 chang jian`，剩餘原碼首鍵 `i`）越過 `chang` 誤命中 `jian` 中的 `i`。
+        val firstAsciiIdx = clean.indexOfFirst { ch ->
+            val base = normalizeToneBase(ch)
+            base in 'a'..'z' || base in '0'..'9'
         }
-        for (i in clean.indices) {
-            val base = normalizeToneBase(clean[i])
-            if (base in 'a'..'z' || base in '0'..'9') {
-                return clean.substring(i).trim()
-            }
-        }
-        return clean
+        return if (firstAsciiIdx >= 0) clean.substring(firstAsciiIdx).trim() else clean
     }
 
     fun formatCardAnnotation(

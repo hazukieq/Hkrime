@@ -46,20 +46,27 @@ internal object PinyinDirectRailStrategy : DirectRailStrategy {
         if (displayFlat.isEmpty()) return emptyList()
 
         val nativeOpt = parseNativeOptions(nativeOptionsRaw)
-        val remainingLen = local.remaining.length
+        val cleanRemaining = local.remaining.trimEnd('\'')
+        val remainingLen = cleanRemaining.length
 
         // 1. 優先走 librime 0022 原生首音節元數據（真機 100% 命中）
-        if (nativeOpt != null && remainingLen > 0) {
-            val firstLen = nativeOpt.length.coerceIn(1, remainingLen)
+        val validNativeOpt = nativeOpt?.takeIf { opt ->
+            val firstChar = cleanRemaining.firstOrNull()?.lowercaseChar()
+            // 26 鍵全拼防禦性校驗：若簡拼細化音節首字母與剩餘碼首字母不符（如舊段殘留），拒絕誤用。
+            opt.syllables.size <= 1 || firstChar == null ||
+                opt.syllables.any { it.firstOrNull()?.lowercaseChar() == firstChar }
+        }
+        if (validNativeOpt != null && remainingLen > 0) {
+            val firstLen = validNativeOpt.length.coerceIn(1, remainingLen)
             val isMultiSyllable = firstLen < remainingLen
-            val isAbbrev = nativeOpt.syllables.size > 1
+            val isAbbrev = validNativeOpt.syllables.size > 1
             val firstLabel = resolveFirstSyllableLabel(
                 local = local,
                 effectivePreedit = effectivePreedit,
                 firstLen = firstLen,
-                singleExactSyllable = nativeOpt.syllables.singleOrNull(),
+                singleExactSyllable = validNativeOpt.syllables.singleOrNull(),
             )
-            val groups = ArrayList<SyllableGroup>(2 + nativeOpt.syllables.size)
+            val groups = ArrayList<SyllableGroup>(2 + validNativeOpt.syllables.size)
             if (isMultiSyllable) {
                 val panelAllItems = RecommendationLayer.limitLongSentences(displayFlat, maxLongSentences = 1)
                 groups.add(
@@ -82,7 +89,7 @@ internal object PinyinDirectRailStrategy : DirectRailStrategy {
                     ),
                 )
                 if (isAbbrev) {
-                    for (syl in nativeOpt.syllables) {
+                    for (syl in validNativeOpt.syllables) {
                         if (syl == firstLabel) continue
                         groups.add(
                             SyllableGroup(
@@ -107,7 +114,7 @@ internal object PinyinDirectRailStrategy : DirectRailStrategy {
                         railFilter = "",
                     ),
                 )
-                for (syl in nativeOpt.syllables) {
+                for (syl in validNativeOpt.syllables) {
                     groups.add(
                         SyllableGroup(
                             reading = syl,
@@ -162,8 +169,11 @@ internal object PinyinDirectRailStrategy : DirectRailStrategy {
         val relEnd = (end - start).coerceIn(1, baseInput.length)
         val mapped = DirectPreeditHelper.slicePreeditByInputSpan(baseInput, effectivePreedit, 0, relEnd)
         if (mapped.isNotEmpty()) return mapped
-        // 雙拼（如 `vshx` → `zhong hua`）優先取 preedit 展開首段，其次取引擎唯一音節
-        val firstToken = effectivePreedit.split(' ', '\'', '\u200B').firstOrNull { it.isNotEmpty() }
+        // 優先剝離游標符 `‸`，避免未分詞殘留把光標帶進左列標籤
+        val firstToken = effectivePreedit
+            .replace("\u2038", "")
+            .split(' ', '\'', '\u200B')
+            .firstOrNull { it.isNotEmpty() }
         if (!firstToken.isNullOrEmpty() && firstToken.any { DirectPreeditHelper.normalizeToneBase(it) in 'a'..'z' }) {
             return firstToken
         }

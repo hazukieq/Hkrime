@@ -16,11 +16,12 @@ internal object DoublePinyinRailStrategy : DirectRailStrategy {
 
         val local = ctx.local
         val remainingLen = local.remaining.length
+        val cleanRemainingLen = local.remaining.trimEnd('\'').length
         val nativeOpt = PinyinDirectRailStrategy.parseNativeOptions(ctx.nativeOptionsRaw)
 
-        if (nativeOpt != null && remainingLen > 0) {
-            val firstLen = nativeOpt.length.coerceIn(1, remainingLen)
-            val isMultiSyllable = firstLen < remainingLen
+        if (nativeOpt != null && cleanRemainingLen > 0) {
+            val firstLen = nativeOpt.length.coerceIn(1, cleanRemainingLen)
+            val isMultiSyllable = firstLen < cleanRemainingLen
             val firstLabel = resolveExpandedLabel(ctx, firstLen, nativeOpt.syllables.firstOrNull())
             return if (isMultiSyllable) {
                 listOf(
@@ -76,6 +77,10 @@ internal object DoublePinyinRailStrategy : DirectRailStrategy {
         firstLen: Int,
         engineFirstSyllable: String?,
     ): String {
+        // 雙拼單鍵（firstLen == 1，如剩餘碼 `g`）尚未構成完整音節，保留原聲母 `g` 而非展開成 `ge`；
+        // 完整雙拼段（firstLen >= 2，如 `zv` → `zui`）優先採用引擎導出的真實首音節，
+        // 避免激活首音節過濾後 `rawPreedit` 變成未分詞的 `zuig‸` 導致左列標籤變形與高亮丟失。
+        if (firstLen >= 2 && !engineFirstSyllable.isNullOrEmpty()) return engineFirstSyllable
         val token = firstExpandedToken(ctx.effectivePreedit)
         if (token.isNotEmpty()) return token
         if (!engineFirstSyllable.isNullOrEmpty()) return engineFirstSyllable
@@ -85,7 +90,11 @@ internal object DoublePinyinRailStrategy : DirectRailStrategy {
     }
 
     private fun firstExpandedToken(effectivePreedit: String): String {
-        val token = effectivePreedit.split(' ', '\'', '\u200B').firstOrNull { it.isNotEmpty() }.orEmpty()
+        val token = effectivePreedit
+            .replace("\u2038", "")
+            .split(' ', '\'', '\u200B')
+            .firstOrNull { it.isNotEmpty() }
+            .orEmpty()
         return if (token.any { DirectPreeditHelper.normalizeToneBase(it) in 'a'..'z' }) token else ""
     }
 
