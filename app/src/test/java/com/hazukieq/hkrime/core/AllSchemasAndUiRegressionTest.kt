@@ -42,20 +42,19 @@ class AllSchemasAndUiRegressionTest {
             val expectedType: String,
             val useTwelveKey: Boolean,
             val materializePreedit: Boolean,
-            val probeChar: Char,
         )
 
         val cases = listOf(
-            SchemaCase("hakka", "12key", KeyboardLayoutResolver.TYPE_12KEY, true, true, 'a'),
-            SchemaCase("rime_ice", "qwerty", KeyboardLayoutResolver.TYPE_QWERTY, false, false, 'a'),
-            SchemaCase("double_pinyin_flypy", "qwerty", KeyboardLayoutResolver.TYPE_QWERTY, false, false, 'a'),
-            SchemaCase("wubi86", "wubi", KeyboardLayoutResolver.TYPE_WUBI, false, false, 'a'),
-            SchemaCase("stroke", "stroke", KeyboardLayoutResolver.TYPE_STROKE, false, true, 'h'),
-            SchemaCase("radical_pinyin", "qwerty", KeyboardLayoutResolver.TYPE_QWERTY, false, false, 'a'),
-            SchemaCase("ipa_yunlong", "qwerty", KeyboardLayoutResolver.TYPE_QWERTY, false, false, 'a'),
-            SchemaCase("bopomofo", "bopomofo", KeyboardLayoutResolver.TYPE_BOPOMOFO, false, false, '1'),
+            SchemaCase("hakka", "12key", KeyboardLayoutResolver.TYPE_12KEY, true, true),
+            SchemaCase("rime_ice", "qwerty", KeyboardLayoutResolver.TYPE_QWERTY, false, false),
+            SchemaCase("double_pinyin_flypy", "qwerty", KeyboardLayoutResolver.TYPE_QWERTY, false, false),
+            SchemaCase("wubi86", "wubi", KeyboardLayoutResolver.TYPE_WUBI, false, false),
+            SchemaCase("stroke", "stroke", KeyboardLayoutResolver.TYPE_STROKE, false, true),
+            SchemaCase("radical_pinyin", "qwerty", KeyboardLayoutResolver.TYPE_QWERTY, false, false),
+            SchemaCase("ipa_yunlong", "qwerty", KeyboardLayoutResolver.TYPE_QWERTY, false, false),
+            SchemaCase("bopomofo", "bopomofo", KeyboardLayoutResolver.TYPE_BOPOMOFO, false, false),
             // 未显式声明 type 时的自动识别
-            SchemaCase("rime_ice_t9", null, KeyboardLayoutResolver.TYPE_9KEY, true, true, '2'),
+            SchemaCase("rime_ice_t9", null, KeyboardLayoutResolver.TYPE_9KEY, true, true),
         )
 
         for (c in cases) {
@@ -64,7 +63,6 @@ class AllSchemasAndUiRegressionTest {
             val caps = KeyboardLayoutResolver.capabilitiesOf(type)
             assertEquals("schema=${c.id} useTwelveKey", c.useTwelveKey, caps.useTwelveKeySession)
             assertEquals("schema=${c.id} materializePreedit", c.materializePreedit, caps.materializePreeditFromCandidate)
-            assertEquals("schema=${c.id} probeChar", c.probeChar, caps.warmupProbeChar)
         }
     }
 

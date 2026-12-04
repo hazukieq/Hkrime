@@ -593,8 +593,6 @@ public class Rime {
       }
     }
     Timber.d("initSchema() RimeSchema");
-    // librime 每次切換方案都會重建 Engine 實例，先前已預熱的快取失效，必須重置以允許新方案再次後台預熱。
-    sWarmedSchema = null;
     mSchema = new RimeSchema(schema_id);
     if (schema_id != null && !schema_id.isEmpty() && !".default".equals(schema_id)) {
       try {
@@ -726,95 +724,8 @@ public class Rime {
     }
     Timber.d(methodName + "initSchema");
     initSchema();
-    if (!maintenancePending) {
-      warmupEngineAsync();
-    }
 
     Timber.d(methodName + "finish");
-  }
-
-  private static volatile String sWarmedSchema = null;
-
-  /**
-   * 后台真预热引擎：通过主线程 MessageQueue.IdleHandler 在首帧/启动消息队列空闲的精准时刻触发
-   * （无固定 sleep 魔法数，快机零空等、慢机绝不与主线程抢 ENGINE_LOCK）。
-   * 按当前方案真实输入路径（多键走 push_token_key，26 键走 process_key）先触发
-   * enumerate_candidates_packed(64) + get_context() 完成 Translator / ONCT / table.bin /
-   * userdb / .gram / OpenCC 全部惰性冷加载，最后再 clear_composition()，彻底消除首键卡顿。
-   */
-  public static void warmupEngineAsync() {
-    final android.os.Looper mainLooper = android.os.Looper.getMainLooper();
-    if (mainLooper == null) {
-      startWarmupThread();
-      return;
-    }
-    final Runnable registerIdle = () ->
-        android.os.Looper.myQueue().addIdleHandler(() -> {
-          startWarmupThread();
-          return false; // 僅觸發一次即自動移除
-        });
-    if (android.os.Looper.myLooper() == mainLooper) {
-      registerIdle.run();
-    } else {
-      new android.os.Handler(mainLooper).post(registerIdle);
-    }
-  }
-
-  private static void startWarmupThread() {
-    final Thread t =
-        new Thread(
-            () -> {
-              final long t0 = System.nanoTime();
-              synchronized (ENGINE_LOCK) {
-                try {
-                  if (!isEngineReady()) return;
-                  final String sid = getSchemaId();
-                  if (sid == null || sid.isEmpty() || ".default".equals(sid) || sid.equals(sWarmedSchema)) {
-                    return;
-                  }
-                  if (isComposing() || get_option("ascii_mode")) return;
-                  Object autoSelect = getSchemaValueCached(sid, "speller/auto_select");
-                  if (Boolean.TRUE.equals(autoSelect)
-                      || (autoSelect != null && "true".equalsIgnoreCase(autoSelect.toString()))) {
-                    sWarmedSchema = sid;
-                    return;
-                  }
-                  boolean pushed;
-                  int packedLen = 0;
-                  // 統一使用單鍵探針預熱詞典/ONCT/OpenCC/.gram/userdb，絕不向 token_bindings_ 寫入偽造的多鍵句柄
-                  // （否則會污染 9 鍵 / 12 鍵 / 自定義多鍵鍵盤的音素句柄映射）。
-                  char probeChar =
-                      com.hazukieq.hkrime.data.KeyboardLayoutResolver.capabilitiesOf(
-                              getSchemaKeyboardType(sid))
-                          .getWarmupProbeChar();
-                  pushed = process_key(probeChar, 0);
-                  if (pushed) {
-                    // 關鍵：必須在 clear_composition() 之前枚舉候選與讀上下文，
-                    // 否則 librime 的惰性 Menu::Prepare / OpenCC / .gram / userdb 完全不會觸發！
-                    try {
-                      String packed = enumerate_candidates_packed(16);
-                      packedLen = packed != null ? packed.length() : 0;
-                    } catch (Throwable ignored) {
-                    }
-                    RimeContext warmCtx = new RimeContext();
-                    get_context(warmCtx);
-                    clear_composition();
-                  }
-                  RimeContext cleanCtx = new RimeContext();
-                  if (get_context(cleanCtx)) mContext = cleanCtx;
-                  sWarmedSchema = sid;
-                  Timber.i(
-                      "Rime: engine warmup done for %s (hw=%b pushed=%b packed=%d) in %dms",
-                      sid, isHardwareModeActive(), pushed, packedLen,
-                      (System.nanoTime() - t0) / 1_000_000);
-                } catch (Throwable e) {
-                  Timber.w(e, "Rime: engine warmup failed");
-                }
-              }
-            },
-            "rime-warmup");
-    t.setDaemon(true);
-    t.start();
   }
 
   /** 背景執行維護，完成後回主線程補建 session / 重讀方案 / 讓輸入法重綁鍵盤。 */
@@ -847,7 +758,6 @@ public class Rime {
           return;
         }
       }
-      warmupEngineAsync();
       rebindKeyboardWhenServiceReady(0);
     });
   }
@@ -1618,9 +1528,6 @@ public class Rime {
           Runnable uiWork = () -> {
             try {
               trime.initKeyboard();
-              // 切換方案後在主線程空閒首幀統一走 Rime.warmupEngineAsync()（雙多鍵探針 + 候選枚舉 + 上下文），
-              // 徹底消除 9 鍵 ↔ 12 鍵切換後首鍵 200ms 冷加載卡頓。
-              warmupEngineAsync();
             } catch (Throwable t) {
               Timber.w(t, "Notification: initKeyboard failed");
             }

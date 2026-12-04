@@ -32,13 +32,12 @@ object KeyboardLayoutResolver {
     )
 
     /**
-     * 鍵盤類型統一能力模型：將「非 26 鍵 preedit 具體化、12 鍵確認態會話、後台預熱探針鍵」
+     * 鍵盤類型統一能力模型：將「非 26 鍵 preedit 具體化、12 鍵確認態會話」
      * 全部收口到單一真源，消除業務層散落的 `TYPE_9KEY / TYPE_STROKE` 特判。
      */
     data class KeyboardTypeCapabilities(
         val materializePreeditFromCandidate: Boolean,
         val useTwelveKeySession: Boolean,
-        val warmupProbeChar: Char,
     )
 
     /** 根據鍵盤類型返回統一能力配置（任意非 26 鍵類型均自動遵循一致的 preedit 具體化範式）。 */
@@ -49,33 +48,27 @@ object KeyboardLayoutResolver {
             TYPE_QWERTY, TYPE_WUBI -> KeyboardTypeCapabilities(
                 materializePreeditFromCandidate = false,
                 useTwelveKeySession = false,
-                warmupProbeChar = 'a',
             )
             TYPE_12KEY -> KeyboardTypeCapabilities(
                 materializePreeditFromCandidate = true,
                 useTwelveKeySession = true,
-                warmupProbeChar = 'a',
             )
             TYPE_9KEY -> KeyboardTypeCapabilities(
                 materializePreeditFromCandidate = true,
                 useTwelveKeySession = true,
-                warmupProbeChar = '2',
             )
             TYPE_STROKE -> KeyboardTypeCapabilities(
                 materializePreeditFromCandidate = true,
                 useTwelveKeySession = false,
-                warmupProbeChar = 'h',
             )
             TYPE_BOPOMOFO -> KeyboardTypeCapabilities(
                 materializePreeditFromCandidate = false,
                 useTwelveKeySession = false,
-                warmupProbeChar = '1',
             )
             else -> KeyboardTypeCapabilities(
                 // 未來自定義的非 26 鍵類型默認統一走 preedit 具體化範式
                 materializePreeditFromCandidate = true,
                 useTwelveKeySession = false,
-                warmupProbeChar = 'a',
             )
         }
     }
