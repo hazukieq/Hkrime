@@ -127,7 +127,7 @@ def main() -> int:
     parser.add_argument("--lccc-gz", type=Path, required=True)
     parser.add_argument("--wiki-json", type=Path, required=True)
     parser.add_argument("--grammar-md", type=Path, default=Path("/home/hazukie/Documents/texs/高峰客家话研究论文/高峰镇客家方言语法例句_系统用字.md"))
-    parser.add_argument("--adapter-dir", type=Path, default=Path.home() / ".local/share/hkrime-lm/qlora/qwen25_3b_hakka_v2_lora")
+    parser.add_argument("--adapter-dir", type=Path, default=Path.home() / ".local/share/hkrime-lm/qlora/qwen25_3b_hakka_v3_lora")
     parser.add_argument("--exclude-tsv", type=Path, action="append", default=[])
     parser.add_argument("--lang", default="hakka-zh-hans")
     parser.add_argument("--out-dir", type=Path, required=True)
@@ -192,17 +192,22 @@ def main() -> int:
         ("不是", "冇係", 0.85), ("不是", "无系", 0.85), ("都是", "佟係", 0.80),
         ("不用", "无使", 0.85), ("所以", "故所", 0.78), ("没有", "冇有", 0.88),
         ("没有", "无有", 0.88), ("还没", "吂", 0.85), ("还没", "吂曾", 0.88),
-        ("一个", "一只", 0.92), ("这个", "亟只", 0.90), ("那个", "介只", 0.88),
+        ("一个", "一只", 0.92), ("这个", "亟只", 0.92), ("那个", "介只", 0.88),
+        ("这些", "亟啲", 0.88), ("那些", "亚啲", 0.88), ("这里", "亟埕", 0.88),
+        ("那里", "介埕", 0.88), ("哪里", "哪埕", 0.88), ("刚开始", "啱开始", 0.88),
+        ("越来越", "紧得紧", 0.88), ("不得不", "冇得冇", 0.88), ("不然的话", "无个话", 0.88),
+        ("否则", "无个话", 0.85), ("起来", "䟘身来", 0.82), ("才行", "正得", 0.85),
         ("几个", "几只", 0.88), ("自己", "自家", 0.92), ("家里", "屋家", 0.92),
         ("这样", "咁样", 0.92), ("怎么", "哪样", 0.88), ("什么", "木该", 0.85),
-        ("什么", "物介", 0.82), ("知道", "知得", 0.88), ("吃饭", "食饭", 0.92),
+        ("什么", "儿该", 0.82), ("知道", "知得", 0.88), ("吃饭", "食饭", 0.92),
         ("说话", "讲话", 0.92), ("一些", "一啲", 0.88), ("上面", "上高", 0.85),
         ("下面", "下背", 0.85), ("后面", "背尾", 0.85), ("旁边", "唇边", 0.85),
+        ("里面", "知背", 0.85), ("外面", "落背", 0.85), ("屋里", "屋肚", 0.85),
         ("这次", "今摆", 0.85), ("回来", "转来", 0.88), ("回去", "转去", 0.88),
         ("今天", "今日", 0.88), ("明天", "晨朝日", 0.88), ("昨天", "参日", 0.85),
         ("现在", "今那", 0.88), ("我们", "吾人", 0.90), ("你们", "汝人", 0.88),
         ("他们", "渠人", 0.88), ("孩子", "阿僬儿", 0.88), ("罢了", "罢矣", 0.88),
-        ("刚好", "敢啱", 0.85), ("到处", "哪埕", 0.82), ("否则", "无个话", 0.82),
+        ("刚好", "敢啱", 0.85), ("到处", "哪埕", 0.82), ("平时", "平常时", 0.85),
     ]
     top_corpus = sorted(corpus_scores.items(), key=lambda kv: -kv[1])[:500000]
     for gram, score in top_corpus:
@@ -262,8 +267,8 @@ def main() -> int:
 
     print(f"[candidates] hakka_base={len(hakka_base):,}, grammar_grams={len(grammar_support):,}, to_score_v2={len(score_targets):,}", flush=True)
 
-    # 4. 使用 Qwen2.5-3B QLoRA v2 计算条件转移对数概率（带缓存）
-    cache_path = args.adapter_dir.parent / "neural_v2_cond_scores.json"
+    # 4. 使用当前指定的 Qwen QLoRA 计算条件转移对数概率（按 adapter 名称独立缓存）
+    cache_path = args.adapter_dir.parent / f"neural_{args.adapter_dir.name}_cond_scores.json"
     v2_scores: dict[str, float] = {}
     if cache_path.exists():
         v2_scores = json.loads(cache_path.read_text(encoding="utf-8"))
