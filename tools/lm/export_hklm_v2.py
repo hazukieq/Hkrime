@@ -31,14 +31,18 @@ def write_fp32_vector(f, tensor: torch.Tensor) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--lm-dir", type=Path, default=Path.home() / ".local/share/hkrime-lm")
+    ap.add_argument("--ckpt", type=Path, default=None)
+    ap.add_argument("--vocab", type=Path, default=None)
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args()
 
     model_dir = args.lm_dir / "models"
     out_path = args.out or (model_dir / "hkrime_bilingual_lm.bin")
 
-    vocab: dict[str, int] = json.loads((model_dir / "vocab.json").read_text(encoding="utf-8"))
-    gru_ckpt = torch.load(model_dir / "tiny_gru.pt", map_location="cpu", weights_only=True)
+    vocab_path = args.vocab or (model_dir / "vocab.json")
+    ckpt_path = args.ckpt or (model_dir / "tiny_gru.pt")
+    vocab: dict[str, int] = json.loads(vocab_path.read_text(encoding="utf-8"))
+    gru_ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=True)
     state = gru_ckpt["state_dict"]
 
     vocab_size = int(gru_ckpt["vocab_size"])
