@@ -1422,6 +1422,10 @@ public class Rime {
     return selectSchema(target);
   }
 
+  public static boolean isInitialized() {
+    return sInitialized && self != null;
+  }
+
   public static Rime get(Context context, boolean full_check) {
     if (sInitialized && self != null) {
       return self;

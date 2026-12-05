@@ -738,11 +738,44 @@ public class Trime extends LifecycleInputMethodService {
     return inputRootBinding.inputRoot;
   }
 
+  /** 後台引擎線程完成 Rime.get() 後在主線程觸發：同步音位表、Rime 選項，若與快取布局不一致再重綁鍵盤。 */
+  public static void onAsyncEngineReady() {
+    final Trime svc = self;
+    if (svc == null || !Rime.isInitialized()) return;
+    if (!Rime.isEmpty()) {
+      com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updatePhonology(
+          com.hazukieq.hkrime.core.multikey.PhonologySpec.fromJson(Rime.getPhonologySpecJson()));
+    }
+    if (svc.isHardwareKeyboardModeActive()) return;
+    final String liveSchema = Rime.getSchemaId();
+    final boolean hasRealSchema =
+        liveSchema != null && !liveSchema.isEmpty() && !".default".equals(liveSchema);
+    final boolean layoutMismatch =
+        hasRealSchema
+            && (!liveSchema.equals(svc.getImeConfig().getSchemaId())
+                || (svc.keyboardSwitcher != null
+                    && !svc.keyboardSwitcher.getKeyboardNames().isEmpty()
+                    && !svc.keyboardSwitcher
+                        .getKeyboardNames()
+                        .get(0)
+                        .equals(svc.getImeConfig().getResolvedDefaultLayoutId())));
+    if (Rime.consumeKeyboardRebindPending() || layoutMismatch) {
+      Timber.i(
+          "onAsyncEngineReady: rebind keyboard for schema=%s (configSchema=%s)",
+          liveSchema, svc.getImeConfig().getSchemaId());
+      svc.initKeyboard();
+      if (svc.mainKeyboardView != null) {
+        svc.bindKeyboardToInputView();
+      }
+    }
+    svc.updateRimeOption();
+  }
+
   @Override
   public void onStartInputView(EditorInfo attribute, boolean restarting) {
     super.onStartInputView(attribute, restarting);
-    Rime.get(this);
     if (isHardwareKeyboardModeActive()) {
+      Rime.get(this);
       ensureHardwareCanvasIfActive();
       getHardwareController().onStartInputView(attribute, getCurrentInputConnection(), restarting);
       return;
@@ -754,23 +787,25 @@ public class Trime extends LifecycleInputMethodService {
       setInputView(createTouchInputView());
       updateFullscreenMode();
     }
-    final String liveSchema = Rime.getSchemaId();
-    final boolean hasRealSchema =
-        liveSchema != null && !liveSchema.isEmpty() && !".default".equals(liveSchema);
-    final boolean layoutMismatch =
-        hasRealSchema
-            && (!liveSchema.equals(getImeConfig().getSchemaId())
-                || (keyboardSwitcher != null
-                    && !keyboardSwitcher.getKeyboardNames().isEmpty()
-                    && !keyboardSwitcher
-                        .getKeyboardNames()
-                        .get(0)
-                        .equals(getImeConfig().getResolvedDefaultLayoutId())));
-    if (Rime.consumeKeyboardRebindPending() || layoutMismatch) {
-      Timber.i(
-          "onStartInputView: rebind keyboard for schema=%s (configSchema=%s)",
-          liveSchema, getImeConfig().getSchemaId());
-      initKeyboard();
+    if (Rime.isInitialized()) {
+      final String liveSchema = Rime.getSchemaId();
+      final boolean hasRealSchema =
+          liveSchema != null && !liveSchema.isEmpty() && !".default".equals(liveSchema);
+      final boolean layoutMismatch =
+          hasRealSchema
+              && (!liveSchema.equals(getImeConfig().getSchemaId())
+                  || (keyboardSwitcher != null
+                      && !keyboardSwitcher.getKeyboardNames().isEmpty()
+                      && !keyboardSwitcher
+                          .getKeyboardNames()
+                          .get(0)
+                          .equals(getImeConfig().getResolvedDefaultLayoutId())));
+      if (Rime.consumeKeyboardRebindPending() || layoutMismatch) {
+        Timber.i(
+            "onStartInputView: rebind keyboard for schema=%s (configSchema=%s)",
+            liveSchema, getImeConfig().getSchemaId());
+        initKeyboard();
+      }
     }
     if (getPrefs().getLooks().getAutoDark()) {
       int nightModeFlags =
@@ -788,7 +823,7 @@ public class Trime extends LifecycleInputMethodService {
     }
     bindKeyboardToInputView();
     if (!restarting) setNavBarColor();
-    setCandidatesViewShown(!Rime.isEmpty()); // 軟鍵盤出現時顯示候選欄
+    setCandidatesViewShown(!Rime.isInitialized() || !Rime.isEmpty()); // 軟鍵盤出現時立即顯示候選欄（引擎異步收尾中亦可見）
 
     if ((attribute.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION)
         == EditorInfo.IME_FLAG_NO_ENTER_ACTION) {

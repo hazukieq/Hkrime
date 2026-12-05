@@ -159,9 +159,14 @@ public class Config {
     Timber.d("%sRime.get", methodName);
     if (isExist) {
       // 數據目錄已就緒（冷啟動/覆蓋安裝）：將 Rime 引擎初始化與 .klm mmap 剝離至專用後台引擎線程，
-      // 不再阻塞 Trime.onCreate() 主線程與鍵盤首幀彈出；首次按鍵若引擎仍在收尾，Rime.get() 內鎖安全等待。
+      // 不再阻塞 Trime.onCreate() 與鍵盤首幀彈出；就緒後回調主線程同步方案與選項。
       final Context appCtx = context.getApplicationContext();
-      com.hazukieq.hkrime.core.RimeEngineExecutor.post(() -> Rime.get(appCtx, false));
+      com.hazukieq.hkrime.core.RimeEngineExecutor.post(
+          () -> {
+            Rime.get(appCtx, false);
+            new android.os.Handler(android.os.Looper.getMainLooper())
+                .post(com.hazukieq.hkrime.ime.core.Trime::onAsyncEngineReady);
+          });
     } else {
       Rime.get(context, true); // 首次全新部署同步執行
     }
@@ -409,12 +414,18 @@ public class Config {
 
   public void reset() {
     Timber.d("reset()");
-    String live = Rime.getSchemaId();
-    if ((live == null || live.isEmpty() || ".default".equals(live)) && Rime.isMaintenancePending()) {
+    if (!Rime.isInitialized()) {
+      // 引擎仍在後台線程初始化：絕不在主線程搶 ENGINE_LOCK 等 400ms，直接用上次持久化的方案立刻畫出鍵盤。
       String saved = appPrefs.getGeneral().getLastActiveSchemaId();
-      schema_id = (saved != null && !saved.isEmpty()) ? saved : live;
+      schema_id = (saved != null && !saved.isEmpty()) ? saved : schema_id;
     } else {
-      schema_id = live;
+      String live = Rime.getSchemaId();
+      if ((live == null || live.isEmpty() || ".default".equals(live)) && Rime.isMaintenancePending()) {
+        String saved = appPrefs.getGeneral().getLastActiveSchemaId();
+        schema_id = (saved != null && !saved.isEmpty()) ? saved : live;
+      } else {
+        schema_id = live;
+      }
     }
     if (schema_id != null && !Rime.isMaintenancePending()) {
       mStyle = (Map<?, ?>) Rime.getSchemaValueCached(schema_id, "style");

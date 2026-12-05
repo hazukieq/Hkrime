@@ -1657,7 +1657,6 @@ class TextInputManager private constructor() :
                 }
             }
 
-        Rime.get(trime)
         clipboardStore?.syncFromSystem(trime)
         keyboardSwitcher.let {
             it.resize(trime.maxWidth)
@@ -1671,8 +1670,18 @@ class TextInputManager private constructor() :
         if (tempAsciiMode != true && shouldResetAsciiMode && keyboardSwitcher.currentKeyboard.isResetAsciiMode) {
             tempAsciiMode = keyboardSwitcher.currentKeyboard.asciiMode
         }
-        tempAsciiMode?.let { Rime.setOption("ascii_mode", it) }
-        isComposable = isComposable && !Rime.isEmpty()
+        val targetAscii = tempAsciiMode
+        if (Rime.isInitialized()) {
+            targetAscii?.let { Rime.setOption("ascii_mode", it) }
+            isComposable = isComposable && !Rime.isEmpty()
+        } else {
+            // 引擎仍在後台線程冷啟動：絕不在主線程等 ENGINE_LOCK 阻塞彈出，把 ascii_mode 排入引擎串行隊列。
+            val appCtx = trime.applicationContext
+            com.hazukieq.hkrime.core.RimeEngineExecutor.post {
+                Rime.get(appCtx, false)
+                targetAscii?.let { Rime.setOption("ascii_mode", it) }
+            }
+        }
         if (!trime.onEvaluateInputViewShown()) {
             // Show candidate view when using physical keyboard
             trime.setCandidatesViewShown(isComposable)
