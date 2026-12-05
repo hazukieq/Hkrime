@@ -287,6 +287,27 @@ data class ThemeTokens(
             ),
         )
 
+        /** GitHub Primer 风格（#F6F8FA 浅灰底 + #FFFFFF 键帽 + #EAEEF2 功能键 + GitHub 标志绿回车 #1F883D）。 */
+        @JvmField
+        val GITHUB = ThemeScheme(
+            id = "github",
+            name = "GitHub",
+            lightScheme = "github",
+            darkScheme = "",
+            palette = ThemePalette(
+                canvas = 0xFFF6F8FA.toInt(),
+                bar = 0xFFFFFFFF.toInt(),
+                preedit = 0xFFFFFFFF.toInt(),
+                border = 0xFFD0D7DE.toInt(),
+                key = 0xFFFFFFFF.toInt(),
+                functional = 0xFFEAEEF2.toInt(),
+                accent = 0xFF1F883D.toInt(),
+                accentInk = 0xFFFFFFFF.toInt(),
+                ink = 0xFF1F2328.toInt(),
+                secondaryInk = 0xFF656D76.toInt(),
+            ),
+        )
+
         /** MD3 主题色默认静态兜底（Android 12+ 运行时会自动替换为系统壁纸动态 Monet 莫奈取色）。 */
         @JvmField
         val MD3_FALLBACK = ThemeScheme(
@@ -468,6 +489,7 @@ data class ThemeTokens(
             SAKURA.id to SAKURA,
             MATCHA.id to MATCHA,
             CLASSIC_BLUE.id to CLASSIC_BLUE,
+            GITHUB.id to GITHUB,
             MD3_FALLBACK.id to MD3_FALLBACK,
         )
     }

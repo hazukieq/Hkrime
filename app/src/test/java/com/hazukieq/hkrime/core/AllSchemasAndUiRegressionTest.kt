@@ -217,7 +217,7 @@ class AllSchemasAndUiRegressionTest {
         assertTrue("comment text size must be smaller than candidate text size", metrics.commentTextSize < metrics.candidateTextSize)
         assertTrue("corner radius should be >= 8dp", metrics.cornerRadius >= 8f)
 
-        val expectedIds = setOf("default", "dark", "classic", "sakura", "matcha", "classic_blue", "md3")
+        val expectedIds = setOf("default", "dark", "classic", "sakura", "matcha", "classic_blue", "github", "md3")
         val builtinMap = ThemeTokens.builtinSchemes()
         assertEquals(expectedIds, builtinMap.keys)
 
