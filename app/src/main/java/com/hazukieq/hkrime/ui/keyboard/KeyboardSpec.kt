@@ -86,15 +86,15 @@ data class KeyRowSpec(
 )
 
 /**
- * 键盘左侧动态「拼音推进」侧边栏声明（仅非 26 键音码方案生效，默认关闭）。
- *
- * - `enabled = true` 时，进入 composing 态会在左列 `startRow..endRow` 区域动态叠出可上下滚动的音节/首拼推进列；
- * - 无 composing 时自动隐藏，露出原本左列标点/功能键；未覆盖的底行（如第 3 行符号切换键）始终保留可点。
+ * 鍵盤左側系統保留列配置（僅非 26 鍵生效；不納入按鍵行佈局範圍）。
+ * 開啟時系統自動在 `startRow..endRow` 行最左側保留固定寬度槽位並強制覆蓋為統一的側邊欄 UI：
+ * 空閒態顯示固定可滾動標點列表，輸入態切換為音節/首拼推進列表。
  */
 data class SyllableSidebarSpec(
     val enabled: Boolean = false,
     val startRow: Int = 0,
     val endRow: Int = 2,
+    val widthPercent: Float = 14f,
 )
 
 /** 强类型键盘布局规格。 */
@@ -115,19 +115,34 @@ data class KeyboardSpec(
     /**
      * 导出为 [com.hazukieq.hkrime.ime.keyboard.Keyboard] 可直接消费的结构化 Map，
      * 每一行自动按权重精确归一化到 100%，并携带 `key_role` 供纯 Canvas 渲染器直接绘制。
+     * 若開啟 `syllableSidebar`，會在 `startRow..endRow` 行首自動預留系統固定側邊欄槽位（不允許自定義）。
      */
     fun toLegacyKeyboardMap(): Map<String, Any> {
         val flatKeys = ArrayList<Map<String, Any>>()
-        for (row in rows) {
+        val sidebar = syllableSidebar?.takeIf { it.enabled }
+        val sidebarWidth = sidebar?.widthPercent?.toDouble()?.coerceIn(10.0, 24.0) ?: 0.0
+        for (rowIdx in rows.indices) {
+            val row = rows[rowIdx]
             if (row.keys.isEmpty()) continue
+            val reserveLeft = sidebar != null && rowIdx in sidebar.startRow..sidebar.endRow
+            val availableWidth = if (reserveLeft) 100.0 - sidebarWidth else 100.0
+            if (reserveLeft) {
+                flatKeys.add(
+                    linkedMapOf<String, Any>(
+                        "width" to sidebarWidth,
+                        "click" to "",
+                        "key_role" to "sidebar_slot",
+                    ),
+                )
+            }
             val totalWeight = row.keys.sumOf { it.weight.toDouble().coerceAtLeast(0.01) }
             var acc = 0.0
             for (i in row.keys.indices) {
                 val spec = row.keys[i]
                 val pct = if (i == row.keys.lastIndex) {
-                    (100.0 - acc).coerceAtLeast(1.0)
+                    (availableWidth - acc).coerceAtLeast(1.0)
                 } else {
-                    val w = (spec.weight.toDouble().coerceAtLeast(0.01) / totalWeight) * 100.0
+                    val w = (spec.weight.toDouble().coerceAtLeast(0.01) / totalWeight) * availableWidth
                     acc += w
                     w
                 }

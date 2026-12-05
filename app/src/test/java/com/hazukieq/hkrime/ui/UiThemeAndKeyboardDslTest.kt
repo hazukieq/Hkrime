@@ -2,7 +2,6 @@ package com.hazukieq.hkrime.ui
 
 import com.hazukieq.hkrime.ui.keyboard.BuiltinKeyboardSpecs
 import com.hazukieq.hkrime.ui.keyboard.KeyRole
-import com.hazukieq.hkrime.ui.keyboard.KeyboardJsonLoader
 import com.hazukieq.hkrime.ui.theme.ThemeJsonLoader
 import com.hazukieq.hkrime.ui.theme.ThemeTokens
 import org.junit.Assert.assertEquals
@@ -21,20 +20,21 @@ class UiThemeAndKeyboardDslTest {
         assertEquals("12key", spec.type)
         assertEquals(4, spec.rows.size)
 
-        // Row 1..3: 6 keys each; left punct + 4 atoms + right functional
+        // Row 1..3: left column is system-reserved fixed sidebar (14%); DSL declares 4 atoms + right functional
+        assertEquals(true, spec.syllableSidebar?.enabled)
+        assertEquals(14f, spec.syllableSidebar?.widthPercent ?: 0f, 0.01f)
         for (r in 0..2) {
             val row = spec.rows[r].keys
-            assertEquals(6, row.size)
-            assertEquals(KeyRole.FUNCTIONAL, row[0].role)
-            assertEquals(KeyRole.FUNCTIONAL, row[5].role)
-            for (c in 1..4) {
+            assertEquals(5, row.size)
+            assertEquals(KeyRole.FUNCTIONAL, row[4].role)
+            for (c in 0..3) {
                 assertEquals(KeyRole.PRIMARY, row[c].role)
                 assertTrue("Row $r Col $c must declare atoms", row[c].atoms.isNotEmpty())
             }
         }
         // Row 2 right key is ！ (long /)
-        assertEquals("！", spec.rows[1].keys[5].click)
-        assertEquals("/", spec.rows[1].keys[5].longClick)
+        assertEquals("！", spec.rows[1].keys[4].click)
+        assertEquals("/", spec.rows[1].keys[4].longClick)
         // Row 4: 5 keys ending with ACCENT Return
         val row4 = spec.rows[3].keys
         assertEquals(5, row4.size)
@@ -83,33 +83,17 @@ class UiThemeAndKeyboardDslTest {
     }
 
     @Test
-    fun keyboardJsonLoaderParsesRowBasedCustomLayout() {
-        val json = """
-            {
-              "id": "custom_12",
-              "name": "自定义十二键",
-              "type": "12key",
-              "rows": [
-                [
-                  { "click": "，", "role": "functional", "weight": 15 },
-                  { "label": "nz", "atoms": ["nz"], "weight": 17 },
-                  { "label": "abc", "atoms": "a,b,c", "weight": 17 },
-                  { "click": "BackSpace", "role": "functional", "weight": 17 }
-                ],
-                [
-                  { "click": "space", "weight": 60 },
-                  { "click": "Return", "role": "accent", "weight": 40 }
-                ]
-              ]
-            }
-        """.trimIndent()
-        val res = KeyboardJsonLoader.parseKeyboardJson(json, "custom_12.json")
-        assertTrue(res.warnings.isEmpty())
-        val spec = res.spec!!
-        assertEquals("custom_12", spec.id)
-        assertEquals(2, spec.rows.size)
-        assertEquals(listOf("a", "b", "c"), spec.rows[0].keys[2].atoms)
-        assertEquals(KeyRole.ACCENT, spec.rows[1].keys[1].role)
+    fun non26KeyBuiltinSpecsReserveFixedLeftSidebarSlot() {
+        for (spec in listOf(BuiltinKeyboardSpecs.hakka12Key, BuiltinKeyboardSpecs.pinyin9Key)) {
+            val map = spec.toLegacyKeyboardMap()
+            assertEquals(true, map["syllable_sidebar_enabled"])
+            @Suppress("UNCHECKED_CAST")
+            val keys = map["keys"] as List<Map<String, Any>>
+            val slots = keys.filter { it["key_role"] == "sidebar_slot" }
+            assertEquals("${spec.id} should reserve 3 left sidebar slots (rows 0..2)", 3, slots.size)
+            val totalWidth = keys.sumOf { (it["width"] as Number).toDouble() }
+            assertEquals("${spec.id} 4 rows should total 400%", 400.0, totalWidth, 0.05)
+        }
     }
 
     @Test

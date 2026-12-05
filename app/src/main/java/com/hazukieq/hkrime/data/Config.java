@@ -38,8 +38,6 @@ import androidx.annotation.Nullable;
 import com.hazukieq.hkrime.core.Rime;
 import com.hazukieq.hkrime.ime.keyboard.BuiltinKeyboards;
 import com.hazukieq.hkrime.ime.keyboard.Key;
-import com.hazukieq.hkrime.ui.keyboard.KeyboardJsonLoader;
-import com.hazukieq.hkrime.ui.keyboard.KeyboardSpec;
 import com.hazukieq.hkrime.ui.theme.ThemeJsonLoader;
 import com.hazukieq.hkrime.ui.theme.ThemeMetrics;
 import com.hazukieq.hkrime.ui.theme.ThemeScheme;
@@ -435,35 +433,11 @@ public class Config {
       }
       presetColorSchemes = colorMap;
 
-      // 3) 加载外置 JSON 自定义键盘布局（<userDir>/keyboards/*.json）并走强类型 Token-Set 校验
-      KeyboardJsonLoader.LoadResult jsonKbs = KeyboardJsonLoader.loadFromDirs(userDir, sharedDir);
-      if (!jsonKbs.getWarnings().isEmpty()) {
-        Timber.w("KeyboardJsonLoader warnings: %s", jsonKbs.getWarnings());
-      }
-      Map<String, Map<String, ?>> rawKeyboards = null;
-      if (!jsonKbs.getKeyboards().isEmpty()) {
-        rawKeyboards = new LinkedHashMap<>();
-        for (Map.Entry<String, KeyboardSpec> entry : jsonKbs.getKeyboards().entrySet()) {
-          rawKeyboards.put(entry.getKey(), entry.getValue().toLegacyKeyboardMap());
-        }
-      }
-
-      KeyboardLayoutResolver.ThemeValidationResult themeCheck =
-          KeyboardLayoutResolver.validateAndFilterTheme(rawKeyboards, null);
+      // 3) 僅載入工程內置強類型 DSL 鍵盤佈局（不再允許用戶級外置自定義鍵盤佈局）
+      customKeyboards = new LinkedHashMap<>();
       Map<String, Map<String, String>> mergedPresetKeys = new HashMap<>();
-      customKeyboards = themeCheck.getKeyboards();
       BuiltinKeyboards.registerPresetKeys(mergedPresetKeys);
-      BuiltinKeyboards.registerCustomKeyboardTriggers(mergedPresetKeys, customKeyboards);
       Key.presetKeys = mergedPresetKeys;
-
-      if (!themeCheck.getRejectedReasons().isEmpty()) {
-        final String msg =
-            "拒绝加载不合规自定义布局："
-                + android.text.TextUtils.join("；", themeCheck.getRejectedReasons());
-        Timber.w("Config: %s", msg);
-        new android.os.Handler(android.os.Looper.getMainLooper())
-            .post(() -> com.blankj.utilcode.util.ToastUtils.showLong(msg));
-      }
       Rime.setShowSwitches(false);
       reset();
       Timber.d("init() reset done");

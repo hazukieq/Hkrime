@@ -15,9 +15,8 @@ object BuiltinKeyboardSpecs {
         keyboard(id = "hakka_12key", name = "客语 · 十二键", type = KeyboardLayoutResolver.TYPE_12KEY) {
             horizontalGap = 5
             verticalGap = 8
-            syllableSidebar = SyllableSidebarSpec(enabled = true, startRow = 0, endRow = 2)
+            syllableSidebar = SyllableSidebarSpec(enabled = true, startRow = 0, endRow = 2, widthPercent = 14f)
             row {
-                func("，", long = "-", weight = 14f)
                 atoms("nz", "nz", long = "@", weight = 18f)
                 atoms("qt", "q,t", long = "`", weight = 18f)
                 atoms("abc", "a,b,c", long = "Keyboard_edit", weight = 18f)
@@ -25,7 +24,6 @@ object BuiltinKeyboardSpecs {
                 func("BackSpace", weight = 14f)
             }
             row {
-                func("。", long = "#", weight = 14f)
                 atoms("ng", "ng", long = "'", weight = 18f)
                 atoms("ghi", "g,h,i", long = "=", weight = 18f)
                 atoms("kl", "k,l", long = "_", weight = 18f)
@@ -33,7 +31,6 @@ object BuiltinKeyboardSpecs {
                 func("！", long = "/", weight = 14f)
             }
             row {
-                func("？", long = "：", weight = 14f)
                 atoms("th", "th", long = "copy", weight = 18f)
                 atoms("ps", "p,s", long = "paste", weight = 18f)
                 atoms("vur", "v,u,r", long = "cut", weight = 18f)
@@ -66,23 +63,20 @@ object BuiltinKeyboardSpecs {
         keyboard(id = "pinyin_9key", name = "9键·标准拼音", type = KeyboardLayoutResolver.TYPE_9KEY) {
             horizontalGap = 5
             verticalGap = 7
-            syllableSidebar = SyllableSidebarSpec(enabled = true, startRow = 0, endRow = 2)
+            syllableSidebar = SyllableSidebarSpec(enabled = true, startRow = 0, endRow = 2, widthPercent = 15f)
             row {
-                func("，", long = "-", weight = 15f)
                 key("t9_1", composing = "delimiter", long = "1", weight = 23f)
                 key("t9_2", long = "2", weight = 23f)
                 key("t9_3", long = "3", weight = 23f)
                 func("BackSpace", weight = 16f)
             }
             row {
-                func("。", long = "#", weight = 15f)
                 key("t9_4", long = "4", weight = 23f)
                 key("t9_5", long = "Keyboard_edit", weight = 23f)
                 key("t9_6", long = "6", weight = 23f)
                 func("Escape", weight = 16f)
             }
             row {
-                func("？", long = "！", weight = 15f)
                 key("t9_7", long = "7", weight = 23f)
                 key("t9_8", long = "8", weight = 23f)
                 key("t9_9", long = "9", weight = 23f)

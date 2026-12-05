@@ -825,20 +825,4 @@ public class Keyboard {
     if (right <= left || bottom <= top) return null;
     return new Rect(left, top, right, bottom);
   }
-
-  /**
-   * 提取左側覆蓋列在空閒態的原始標點/符號標籤（按行序），用於強制覆蓋時與音節推進列保持同一套 UI。
-   */
-  public List<String> getLeftSidebarIdleLabels() {
-    List<Key> keys = getLeftSidebarKeys();
-    List<String> labels = new ArrayList<>();
-    if (keys == null) return labels;
-    for (Key k : keys) {
-      String label = k.getLabel();
-      if (label != null && !label.trim().isEmpty()) {
-        labels.add(label.trim());
-      }
-    }
-    return labels;
-  }
 }

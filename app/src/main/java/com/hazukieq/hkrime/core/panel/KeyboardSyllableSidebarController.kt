@@ -37,7 +37,6 @@ class KeyboardSyllableSidebarController(
     private val adapter = CandidateGroupAdapter(context, compact = true) { item -> onPick(item) }
     private var currentSnapshot: PanelSnapshot = PanelSnapshot.EMPTY
     private var currentRows: List<SyllableGroup> = emptyList()
-    private var currentIdlePuncts: List<String> = emptyList()
     private var showingSyllables: Boolean = false
     private var lastBounds: Rect? = null
     private var lastInput: String = ""
@@ -46,9 +45,18 @@ class KeyboardSyllableSidebarController(
     private var lastKeyboard: Keyboard? = null
 
     companion object {
-        private val DEFAULT_IDLE_PUNCTS = listOf(
+        /** 非 26 鍵左側固定可滾動標點列表（不在自定義鍵盤佈局範圍內）。 */
+        private val FIXED_IDLE_PUNCTS = listOf(
             "，", "。", "？", "！", "、", "：", "；", "……", "“", "”", "（", "）", "—", "~", "@", "#", "-",
         )
+        private val FIXED_IDLE_ITEMS = FIXED_IDLE_PUNCTS.mapIndexed { idx, symbol ->
+            CandidateGroupAdapter.GroupItem(
+                index = idx,
+                reading = symbol,
+                selected = false,
+                count = 0,
+            )
+        }
     }
 
     init {
@@ -101,9 +109,8 @@ class KeyboardSyllableSidebarController(
         if (view.visibility != View.GONE) {
             view.visibility = View.GONE
         }
-        if (currentRows.isNotEmpty() || currentIdlePuncts.isNotEmpty()) {
+        if (currentRows.isNotEmpty() || lastKeyboard != null) {
             currentRows = emptyList()
-            currentIdlePuncts = emptyList()
             adapter.clear()
         }
         showingSyllables = false
@@ -197,26 +204,16 @@ class KeyboardSyllableSidebarController(
                 view.scrollToPosition(0)
             }
         } else {
-            val puncts = buildIdlePuncts(keyboard)
-            val shouldScrollTop = showingSyllables || lastKeyboard !== keyboard || currentIdlePuncts != puncts
+            val shouldScrollTop = showingSyllables || lastKeyboard !== keyboard
             showingSyllables = false
             currentSnapshot = PanelSnapshot.EMPTY
             currentRows = emptyList()
-            currentIdlePuncts = puncts
             lastInput = ""
             lastRemaining = ""
             lastDepth = 0
             lastKeyboard = keyboard
 
-            val items = puncts.mapIndexed { idx, symbol ->
-                CandidateGroupAdapter.GroupItem(
-                    index = idx,
-                    reading = symbol,
-                    selected = false,
-                    count = 0,
-                )
-            }
-            adapter.submit(items)
+            adapter.submit(FIXED_IDLE_ITEMS)
             if (view.visibility != View.VISIBLE) {
                 view.visibility = View.VISIBLE
             }
@@ -226,18 +223,9 @@ class KeyboardSyllableSidebarController(
         }
     }
 
-    private fun buildIdlePuncts(keyboard: Keyboard): List<String> {
-        val out = LinkedHashSet<String>(DEFAULT_IDLE_PUNCTS.size + 4)
-        keyboard.leftSidebarIdleLabels.forEach { label ->
-            if (label.isNotBlank()) out.add(label)
-        }
-        out.addAll(DEFAULT_IDLE_PUNCTS)
-        return out.toList()
-    }
-
     private fun onPick(item: CandidateGroupAdapter.GroupItem) {
         if (!showingSyllables) {
-            currentIdlePuncts.getOrNull(item.index)?.let { onCommitPunctuation?.invoke(it) }
+            FIXED_IDLE_PUNCTS.getOrNull(item.index)?.let { onCommitPunctuation?.invoke(it) }
             return
         }
         val target = currentRows.getOrNull(item.index) ?: return
