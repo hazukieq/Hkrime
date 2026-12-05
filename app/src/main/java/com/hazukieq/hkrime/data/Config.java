@@ -88,7 +88,6 @@ public class Config {
 
   private Map<?, ?> fallbackColors;
   private Map<String, Map<String, String>> presetColorSchemes;
-  private Map<String, Map<String, ?>> customKeyboards;
 
 
 
@@ -434,7 +433,6 @@ public class Config {
       presetColorSchemes = colorMap;
 
       // 3) 僅載入工程內置強類型 DSL 鍵盤佈局（不再允許用戶級外置自定義鍵盤佈局）
-      customKeyboards = new LinkedHashMap<>();
       Map<String, Map<String, String>> mergedPresetKeys = new HashMap<>();
       BuiltinKeyboards.registerPresetKeys(mergedPresetKeys);
       Key.presetKeys = mergedPresetKeys;
@@ -571,7 +569,7 @@ public class Config {
         schemaDef,
         userSelected,
         themeDefs,
-        customKeyboards,
+        null,
         compatTypes);
     if (!Rime.isMaintenancePending()
         && schema_id != null
@@ -584,20 +582,20 @@ public class Config {
     return resolved;
   }
 
-  /** 列出當前可用（內置 + 主題自定義）且與指定方案 compatible_types 匹配的所有主鍵盤布局。 */
+  /** 列出當前可用內置且與指定方案 compatible_types 匹配的所有主鍵盤布局。 */
   public List<KeyboardLayoutResolver.LayoutInfo> getAvailableLayoutsForSchema(String schemaId) {
     return KeyboardLayoutResolver.availableLayouts(
-        Rime.getSchemaCompatibleKeyboardTypes(schemaId), customKeyboards);
+        Rime.getSchemaCompatibleKeyboardTypes(schemaId), null);
   }
 
-  /** 列出當前可用（內置 + 主題自定義）且與當前方案 compatible_types 匹配的所有主鍵盤布局。 */
+  /** 列出當前可用內置且與當前方案 compatible_types 匹配的所有主鍵盤布局。 */
   public List<KeyboardLayoutResolver.LayoutInfo> getAvailableLayoutsForCurrentSchema() {
     return getAvailableLayoutsForSchema(schema_id);
   }
 
   /** 列出當前可用且與指定 keyboardType 嚴格匹配的所有主鍵盤布局。 */
   public List<KeyboardLayoutResolver.LayoutInfo> getAvailableLayoutsForType(String keyboardType) {
-    return KeyboardLayoutResolver.availableLayouts(keyboardType, customKeyboards);
+    return KeyboardLayoutResolver.availableLayouts(keyboardType, null);
   }
 
   /** 解析指定方案的默認主鍵盤布局 ID（結合用戶覆寫、主題默認與方案聲明）。 */
@@ -612,18 +610,18 @@ public class Config {
         schemaDefault,
         userSelected,
         themeDefs,
-        customKeyboards,
+        null,
         compatTypes);
   }
 
   /** 判斷指定布局是否屬於給定鍵盤類型。 */
   public boolean isKeyboardLayoutOfType(String layoutId, String type) {
-    return KeyboardLayoutResolver.isCompatible(layoutId, type, customKeyboards);
+    return KeyboardLayoutResolver.isCompatible(layoutId, type, null);
   }
 
   /**
    * 當前方案的鍵盤列表：第 0 項固定為當前方案解析出的默認主打字布局，
-   * 其後按需懶加載內置工具鍵盤（`english`、`number`）以及主題中自建的鍵盤（供 `Keyboard_xxx` 調用）。
+   * 其後按需懶加載內置工具鍵盤（`english`、`number`）。
    */
   public List<String> getKeyboardNames() {
     final List<String> keyboards = new ArrayList<>();
@@ -631,21 +629,7 @@ public class Config {
     for (String util : BuiltinKeyboards.utilityNames()) {
       if (!keyboards.contains(util)) keyboards.add(util);
     }
-    if (customKeyboards != null) {
-      for (String customId : customKeyboards.keySet()) {
-        final String canonical = BuiltinKeyboards.canonicalName(customId);
-        if (!keyboards.contains(canonical)) keyboards.add(canonical);
-      }
-    }
     return keyboards;
-  }
-
-  public Map<String, ?> getKeyboard(String name) {
-    final String canonical = BuiltinKeyboards.canonicalName(name);
-    if (customKeyboards != null && customKeyboards.containsKey(canonical)) {
-      return customKeyboards.get(canonical);
-    }
-    return BuiltinKeyboards.build(canonical);
   }
 
   public void destroy() {

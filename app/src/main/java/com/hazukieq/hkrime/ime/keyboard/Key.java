@@ -28,6 +28,7 @@ import com.hazukieq.hkrime.core.Rime;
 import com.hazukieq.hkrime.data.Config;
 import com.hazukieq.hkrime.ime.enums.KeyEventType;
 import com.hazukieq.hkrime.ui.keyboard.KeyRole;
+import com.hazukieq.hkrime.ui.keyboard.KeySpec;
 import com.hazukieq.hkrime.util.ConfigGetter;
 import java.util.Locale;
 import java.util.Map;
@@ -105,6 +106,56 @@ public class Key {
   public Key(Keyboard parent) {
     mKeyboard = parent;
   }
+  /**
+   * 直接由強類型 DSL [KeySpec] 構造按鍵（零 Map / ConfigGetter / Drawable 開銷）。
+   * 僅真正聲明 `composing` 覆蓋的按鍵才會加入 composingKeys，避免每次擊鍵觸發整盤重繪。
+   */
+  public Key(Keyboard parent, KeySpec spec, float density) {
+    this(parent);
+    boolean hasComposingKey = false;
+    String composingStr = spec.getComposing();
+    if (!TextUtils.isEmpty(composingStr)) {
+      events[KeyEventType.COMPOSING.ordinal()] = new Event(mKeyboard, composingStr);
+      hasComposingKey = true;
+    }
+    String clickStr = spec.getClick();
+    if (!TextUtils.isEmpty(clickStr)) {
+      events[KeyEventType.CLICK.ordinal()] = new Event(mKeyboard, clickStr);
+    } else if (!spec.getAtoms().isEmpty()) {
+      events[KeyEventType.CLICK.ordinal()] =
+          Event.fromAtoms(
+              mKeyboard,
+              spec.getAtoms(),
+              spec.getLabel() != null ? spec.getLabel() : "",
+              "",
+              false);
+    } else {
+      events[KeyEventType.CLICK.ordinal()] = new Event(mKeyboard, "");
+    }
+    String longStr = spec.getLongClick();
+    if (!TextUtils.isEmpty(longStr)) {
+      events[KeyEventType.LONG_CLICK.ordinal()] = new Event(mKeyboard, longStr);
+    }
+    if (hasComposingKey) {
+      mKeyboard.getComposingKeys().add(this);
+    }
+
+    label = spec.getLabel() != null ? spec.getLabel() : "";
+    labelSymbol = "";
+    hint = spec.getHint() != null ? spec.getHint() : "";
+    send_bindings = spec.getSendBindings() && hasComposingKey;
+
+    mKeyboard.setModiferKey(getCode(), this);
+    Integer ts = spec.getTextSize();
+    key_text_size = (ts != null && ts > 0) ? Math.round(ts * density) : 0;
+    symbol_text_size = 0;
+    round_corner = 0f;
+    role =
+        (getCode() == KeyEvent.KEYCODE_ENTER && spec.getRole() == KeyRole.PRIMARY)
+            ? KeyRole.ACCENT
+            : spec.getRole();
+  }
+
   /**
    * Create an empty key with no attributes.
    *

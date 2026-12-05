@@ -26,10 +26,13 @@ import android.util.DisplayMetrics;
 import android.view.KeyEvent;
 import androidx.annotation.NonNull;
 import com.hazukieq.hkrime.data.Config;
-import com.hazukieq.hkrime.util.ConfigGetter;
+import com.hazukieq.hkrime.ui.keyboard.KeyRole;
+import com.hazukieq.hkrime.ui.keyboard.KeyRowSpec;
+import com.hazukieq.hkrime.ui.keyboard.KeySpec;
+import com.hazukieq.hkrime.ui.keyboard.KeyboardSpec;
+import com.hazukieq.hkrime.ui.keyboard.SyllableSidebarSpec;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import timber.log.Timber;
 
 /** 從YAML中加載鍵盤配置，包含多個{@link Key 按鍵}。 */
@@ -193,268 +196,156 @@ public class Keyboard {
     mTotalHeight = y + mDefaultHeight;
   }
 
+  /** 直接由工程內置強類型 DSL [KeyboardSpec] 單遍直排鍵盤，零 Map 轉換與假 spacer 按鍵。 */
   public Keyboard(Context context, String name) {
     this(context);
-    final boolean land =
-        (context.getResources().getConfiguration().orientation
-            == Configuration.ORIENTATION_LANDSCAPE);
-    Config config = Config.get(context);
-    final Map<String, ?> keyboardConfig = config.getKeyboard(name);
-    mLabelTransform = ConfigGetter.getString(keyboardConfig, "label_transform", "none");
-    mAsciiMode = ConfigGetter.getInt(keyboardConfig, "ascii_mode", 1);
-    if (mAsciiMode == 0)
-      mAsciiKeyboard = ConfigGetter.getString(keyboardConfig, "ascii_keyboard", "");
-    resetAsciiMode = ConfigGetter.getBoolean(keyboardConfig, "reset_ascii_mode", false);
-    mLock = ConfigGetter.getBoolean(keyboardConfig, "lock", false);
-    mSyllableSidebarEnabled =
-        ConfigGetter.getBoolean(keyboardConfig, "syllable_sidebar_enabled", false);
-    mSyllableSidebarStartRow =
-        Math.max(0, ConfigGetter.getInt(keyboardConfig, "syllable_sidebar_start_row", 0));
+    final Config config = Config.get(context);
+    final KeyboardSpec spec = BuiltinKeyboards.specOf(name);
+    final float density = context.getResources().getDisplayMetrics().density;
+
+    mLabelTransform = "none";
+    mAsciiMode = spec.getAsciiMode();
+    mAsciiKeyboard =
+        (mAsciiMode == 0 && spec.getAsciiKeyboard() != null) ? spec.getAsciiKeyboard() : "";
+    resetAsciiMode = spec.getResetAsciiMode();
+    mLock = false;
+
+    final SyllableSidebarSpec sidebar = spec.getSyllableSidebar();
+    mSyllableSidebarEnabled = sidebar != null && sidebar.getEnabled();
+    mSyllableSidebarStartRow = mSyllableSidebarEnabled ? Math.max(0, sidebar.getStartRow()) : 0;
     mSyllableSidebarEndRow =
-        Math.max(
-            mSyllableSidebarStartRow,
-            ConfigGetter.getInt(keyboardConfig, "syllable_sidebar_end_row", 2));
-    int columns = ConfigGetter.getInt(keyboardConfig, "columns", 30);
-    int defaultWidth =
-        (int) (ConfigGetter.getDouble(keyboardConfig, "width", 0d) * mDisplayWidth / 100);
-    if (defaultWidth == 0) defaultWidth = mDefaultWidth;
+        mSyllableSidebarEnabled ? Math.max(mSyllableSidebarStartRow, sidebar.getEndRow()) : 0;
+    final double sidebarWidthPct =
+        mSyllableSidebarEnabled ? Math.max(10.0, Math.min(24.0, sidebar.getWidthPercent())) : 0.0;
 
-    // 按键高度取值顺序： keys > keyboard/height > style/key_height
-    // 考虑到key设置height_land需要对皮肤做大量修改，而当部分key设置height而部分没有设时会造成按键高度异常，故取消普通按键的height_land参数
-    int height = ConfigGetter.getPixel(keyboardConfig, "height", 0);
-    int defaultHeight = (height > 0) ? height : mDefaultHeight;
-    int rowHeight = defaultHeight;
-    autoHeightIndex = ConfigGetter.getInt(keyboardConfig, "auto_height_index", -1);
-    List<Map<String, Object>> lm = (List<Map<String, Object>>) keyboardConfig.get("keys");
-
-    mDefaultHorizontalGap =
-        ConfigGetter.getPixel(
-            keyboardConfig, "horizontal_gap", config.getFloat("horizontal_gap", 3));
-    mDefaultVerticalGap =
-        ConfigGetter.getPixel(keyboardConfig, "vertical_gap", config.getFloat("vertical_gap", 5));
+    final float hGapDp =
+        spec.getHorizontalGap() != null
+            ? spec.getHorizontalGap().floatValue()
+            : config.getFloat("horizontal_gap", 3f);
+    final float vGapDp =
+        spec.getVerticalGap() != null
+            ? spec.getVerticalGap().floatValue()
+            : config.getFloat("vertical_gap", 5f);
+    mDefaultHorizontalGap = Math.round(hGapDp * density);
+    mDefaultVerticalGap = Math.round(vGapDp * density);
     mRoundCorner =
-        ConfigGetter.getFloat(keyboardConfig, "round_corner", config.getFloat("round_corner", 5));
+        spec.getRoundCorner() != null
+            ? spec.getRoundCorner()
+            : config.getFloat("round_corner", 5f);
 
-    Drawable background = config.getDrawable(keyboardConfig, "keyboard_back_color");
-    if (background != null) mBackground = background;
-
-    int x = mDefaultHorizontalGap / 2;
-    int y = mDefaultVerticalGap;
-    int row = 0;
-    int column = 0;
-    mTotalWidth = 0;
-
-    final int maxColumns = columns == -1 ? Integer.MAX_VALUE : columns;
-    float scale;
-    int[] newHeight = new int[0];
-
-    if (keyboardHeight > 0) {
-      int mkeyboardHeight = ConfigGetter.getPixel(keyboardConfig, "keyboard_height", 0);
-      if (land) {
-        int mkeyBoardHeightLand = ConfigGetter.getPixel(keyboardConfig, "keyboard_height_land", 0);
-        if (mkeyBoardHeightLand > 0) mkeyboardHeight = mkeyBoardHeightLand;
-      }
-
-      if (mkeyboardHeight > 0) keyboardHeight = mkeyboardHeight;
-
-      int rawSumHeight = 0;
-      List<Integer> rawHeight = new ArrayList<>();
-      for (Map<String, Object> mk : lm) {
-        int gap = mDefaultHorizontalGap;
-        boolean hasKeyAction = mk.containsKey("click") || mk.containsKey("atoms");
-        int w = (int) (ConfigGetter.getDouble(mk, "width", 0) * mDisplayWidth / 100);
-        if (w == 0 && hasKeyAction) w = defaultWidth;
-        w -= gap;
-        if (column >= maxColumns || x + w > mDisplayWidth) {
-          x = gap / 2;
-          y += mDefaultVerticalGap + rowHeight;
-          column = 0;
-          row++;
-          rawSumHeight += rowHeight;
-          rawHeight.add(rowHeight);
-        }
-        if (column == 0) {
-          int heightK = ConfigGetter.getPixel(mk, "height", 0);
-          rowHeight = (heightK > 0) ? heightK : defaultHeight;
-        }
-        if (!hasKeyAction) { // 無按鍵事件
-          x += w + gap;
-          continue; // 縮進
-        }
-        column++;
-        int right_gap = Math.abs(mDisplayWidth - x - w - gap / 2);
-        x += ((right_gap <= mDisplayWidth / 100) ? mDisplayWidth - x - gap / 2 : w) + gap;
-      }
-
-      rawSumHeight += rowHeight;
-      rawHeight.add(rowHeight);
-
-      scale =
-          (float) keyboardHeight / (rawSumHeight + mDefaultVerticalGap * (rawHeight.size() + 1));
-
-      Timber.d(
-          "name="
-              + name
-              + ", yGap "
-              + mDefaultVerticalGap
-              + " keyboardHeight="
-              + keyboardHeight
-              + " rawSumHeight="
-              + rawSumHeight);
-      mDefaultVerticalGap = (int) Math.ceil(mDefaultVerticalGap * scale);
-
-      Timber.d("scale=" + scale + ", yGap > " + mDefaultVerticalGap);
-
-      int autoHeight = keyboardHeight - mDefaultVerticalGap * (rawHeight.size() + 1);
-
-      scale = ((float) autoHeight) / rawSumHeight;
-
-      if (autoHeightIndex < 0) {
-        autoHeightIndex = rawHeight.size() + autoHeightIndex;
-        if (autoHeightIndex < 0) autoHeightIndex = 0;
-      } else if (autoHeightIndex >= rawHeight.size()) {
-        autoHeightIndex = rawHeight.size() - 1;
-      }
-
-      newHeight = new int[rawHeight.size()];
-      for (int i = 0; i < rawHeight.size(); i++) {
-        if (i != autoHeightIndex) {
-          int h = (int) (rawHeight.get(i) * scale);
-          newHeight[i] = h;
-          autoHeight -= h;
-        }
-      }
-      if (autoHeight < 1) {
-        if (rawHeight.get(autoHeight) > 0) autoHeight = 1;
-      }
-      newHeight[autoHeightIndex] = autoHeight;
-
-      for (int h : rawHeight) System.out.print(" " + h);
-      System.out.print('\n');
-
-      Timber.d("scale=" + scale + " keyboardHeight: ");
-      for (int h : newHeight) System.out.print(" " + h);
-      System.out.print('\n');
-
-      x = mDefaultHorizontalGap / 2;
-      y = mDefaultVerticalGap;
-      row = 0;
-      column = 0;
-      mTotalWidth = 0;
+    final List<KeyRowSpec> rows = spec.getRows();
+    final int rowCount = rows.size();
+    if (rowCount == 0) {
+      mTotalWidth = mDisplayWidth;
+      mTotalHeight = keyboardHeight > 0 ? keyboardHeight : mDefaultHeight;
+      return;
     }
 
-    try {
-      for (Map<String, Object> mk : lm) {
-        int gap = mDefaultHorizontalGap;
-        boolean hasKeyAction = mk.containsKey("click") || mk.containsKey("atoms");
-        int w = (int) (ConfigGetter.getDouble(mk, "width", 0) * mDisplayWidth / 100);
-        if (w == 0 && hasKeyAction) w = defaultWidth;
-        w -= gap;
-        if (column >= maxColumns || x + w > mDisplayWidth) {
-          x = gap / 2;
-          y += mDefaultVerticalGap + rowHeight;
-          column = 0;
-          row++;
-          if (mKeys.size() > 0) mKeys.get(mKeys.size() - 1).edgeFlags |= Keyboard.EDGE_RIGHT;
+    final int baseRowHeight = Math.round(57f * density);
+    final int[] rowHeights = new int[rowCount];
+    int rawSumHeight = 0;
+    for (int r = 0; r < rowCount; r++) {
+      int rh = Math.max(1, Math.round(baseRowHeight * rows.get(r).getHeightWeight()));
+      rowHeights[r] = rh;
+      rawSumHeight += rh;
+    }
+
+    if (keyboardHeight > 0 && rawSumHeight > 0) {
+      float scale =
+          (float) keyboardHeight / (rawSumHeight + mDefaultVerticalGap * (rowCount + 1));
+      mDefaultVerticalGap = (int) Math.ceil(mDefaultVerticalGap * scale);
+      int autoHeight = Math.max(rowCount, keyboardHeight - mDefaultVerticalGap * (rowCount + 1));
+      float heightScale = ((float) autoHeight) / rawSumHeight;
+      int absorbIdx = rowCount - 1;
+      int remaining = autoHeight;
+      for (int r = 0; r < rowCount; r++) {
+        if (r != absorbIdx) {
+          int h = Math.max(1, (int) (rowHeights[r] * heightScale));
+          rowHeights[r] = h;
+          remaining -= h;
         }
-        if (column == 0) {
-          if (keyboardHeight > 0) {
-            rowHeight = newHeight[row];
-          } else {
-            int heightK = ConfigGetter.getPixel(mk, "height", 0);
-            rowHeight = (heightK > 0) ? heightK : defaultHeight;
-          }
+      }
+      rowHeights[absorbIdx] = Math.max(1, remaining);
+    }
+
+    final int gap = mDefaultHorizontalGap;
+    int y = mDefaultVerticalGap;
+    mTotalWidth = 0;
+    mLeftSidebarRect = null;
+
+    for (int rowIdx = 0; rowIdx < rowCount; rowIdx++) {
+      final KeyRowSpec rowSpec = rows.get(rowIdx);
+      final List<KeySpec> rowKeys = rowSpec.getKeys();
+      final int rowHeight = rowHeights[rowIdx];
+      if (rowKeys.isEmpty()) {
+        y += rowHeight + mDefaultVerticalGap;
+        continue;
+      }
+
+      final boolean reserveLeft =
+          mSyllableSidebarEnabled
+              && rowIdx >= mSyllableSidebarStartRow
+              && rowIdx <= mSyllableSidebarEndRow;
+      final int sidebarSlotPx =
+          reserveLeft ? (int) Math.round(sidebarWidthPct * mDisplayWidth / 100.0) : 0;
+      if (reserveLeft && sidebarSlotPx > gap) {
+        int sLeft = gap / 2;
+        int sRight = sidebarSlotPx - gap / 2;
+        if (mLeftSidebarRect == null) {
+          mLeftSidebarRect = new Rect(sLeft, y, sRight, y + rowHeight);
+        } else {
+          mLeftSidebarRect.union(sLeft, y, sRight, y + rowHeight);
         }
-        if (!hasKeyAction) { // 無按鍵事件
-          x += w + gap;
-          continue; // 縮進
+      }
+
+      double totalWeight = 0.0;
+      for (KeySpec ks : rowKeys) {
+        totalWeight += Math.max(0.01, ks.getWeight());
+      }
+      final int availPx = mDisplayWidth - sidebarSlotPx;
+      int x = sidebarSlotPx + gap / 2;
+      int colIdx = 0;
+      Key lastRowKey = null;
+
+      for (int i = 0; i < rowKeys.size(); i++) {
+        final KeySpec ks = rowKeys.get(i);
+        final int slotPx =
+            (i == rowKeys.size() - 1)
+                ? Math.max(gap + 1, mDisplayWidth - x + gap / 2)
+                : (int) Math.round((Math.max(0.01, ks.getWeight()) / totalWeight) * availPx);
+        final int keyW = Math.max(1, slotPx - gap);
+
+        if (ks.getRole() == KeyRole.SPACER) {
+          x += slotPx;
+          continue;
         }
 
-        final int defaultKeyTextOffsetX =
-            ConfigGetter.getPixel(
-                keyboardConfig, "key_text_offset_x", config.getFloat("key_text_offset_x"));
-        final int defaultKeyTextOffsetY =
-            ConfigGetter.getPixel(
-                keyboardConfig, "key_text_offset_y", config.getFloat("key_text_offset_y"));
-        final int defaultKeySymbolOffsetX =
-            ConfigGetter.getPixel(
-                keyboardConfig, "key_symbol_offset_x", config.getFloat("key_symbol_offset_x"));
-        final int defaultKeySymbolOffsetY =
-            ConfigGetter.getPixel(
-                keyboardConfig, "key_symbol_offset_y", config.getFloat("key_symbol_offset_y"));
-        final int defaultKeyHintOffsetX =
-            ConfigGetter.getPixel(
-                keyboardConfig, "key_hint_offset_x", config.getFloat("key_hint_offset_x"));
-        final int defaultKeyHintOffsetY =
-            ConfigGetter.getPixel(
-                keyboardConfig, "key_hint_offset_y", config.getFloat("key_hint_offset_y"));
-        final int defaultKeyPressOffsetX =
-            ConfigGetter.getInt(
-                keyboardConfig, "key_press_offset_x", config.getInt("key_press_offset_x"));
-        final int defaultKeyPressOffsetY =
-            ConfigGetter.getInt(
-                keyboardConfig, "key_press_offset_y", config.getInt("key_press_offset_y"));
-
-        final Key key = new Key(context, this, mk);
-        key.setKey_text_offset_x(
-            ConfigGetter.getPixel(mk, "key_text_offset_x", defaultKeyTextOffsetX));
-        key.setKey_text_offset_y(
-            ConfigGetter.getPixel(mk, "key_text_offset_y", defaultKeyTextOffsetY));
-        key.setKey_symbol_offset_x(
-            ConfigGetter.getPixel(mk, "key_symbol_offset_x", defaultKeySymbolOffsetX));
-        key.setKey_symbol_offset_y(
-            ConfigGetter.getPixel(mk, "key_symbol_offset_y", defaultKeySymbolOffsetY));
-        key.setKey_hint_offset_x(
-            ConfigGetter.getPixel(mk, "key_hint_offset_x", defaultKeyHintOffsetX));
-        key.setKey_hint_offset_y(
-            ConfigGetter.getPixel(mk, "key_hint_offset_y", defaultKeyHintOffsetY));
-        key.setKey_press_offset_x(
-            ConfigGetter.getInt(mk, "key_press_offset_x", defaultKeyPressOffsetX));
-        key.setKey_press_offset_y(
-            ConfigGetter.getInt(mk, "key_press_offset_y", defaultKeyPressOffsetY));
-
+        final Key key = new Key(this, ks, density);
         key.setX(x);
         key.setY(y);
-        int right_gap = Math.abs(mDisplayWidth - x - w - gap / 2);
-        // 右側不留白
-        key.setWidth((right_gap <= mDisplayWidth / 100) ? mDisplayWidth - x - gap / 2 : w);
+        key.setWidth(i == rowKeys.size() - 1 ? Math.max(1, mDisplayWidth - x - gap / 2) : keyW);
         key.setHeight(rowHeight);
         key.setGap(gap);
-        key.setRow(row);
-        key.setColumn(column);
-        if (mSyllableSidebarEnabled
-            && column == 0
-            && row >= mSyllableSidebarStartRow
-            && row <= mSyllableSidebarEndRow
-            && key.getWidth() > 0
-            && key.getHeight() > 0) {
-          int rLeft = key.getX();
-          int rTop = key.getY();
-          int rRight = rLeft + key.getWidth();
-          int rBottom = rTop + key.getHeight();
-          if (mLeftSidebarRect == null) {
-            mLeftSidebarRect = new Rect(rLeft, rTop, rRight, rBottom);
-          } else {
-            mLeftSidebarRect.union(rLeft, rTop, rRight, rBottom);
-          }
-        }
-        column++;
-        x += key.getWidth() + key.getGap();
+        key.setRow(rowIdx);
+        key.setColumn(colIdx);
+        if (colIdx == 0 && !reserveLeft) key.edgeFlags |= Keyboard.EDGE_LEFT;
+        if (rowIdx == 0) key.edgeFlags |= Keyboard.EDGE_TOP;
+        if (rowIdx == rowCount - 1) key.edgeFlags |= Keyboard.EDGE_BOTTOM;
+
         mKeys.add(key);
+        lastRowKey = key;
+        colIdx++;
+        x += key.getWidth() + gap;
         if (x > mTotalWidth) {
           mTotalWidth = x;
         }
       }
-      if (mKeys.size() > 0) mKeys.get(mKeys.size() - 1).edgeFlags |= Keyboard.EDGE_RIGHT;
-      mTotalHeight = y + rowHeight + mDefaultVerticalGap;
-      for (Key key : mKeys) {
-        if (key.getColumn() == 0) key.edgeFlags |= Keyboard.EDGE_LEFT;
-        if (key.getRow() == 0) key.edgeFlags |= Keyboard.EDGE_TOP;
-        if (key.getRow() == row) key.edgeFlags |= Keyboard.EDGE_BOTTOM;
+      if (lastRowKey != null) {
+        lastRowKey.edgeFlags |= Keyboard.EDGE_RIGHT;
       }
-    } catch (Exception e) {
-      e.printStackTrace();
+      y += rowHeight + mDefaultVerticalGap;
     }
+    mTotalHeight = y;
   }
 
   public Key getmShiftKey() {

@@ -439,6 +439,7 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
     mIconGlobe = loadKeyIcon(context, R.drawable.ic_sf_globe);
     mIconSymbols = loadKeyIcon(context, R.drawable.ic_sf_emoji_symbols);
 
+    mLastComposingForKeys = Rime.isComposing();
     invalidateAllKeys();
   }
 
@@ -520,6 +521,7 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
     mKeys = keys.toArray(new Key[keys.size()]);
     setKeyboardBackground();
     requestLayout();
+    mLastComposingForKeys = Rime.isComposing();
     invalidateAllKeys();
     computeProximityThreshold(keyboard);
     mMiniKeyboardCache.clear(); // Not really necessary to do every time, but will free up views
@@ -547,7 +549,8 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
   public boolean setModifier(Key key) {
     if (mKeyboard != null) {
       if (mKeyboard.clikModifierKey(key.isShiftLock(), key.getModifierKeyOnMask())) {
-        invalidateAllKeys();
+        mLastComposingForKeys = Rime.isComposing();
+    invalidateAllKeys();
         return true;
       }
     }
@@ -567,7 +570,8 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
       // todo 扩展为设置全部修饰键的状态
       if (mKeyboard.setShifted(on, shifted)) {
         // The whole keyboard probably needs to be redrawn
-        invalidateAllKeys();
+        mLastComposingForKeys = Rime.isComposing();
+    invalidateAllKeys();
         return true;
       }
     }
@@ -578,7 +582,8 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
     if (mKeyboard != null) {
       if (mKeyboard.resetShifted()) {
         // The whole keyboard probably needs to be redrawn
-        invalidateAllKeys();
+        mLastComposingForKeys = Rime.isComposing();
+    invalidateAllKeys();
         return true;
       }
     }
@@ -590,7 +595,8 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
     if (mKeyboard != null) {
       if (mKeyboard.resetModifer()) {
         // The whole keyboard probably needs to be redrawn
-        invalidateAllKeys();
+        mLastComposingForKeys = Rime.isComposing();
+    invalidateAllKeys();
         return true;
       }
     }
@@ -601,7 +607,8 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
   private void refreshModifier() {
     if (mKeyboard != null) {
       if (mKeyboard.refreshModifier()) {
-        invalidateAllKeys();
+        mLastComposingForKeys = Rime.isComposing();
+    invalidateAllKeys();
       }
     }
   }
@@ -1325,14 +1332,17 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
     invalidate();
   }
 
+  private boolean mLastComposingForKeys = false;
+
   public void invalidateComposingKeys() {
-    if (mKeyboard != null) {
-      final List<Key> keys = mKeyboard.getComposingKeys();
-      if (keys != null && keys.size() > 5) invalidateAllKeys();
-      else invalidateKeys(keys);
-    } else {
-      Timber.e("invalidateComposingKeys() mKeyboard==null");
-    }
+    if (mKeyboard == null) return;
+    final List<Key> keys = mKeyboard.getComposingKeys();
+    if (keys == null || keys.isEmpty()) return;
+    final boolean composingNow = Rime.isComposing();
+    if (composingNow == mLastComposingForKeys) return;
+    mLastComposingForKeys = composingNow;
+    if (keys.size() > 5) invalidateAllKeys();
+    else invalidateKeys(keys);
   }
 
   private boolean openPopupIfRequired(final MotionEvent me) {
@@ -1446,7 +1456,8 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
       mPopupKeyboard.showAtLocation(this, Gravity.NO_GRAVITY, x, y);
       mMiniKeyboardOnScreen = true;
       // mMiniKeyboard.onTouchEvent(getTranslatedEvent(me));
-      invalidateAllKeys();
+      mLastComposingForKeys = Rime.isComposing();
+    invalidateAllKeys();
       return true;
     } else {
       if (popupKey.getLongClick() != null) {
@@ -1724,7 +1735,8 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
     if (mPopupKeyboard.isShowing()) {
       mPopupKeyboard.dismiss();
       mMiniKeyboardOnScreen = false;
-      invalidateAllKeys();
+      mLastComposingForKeys = Rime.isComposing();
+    invalidateAllKeys();
     }
   }
 

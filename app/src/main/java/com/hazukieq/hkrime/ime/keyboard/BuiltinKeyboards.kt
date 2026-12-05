@@ -91,21 +91,7 @@ object BuiltinKeyboards {
             target[key] = map
         }
 
-        // 1) Hakka 12-key phonetic code keys (token-set native: zero surrogate encodings)
-        putIfAbsent("letter_1", "label" to "ng", "atoms" to "ng", "functional" to "false")
-        putIfAbsent("letter_3", "label" to "vur", "atoms" to "v,u,r", "functional" to "false")
-        putIfAbsent("letter_4", "label" to "mno", "atoms" to "m,n,o", "functional" to "false")
-        putIfAbsent("letter_5", "label" to "kl", "atoms" to "k,l", "functional" to "false")
-        putIfAbsent("letter_7", "label" to "ps", "atoms" to "p,s", "functional" to "false")
-        putIfAbsent("letter_8", "label" to "zj", "atoms" to "z,j", "functional" to "false")
-        putIfAbsent("letter_9", "label" to "qt", "atoms" to "q,t", "functional" to "false")
-        putIfAbsent("letter_a", "label" to "abc", "atoms" to "a,b,c", "functional" to "false")
-        putIfAbsent("letter_e", "label" to "def", "atoms" to "d,e,f", "functional" to "false")
-        putIfAbsent("letter_i", "label" to "ghi", "atoms" to "g,h,i", "functional" to "false")
-        putIfAbsent("letter_w", "label" to "th", "atoms" to "th", "functional" to "false")
-        putIfAbsent("letter_y", "label" to "nz", "atoms" to "nz", "functional" to "false")
-
-        // 2) Standard T9 9-key Pinyin code keys (token-set native: zero digit encodings)
+        // 1) Standard T9 9-key Pinyin code keys (token-set native: zero digit encodings)
         putIfAbsent("t9_1", "label" to "@分词", "text" to "@", "functional" to "false")
         putIfAbsent("t9_2", "label" to "ABC", "atoms" to "a,b,c", "functional" to "false")
         putIfAbsent("t9_3", "label" to "DEF", "atoms" to "d,e,f", "functional" to "false")
@@ -216,36 +202,7 @@ object BuiltinKeyboards {
         putIfAbsent("Tab1", "label" to "Tab", "send" to "Tab", "functional" to "false")
     }
 
-    /**
-     * 為主題中用戶自建的每個鍵盤 `keyboards.<id>` 自動註冊 `Keyboard_<id>` 觸發鍵，
-     * 讓用戶可以直接在按鍵裡寫 `click: Keyboard_<id>` 切換至自建鍵盤（不覆蓋已手動定義的同名 preset_keys）。
-     */
-    @JvmStatic
-    fun registerCustomKeyboardTriggers(
-        target: MutableMap<String, Map<String, String>>,
-        customKeyboards: Map<String, Map<String, *>>?,
-    ) {
-        if (customKeyboards.isNullOrEmpty()) return
-        for ((rawId, def) in customKeyboards) {
-            val id = canonicalName(rawId)
-            if (isUtility(id)) continue
-            val triggerName = "Keyboard_$id"
-            if (target.containsKey(triggerName)) continue
-            val displayName = def["name"]?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: id
-            target[triggerName] = linkedMapOf(
-                "label" to KeyboardLayoutResolver.clampToggleLabel(displayName),
-                "send" to "Eisu_toggle",
-                "select" to id,
-                "functional" to "false",
-            )
-        }
-    }
-
     /** Returns the strongly-typed Kotlin DSL [KeyboardSpec] for any built-in keyboard ID. */
     @JvmStatic
     fun specOf(name: String): KeyboardSpec = BuiltinKeyboardSpecs.byId(canonicalName(name))
-
-    /** Lazily builds the keyboard map definition for any built-in keyboard ID. */
-    @JvmStatic
-    fun build(name: String): Map<String, Any> = specOf(name).toLegacyKeyboardMap()
 }
