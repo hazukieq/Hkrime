@@ -984,6 +984,9 @@ public class Trime extends LifecycleInputMethodService {
       // Bind the selected keyboard to the input view.
       Keyboard sk = keyboardSwitcher.getCurrentKeyboard();
       mainKeyboardView.setKeyboard(sk);
+      if (textInputManager != null) {
+        textInputManager.syncKeyboardSyllableSidebar();
+      }
       dispatchCapsStateToInputView();
     }
   }

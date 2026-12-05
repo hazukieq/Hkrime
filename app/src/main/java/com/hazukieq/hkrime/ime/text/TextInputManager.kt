@@ -246,6 +246,9 @@ class TextInputManager private constructor() :
         ).also { sidebar ->
             sidebar.onConfirmPhonetic = { reading, initialOnly, key -> confirmTwelveKeyPhonetic(reading, initialOnly, key) }
             sidebar.onInitialLetter = { letter -> onInitialLetter(letter) }
+            sidebar.onCommitPunctuation = { punct ->
+                activeEditorInstance.commitText(punct, false)
+            }
         }
         candidateBarBinder = CandidateBarBinder(candidateView)
         multiKeyController = MultiKeyController(
@@ -933,8 +936,9 @@ class TextInputManager private constructor() :
         if (preferredChanged && (Rime.isComposing() || composition.active)) refreshPreeditAfterSnapshot()
     }
 
-    /** 同步鍵盤左側動態「拼音推進」列（僅非 26 鍵音碼 + 鍵盤主動開啟 + 未展開大面板時顯示）。 */
-    private fun syncKeyboardSyllableSidebar(snapshot: PanelSnapshot = currentSnapshot) {
+    /** 同步鍵盤左側常駐強制覆蓋列（開啟 `syllableSidebar` 且無全屏面板遮擋時始終與音節推進列保持同一套 UI）。 */
+    @JvmOverloads
+    fun syncKeyboardSyllableSidebar(snapshot: PanelSnapshot = currentSnapshot) {
         val anyOverlayOpen =
             candidatePanelController?.isShown == true ||
                 symbolPanelController?.isShown == true ||
@@ -1528,7 +1532,7 @@ class TextInputManager private constructor() :
             return
         }
         candidateBarBinder?.clear()
-        keyboardSyllableSidebarController?.hide()
+        syncKeyboardSyllableSidebar(PanelSnapshot.EMPTY)
         if (!isCandidatePanelShown() && !panelWanted) return
         if (!Rime.isComposing()) {
             hideCandidatePanel()

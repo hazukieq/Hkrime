@@ -767,11 +767,7 @@ public class Keyboard {
     return mSyllableSidebarEnabled;
   }
 
-  /**
-   * 計算鍵盤左側動態「拼音推進」列的真實覆蓋矩形（對應 `[startRow..endRow]` 每行最左側按鍵的聯合邊界）。
-   * 由於鍵盤允許自定義列寬/行高/行數，直接從實際佈局後的 `mKeys` 測量，確保嚴絲合縫且絕不遮擋底行功能鍵。
-   */
-  public Rect computeLeftSidebarRect() {
+  private List<Key> getLeftSidebarKeys() {
     if (!mSyllableSidebarEnabled || mKeys == null || mKeys.isEmpty()) return null;
     // 按 y 座標升序提取每一行的最左側按鍵
     List<Integer> rowYs = new ArrayList<>();
@@ -794,7 +790,6 @@ public class Keyboard {
       }
     }
     if (leftKeys.isEmpty()) return null;
-    // 按 y 排序（通常已按行序，保險起見按 rowYs 順序取索引）
     List<Integer> order = new ArrayList<>(leftKeys.size());
     for (int i = 0; i < leftKeys.size(); i++) order.add(i);
     order.sort((a, b) -> Integer.compare(rowYs.get(a), rowYs.get(b)));
@@ -803,12 +798,25 @@ public class Keyboard {
     int end = Math.min(order.size() - 1, mSyllableSidebarEndRow);
     if (start > end) return null;
 
+    List<Key> result = new ArrayList<>(end - start + 1);
+    for (int r = start; r <= end; r++) {
+      result.add(leftKeys.get(order.get(r)));
+    }
+    return result;
+  }
+
+  /**
+   * 計算鍵盤左側動態「拼音推進」列的真實覆蓋矩形（對應 `[startRow..endRow]` 每行最左側按鍵的聯合邊界）。
+   * 由於鍵盤允許自定義列寬/行高/行數，直接從實際佈局後的 `mKeys` 測量，確保嚴絲合縫且絕不遮擋底行功能鍵。
+   */
+  public Rect computeLeftSidebarRect() {
+    List<Key> keys = getLeftSidebarKeys();
+    if (keys == null || keys.isEmpty()) return null;
     int left = Integer.MAX_VALUE;
     int top = Integer.MAX_VALUE;
     int right = Integer.MIN_VALUE;
     int bottom = Integer.MIN_VALUE;
-    for (int r = start; r <= end; r++) {
-      Key k = leftKeys.get(order.get(r));
+    for (Key k : keys) {
       left = Math.min(left, k.getX());
       top = Math.min(top, k.getY());
       right = Math.max(right, k.getX() + k.getWidth());
@@ -816,5 +824,21 @@ public class Keyboard {
     }
     if (right <= left || bottom <= top) return null;
     return new Rect(left, top, right, bottom);
+  }
+
+  /**
+   * 提取左側覆蓋列在空閒態的原始標點/符號標籤（按行序），用於強制覆蓋時與音節推進列保持同一套 UI。
+   */
+  public List<String> getLeftSidebarIdleLabels() {
+    List<Key> keys = getLeftSidebarKeys();
+    List<String> labels = new ArrayList<>();
+    if (keys == null) return labels;
+    for (Key k : keys) {
+      String label = k.getLabel();
+      if (label != null && !label.trim().isEmpty()) {
+        labels.add(label.trim());
+      }
+    }
+    return labels;
   }
 }

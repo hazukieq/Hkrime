@@ -18,12 +18,12 @@ import com.hazukieq.hkrime.ime.keyboard.KeyboardView
 import com.hazukieq.hkrime.ime.text.CandidateGroupAdapter
 
 /**
- * 鍵盤左側動態「拼音推進」列控制器（複用展開面板左列 [CandidateGroupAdapter] 與點擊語義）。
+ * 鍵盤左側「拼音推進 / 標點」常駐強制覆蓋列控制器（複用展開面板左列 [CandidateGroupAdapter] 與點擊語義）。
  *
- * 嚴格雙閘門：
- * 1. 僅面向**音碼非 26 鍵**（多鍵 `phoneticNavigation == true` 且非直出方案）；
- * 2. 僅在當前鍵盤配置主動開啟 `syllableSidebar` 時啟用；
- * 3. 無 composing 時自動 `GONE` 露出鍵盤原本左列標點鍵，composing 時動態覆蓋指定行區域並支援上下滾動。
+ * 設計原則：
+ * 1. 只要當前鍵盤主動開啟 `syllableSidebar` 且未打開全屏覆蓋面板，該列**始終強制覆蓋**指定行區域，
+ *    空閒態（標點列表）與輸入態（音節推進列表）使用完全同一套容器與行項 UI，零跳變、零視覺差異；
+ * 2. 僅在非 26 鍵音碼且有 composing 音節推進項時切換為音節列表，其餘時刻平滑顯示可滾動常用標點列表。
  */
 class KeyboardSyllableSidebarController(
     private val context: Context,
@@ -32,14 +32,24 @@ class KeyboardSyllableSidebarController(
 ) {
     var onConfirmPhonetic: ((String, Boolean, String) -> Unit)? = null
     var onInitialLetter: ((String) -> Unit)? = null
+    var onCommitPunctuation: ((String) -> Unit)? = null
 
     private val adapter = CandidateGroupAdapter(context, compact = true) { item -> onPick(item) }
     private var currentSnapshot: PanelSnapshot = PanelSnapshot.EMPTY
     private var currentRows: List<SyllableGroup> = emptyList()
+    private var currentIdlePuncts: List<String> = emptyList()
+    private var showingSyllables: Boolean = false
     private var lastBounds: Rect? = null
     private var lastInput: String = ""
     private var lastRemaining: String = ""
     private var lastDepth: Int = 0
+    private var lastKeyboard: Keyboard? = null
+
+    companion object {
+        private val DEFAULT_IDLE_PUNCTS = listOf(
+            "，", "。", "？", "！", "、", "：", "；", "……", "“", "”", "（", "）", "—", "~", "@", "#", "-",
+        )
+    }
 
     init {
         sidebarView?.apply {
@@ -91,17 +101,22 @@ class KeyboardSyllableSidebarController(
         if (view.visibility != View.GONE) {
             view.visibility = View.GONE
         }
-        if (currentRows.isNotEmpty()) {
+        if (currentRows.isNotEmpty() || currentIdlePuncts.isNotEmpty()) {
             currentRows = emptyList()
+            currentIdlePuncts = emptyList()
             adapter.clear()
         }
+        showingSyllables = false
         lastInput = ""
         lastRemaining = ""
         lastDepth = 0
+        lastKeyboard = null
     }
 
     /**
-     * 按雙閘門與當前快照刷新左側動態推進列。
+     * 按當前鍵盤與快照刷新左側常駐強制覆蓋列：
+     * - 鍵盤開啟 `syllableSidebar` 且無全屏面板遮擋時始終顯示同一套 UI；
+     * - 非 26 鍵音碼輸入態顯示音節推進，空閒態顯示可滾動標點列表。
      */
     fun sync(
         snapshot: PanelSnapshot,
@@ -110,16 +125,7 @@ class KeyboardSyllableSidebarController(
         panelShown: Boolean,
     ) {
         val view = sidebarView ?: return
-        if (panelShown || !isNon26Phonetic || !snapshot.phoneticNavigation || snapshot.isEmpty) {
-            hide()
-            return
-        }
-        if (keyboard == null || !keyboard.isSyllableSidebarEnabled) {
-            hide()
-            return
-        }
-        val rows = snapshot.sidebarGroups
-        if (rows.isEmpty()) {
+        if (panelShown || keyboard == null || !keyboard.isSyllableSidebarEnabled) {
             hide()
             return
         }
@@ -149,40 +155,91 @@ class KeyboardSyllableSidebarController(
             adapter.setCompactWidthPx(targetRect.width())
         }
 
-        val shouldScrollTop =
-            snapshot.input != lastInput ||
-                snapshot.remaining != lastRemaining ||
-                snapshot.phonetics.size != lastDepth
-        currentSnapshot = snapshot
-        currentRows = rows
-        lastInput = snapshot.input
-        lastRemaining = snapshot.remaining
-        lastDepth = snapshot.phonetics.size
+        val rows = if (isNon26Phonetic && snapshot.phoneticNavigation && !snapshot.isEmpty) {
+            snapshot.sidebarGroups
+        } else {
+            emptyList()
+        }
 
-        val selectedInitial = snapshot.initial
-        val items = rows.mapIndexed { idx, group ->
-            val selected =
-                group.segment == INITIAL_LETTER_SEGMENT &&
-                    selectedInitial != null &&
-                    group.reading == selectedInitial
-            CandidateGroupAdapter.GroupItem(
-                index = idx,
-                reading = group.reading,
-                selected = selected,
-                count = 0,
-                contextKey = snapshot.contextKey,
-            )
-        }
-        adapter.submit(items)
-        if (view.visibility != View.VISIBLE) {
-            view.visibility = View.VISIBLE
-        }
-        if (shouldScrollTop) {
-            view.scrollToPosition(0)
+        if (rows.isNotEmpty()) {
+            val shouldScrollTop =
+                !showingSyllables ||
+                    snapshot.input != lastInput ||
+                    snapshot.remaining != lastRemaining ||
+                    snapshot.phonetics.size != lastDepth
+            showingSyllables = true
+            currentSnapshot = snapshot
+            currentRows = rows
+            lastInput = snapshot.input
+            lastRemaining = snapshot.remaining
+            lastDepth = snapshot.phonetics.size
+            lastKeyboard = keyboard
+
+            val selectedInitial = snapshot.initial
+            val items = rows.mapIndexed { idx, group ->
+                val selected =
+                    group.segment == INITIAL_LETTER_SEGMENT &&
+                        selectedInitial != null &&
+                        group.reading == selectedInitial
+                CandidateGroupAdapter.GroupItem(
+                    index = idx,
+                    reading = group.reading,
+                    selected = selected,
+                    count = 0,
+                    contextKey = snapshot.contextKey,
+                )
+            }
+            adapter.submit(items)
+            if (view.visibility != View.VISIBLE) {
+                view.visibility = View.VISIBLE
+            }
+            if (shouldScrollTop) {
+                view.scrollToPosition(0)
+            }
+        } else {
+            val puncts = buildIdlePuncts(keyboard)
+            val shouldScrollTop = showingSyllables || lastKeyboard !== keyboard || currentIdlePuncts != puncts
+            showingSyllables = false
+            currentSnapshot = PanelSnapshot.EMPTY
+            currentRows = emptyList()
+            currentIdlePuncts = puncts
+            lastInput = ""
+            lastRemaining = ""
+            lastDepth = 0
+            lastKeyboard = keyboard
+
+            val items = puncts.mapIndexed { idx, symbol ->
+                CandidateGroupAdapter.GroupItem(
+                    index = idx,
+                    reading = symbol,
+                    selected = false,
+                    count = 0,
+                )
+            }
+            adapter.submit(items)
+            if (view.visibility != View.VISIBLE) {
+                view.visibility = View.VISIBLE
+            }
+            if (shouldScrollTop) {
+                view.scrollToPosition(0)
+            }
         }
     }
 
+    private fun buildIdlePuncts(keyboard: Keyboard): List<String> {
+        val out = LinkedHashSet<String>(DEFAULT_IDLE_PUNCTS.size + 4)
+        keyboard.leftSidebarIdleLabels.forEach { label ->
+            if (label.isNotBlank()) out.add(label)
+        }
+        out.addAll(DEFAULT_IDLE_PUNCTS)
+        return out.toList()
+    }
+
     private fun onPick(item: CandidateGroupAdapter.GroupItem) {
+        if (!showingSyllables) {
+            currentIdlePuncts.getOrNull(item.index)?.let { onCommitPunctuation?.invoke(it) }
+            return
+        }
         val target = currentRows.getOrNull(item.index) ?: return
         if (!CandidateSelection.isCurrent(item.contextKey, currentSnapshot.contextKey)) return
         when {
