@@ -670,8 +670,10 @@ public class Trime extends LifecycleInputMethodService {
     Timber.i("onCreateInputView()");
     // 初始化键盘布局
     super.onCreateInputView();
-    Rime.get(this);
+    // 觸屏路徑下 Rime.get() 已在 onCreate -> Config.prepareRime 投遞至後台 RimeEngineExecutor，
+    // 這裡不再同步阻塞，讓視圖 inflate 與引擎初始化 / KenLM mmap 真正並行執行。
     if (isHardwareKeyboardModeActive()) {
+      Rime.get(this);
       showingHardwareCanvas = true;
       return getHardwareController().createCanvasView();
     }

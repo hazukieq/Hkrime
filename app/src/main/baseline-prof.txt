@@ -1,0 +1,32 @@
+# hkrime ART Baseline Profile (Hot Startup & First-Keystroke Path)
+# 安裝後由 androidx.profileinstaller / ART 提前 AOT 編譯，消除新裝首次彈鍵盤與首鍵的 DEX 解釋耗時。
+
+HSPLcom/hazukieq/hkrime/TrimeApplication;->**(**)**
+HSPLcom/hazukieq/hkrime/ime/core/Trime;->**(**)**
+HSPLcom/hazukieq/hkrime/ime/core/EditorInstance;->**(**)**
+HSPLcom/hazukieq/hkrime/core/Rime;->**(**)**
+HSPLcom/hazukieq/hkrime/core/RimeEngineExecutor;->**(**)**
+HSPLcom/hazukieq/hkrime/data/Config;->**(**)**
+HSPLcom/hazukieq/hkrime/data/AppPrefs;->**(**)**
+HSPLcom/hazukieq/hkrime/data/KeyboardLayoutResolver;->**(**)**
+HSPLcom/hazukieq/hkrime/ime/keyboard/KeyboardSwitcher;->**(**)**
+HSPLcom/hazukieq/hkrime/ime/keyboard/KeyboardView;->**(**)**
+HSPLcom/hazukieq/hkrime/ime/keyboard/Keyboard;->**(**)**
+HSPLcom/hazukieq/hkrime/ime/keyboard/Key;->**(**)**
+HSPLcom/hazukieq/hkrime/ime/keyboard/Event;->**(**)**
+HSPLcom/hazukieq/hkrime/ime/keyboard/BuiltinKeyboards;->**(**)**
+HSPLcom/hazukieq/hkrime/ui/keyboard/BuiltinKeyboardSpecs;->**(**)**
+HSPLcom/hazukieq/hkrime/ui/keyboard/KeyboardSpec;->**(**)**
+HSPLcom/hazukieq/hkrime/ime/text/TextInputManager;->**(**)**
+HSPLcom/hazukieq/hkrime/ime/text/Candidate;->**(**)**
+HSPLcom/hazukieq/hkrime/ime/text/CandidateGroupAdapter;->**(**)**
+HSPLcom/hazukieq/hkrime/core/panel/CandidateBarBinder;->**(**)**
+HSPLcom/hazukieq/hkrime/core/panel/KeyboardSyllableSidebarController;->**(**)**
+HSPLcom/hazukieq/hkrime/core/panel/RecommendationLayer;->**(**)**
+HSPLcom/hazukieq/hkrime/core/panel/NeuralLmReranker;->**(**)**
+HSPLcom/hazukieq/hkrime/core/panel/PanelSnapshot;->**(**)**
+HSPLcom/hazukieq/hkrime/core/multikey/MultiKeyController;->**(**)**
+HSPLcom/hazukieq/hkrime/core/multikey/MultiKeySnapshotBuilder;->**(**)**
+HSPLcom/hazukieq/hkrime/core/multikey/PreeditPresentation;->**(**)**
+HSPLcom/hazukieq/hkrime/core/twelvekey/TwelveKeySnapshotBuilder;->**(**)**
+HSPLcom/hazukieq/hkrime/core/twelvekey/TwelveKeyPreedit;->**(**)**

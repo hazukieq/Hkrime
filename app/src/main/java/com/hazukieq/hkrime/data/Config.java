@@ -157,7 +157,14 @@ public class Config {
     // 從 /sdcard/rime 補充用戶學習數據，來源目錄保持只讀。
     migrateLegacyUserDict(methodName);
     Timber.d("%sRime.get", methodName);
-    Rime.get(context, !isExist); // 覆蓋時不強制部署
+    if (isExist) {
+      // 數據目錄已就緒（冷啟動/覆蓋安裝）：將 Rime 引擎初始化與 .klm mmap 剝離至專用後台引擎線程，
+      // 不再阻塞 Trime.onCreate() 主線程與鍵盤首幀彈出；首次按鍵若引擎仍在收尾，Rime.get() 內鎖安全等待。
+      final Context appCtx = context.getApplicationContext();
+      com.hazukieq.hkrime.core.RimeEngineExecutor.post(() -> Rime.get(appCtx, false));
+    } else {
+      Rime.get(context, true); // 首次全新部署同步執行
+    }
     Timber.d("%sfinish", methodName);
   }
 

@@ -117,6 +117,8 @@ dependencies {
     // 强类型 JSON 解析（主题 theme.json、自定义布局 keyboards/*.json 及单测 golden）
     implementation 'com.google.code.gson:gson:2.8.9'
     implementation 'com.google.android.material:material:1.8.0'
+    // Baseline Profile 靜態安裝器：新安裝/升級後由 ART 預編譯冷啟動與首幀繪製熱路徑
+    implementation 'androidx.profileinstaller:profileinstaller:1.3.1'
 
     // 仪器测试（部署 / OpenCC 功能验证）
     androidTestImplementation 'androidx.test.ext:junit:1.1.5'

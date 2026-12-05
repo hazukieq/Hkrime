@@ -29,104 +29,37 @@
             android:paddingBottom="4dp"
             android:visibility="gone" />
 
-        <!-- 展開面板：只覆蓋鍵盤區，候選欄（第一行）保持可見。 -->
-        <LinearLayout
-            android:id="@+id/candidate_panel_root"
+        <!-- 5 個次級面板全部改為 ViewStub 懶加載：首幀 onCreateInputView 只 inflate 候選條 + 鍵盤，
+             徹底避免新增面板導致冷啟動彈鍵盤變慢。 -->
+        <ViewStub
+            android:id="@+id/stub_candidate_panel"
+            android:layout="@layout/candidate_panel"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@color/panel_surface_fallback"
-            android:orientation="vertical"
-            android:visibility="gone">
+            android:layout_height="match_parent" />
 
-            <!-- 候選條與展開面板之間的細分割線 -->
-            <View
-                android:id="@+id/panel_top_divider"
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:background="@color/modern_hairline" />
+        <ViewStub
+            android:id="@+id/stub_symbol_panel"
+            android:layout="@layout/symbol_panel"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:orientation="horizontal">
+        <ViewStub
+            android:id="@+id/stub_edit_panel"
+            android:layout="@layout/edit_panel"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
 
-                <!-- 左側：拼音音節組 + 首拼行（同一份列表，首拼在底部） -->
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/candidate_group_list"
-                    android:layout_width="78dp"
-                    android:layout_height="match_parent"
-                    android:background="@color/panel_group_bg_fallback"
-                    android:clipToPadding="false"
-                    android:overScrollMode="never"
-                    android:paddingTop="6dp"
-                    android:paddingBottom="6dp" />
+        <ViewStub
+            android:id="@+id/stub_clipboard_panel"
+            android:layout="@layout/clipboard_panel"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
 
-                <!-- 左列與右側候選區之間的縱向細分割線 -->
-                <View
-                    android:id="@+id/panel_rail_divider"
-                    android:layout_width="1dp"
-                    android:layout_height="match_parent"
-                    android:background="@color/modern_hairline" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <androidx.recyclerview.widget.RecyclerView
-                        android:id="@+id/candidate_panel"
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:layout_weight="1"
-                        android:clipToPadding="false"
-                        android:overScrollMode="never"
-                        android:paddingStart="10dp"
-                        android:paddingEnd="3dp"
-                        android:paddingTop="8dp"
-                        android:paddingBottom="4dp" />
-
-                    <!-- 底部緊湊退格區：不遮擋候選格，與鍵盤退格鍵風格統一（SF Symbols 矢量圖標） -->
-                    <ImageView
-                        android:id="@+id/panel_backspace"
-                        android:layout_width="64dp"
-                        android:layout_height="38dp"
-                        android:layout_gravity="end"
-                        android:layout_marginTop="2dp"
-                        android:layout_marginEnd="10dp"
-                        android:layout_marginBottom="6dp"
-                        android:background="@drawable/panel_backspace_bg"
-                        android:clickable="true"
-                        android:contentDescription="@string/backspace"
-                        android:elevation="0dp"
-                        android:focusable="true"
-                        android:padding="8dp"
-                        android:scaleType="centerInside"
-                        android:src="@drawable/ic_sf_delete_left" />
-                </LinearLayout>
-            </LinearLayout>
-        </LinearLayout>
-
-        <!-- 原生符号/表情面板（布局固定不接受主题编辑，词库来自 /sdcard/hkrime/symbols/*.txt） -->
-        <include
-            android:id="@+id/symbol_panel"
-            layout="@layout/symbol_panel" />
-
-        <!-- 原生文字编辑面板（布局固定不接受主题编辑，自动跟随主题配色） -->
-        <include
-            android:id="@+id/edit_panel"
-            layout="@layout/edit_panel" />
-
-        <!-- 原生剪切板面板（与文字编辑面板/候选面板保持视觉统一，自动跟随主题配色） -->
-        <include
-            android:id="@+id/clipboard_panel"
-            layout="@layout/clipboard_panel" />
-
-        <!-- 原生快捷面板（键盘布局 / 方案开关 / 主题配色，与剪切板面板视觉完全统一） -->
-        <include
-            android:id="@+id/quick_sheet_panel"
-            layout="@layout/quick_sheet_panel" />
+        <ViewStub
+            android:id="@+id/stub_quick_sheet_panel"
+            android:layout="@layout/quick_sheet_panel"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
     </FrameLayout>
 
 </LinearLayout>

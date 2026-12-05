@@ -1,6 +1,7 @@
 package com.hazukieq.hkrime.core.multikey
 
 import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.RimeEngineExecutor
 import com.hazukieq.hkrime.core.panel.EngineLocalState
 import com.hazukieq.hkrime.core.panel.PanelSnapshot
 import com.hazukieq.hkrime.core.panel.PanelSnapshotCommon
@@ -155,7 +156,7 @@ class MultiKeyController(
         val rankingEnabled = appRankingEnabled
         val gen = ++generation
         refreshJob?.cancel()
-        refreshJob = scope.launch(Dispatchers.Default) {
+        refreshJob = scope.launch(RimeEngineExecutor.dispatcher) {
             if (!immediate) delay(DEBOUNCE_MS)
             val activeAtStart = MultiKeyProfile.active
             // 只有客語 12 鍵才等待客語詞典索引就緒；9 鍵拼音與動態多鍵零等待、零觸達客語字表。

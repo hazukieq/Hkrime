@@ -347,6 +347,7 @@ public class Rime {
   }
 
   private static volatile Rime self;
+  private static volatile boolean sInitialized = false;
 
   /**
    * 主線程不等待維護：先標記 pending，交背景 join，完成後建立 session、讀方案並重綁鍵盤。
@@ -1422,20 +1423,19 @@ public class Rime {
   }
 
   public static Rime get(Context context, boolean full_check) {
-    Rime instance = self;
-    if (instance == null) {
-      synchronized (ENGINE_LOCK) {
-        instance = self;
-        if (instance == null) {
-          if (full_check) {
-            OpenCCDictManager.internalDeploy();
-          }
-          instance = new Rime(context, full_check);
-          self = instance;
-        }
-      }
+    if (sInitialized && self != null) {
+      return self;
     }
-    return instance;
+    synchronized (ENGINE_LOCK) {
+      if (self == null) {
+        if (full_check) {
+          OpenCCDictManager.internalDeploy();
+        }
+        self = new Rime(context, full_check);
+      }
+      sInitialized = true;
+      return self;
+    }
   }
 
   public static Rime get(Context context) {

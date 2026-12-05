@@ -131,6 +131,11 @@ class TextInputManager private constructor() :
         MultiKeyProfile.Mandarin9Key -> "p9key"
         else -> "multikey"
     }
+    private var stubCandidatePanel: android.view.ViewStub? = null
+    private var stubSymbolPanel: android.view.ViewStub? = null
+    private var stubEditPanel: android.view.ViewStub? = null
+    private var stubClipboardPanel: android.view.ViewStub? = null
+    private var stubQuickSheetPanel: android.view.ViewStub? = null
     private var candidatePanelController: CandidatePanelController? = null
     private var symbolPanelController: SymbolPanelController? = null
     private var editPanelController: EditPanelController? = null
@@ -219,29 +224,21 @@ class TextInputManager private constructor() :
             it.reset(trime)
         }
 
-        // 候選展開面板（所有方案都只讀快照：12 鍵由引擎按鍵驅動，全字母方案開面板時現算）
+        // 5 個次級面板均改為 ViewStub 懶加載：首幀 onCreateInputView 僅保留 stub 引用，
+        // 首次點開對應面板時再按需 inflate 與綁定 Controller，冷啟動零膨脹。
         inputArea = uiBinding.main.inputArea
-        candidatePanelRoot = uiBinding.main.candidatePanelRoot
-        candidatePanelController = CandidatePanelController(
-            context = trime,
-            keyboardView = mainKeyboardView,
-            inputArea = inputArea,
-            panelRoot = candidatePanelRoot,
-            groupListView = uiBinding.main.candidateGroupList,
-            grid = uiBinding.main.candidatePanel,
-            backspaceView = uiBinding.main.panelBackspace,
-            topDivider = uiBinding.main.panelTopDivider,
-            railDivider = uiBinding.main.panelRailDivider,
-        ).also { controller ->
-            controller.onPickCandidate = { item -> onPickPanelCandidate(item) }
-            controller.onConfirmPhonetic = { reading, initialOnly, key -> confirmTwelveKeyPhonetic(reading, initialOnly, key) }
-            controller.onInitialLetter = { letter -> onInitialLetter(letter) }
-            controller.onDirectRailFilter = { filter, reading -> applyDirectRailFilter(filter, reading) }
-            controller.onLoadAll = { loadAllPanelCandidates() }
-            controller.onHideKeyboard = { trime.requestHideSelf(0) }
-            // 面板右下的退格鍵：與鍵盤退格走同一條鏈路（引擎刪除 + 通知刷新面板）
-            controller.onBackspace = { onKey(KeyEvent.KEYCODE_DEL, 0) }
-        }
+        stubCandidatePanel = uiBinding.main.stubCandidatePanel
+        stubSymbolPanel = uiBinding.main.stubSymbolPanel
+        stubEditPanel = uiBinding.main.stubEditPanel
+        stubClipboardPanel = uiBinding.main.stubClipboardPanel
+        stubQuickSheetPanel = uiBinding.main.stubQuickSheetPanel
+        candidatePanelRoot = null
+        candidatePanelController = null
+        symbolPanelController = null
+        editPanelController = null
+        clipboardPanelController = null
+        quickSheetPanelController?.destroy()
+        quickSheetPanelController = null
         keyboardSyllableSidebarController = KeyboardSyllableSidebarController(
             context = trime,
             keyboardView = mainKeyboardView,
@@ -250,11 +247,55 @@ class TextInputManager private constructor() :
             sidebar.onConfirmPhonetic = { reading, initialOnly, key -> confirmTwelveKeyPhonetic(reading, initialOnly, key) }
             sidebar.onInitialLetter = { letter -> onInitialLetter(letter) }
         }
-        val symBinding = uiBinding.main.symbolPanel
-        symbolPanelController = SymbolPanelController(
+        candidateBarBinder = CandidateBarBinder(candidateView)
+        multiKeyController = MultiKeyController(
+            scope = this,
+            onSnapshot = { snapshot -> onMultiKeySnapshot(snapshot) },
+            hakka12KeyHooks = hakka12KeyHooks,
+        )
+    }
+
+    private fun ensureCandidatePanelController(): CandidatePanelController? {
+        candidatePanelController?.let { return it }
+        val stub = stubCandidatePanel ?: return null
+        val inflated = stub.inflate()
+        stubCandidatePanel = null
+        val b = com.hazukieq.hkrime.databinding.CandidatePanelBinding.bind(inflated)
+        candidatePanelRoot = b.candidatePanelRoot
+        return CandidatePanelController(
             context = trime,
-            keyboardView = uiBinding.main.mainKeyboardView,
-            inputArea = uiBinding.main.inputArea,
+            keyboardView = mainKeyboardView,
+            inputArea = inputArea,
+            panelRoot = b.candidatePanelRoot,
+            groupListView = b.candidateGroupList,
+            grid = b.candidatePanel,
+            backspaceView = b.panelBackspace,
+            topDivider = b.panelTopDivider,
+            railDivider = b.panelRailDivider,
+        ).also { controller ->
+            controller.onPickCandidate = { item -> onPickPanelCandidate(item) }
+            controller.onConfirmPhonetic = { reading, initialOnly, key -> confirmTwelveKeyPhonetic(reading, initialOnly, key) }
+            controller.onInitialLetter = { letter -> onInitialLetter(letter) }
+            controller.onDirectRailFilter = { filter, reading -> applyDirectRailFilter(filter, reading) }
+            controller.onLoadAll = { loadAllPanelCandidates() }
+            controller.onHideKeyboard = { trime.requestHideSelf(0) }
+            controller.onBackspace = { onKey(KeyEvent.KEYCODE_DEL, 0) }
+            candidatePanelController = controller
+        }
+    }
+
+    private fun ensureSymbolPanelController(): SymbolPanelController? {
+        symbolPanelController?.let { return it }
+        val stub = stubSymbolPanel ?: return null
+        val kv = mainKeyboardView ?: return null
+        val area = inputArea ?: return null
+        val inflated = stub.inflate()
+        stubSymbolPanel = null
+        val symBinding = com.hazukieq.hkrime.databinding.SymbolPanelBinding.bind(inflated)
+        return SymbolPanelController(
+            context = trime,
+            keyboardView = kv,
+            inputArea = area,
             panelRoot = symBinding.symbolPanelRoot,
             gridView = symBinding.symbolGrid,
             tabsView = symBinding.symbolTabs,
@@ -268,12 +309,22 @@ class TextInputManager private constructor() :
             controller.onCommitSymbol = { symbol ->
                 activeEditorInstance.commitText(symbol, false)
             }
+            symbolPanelController = controller
         }
-        val editBinding = uiBinding.main.editPanel
-        editPanelController = EditPanelController(
+    }
+
+    private fun ensureEditPanelController(): EditPanelController? {
+        editPanelController?.let { return it }
+        val stub = stubEditPanel ?: return null
+        val kv = mainKeyboardView ?: return null
+        val area = inputArea ?: return null
+        val inflated = stub.inflate()
+        stubEditPanel = null
+        val editBinding = com.hazukieq.hkrime.databinding.EditPanelBinding.bind(inflated)
+        return EditPanelController(
             context = trime,
-            keyboardView = uiBinding.main.mainKeyboardView,
-            inputArea = uiBinding.main.inputArea,
+            keyboardView = kv,
+            inputArea = area,
             panelRoot = editBinding.editPanelRoot,
             btnBack = editBinding.editBtnBack,
             iconBack = editBinding.editIconBack,
@@ -295,7 +346,17 @@ class TextInputManager private constructor() :
         ).also { controller ->
             controller.onAction = { action, selecting -> handleEditPanelAction(action, selecting) }
             controller.onSelectModeChanged = { resetEditSelectionAnchor() }
+            editPanelController = controller
         }
+    }
+
+    private fun ensureClipboardPanelController(): ClipboardPanelController? {
+        clipboardPanelController?.let { return it }
+        val stub = stubClipboardPanel ?: return null
+        val kv = mainKeyboardView ?: return null
+        val area = inputArea ?: return null
+        val inflated = stub.inflate()
+        stubClipboardPanel = null
         val store = clipboardStore ?: ClipboardStore.create(trime).also { s ->
             clipboardStore = s
             s.syncFromSystem(trime)
@@ -309,12 +370,12 @@ class TextInputManager private constructor() :
             clipChangeListener = listener
             runCatching { cm?.addPrimaryClipChangedListener(listener) }
         }
-        val clipBinding = uiBinding.main.clipboardPanel
-        clipboardPanelController = ClipboardPanelController(
+        val clipBinding = com.hazukieq.hkrime.databinding.ClipboardPanelBinding.bind(inflated)
+        return ClipboardPanelController(
             context = trime,
             store = store,
-            keyboardView = uiBinding.main.mainKeyboardView,
-            inputArea = uiBinding.main.inputArea,
+            keyboardView = kv,
+            inputArea = area,
             panelRoot = clipBinding.clipboardPanelRoot,
             btnBack = clipBinding.clipboardBtnBack,
             iconBack = clipBinding.clipboardIconBack,
@@ -333,13 +394,22 @@ class TextInputManager private constructor() :
             controller.onCommitText = { text ->
                 activeEditorInstance.commitText(text, false)
             }
+            clipboardPanelController = controller
         }
-        val quickBinding = uiBinding.main.quickSheetPanel
-        quickSheetPanelController?.destroy()
-        quickSheetPanelController = com.hazukieq.hkrime.ime.panel.QuickSheetPanelController(
+    }
+
+    private fun ensureQuickSheetPanelController(): com.hazukieq.hkrime.ime.panel.QuickSheetPanelController? {
+        quickSheetPanelController?.let { return it }
+        val stub = stubQuickSheetPanel ?: return null
+        val kv = mainKeyboardView ?: return null
+        val area = inputArea ?: return null
+        val inflated = stub.inflate()
+        stubQuickSheetPanel = null
+        val quickBinding = com.hazukieq.hkrime.databinding.QuickSheetPanelBinding.bind(inflated)
+        return com.hazukieq.hkrime.ime.panel.QuickSheetPanelController(
             context = trime,
-            keyboardView = uiBinding.main.mainKeyboardView,
-            inputArea = uiBinding.main.inputArea,
+            keyboardView = kv,
+            inputArea = area,
             panelRoot = quickBinding.quickSheetPanelRoot,
             btnBack = quickBinding.quickSheetBtnBack,
             iconBack = quickBinding.quickSheetIconBack,
@@ -348,13 +418,7 @@ class TextInputManager private constructor() :
             topDivider = quickBinding.quickSheetTopDivider,
             listView = quickBinding.quickSheetList,
             emptyView = quickBinding.quickSheetEmpty,
-        )
-        candidateBarBinder = CandidateBarBinder(candidateView)
-        multiKeyController = MultiKeyController(
-            scope = this,
-            onSnapshot = { snapshot -> onMultiKeySnapshot(snapshot) },
-            hakka12KeyHooks = hakka12KeyHooks,
-        )
+        ).also { quickSheetPanelController = it }
     }
 
     /**
@@ -749,11 +813,12 @@ class TextInputManager private constructor() :
                 if (!showIfHidden && !isCandidatePanelShown()) return@withContext
                 lastDirectContextKey = fullSnapshot.contextKey
                 val tUi = System.nanoTime()
-                candidatePanelController?.submit(fullSnapshot, preserveReading = preserveReading)
-                if (showIfHidden && candidatePanelController?.isShown != true) {
-                    candidatePanelController?.show()
+                val panel = ensureCandidatePanelController()
+                panel?.submit(fullSnapshot, preserveReading = preserveReading)
+                if (showIfHidden && panel?.isShown != true) {
+                    panel?.show()
                 }
-                candidateView?.setPanelOpen(candidatePanelController?.isShown == true)
+                candidateView?.setPanelOpen(panel?.isShown == true)
                 val uiMs = (System.nanoTime() - tUi) / 1_000_000L
                 com.hazukieq.hkrime.util.DiagLog.d(
                     "direct-panel",
@@ -848,10 +913,15 @@ class TextInputManager private constructor() :
         currentSnapshot = snapshot
         val preferredChanged = PreeditPresentation.publish(snapshot, composition.selectedText)
         candidateBarBinder?.bind(snapshot)
-        candidatePanelController?.submit(snapshot, preserveReading = preservePanelReading)
-        preservePanelReading = false
-        if (panelWanted && snapshot.groups.isNotEmpty() && candidatePanelController?.isShown != true) {
-            candidatePanelController?.show()
+        if (panelWanted || candidatePanelController != null) {
+            val panel = if (panelWanted) ensureCandidatePanelController() else candidatePanelController
+            panel?.submit(snapshot, preserveReading = preservePanelReading)
+            preservePanelReading = false
+            if (panelWanted && snapshot.groups.isNotEmpty() && panel?.isShown != true) {
+                panel?.show()
+            }
+        } else {
+            preservePanelReading = false
         }
         if (snapshot.isEmpty || (!snapshot.hasCandidates && snapshot.fallback == null && snapshot.phonetics.isEmpty())) {
             if (candidatePanelController?.isShown == true) candidatePanelController?.hide()
@@ -1738,14 +1808,14 @@ class TextInputManager private constructor() :
                 if (EditPanelController.isEditSelect(event.select)) {
                     if (composition.active) cancelTwelveKeyComposition()
                     hideCandidatePanel()
-                    editPanelController?.show()
+                    ensureEditPanelController()?.show()
                     return
                 }
                 val symbolTab = SymbolPanelController.mapSelectToInitialTab(event.select)
                 if (symbolTab != null) {
                     if (composition.active) cancelTwelveKeyComposition()
                     hideCandidatePanel()
-                    symbolPanelController?.show(symbolTab)
+                    ensureSymbolPanelController()?.show(symbolTab)
                     return
                 }
                 val targetSelect = if (event.isKeyboardToggle) {
@@ -1803,7 +1873,7 @@ class TextInputManager private constructor() :
                 } else if (event.command == "symbol_panel") {
                     if (composition.active) cancelTwelveKeyComposition()
                     hideCandidatePanel()
-                    symbolPanelController?.show(event.option)
+                    ensureSymbolPanelController()?.show(event.option)
                 } else {
                     val textFromCommand = ShortcutUtils
                         .call(trime, event.command, arg)
@@ -2079,7 +2149,7 @@ class TextInputManager private constructor() :
     }
 
     private fun toggleQuickSheetPanel(mode: com.hazukieq.hkrime.ime.panel.QuickSheetPanelController.Mode) {
-        val controller = quickSheetPanelController ?: return
+        val controller = ensureQuickSheetPanelController() ?: return
         if (controller.isShown && controller.currentMode == mode) {
             controller.hide()
             return
@@ -2090,7 +2160,7 @@ class TextInputManager private constructor() :
     }
 
     private fun toggleClipboardPanel() {
-        val controller = clipboardPanelController ?: return
+        val controller = ensureClipboardPanelController() ?: return
         if (controller.isShown) {
             controller.hide()
             return
