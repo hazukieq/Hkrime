@@ -266,6 +266,27 @@ data class ThemeTokens(
             ),
         )
 
+        /** 经典白蓝（深色模式自动派生深海蓝暗夜配色）。 */
+        @JvmField
+        val CLASSIC_BLUE = ThemeScheme(
+            id = "classic_blue",
+            name = "经典白蓝",
+            lightScheme = "classic_blue",
+            darkScheme = "",
+            palette = ThemePalette(
+                canvas = 0xFFEBF2FA.toInt(),
+                bar = 0xFFF5F9FD.toInt(),
+                preedit = 0xFFFFFFFF.toInt(),
+                border = 0xFFCFDDF0.toInt(),
+                key = 0xFFFFFFFF.toInt(),
+                functional = 0xFFD9E6F5.toInt(),
+                accent = 0xFF1A73E8.toInt(),
+                accentInk = 0xFFFFFFFF.toInt(),
+                ink = 0xFF162436.toInt(),
+                secondaryInk = 0xFF5D7390.toInt(),
+            ),
+        )
+
         /** MD3 主题色默认静态兜底（Android 12+ 运行时会自动替换为系统壁纸动态 Monet 莫奈取色）。 */
         @JvmField
         val MD3_FALLBACK = ThemeScheme(
@@ -446,6 +467,7 @@ data class ThemeTokens(
             WARM_PAPER.id to WARM_PAPER,
             SAKURA.id to SAKURA,
             MATCHA.id to MATCHA,
+            CLASSIC_BLUE.id to CLASSIC_BLUE,
             MD3_FALLBACK.id to MD3_FALLBACK,
         )
     }

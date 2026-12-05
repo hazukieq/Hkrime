@@ -104,7 +104,7 @@ class UiThemeAndKeyboardDslTest {
     fun builtinSchemesIncludeSakuraMatchaMd3AndAutoDeriveDarkPalette() {
         val builtins = ThemeTokens.builtinSchemes()
         assertEquals(
-            listOf("default", "dark", "classic", "sakura", "matcha", "md3"),
+            listOf("default", "dark", "classic", "sakura", "matcha", "classic_blue", "md3"),
             builtins.keys.toList(),
         )
         val bundle = ThemeJsonLoader.LoadedThemeBundle(
@@ -112,8 +112,8 @@ class UiThemeAndKeyboardDslTest {
             metrics = com.hazukieq.hkrime.ui.theme.ThemeMetrics(),
             schemes = builtins,
         )
-        // 樱花浅粉 / 抹茶青绿 / MD3 在深色模式下自动派生高对比度深色色板
-        for (id in listOf("sakura", "matcha", "classic", "md3")) {
+        // 樱花浅粉 / 抹茶青绿 / 经典白蓝 / MD3 在深色模式下自动派生高对比度深色色板
+        for (id in listOf("sakura", "matcha", "classic_blue", "classic", "md3")) {
             val light = bundle.resolveScheme(id, darkMode = false)
             val dark = bundle.resolveScheme(id, darkMode = true)
             assertTrue("$id light canvas should be light", ThemeTokens.luminance(light.palette.canvas) > 0.5)
