@@ -95,11 +95,11 @@ class AllSchemasAndUiRegressionTest {
         assertEquals(1, BuiltinKeyboardSpecs.english.asciiMode)
         assertEquals(1, BuiltinKeyboardSpecs.number.asciiMode)
 
-        // 客语 12 键核心 4×3 音素键与黄金对称外框（左列 14% 固定侧边栏 + 18×4 + 右列 14%，底行 14/16/36/16/18）
+        // 客语 12 键核心 4×3 音素键与垂直贯通对称外框（左列 15% 固定侧边栏 + 17.5×4 + 右列 15%，底行 15/17.5/35/17.5/15）
         val hakka = BuiltinKeyboardSpecs.hakka12Key
         assertEquals(4, hakka.rows.size)
         assertEquals(true, hakka.syllableSidebar?.enabled)
-        assertEquals(14f, hakka.syllableSidebar?.widthPercent ?: 0f, 0.01f)
+        assertEquals(15f, hakka.syllableSidebar?.widthPercent ?: 0f, 0.01f)
         val expectedCore = listOf(
             listOf("nz", "qt", "abc", "def"),
             listOf("ng", "ghi", "kl", "mno"),
@@ -108,19 +108,19 @@ class AllSchemasAndUiRegressionTest {
         for (r in 0..2) {
             val row = hakka.rows[r].keys
             assertEquals(5, row.size)
-            assertEquals(14f, row[4].weight, 0.01f)
+            assertEquals(15f, row[4].weight, 0.01f)
             assertEquals(KeyRole.FUNCTIONAL, row[4].role)
             for (c in 0..3) {
                 val key = row[c]
                 assertEquals(expectedCore[r][c], key.label)
-                assertEquals(18f, key.weight, 0.01f)
+                assertEquals(17.5f, key.weight, 0.01f)
                 assertEquals(KeyRole.PRIMARY, key.role)
                 assertTrue("core key ${key.label} must declare atoms", key.atoms.isNotEmpty())
             }
         }
         val bottom = hakka.rows[3].keys
         assertEquals(5, bottom.size)
-        assertEquals(listOf(14f, 16f, 36f, 16f, 18f), bottom.map { it.weight })
+        assertEquals(listOf(15f, 17.5f, 35f, 17.5f, 15f), bottom.map { it.weight })
         assertEquals("Menu", bottom[0].longClick)
         assertEquals(KeyRole.ACCENT, bottom[4].role)
     }
