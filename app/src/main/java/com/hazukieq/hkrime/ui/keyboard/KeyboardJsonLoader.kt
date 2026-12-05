@@ -114,9 +114,37 @@ object KeyboardJsonLoader {
             horizontalGap = root.optIntOrNull("horizontalGap"),
             verticalGap = root.optIntOrNull("verticalGap"),
             roundCorner = root.optFloatOrNull("roundCorner"),
+            syllableSidebar = parseSyllableSidebar(root),
             rows = rows,
         )
         return SingleParseResult(spec, warnings)
+    }
+
+    private fun parseSyllableSidebar(root: JsonObject): SyllableSidebarSpec? {
+        val el = root.get("syllableSidebar") ?: root.get("syllable_sidebar") ?: return null
+        if (el.isJsonPrimitive && el.asJsonPrimitive.isBoolean) {
+            return if (el.asBoolean) SyllableSidebarSpec(enabled = true) else null
+        }
+        if (el.isJsonObject) {
+            val obj = el.asJsonObject
+            val enabled = obj.optBoolean("enabled", true)
+            if (!enabled) return null
+            var startRow = obj.optInt("startRow", obj.optInt("start_row", 0))
+            var endRow = obj.optInt("endRow", obj.optInt("end_row", 2))
+            val rowsArr = obj.get("rows")?.takeIf { it.isJsonArray }?.asJsonArray
+            if (rowsArr != null && rowsArr.size() >= 2) {
+                runCatching {
+                    startRow = rowsArr[0].asInt
+                    endRow = rowsArr[1].asInt
+                }
+            }
+            return SyllableSidebarSpec(
+                enabled = true,
+                startRow = startRow.coerceAtLeast(0),
+                endRow = endRow.coerceAtLeast(startRow.coerceAtLeast(0)),
+            )
+        }
+        return null
     }
 
     private fun parseKeyElement(

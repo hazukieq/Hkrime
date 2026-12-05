@@ -186,6 +186,8 @@ data class PanelSnapshot(
     val mode: PanelMode = PanelMode.HAKKA_12KEY,
     /** 當前生效的 26 鍵音碼原生首音節過濾值（與 [SyllableGroup.railFilter] 對應）。 */
     val activeRailFilter: String? = null,
+    /** 鍵盤左側動態「拼音推進」列輕量確認行（僅非 26 鍵音碼方案填充，不依賴 600 詞全量枚舉）。 */
+    val sidebarGroups: List<SyllableGroup> = emptyList(),
 ) {
     val isEmpty: Boolean get() = input.isEmpty()
     /**

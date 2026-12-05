@@ -17,6 +17,7 @@ import com.hazukieq.hkrime.core.multikey.CandidateSelection
 internal object RecommendationLayer {
 
     private const val BAR_ITEMS = PanelTuning.BAR_ITEMS
+    private const val FIRST_SCREEN_BAR_ITEMS = PanelTuning.FIRST_SCREEN_BAR_ITEMS
     private const val FIRST_SEGMENT_CHARS = PanelTuning.FIRST_SEGMENT_CHARS
     private const val CONFIRM_ZONE1_WORD_LIMIT = 12
     private const val CONFIRM_SINGLE_SYLLABLE_WORD_LIMIT = 4
@@ -521,14 +522,15 @@ internal object RecommendationLayer {
         return if (merged.size > limit) merged.subList(0, limit) else merged
     }
 
-    /** 多音節候選條內全無單字時，僅在末尾補最多 4 個首段單字，不擠掉首候選。 */
+    /** 多音節候選條首屏內全無單字時，在首屏末尾補最多 4 個首段單字，不擠掉首候選，後方保留可滾動長尾詞。 */
     private fun withFirstSegmentChars(
         bar: List<CandidateItem>,
         ranked: List<CandidateItem>,
         remaining: String,
         firstSegmentSyllables: Set<String>,
     ): List<CandidateItem> {
-        if (remaining.isEmpty() || bar.isEmpty() || bar.any { it.text.length == 1 }) return bar
+        if (remaining.isEmpty() || bar.isEmpty()) return bar
+        if (bar.take(FIRST_SCREEN_BAR_ITEMS).any { it.text.length == 1 }) return bar
         if (firstSegmentSyllables.isEmpty() || ranked.none { it.text.length == 1 }) return bar
         val chars = ranked.asSequence()
             .filter { it.text.length == 1 }
@@ -537,7 +539,10 @@ internal object RecommendationLayer {
             .take(FIRST_SEGMENT_CHARS)
             .toList()
         if (chars.isEmpty()) return bar
-        val merged = (bar.take((BAR_ITEMS - chars.size).coerceAtLeast(1)) + chars)
+        val headLimit = (FIRST_SCREEN_BAR_ITEMS - chars.size).coerceAtLeast(1)
+        val head = bar.take(headLimit)
+        val tail = if (bar.size > headLimit) bar.subList(headLimit, bar.size) else emptyList()
+        val merged = (head + chars + tail)
             .distinctBy { it.text }
             .take(BAR_ITEMS)
         return if (merged.firstOrNull()?.text == bar.first().text) merged else bar

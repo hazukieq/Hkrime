@@ -22,18 +22,23 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
+import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.PaintDrawable;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
+import android.view.VelocityTracker;
 import android.view.ViewConfiguration;
 import android.view.View;
+import android.widget.OverScroller;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -80,7 +85,7 @@ public class Candidate extends View {
     void onCandidateLongClicked(int index);
   }
 
-  private static final int MAX_CANDIDATE_COUNT = 30;
+  private static final int MAX_CANDIDATE_COUNT = 48;
   public static final String PAGE_UP_BUTTON = "◀";
   public static final String PAGE_DOWN_BUTTON = "▶";
   public static final String PAGE_EX_BUTTON = "▼";
@@ -108,8 +113,26 @@ public class Candidate extends View {
   private int highlightIndex = -1;
   private final int touchSlop =
       ViewConfiguration.get(getContext()).getScaledTouchSlop();
-  private float touchDownX, touchDownY;
+  private final int minFlingVelocity =
+      ViewConfiguration.get(getContext()).getScaledMinimumFlingVelocity();
+  private final int maxFlingVelocity =
+      ViewConfiguration.get(getContext()).getScaledMaximumFlingVelocity();
+  private final OverScroller scroller = new OverScroller(getContext());
+  @Nullable private VelocityTracker velocityTracker;
+  private float touchDownX, touchDownY, lastTouchX;
   private boolean dragged = false;
+  private boolean scrolling = false;
+  private boolean touchStartedOnSymbol = false;
+  /** 候選詞區域水平滾動偏移與上限（不影響右側固定按鈕）。 */
+  private int contentScrollX = 0;
+  private int maxContentScrollX = 0;
+  /** 候選詞可見視口右邊界（右側展開按鈕之前）。 */
+  private int viewportRight = 0;
+  private final Paint edgeFadePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+  private int edgeFadeBgColor = Color.TRANSPARENT;
+  private int cachedFadeLeft = -1;
+  private int cachedFadeRight = -1;
+  private int cachedFadeColor = 0;
   /** 展開面板是否處於打開狀態（影響 ▼ 的繪製方向）。 */
   private boolean panelOpen = false;
   private int symbolBoxSize;
@@ -175,6 +198,8 @@ public class Candidate extends View {
     commentTextColor = config.getColor("comment_text_color");
     hilitedCandidateTextColor = config.getColor("hilited_candidate_text_color");
     hilitedCommentTextColor = config.getColor("hilited_comment_text_color");
+    edgeFadeBgColor = resolveBarBackgroundColor(config);
+    cachedFadeLeft = -1;
 
     int candidate_text_size = config.getPixel("candidate_text_size");
     int comment_text_size = config.getPixel("comment_text_size");
@@ -362,6 +387,44 @@ public class Candidate extends View {
     return 0;
   }
 
+  private int resolveBarBackgroundColor(Config config) {
+    Drawable bg = getBackground();
+    if (bg instanceof ColorDrawable) {
+      int c = ((ColorDrawable) bg).getColor();
+      if (Color.alpha(c) > 0) return c;
+    }
+    int c = config.getColor("back_color");
+    if (Color.alpha(c) > 0) return c;
+    return config.getColor("keyboard_back_color");
+  }
+
+  private void ensureEdgeFadeShader(int fadeLeft, int fadeRight, int bgColor) {
+    if (cachedFadeLeft == fadeLeft && cachedFadeRight == fadeRight && cachedFadeColor == bgColor) {
+      return;
+    }
+    cachedFadeLeft = fadeLeft;
+    cachedFadeRight = fadeRight;
+    cachedFadeColor = bgColor;
+    int transparent = Color.argb(0, Color.red(bgColor), Color.green(bgColor), Color.blue(bgColor));
+    int opaque = Color.argb(255, Color.red(bgColor), Color.green(bgColor), Color.blue(bgColor));
+    edgeFadePaint.setShader(
+        new LinearGradient(fadeLeft, 0f, fadeRight, 0f, transparent, opaque, Shader.TileMode.CLAMP));
+  }
+
+  @Override
+  public void computeScroll() {
+    if (scroller.computeScrollOffset()) {
+      int nextX = Math.max(0, Math.min(maxContentScrollX, scroller.getCurrX()));
+      if (nextX != contentScrollX) {
+        contentScrollX = nextX;
+        invalidate();
+      }
+      if (!scroller.isFinished()) {
+        postInvalidateOnAnimation();
+      }
+    }
+  }
+
   @Override
   protected void onDraw(Canvas canvas) {
     if (canvas == null) return;
@@ -369,97 +432,128 @@ public class Candidate extends View {
     super.onDraw(canvas);
     if (computedCandidates.isEmpty()) return;
 
-    for (ComputedCandidate computedCandidate : computedCandidates) {
-      int i = computedCandidates.indexOf(computedCandidate);
-      // Draw highlight
+    final int h = getHeight();
+    final int clipRight = viewportRight > 0 ? viewportRight : getWidth();
+
+    // 1. 裁剪並平移繪製可見區間內的候選詞（O(可見項)，零額外繪製開銷）
+    canvas.save();
+    canvas.clipRect(0, 0, clipRight, h);
+    canvas.translate(-contentScrollX, 0);
+    final int visibleLeft = contentScrollX;
+    final int visibleRight = contentScrollX + clipRight;
+    final int count = computedCandidates.size();
+    for (int i = 0; i < count; i++) {
+      ComputedCandidate computedCandidate = computedCandidates.get(i);
+      if (!(computedCandidate instanceof ComputedCandidate.Word)) continue;
+      final Rect geom = computedCandidate.getGeometry();
+      if (geom.right <= visibleLeft) continue;
+      if (geom.left >= visibleRight) break;
+
       if (candidateUseCursor && i == highlightIndex) {
-        candidateHighlight.setBounds(computedCandidates.get(i).getGeometry());
+        candidateHighlight.setBounds(geom);
         candidateHighlight.draw(canvas);
       }
-      // Draw candidates
-      if (computedCandidate instanceof ComputedCandidate.Word) {
-        final Rect geom = computedCandidate.getGeometry();
-        canvas.save();
-        canvas.clipRect(geom);
-        float wordX = geom.centerX();
-        float wordY =
-            computedCandidates.get(0).getGeometry().centerY()
-                - (candidatePaint.ascent() + candidatePaint.descent()) / 2;
-        // 有 comment 時整排候選共同預留註釋高度，保持文字基線一致。
-        if (showCommentRow) {
-          wordY += isCommentOnTop ? commentHeight / 2.0f : -commentHeight / 2.0f;
-        }
-        // 候選區：只有第一個候選標拼音（其餘候選共用同一讀音，重複標註很難看）
-        if (showCommentRow && i == 0) {
-          String comment = ((ComputedCandidate.Word) computedCandidate).getComment();
-          if (comment != null && !comment.isEmpty()) {
-            float commentX = geom.centerX();
-            float commentY =
-                commentHeight / 2.0f - (commentPaint.ascent() + commentPaint.descent()) / 2;
-            if (!isCommentOnTop) {
-              commentY += computedCandidates.get(0).getGeometry().bottom - commentHeight;
-            }
-            commentPaint.setColor(isHighlighted(i) ? hilitedCommentTextColor : commentTextColor);
-            graphicUtils.drawText(canvas, comment, commentX, commentY, commentPaint, commentFont);
+      canvas.save();
+      canvas.clipRect(geom);
+      float wordX = geom.centerX();
+      float wordY =
+          geom.centerY() - (candidatePaint.ascent() + candidatePaint.descent()) / 2;
+      // 有 comment 時整排候選共同預留註釋高度，保持文字基線一致。
+      if (showCommentRow) {
+        wordY += isCommentOnTop ? commentHeight / 2.0f : -commentHeight / 2.0f;
+      }
+      // 候選區：只有第一個候選標拼音（其餘候選共用同一讀音，重複標註很難看）
+      if (showCommentRow && i == 0) {
+        String comment = ((ComputedCandidate.Word) computedCandidate).getComment();
+        if (comment != null && !comment.isEmpty()) {
+          float commentX = geom.centerX();
+          float commentY =
+              commentHeight / 2.0f - (commentPaint.ascent() + commentPaint.descent()) / 2;
+          if (!isCommentOnTop) {
+            commentY += geom.bottom - commentHeight;
           }
-        }
-        String word = ((ComputedCandidate.Word) computedCandidate).getWord();
-        final boolean openccModified = ((ComputedCandidate.Word) computedCandidate).getOpenccModified();
-        final float maxWordW = Math.max(1f, geom.width() - 2f * candidatePadding);
-        if (graphicUtils.measureText(candidatePaint, word, candidateFont) > maxWordW) {
-          word =
-              TextUtils.ellipsize(word, ellipsizePaint, maxWordW, TextUtils.TruncateAt.END)
-                  .toString();
-        }
-        final boolean highlighted = isHighlighted(i);
-        candidatePaint.setColor(highlighted ? hilitedCandidateTextColor : candidateTextColor);
-        graphicUtils.drawText(canvas, word, wordX, wordY, candidatePaint, candidateFont);
-        if (openccModified) {
-          drawOpenccMarker(canvas, geom, wordY, highlighted);
-        }
-        canvas.restore();
-      } else if (computedCandidate instanceof ComputedCandidate.Symbol) {
-        String arrow = ((ComputedCandidate.Symbol) computedCandidate).getArrow();
-        // 圖標與候選文字同色（不再用拼音註釋的藍色），視覺重量才一致
-        symbolPaint.setColor(isHighlighted(i) ? hilitedCandidateTextColor : candidateTextColor);
-        if (PAGE_EX_BUTTON.equals(arrow) || HIDE_KEYBOARD_BUTTON.equals(arrow)) {
-          // ▼ / ⌄ 統一用路徑繪製：同尺寸、同線寬；面板打開時 ▼ 反向成 ▲
-          boolean up = PAGE_EX_BUTTON.equals(arrow) && panelOpen;
-          drawChevron(canvas, computedCandidate.getGeometry(), up);
-        } else if (MENU_BUTTON.equals(arrow)) {
-          drawMenuIcon(canvas, computedCandidate.getGeometry());
-        } else if (CLIPBOARD_BUTTON.equals(arrow)) {
-          drawClipboardIcon(canvas, computedCandidate.getGeometry());
-        } else if (SCHEMA_BUTTON.equals(arrow)) {
-          drawSchemaIcon(canvas, computedCandidate.getGeometry());
-        } else if (LAYOUT_BUTTON.equals(arrow)) {
-          drawLayoutIcon(canvas, computedCandidate.getGeometry());
-        } else if (THEME_BUTTON.equals(arrow)) {
-          drawPaletteIcon(canvas, computedCandidate.getGeometry());
-        } else {
-          float arrowX =
-              computedCandidate.getGeometry().centerX()
-                  - graphicUtils.measureText(symbolPaint, arrow, symbolFont) / 2;
-          float arrowY =
-              computedCandidates.get(0).getGeometry().centerY()
-                  - (candidatePaint.ascent() + candidatePaint.descent()) / 2;
-          canvas.drawText(arrow, arrowX, arrowY, symbolPaint);
+          commentPaint.setColor(isHighlighted(i) ? hilitedCommentTextColor : commentTextColor);
+          graphicUtils.drawText(canvas, comment, commentX, commentY, commentPaint, commentFont);
         }
       }
+      String word = ((ComputedCandidate.Word) computedCandidate).getWord();
+      final boolean openccModified = ((ComputedCandidate.Word) computedCandidate).getOpenccModified();
+      final float maxWordW = Math.max(1f, geom.width() - 2f * candidatePadding);
+      if (graphicUtils.measureText(candidatePaint, word, candidateFont) > maxWordW) {
+        word =
+            TextUtils.ellipsize(word, ellipsizePaint, maxWordW, TextUtils.TruncateAt.END)
+                .toString();
+      }
+      final boolean highlighted = isHighlighted(i);
+      candidatePaint.setColor(highlighted ? hilitedCandidateTextColor : candidateTextColor);
+      graphicUtils.drawText(canvas, word, wordX, wordY, candidatePaint, candidateFont);
+      if (openccModified) {
+        drawOpenccMarker(canvas, geom, wordY, highlighted);
+      }
+      canvas.restore();
+
       // Draw separators (only between candidate words; keep idle toolbar clean)
-      if (computedCandidate instanceof ComputedCandidate.Word
-          && i + 1 < computedCandidates.size()
-          && computedCandidates.get(i + 1) instanceof ComputedCandidate.Word) {
+      if (i + 1 < count && computedCandidates.get(i + 1) instanceof ComputedCandidate.Word) {
         canvas.drawRect(
-            computedCandidate.getGeometry().right - candidateSpacing,
-            computedCandidate.getGeometry().height() * 0.30f,
-            computedCandidate.getGeometry().right + candidateSpacing,
-            computedCandidate.getGeometry().height() * 0.70f,
+            geom.right - candidateSpacing,
+            geom.height() * 0.30f,
+            geom.right + candidateSpacing,
+            geom.height() * 0.70f,
             separatorPaint);
       }
     }
+    canvas.restore();
+
+    // 2. 右側極淡漸變遮罩（僅當右側仍有未露出的候選時顯示，不遮擋展開按鈕）
+    if (maxContentScrollX > 0 && contentScrollX < maxContentScrollX && clipRight > 0) {
+      int bg = edgeFadeBgColor;
+      if (Color.alpha(bg) == 0 && getBackground() instanceof ColorDrawable) {
+        bg = ((ColorDrawable) getBackground()).getColor();
+      }
+      if (Color.alpha(bg) > 0) {
+        int fadeW = Math.min(clipRight / 3, Math.round(24f * dp()));
+        int fadeLeft = clipRight - fadeW;
+        ensureEdgeFadeShader(fadeLeft, clipRight, bg);
+        canvas.drawRect(fadeLeft, 0f, clipRight, h, edgeFadePaint);
+      }
+    }
+
+    // 3. 繪製固定不動的右側展開按鈕 / 空閒工具欄圖標
+    for (int i = 0; i < count; i++) {
+      ComputedCandidate computedCandidate = computedCandidates.get(i);
+      if (!(computedCandidate instanceof ComputedCandidate.Symbol)) continue;
+      if (candidateUseCursor && i == highlightIndex) {
+        candidateHighlight.setBounds(computedCandidate.getGeometry());
+        candidateHighlight.draw(canvas);
+      }
+      String arrow = ((ComputedCandidate.Symbol) computedCandidate).getArrow();
+      symbolPaint.setColor(isHighlighted(i) ? hilitedCandidateTextColor : candidateTextColor);
+      if (PAGE_EX_BUTTON.equals(arrow) || HIDE_KEYBOARD_BUTTON.equals(arrow)) {
+        boolean up = PAGE_EX_BUTTON.equals(arrow) && panelOpen;
+        drawChevron(canvas, computedCandidate.getGeometry(), up);
+      } else if (MENU_BUTTON.equals(arrow)) {
+        drawMenuIcon(canvas, computedCandidate.getGeometry());
+      } else if (CLIPBOARD_BUTTON.equals(arrow)) {
+        drawClipboardIcon(canvas, computedCandidate.getGeometry());
+      } else if (SCHEMA_BUTTON.equals(arrow)) {
+        drawSchemaIcon(canvas, computedCandidate.getGeometry());
+      } else if (LAYOUT_BUTTON.equals(arrow)) {
+        drawLayoutIcon(canvas, computedCandidate.getGeometry());
+      } else if (THEME_BUTTON.equals(arrow)) {
+        drawPaletteIcon(canvas, computedCandidate.getGeometry());
+      } else {
+        float arrowX =
+            computedCandidate.getGeometry().centerX()
+                - graphicUtils.measureText(symbolPaint, arrow, symbolFont) / 2;
+        float arrowY =
+            computedCandidate.getGeometry().centerY()
+                - (candidatePaint.ascent() + candidatePaint.descent()) / 2;
+        canvas.drawText(arrow, arrowX, arrowY, symbolPaint);
+      }
+    }
+
     // 底部 1px 精致分割线，清晰区分候选栏与键盘区
-    canvas.drawRect(0f, getHeight() - Math.max(1f, 0.5f * dp()), getWidth(), getHeight(), separatorPaint);
+    canvas.drawRect(0f, h - Math.max(1f, 0.5f * dp()), getWidth(), h, separatorPaint);
   }
 
   /** OpenCC 改寫候選的輕標記：固定候選欄僅保留右上角微角標圓點（無橫向佔位）。 */
@@ -567,11 +661,15 @@ public class Candidate extends View {
   }
 
   /**
-   * 單行候選欄：超寬直接截斷，右側固定一個「▼」；候選為空時右側變成「收起鍵盤」按鈕。
-   * 翻頁箭頭（◀ ▶）已移除，上一頁/下一頁統一在展開面板裡操作。
+   * 單行可橫向滾動候選欄：最多排布 48 條候選詞，右側固定展開按鈕（▼/▲）與右緣漸變遮罩；
+   * 每次按鍵/刷新自動歸零滾動偏移。候選為空時切換為工具欄與「收起鍵盤」按鈕。
    */
   private void updateCandidateWidth() {
     computedCandidates.clear();
+    scroller.abortAnimation();
+    contentScrollX = 0;
+    maxContentScrollX = 0;
+    viewportRight = 0;
     updateCandidates();
 
     // 有實際 comment 時才預留註釋高度。
@@ -643,12 +741,15 @@ public class Candidate extends View {
       return;
     }
 
-    // 有候選時只留右側展開箭頭的位置，其餘寬度全部給候選詞
+    // 有候選時只留右側展開箭頭的位置，其餘寬度全部作為可橫向滾動視口
     final int arrowLeft = avail - edge - symbolBoxSize;
-    int limit = arrowLeft - candidateSpacing;
+    final int limit = arrowLeft - candidateSpacing;
+    viewportRight = Math.max(0, limit);
+    final int maxSingleWidth = Math.max(2 * candidatePadding + 1, limit - edge);
+    final int barH = desiredBarHeight();
     int x = edge / 2;
-    boolean truncated = false;
-    for (int i = 0; i < numCandidates; i++) {
+    final int cap = Math.min(numCandidates, MAX_CANDIDATE_COUNT);
+    for (int i = 0; i < cap; i++) {
       int n = i + startNum;
       String text = candidates[n].text;
       String comment = null;
@@ -665,23 +766,16 @@ public class Candidate extends View {
         }
       }
       final boolean openccModified = candidates[n].openccModified;
-      if (x + candidateWidth > limit) {
-        if (computedCandidates.isEmpty() && limit > x + 2 * candidatePadding) {
-          computedCandidates.add(
-              new ComputedCandidate.Word(
-                  text, comment, new Rect(x, 0, limit, getMeasuredHeight()), openccModified));
-        }
-        truncated = true;
-        break;
-      }
+      int itemW = Math.min(maxSingleWidth, Math.round(candidateWidth));
       computedCandidates.add(
           new ComputedCandidate.Word(
-              text, comment, new Rect(x, 0, (int) (x + candidateWidth), getMeasuredHeight()),
-              openccModified));
-      x += candidateWidth + candidateSpacing;
+              text, comment, new Rect(x, 0, x + itemW, barH), openccModified));
+      x += itemW + candidateSpacing;
     }
+    final int contentRight = x > edge / 2 ? x - candidateSpacing + edge / 2 : 0;
+    maxContentScrollX = Math.max(0, contentRight - viewportRight);
 
-    // 只要還有候選就常駐展開箭頭（▼/▲）；截斷/翻頁只是「面板裡會有更多」的附加資訊
+    // 只要還有候選就常駐右側固定展開箭頭（▼/▲）
     computedCandidates.add(
         new ComputedCandidate.Symbol(PAGE_EX_BUTTON, symbolRect(arrowLeft, symbolBoxSize)));
 
@@ -702,7 +796,8 @@ public class Candidate extends View {
   }
 
   /**
-   * 固定候選條只接受點擊；移動超過 touch slop 視為拖動，抬手不選字。
+   * 候選條手勢：右側固定圖標只響應點擊；左側候選詞區域以 touchSlop 嚴格區分點擊與水平滾動，
+   * 進入橫滑即取消高亮並觸發慣性 fling，抬手絕不誤觸選字。
    */
   @SuppressLint("ClickableViewAccessibility")
   @Override
@@ -712,66 +807,112 @@ public class Candidate extends View {
 
     switch (me.getActionMasked()) {
       case MotionEvent.ACTION_DOWN:
+        if (!scroller.isFinished()) {
+          scroller.abortAnimation();
+        }
+        if (velocityTracker == null) {
+          velocityTracker = VelocityTracker.obtain();
+        } else {
+          velocityTracker.clear();
+        }
+        velocityTracker.addMovement(me);
         timeDown = System.currentTimeMillis();
         touchDownX = me.getX();
         touchDownY = me.getY();
+        lastTouchX = me.getX();
         dragged = false;
-      // fall through
-      case MotionEvent.ACTION_MOVE:
+        scrolling = false;
+        int symIdx = getSymbolIndex(x, y);
+        touchStartedOnSymbol = symIdx >= 0;
         setPressed(true);
-        if (!dragged) {
-          float dx = Math.abs(me.getX() - touchDownX);
-          float dy = Math.abs(me.getY() - touchDownY);
-          if (dx > touchSlop || dy > touchSlop) {
+        highlightIndex = touchStartedOnSymbol ? symIdx : getWordIndex(x, y);
+        invalidate();
+        break;
+      case MotionEvent.ACTION_MOVE:
+        if (velocityTracker != null) velocityTracker.addMovement(me);
+        float curX = me.getX();
+        float curY = me.getY();
+        if (!scrolling && !dragged) {
+          float dx = Math.abs(curX - touchDownX);
+          float dy = Math.abs(curY - touchDownY);
+          if (!touchStartedOnSymbol && maxContentScrollX > 0 && dx > touchSlop && dx >= dy) {
+            scrolling = true;
+            dragged = true;
+            highlightIndex = -1;
+            lastTouchX = curX;
+          } else if (dx > touchSlop || dy > touchSlop) {
             dragged = true;
             highlightIndex = -1;
           }
         }
-        if (!dragged) {
-          highlightIndex = getCandidateIndex(x, y);
+        if (scrolling) {
+          int delta = Math.round(lastTouchX - curX);
+          lastTouchX = curX;
+          int nextX = Math.max(0, Math.min(maxContentScrollX, contentScrollX + delta));
+          if (nextX != contentScrollX) {
+            contentScrollX = nextX;
+            invalidate();
+          }
+        } else if (!dragged) {
+          highlightIndex = touchStartedOnSymbol ? getSymbolIndex(x, y) : getWordIndex(x, y);
+          invalidate();
+        } else {
+          invalidate();
         }
-        invalidate();
         break;
-        // updateHighlight(x, y);
       case MotionEvent.ACTION_UP:
       case MotionEvent.ACTION_CANCEL:
         timeMove = System.currentTimeMillis();
-        long durationMs = timeMove - timeDown;
         setPressed(false);
-        if (me.getActionMasked() == MotionEvent.ACTION_UP && !dragged) {
-          onCandidateClick(highlightIndex, false);
+        if (me.getActionMasked() == MotionEvent.ACTION_UP) {
+          if (scrolling && velocityTracker != null && maxContentScrollX > 0) {
+            velocityTracker.addMovement(me);
+            velocityTracker.computeCurrentVelocity(1000, maxFlingVelocity);
+            float vx = velocityTracker.getXVelocity();
+            if (Math.abs(vx) >= minFlingVelocity) {
+              scroller.fling(contentScrollX, 0, Math.round(-vx), 0, 0, maxContentScrollX, 0, 0);
+              postInvalidateOnAnimation();
+            }
+          } else if (!dragged) {
+            onCandidateClick(highlightIndex, false);
+          }
+        }
+        if (velocityTracker != null) {
+          velocityTracker.recycle();
+          velocityTracker = null;
         }
         highlightIndex = -1;
         dragged = false;
+        scrolling = false;
+        touchStartedOnSymbol = false;
         invalidate();
         break;
     }
     return true;
   }
 
-  /**
-   * 獲得觸摸處候選項序號
-   *
-   * @param x 觸摸點橫座標
-   * @param y 觸摸點縱座標
-   * @return {@code >=0}: 觸摸點 (x, y) 處候選項序號，從0開始編號； {@code -1}: 觸摸點 (x, y) 處無候選項； {@code -4}: 觸摸點
-   *     (x, y) 處爲{@code Page_Up}； {@code -5}: 觸摸點 (x, y) 處爲{@code Page_Down}
-   */
-  private int getCandidateIndex(int x, int y) {
-    // Rect r = new Rect();
-    int retIndex = -1;
-    for (ComputedCandidate computedCandidate : computedCandidates) {
-      /*
-       Enlarge the rectangle to be more responsive to user clicks.
-      r.set(candidateRect[j++]);
-      r.inset(0, CANDIDATE_TOUCH_OFFSET);
-      */
-      if (computedCandidate.getGeometry().contains(x, y)) {
-        retIndex = computedCandidates.indexOf(computedCandidate);
-        break;
+  /** 命中右側固定圖標（不受水平滾動偏移影響）。 */
+  private int getSymbolIndex(int x, int y) {
+    for (int i = 0; i < computedCandidates.size(); i++) {
+      ComputedCandidate c = computedCandidates.get(i);
+      if (c instanceof ComputedCandidate.Symbol && c.getGeometry().contains(x, y)) {
+        return i;
       }
     }
-    return retIndex;
+    return -1;
+  }
+
+  /** 命中左側可滾動候選詞（疊加 contentScrollX 並在視口內校驗）。 */
+  private int getWordIndex(int x, int y) {
+    if (viewportRight > 0 && x >= viewportRight) return -1;
+    final int contentX = x + contentScrollX;
+    for (int i = 0; i < computedCandidates.size(); i++) {
+      ComputedCandidate c = computedCandidates.get(i);
+      if (c instanceof ComputedCandidate.Word && c.getGeometry().contains(contentX, y)) {
+        return i;
+      }
+    }
+    return -1;
   }
 
   private int updateCandidates() {

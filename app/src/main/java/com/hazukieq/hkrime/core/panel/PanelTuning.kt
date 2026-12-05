@@ -11,8 +11,11 @@ object PanelTuning {
     /** 展開面板默認最多枚舉 600 條引擎候選。 */
     const val MAX_CANDIDATES = 600
 
-    /** 固定候選條單頁顯示上限。 */
-    const val BAR_ITEMS = 12
+    /** 固定候選條首屏參考項數（用於單字補位位置，確保首屏不缺字且與面板前 12 項對齊）。 */
+    const val FIRST_SCREEN_BAR_ITEMS = 12
+
+    /** 固定候選條橫向滾動上限（複用現有 64 引擎窗口，零額外 JNI 查詢）。 */
+    const val BAR_ITEMS = 48
 
     /** 多音節條內缺單字時，末尾最多補入的首段單字數。 */
     const val FIRST_SEGMENT_CHARS = 4

@@ -15,6 +15,7 @@ object BuiltinKeyboardSpecs {
         keyboard(id = "hakka_12key", name = "客语 · 十二键", type = KeyboardLayoutResolver.TYPE_12KEY) {
             horizontalGap = 5
             verticalGap = 8
+            syllableSidebar = SyllableSidebarSpec(enabled = true, startRow = 0, endRow = 2)
             row {
                 func("，", long = "-", weight = 14f)
                 atoms("nz", "nz", long = "@", weight = 18f)
@@ -65,6 +66,7 @@ object BuiltinKeyboardSpecs {
         keyboard(id = "pinyin_9key", name = "9键·标准拼音", type = KeyboardLayoutResolver.TYPE_9KEY) {
             horizontalGap = 5
             verticalGap = 7
+            syllableSidebar = SyllableSidebarSpec(enabled = true, startRow = 0, endRow = 2)
             row {
                 func("，", long = "-", weight = 15f)
                 key("t9_1", composing = "delimiter", long = "1", weight = 23f)

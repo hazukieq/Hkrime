@@ -199,6 +199,7 @@ object TwelveKeySnapshotBuilder {
         val recommendWithPrefix = rec.recommend
         // 推薦組固定排左列第一（reading 為空 + [RECOMMEND_SEGMENT] 標記）；空的就不插，
         // 這樣「候選全上了條」時段組自然回到第 0 組。
+        val sidebarConfirm = if (mapFallbackLetters) confirmGroups(remaining, emptyList()) else emptyList()
         val groupsWithRecommend = if (!wantGroups) {
             emptyList()
         } else {
@@ -215,7 +216,7 @@ object TwelveKeySnapshotBuilder {
                 )
             }
             if (mapFallbackLetters) {
-                recommendRow + confirmGroups(remaining, emptyList())
+                recommendRow + sidebarConfirm
             } else {
                 recommendRow
             }
@@ -275,6 +276,7 @@ object TwelveKeySnapshotBuilder {
             initialChoices = if (mapFallbackLetters && wantGroups) InitialDisambiguation.choices(remaining) else emptyList(),
             initial = null,
             phoneticNavigation = mapFallbackLetters,
+            sidebarGroups = sidebarConfirm,
         )
     }
 
@@ -345,9 +347,10 @@ object TwelveKeySnapshotBuilder {
             maxCandidates < TwelveKeyTuning.CONFIRM_ALL_LIMIT
         val bar = rec.barEntries
         val letters = letterChoices(code, phonetics)
+        val sidebarConfirm = confirmGroups(code, phonetics)
         val groups = if (wantGroups) {
             listOf(SyllableGroup("", emptyList(), recommend, RECOMMEND_SEGMENT)) +
-                confirmGroups(code, phonetics)
+                sidebarConfirm
         } else emptyList()
         val preview = bar.firstOrNull()?.text.orEmpty()
         DiagLog.d("snapshot", "build code=${local.input} mode=confirm wantGroups=$wantGroups" +
@@ -365,6 +368,7 @@ object TwelveKeySnapshotBuilder {
             engineOrderOnly = !appRankingEnabled,
             phonetics = phonetics, phoneticNavigation = true,
             hasMore = hasMore,
+            sidebarGroups = sidebarConfirm,
         )
     }
 
@@ -412,8 +416,9 @@ object TwelveKeySnapshotBuilder {
         val bar = (words.take(TwelveKeyTuning.BAR_CANDIDATES) + firstChars).distinctBy { it.text }
             .take(TwelveKeyTuning.BAR_ITEMS)
         val letters = letterChoices(remaining, phonetics)
+        val sidebarConfirm = confirmGroups(remaining, phonetics)
         val groups = listOf(SyllableGroup("", emptyList(), recommend, RECOMMEND_SEGMENT)) +
-            confirmGroups(remaining, phonetics)
+            sidebarConfirm
         val preview = bar.firstOrNull()?.text.orEmpty()
         return TwelveKeySnapshot(
             input = remaining,
@@ -433,6 +438,7 @@ object TwelveKeySnapshotBuilder {
             engineOrderOnly = !appRankingEnabled,
             phonetics = phonetics,
             phoneticNavigation = true,
+            sidebarGroups = sidebarConfirm,
         )
     }
 
@@ -599,6 +605,7 @@ object TwelveKeySnapshotBuilder {
             initial = null,
             engineOrderOnly = true,
             phoneticNavigation = mapFallbackLetters,
+            sidebarGroups = if (mapFallbackLetters) confirmGroups(local.remaining, emptyList()) else emptyList(),
         )
     }
 

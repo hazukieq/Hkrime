@@ -6,6 +6,8 @@
   "type": "12key",
   "horizontalGap": 5,
   "verticalGap": 7,
+  // 仅音码非 26 键生效：composing 时在左列 [0..2] 行动态叠出可滚动拼音推进列，保留第 3 行切换键
+  "syllableSidebar": { "enabled": true, "rows": [0, 2] },
   "rows": [
     [
       { "click": "，", "long": "-", "role": "functional", "weight": 15 },

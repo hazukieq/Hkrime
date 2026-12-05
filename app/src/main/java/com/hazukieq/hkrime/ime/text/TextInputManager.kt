@@ -19,6 +19,7 @@ import com.hazukieq.hkrime.core.panel.ISOLATED_CHAR_SEGMENT
 import com.hazukieq.hkrime.core.panel.ISOLATED_SEGMENT
 import com.hazukieq.hkrime.core.panel.SYNTHETIC_SEGMENT
 import com.hazukieq.hkrime.core.panel.CandidatePanelController
+import com.hazukieq.hkrime.core.panel.KeyboardSyllableSidebarController
 import com.hazukieq.hkrime.core.panel.DirectPanelSnapshotBuilder
 import com.hazukieq.hkrime.core.panel.EngineLocalState
 import com.hazukieq.hkrime.core.multikey.Hakka12KeyHooks
@@ -140,6 +141,7 @@ class TextInputManager private constructor() :
     private var directExpandJob: kotlinx.coroutines.Job? = null
     private var lastDirectContextKey: String = ""
     private var candidateBarBinder: CandidateBarBinder? = null
+    private var keyboardSyllableSidebarController: KeyboardSyllableSidebarController? = null
 
 
     var candidateRoot: android.view.View? = null
@@ -239,6 +241,14 @@ class TextInputManager private constructor() :
             controller.onHideKeyboard = { trime.requestHideSelf(0) }
             // 面板右下的退格鍵：與鍵盤退格走同一條鏈路（引擎刪除 + 通知刷新面板）
             controller.onBackspace = { onKey(KeyEvent.KEYCODE_DEL, 0) }
+        }
+        keyboardSyllableSidebarController = KeyboardSyllableSidebarController(
+            context = trime,
+            keyboardView = mainKeyboardView,
+            sidebarView = uiBinding.main.keyboardSyllableSidebar,
+        ).also { sidebar ->
+            sidebar.onConfirmPhonetic = { reading, initialOnly, key -> confirmTwelveKeyPhonetic(reading, initialOnly, key) }
+            sidebar.onInitialLetter = { letter -> onInitialLetter(letter) }
         }
         val symBinding = uiBinding.main.symbolPanel
         symbolPanelController = SymbolPanelController(
@@ -469,6 +479,7 @@ class TextInputManager private constructor() :
     /** 主題/配色/深淺模式切換時即時同步展開面板、符號面板、編輯面板與剪切板面板。 */
     fun applyTheme() {
         candidatePanelController?.applyTheme()
+        keyboardSyllableSidebarController?.applyTheme()
         symbolPanelController?.applyTheme()
         editPanelController?.applyTheme()
         clipboardPanelController?.applyTheme()
@@ -809,6 +820,7 @@ class TextInputManager private constructor() :
         clipboardPanelController?.hide()
         quickSheetPanelController?.hide()
         candidateView?.setPanelOpen(false)
+        syncKeyboardSyllableSidebar()
         if (Rime.isComposing()) {
             runCatching { trime.updateComposing() }
                 .onFailure { Timber.e(it, "%s: hide updateComposing failed", activePipelineLogTag()) }
@@ -846,8 +858,26 @@ class TextInputManager private constructor() :
         }
         // 面板可能被 submit() 自動收起（上屏後無剩餘碼），箭頭方向要跟著回到 ▼
         candidateView?.setPanelOpen(candidatePanelController?.isShown == true)
+        syncKeyboardSyllableSidebar(snapshot)
         // 首選變化或上一幀未完成讀音渲染時補畫 preedit，使用已發布快照。
         if (preferredChanged && (Rime.isComposing() || composition.active)) refreshPreeditAfterSnapshot()
+    }
+
+    /** 同步鍵盤左側動態「拼音推進」列（僅非 26 鍵音碼 + 鍵盤主動開啟 + 未展開大面板時顯示）。 */
+    private fun syncKeyboardSyllableSidebar(snapshot: PanelSnapshot = currentSnapshot) {
+        val anyOverlayOpen =
+            candidatePanelController?.isShown == true ||
+                symbolPanelController?.isShown == true ||
+                editPanelController?.isShown == true ||
+                clipboardPanelController?.isShown == true ||
+                quickSheetPanelController?.isShown == true
+        val keyboard = runCatching { trime.keyboardSwitcher?.currentKeyboard }.getOrNull()
+        keyboardSyllableSidebarController?.sync(
+            snapshot = snapshot,
+            keyboard = keyboard,
+            isNon26Phonetic = isMultiKeyMode(),
+            panelShown = anyOverlayOpen,
+        )
     }
 
     /**
@@ -1428,6 +1458,7 @@ class TextInputManager private constructor() :
             return
         }
         candidateBarBinder?.clear()
+        keyboardSyllableSidebarController?.hide()
         if (!isCandidatePanelShown() && !panelWanted) return
         if (!Rime.isComposing()) {
             hideCandidatePanel()

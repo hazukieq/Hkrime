@@ -89,9 +89,10 @@ object MultiKeySnapshotBuilder {
             val binder = CandidateSelection.InputBinder(remaining, consumedEnd)
             val candidates = flat.map(binder::bind)
             val rec = RecommendationLayer.engineOnly(candidates, wantGroups)
+            val sidebarConfirm = confirmGroups(remaining, emptyList(), profile)
             val groups = if (wantGroups && candidates.isNotEmpty()) {
                 listOf(SyllableGroup("", emptyList(), rec.recommend, RECOMMEND_SEGMENT)) +
-                    confirmGroups(remaining, emptyList(), profile)
+                    sidebarConfirm
             } else {
                 emptyList()
             }
@@ -114,6 +115,7 @@ object MultiKeySnapshotBuilder {
                 engineOrderOnly = true,
                 phoneticNavigation = true,
                 mode = PanelMode.MULTI_KEY,
+                sidebarGroups = sidebarConfirm,
             )
         }
 
@@ -136,6 +138,7 @@ object MultiKeySnapshotBuilder {
         )
         val boundBar = rec.barEntries.take(PanelTuning.BAR_ITEMS).map { if (it.inputSpan != null) it else inputBinder.bind(it) }
         val boundRecommend = rec.recommend.map { if (it.inputSpan != null) it else inputBinder.bind(it) }
+        val sidebarConfirm = confirmGroups(remaining, emptyList(), profile)
         val groupsWithRecommend = if (!wantGroups) {
             emptyList()
         } else {
@@ -144,7 +147,7 @@ object MultiKeySnapshotBuilder {
             } else {
                 listOf(SyllableGroup("", emptyList(), boundRecommend, RECOMMEND_SEGMENT))
             }
-            recommendRow + confirmGroups(remaining, emptyList(), profile)
+            recommendRow + sidebarConfirm
         }
         val previewText = boundBar.firstOrNull { it.text.isNotEmpty() }?.text ?: ""
         val inlineText = (preFetchedInlinePrefix ?: runCatching { Rime.getCompositionPrefix() }.getOrDefault("")) + previewText
@@ -179,6 +182,7 @@ object MultiKeySnapshotBuilder {
             initial = null,
             phoneticNavigation = true,
             mode = PanelMode.MULTI_KEY,
+            sidebarGroups = sidebarConfirm,
         )
     }
 
@@ -242,9 +246,10 @@ object MultiKeySnapshotBuilder {
             recommend.size >= PanelTuning.CONFIRM_RECOMMEND_LIMIT &&
             maxCandidates < PanelTuning.CONFIRM_ALL_LIMIT
         val bar = rec.barEntries
+        val sidebarConfirm = confirmGroups(code, phonetics, profile)
         val groups = if (wantGroups) {
             listOf(SyllableGroup("", emptyList(), recommend, RECOMMEND_SEGMENT)) +
-                confirmGroups(code, phonetics, profile)
+                sidebarConfirm
         } else emptyList()
         val preview = bar.firstOrNull()?.text.orEmpty()
         DiagLog.d(
@@ -273,6 +278,7 @@ object MultiKeySnapshotBuilder {
             phoneticNavigation = true,
             hasMore = hasMore,
             mode = PanelMode.MULTI_KEY,
+            sidebarGroups = sidebarConfirm,
         )
     }
 
@@ -307,8 +313,9 @@ object MultiKeySnapshotBuilder {
         val words = matched.distinctBy { it.text }
         val recommend = words.take(PanelTuning.CONFIRM_RECOMMEND_LIMIT)
         val bar = words.take(PanelTuning.BAR_ITEMS)
+        val sidebarConfirm = confirmGroups(remaining, phonetics, profile)
         val groups = listOf(SyllableGroup("", emptyList(), recommend, RECOMMEND_SEGMENT)) +
-            confirmGroups(remaining, phonetics, profile)
+            sidebarConfirm
         val preview = bar.firstOrNull()?.text.orEmpty()
         return PanelSnapshot(
             input = previous.input,
@@ -329,6 +336,7 @@ object MultiKeySnapshotBuilder {
             phonetics = phonetics,
             phoneticNavigation = true,
             mode = PanelMode.MULTI_KEY,
+            sidebarGroups = sidebarConfirm,
         )
     }
 

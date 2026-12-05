@@ -20,6 +20,7 @@ package com.hazukieq.hkrime.ime.keyboard;
 
 import android.content.Context;
 import android.content.res.Configuration;
+import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.util.DisplayMetrics;
 import android.view.KeyEvent;
@@ -87,6 +88,9 @@ public class Keyboard {
 
   private boolean mLock; // 切換程序時記憶鍵盤
   private String mAsciiKeyboard; // 英文鍵盤
+  private boolean mSyllableSidebarEnabled;
+  private int mSyllableSidebarStartRow = 0;
+  private int mSyllableSidebarEndRow = 2;
 
   // 定义 新的键盘尺寸计算方式， 避免尺寸计算不恰当，导致切换键盘时键盘高度发生变化，UI闪烁的问题。同时可以快速调整整个键盘的尺寸
   // 1. default键盘的高度 = 其他键盘的高度
@@ -201,6 +205,14 @@ public class Keyboard {
       mAsciiKeyboard = ConfigGetter.getString(keyboardConfig, "ascii_keyboard", "");
     resetAsciiMode = ConfigGetter.getBoolean(keyboardConfig, "reset_ascii_mode", false);
     mLock = ConfigGetter.getBoolean(keyboardConfig, "lock", false);
+    mSyllableSidebarEnabled =
+        ConfigGetter.getBoolean(keyboardConfig, "syllable_sidebar_enabled", false);
+    mSyllableSidebarStartRow =
+        Math.max(0, ConfigGetter.getInt(keyboardConfig, "syllable_sidebar_start_row", 0));
+    mSyllableSidebarEndRow =
+        Math.max(
+            mSyllableSidebarStartRow,
+            ConfigGetter.getInt(keyboardConfig, "syllable_sidebar_end_row", 2));
     int columns = ConfigGetter.getInt(keyboardConfig, "columns", 30);
     int defaultWidth =
         (int) (ConfigGetter.getDouble(keyboardConfig, "width", 0d) * mDisplayWidth / 100);
@@ -749,5 +761,60 @@ public class Keyboard {
 
   public Drawable getBackground() {
     return mBackground;
+  }
+
+  public boolean isSyllableSidebarEnabled() {
+    return mSyllableSidebarEnabled;
+  }
+
+  /**
+   * 計算鍵盤左側動態「拼音推進」列的真實覆蓋矩形（對應 `[startRow..endRow]` 每行最左側按鍵的聯合邊界）。
+   * 由於鍵盤允許自定義列寬/行高/行數，直接從實際佈局後的 `mKeys` 測量，確保嚴絲合縫且絕不遮擋底行功能鍵。
+   */
+  public Rect computeLeftSidebarRect() {
+    if (!mSyllableSidebarEnabled || mKeys == null || mKeys.isEmpty()) return null;
+    // 按 y 座標升序提取每一行的最左側按鍵
+    List<Integer> rowYs = new ArrayList<>();
+    List<Key> leftKeys = new ArrayList<>();
+    for (Key k : mKeys) {
+      if (k == null || k.getWidth() <= 0 || k.getHeight() <= 0) continue;
+      int ky = k.getY();
+      int rowIdx = -1;
+      for (int i = 0; i < rowYs.size(); i++) {
+        if (Math.abs(rowYs.get(i) - ky) <= 2) {
+          rowIdx = i;
+          break;
+        }
+      }
+      if (rowIdx < 0) {
+        rowYs.add(ky);
+        leftKeys.add(k);
+      } else if (k.getX() < leftKeys.get(rowIdx).getX()) {
+        leftKeys.set(rowIdx, k);
+      }
+    }
+    if (leftKeys.isEmpty()) return null;
+    // 按 y 排序（通常已按行序，保險起見按 rowYs 順序取索引）
+    List<Integer> order = new ArrayList<>(leftKeys.size());
+    for (int i = 0; i < leftKeys.size(); i++) order.add(i);
+    order.sort((a, b) -> Integer.compare(rowYs.get(a), rowYs.get(b)));
+
+    int start = Math.max(0, mSyllableSidebarStartRow);
+    int end = Math.min(order.size() - 1, mSyllableSidebarEndRow);
+    if (start > end) return null;
+
+    int left = Integer.MAX_VALUE;
+    int top = Integer.MAX_VALUE;
+    int right = Integer.MIN_VALUE;
+    int bottom = Integer.MIN_VALUE;
+    for (int r = start; r <= end; r++) {
+      Key k = leftKeys.get(order.get(r));
+      left = Math.min(left, k.getX());
+      top = Math.min(top, k.getY());
+      right = Math.max(right, k.getX() + k.getWidth());
+      bottom = Math.max(bottom, k.getY() + k.getHeight());
+    }
+    if (right <= left || bottom <= top) return null;
+    return new Rect(left, top, right, bottom);
   }
 }

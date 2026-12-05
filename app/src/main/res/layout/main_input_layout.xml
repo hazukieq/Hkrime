@@ -17,6 +17,18 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
 
+        <!-- 鍵盤左側動態「拼音推進」列：僅非 26 鍵音碼且鍵盤配置主動開啟時在 composing 態疊加顯示，
+             無 composing 時自動 GONE 露出原左列標點鍵。 -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/keyboard_syllable_sidebar"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:clipToPadding="false"
+            android:overScrollMode="never"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:visibility="gone" />
+
         <!-- 展開面板：只覆蓋鍵盤區，候選欄（第一行）保持可見。 -->
         <LinearLayout
             android:id="@+id/candidate_panel_root"

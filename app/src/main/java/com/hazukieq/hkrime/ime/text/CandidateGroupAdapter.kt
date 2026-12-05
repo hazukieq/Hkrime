@@ -26,6 +26,7 @@ import com.hazukieq.hkrime.data.Config
  */
 class CandidateGroupAdapter(
     private val context: Context,
+    private val compact: Boolean = false,
     private val onPick: (GroupItem) -> Unit,
 ) : RecyclerView.Adapter<CandidateGroupAdapter.VH>() {
 
@@ -47,7 +48,10 @@ class CandidateGroupAdapter(
 
     private val density = context.resources.displayMetrics.density
 
-    private val textSize = sp(14.5f)
+    private val textSize = sp(if (compact) 13.5f else 14.5f)
+    private val minCompactTextSize = sp(8.5f)
+    private var compactContentWidthPx: Int = 0
+    private val measurePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var ink: Int = 0xFF37474F.toInt()
     private var accent: Int = 0xFF1A73E8.toInt()
     private var canvas: Int = 0xFFF2F0EC.toInt()
@@ -58,12 +62,20 @@ class CandidateGroupAdapter(
     private var rippleColor: Int = withAlpha(ink, 0.10f)
     private val typeface: Typeface = Typeface.DEFAULT
 
-    private val pillMarginH = dp(6f)
+    private val pillMarginH = dp(if (compact) 2f else 6f)
     private val pillMarginV = dp(2f)
-    private val pillHeight = dp(34f)
-    private val pillRadius = dp(8f).toFloat()
+    private val pillHeight = dp(if (compact) 32f else 34f)
+    private val pillRadius = dp(if (compact) 6f else 8f).toFloat()
 
     private var columnWidth = dp(78f)
+
+    /** 窄側邊欄模式傳入容器寬度（px），用於長音節精確按需微縮字號，確保 6 字母音節（如 ngiong/zhuang）絕不出現省略號。 */
+    fun setCompactWidthPx(widthPx: Int) {
+        val inner = (widthPx - pillMarginH * 2 - dp(4f)).coerceAtLeast(0)
+        if (compactContentWidthPx == inner) return
+        compactContentWidthPx = inner
+        if (compact && items.isNotEmpty()) notifyDataSetChanged()
+    }
 
     init {
         refreshThemeTokens()
@@ -164,9 +176,10 @@ class CandidateGroupAdapter(
             )
             gravity = Gravity.CENTER
             setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
-            setPadding(dp(4f), 0, dp(4f), 0)
+            val padH = dp(if (compact) 2f else 4f)
+            setPadding(padH, 0, padH, 0)
             maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
+            ellipsize = if (compact) null else TextUtils.TruncateAt.END
             setSingleLine(true)
             marqueeRepeatLimit = 0
             isFocusable = false
@@ -181,14 +194,22 @@ class CandidateGroupAdapter(
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val item = items[position]
+        val label = if (item.reading.isBlank()) "推荐" else item.reading
         val multiSyllable = item.reading.count { it == ' ' } >= 1
         holder.text.isSelected = false
-        holder.text.ellipsize = TextUtils.TruncateAt.END
+        holder.text.ellipsize = if (compact) null else TextUtils.TruncateAt.END
         holder.text.marqueeRepeatLimit = 0
-        holder.text.setTextSize(
-            TypedValue.COMPLEX_UNIT_PX,
-            if (multiSyllable) textSize * 0.85f else textSize,
-        )
+        var targetSize = if (multiSyllable) textSize * 0.85f else textSize
+        if (compact && compactContentWidthPx > 0) {
+            measurePaint.textSize = targetSize
+            measurePaint.typeface = typeface
+            val w = measurePaint.measureText(label)
+            if (w > compactContentWidthPx) {
+                targetSize = (targetSize * (compactContentWidthPx / w) * 0.96f)
+                    .coerceAtLeast(minCompactTextSize)
+            }
+        }
+        holder.text.setTextSize(TypedValue.COMPLEX_UNIT_PX, targetSize)
         holder.ripple.setColor(ColorStateList.valueOf(rippleColor))
         // 僅選中項有 Material 3 tonal active indicator，其餘項一律乾淨無框無底色。
         // 立刻結束殘留 ripple 動畫並主動 invalidate，避免退格取消選中時膠囊底色滯後一拍才消失。
@@ -197,7 +218,6 @@ class CandidateGroupAdapter(
         holder.ripple.jumpToCurrentState()
         holder.pill.invalidate()
 
-        val label = if (item.reading.isBlank()) "推荐" else item.reading
         holder.text.text = label
         holder.text.setTextColor(
             when {

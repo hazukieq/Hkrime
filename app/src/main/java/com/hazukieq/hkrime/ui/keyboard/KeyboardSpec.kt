@@ -85,6 +85,18 @@ data class KeyRowSpec(
     val heightWeight: Float = 1f,
 )
 
+/**
+ * 键盘左侧动态「拼音推进」侧边栏声明（仅非 26 键音码方案生效，默认关闭）。
+ *
+ * - `enabled = true` 时，进入 composing 态会在左列 `startRow..endRow` 区域动态叠出可上下滚动的音节/首拼推进列；
+ * - 无 composing 时自动隐藏，露出原本左列标点/功能键；未覆盖的底行（如第 3 行符号切换键）始终保留可点。
+ */
+data class SyllableSidebarSpec(
+    val enabled: Boolean = false,
+    val startRow: Int = 0,
+    val endRow: Int = 2,
+)
+
 /** 强类型键盘布局规格。 */
 data class KeyboardSpec(
     val id: String,
@@ -97,6 +109,7 @@ data class KeyboardSpec(
     val horizontalGap: Int? = null,
     val verticalGap: Int? = null,
     val roundCorner: Float? = null,
+    val syllableSidebar: SyllableSidebarSpec? = null,
     val rows: List<KeyRowSpec>,
 ) {
     /**
@@ -136,6 +149,11 @@ data class KeyboardSpec(
         if (horizontalGap != null) out["horizontal_gap"] = horizontalGap
         if (verticalGap != null) out["vertical_gap"] = verticalGap
         if (roundCorner != null) out["round_corner"] = roundCorner
+        if (syllableSidebar != null && syllableSidebar.enabled) {
+            out["syllable_sidebar_enabled"] = true
+            out["syllable_sidebar_start_row"] = syllableSidebar.startRow
+            out["syllable_sidebar_end_row"] = syllableSidebar.endRow
+        }
         return out
     }
 }
@@ -264,6 +282,7 @@ class KeyboardSpecBuilder(
     var horizontalGap: Int? = null
     var verticalGap: Int? = null
     var roundCorner: Float? = null
+    var syllableSidebar: SyllableSidebarSpec? = null
     private val rows = ArrayList<KeyRowSpec>()
 
     fun row(heightWeight: Float = 1f, block: KeyRowBuilder.() -> Unit) {
@@ -282,6 +301,7 @@ class KeyboardSpecBuilder(
         horizontalGap = horizontalGap,
         verticalGap = verticalGap,
         roundCorner = roundCorner,
+        syllableSidebar = syllableSidebar,
         rows = rows.toList(),
     )
 }

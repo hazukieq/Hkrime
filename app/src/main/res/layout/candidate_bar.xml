@@ -19,9 +19,8 @@
  */
 -->
 
-<!-- 固定候選欄：不滾動、不顯示滾動條、不響應左右滑（用戶 2026-11-09 指示）。
-     之前用自製 HorizontalScrollView，左滑會被當成「展開面板」手勢，誤觸率太高。
-     Candidate 直接作為 FrameLayout 的唯一子View（舊版多包了一層 LinearLayout）。 -->
+<!-- 單行候選欄：左側候選詞區域支持水平慣性滾動（最多 48 條 + 右緣漸變遮罩），
+     右側展開/收起按鈕固定不動，橫滑與點擊嚴格互斥不誤觸。 -->
 <FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/candidate_root"
