@@ -19,11 +19,17 @@ object RimeDictSource {
     fun userDir(): File? =
         runCatching { File(AppPrefs.defaultInstance().conf.userDataDir) }.getOrNull()
 
-    /** 共享目錄裡的這個詞典文件（不存在返回 null）。 */
+    /** 共享目錄裡的這個詞典文件（優先 `dicts/`，兼容舊根目錄；不存在返回 null）。 */
     fun dictFile(name: String): File? {
         val base = normalizeName(name)
-        return userDir()?.resolve("$base$DICT_SUFFIX")?.takeIf { it.isFile }
+        val root = userDir() ?: return null
+        return root.resolve("dicts/$base$DICT_SUFFIX").takeIf { it.isFile }
+            ?: root.resolve("$base$DICT_SUFFIX").takeIf { it.isFile }
     }
+
+    private fun openAssetDict(context: Context, base: String) =
+        runCatching { context.assets.open("rime/dicts/$base$DICT_SUFFIX") }.getOrNull()
+            ?: runCatching { context.assets.open("rime/$base$DICT_SUFFIX") }.getOrNull()
 
     /** 讀原始行（含 YAML 頭），共享目錄優先、assets 兜底；兩邊都沒有返回 null。 */
     fun rawLines(context: Context, name: String): List<String>? {
@@ -32,9 +38,9 @@ object RimeDictSource {
             runCatching { file.readLines(Charsets.UTF_8) }.getOrNull()?.let { return it }
         }
         return runCatching {
-            context.assets.open("rime/$base$DICT_SUFFIX")
-                .bufferedReader(Charsets.UTF_8)
-                .readLines()
+            openAssetDict(context, base)
+                ?.bufferedReader(Charsets.UTF_8)
+                ?.use { it.readLines() }
         }.getOrNull()
     }
 
@@ -42,14 +48,13 @@ object RimeDictSource {
     fun dictSizeBytes(context: Context, name: String): Long {
         val base = normalizeName(name)
         dictFile(base)?.let { return it.length() }
-        return runCatching {
-            context.assets.openFd("rime/$base$DICT_SUFFIX").use { it.length }
-        }.getOrElse {
-            // 壓縮存儲在 APK 內的 asset 無法 openFd，用 available() 取得估算大小。
-            runCatching {
-                context.assets.open("rime/$base$DICT_SUFFIX").use { it.available().toLong() }
-            }.getOrDefault(-1L)
+        for (assetPath in arrayOf("rime/dicts/$base$DICT_SUFFIX", "rime/$base$DICT_SUFFIX")) {
+            val fdLen = runCatching { context.assets.openFd(assetPath).use { it.length } }.getOrNull()
+            if (fdLen != null) return fdLen
+            val avail = runCatching { context.assets.open(assetPath).use { it.available().toLong() } }.getOrNull()
+            if (avail != null) return avail
         }
+        return -1L
     }
 
     /**
@@ -70,9 +75,7 @@ object RimeDictSource {
         }
         val reader = dictFile(base)?.let { file ->
             runCatching { file.bufferedReader(Charsets.UTF_8) }.getOrNull()
-        } ?: runCatching {
-            context.assets.open("rime/$base$DICT_SUFFIX").bufferedReader(Charsets.UTF_8)
-        }.getOrNull() ?: return null
+        } ?: openAssetDict(context, base)?.bufferedReader(Charsets.UTF_8) ?: return null
         return runCatching {
             reader.use { r ->
                 val headBuf = ArrayList<String>(32)
@@ -135,9 +138,7 @@ object RimeDictSource {
         val base = normalizeName(name)
         val reader = dictFile(base)?.let { file ->
             runCatching { file.bufferedReader(Charsets.UTF_8) }.getOrNull()
-        } ?: runCatching {
-            context.assets.open("rime/$base$DICT_SUFFIX").bufferedReader(Charsets.UTF_8)
-        }.getOrNull() ?: return null
+        } ?: openAssetDict(context, base)?.bufferedReader(Charsets.UTF_8) ?: return null
         return runCatching {
             reader.use { r ->
                 val out = ArrayList<String>(32)
@@ -154,17 +155,19 @@ object RimeDictSource {
 
     private const val MAX_HEAD_LINES = 200
 
-    /** 共享目錄優先讀一個**輔助文本文件**（如 `hakka_syllables.txt`），回退順序為 `assets/app/` → `assets/rime/`。 */
+    /** 共享目錄優先讀一個**輔助文本文件**（如 `hakka_syllables.txt`），優先 `dicts/`，回退根目錄與 assets。 */
     fun textLines(context: Context, fileName: String): List<String>? {
-        userDir()?.resolve(fileName)?.takeIf { it.isFile }?.let { file ->
+        val root = userDir()
+        (root?.resolve("dicts/$fileName")?.takeIf { it.isFile }
+            ?: root?.resolve(fileName)?.takeIf { it.isFile })?.let { file ->
             runCatching { file.readLines(Charsets.UTF_8) }.getOrNull()?.let { return it }
         }
-        runCatching {
-            context.assets.open("app/$fileName").bufferedReader(Charsets.UTF_8).readLines()
-        }.getOrNull()?.let { return it }
-        return runCatching {
-            context.assets.open("rime/$fileName").bufferedReader(Charsets.UTF_8).readLines()
-        }.getOrNull()
+        for (assetPath in arrayOf("app/$fileName", "rime/dicts/$fileName", "rime/$fileName")) {
+            runCatching {
+                context.assets.open(assetPath).bufferedReader(Charsets.UTF_8).use { it.readLines() }
+            }.getOrNull()?.let { return it }
+        }
+        return null
     }
 
     /** `hakka_zon` / `hakka_zon.dict.yaml` 都歸一到 `hakka_zon`（import_tables 兩種寫法都有）。 */

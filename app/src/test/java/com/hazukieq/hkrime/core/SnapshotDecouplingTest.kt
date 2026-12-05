@@ -25,7 +25,7 @@ class SnapshotDecouplingTest {
         fun loadDictionary() {
             TwelveKeyPreedit.finishLoading(
                 TwelveKeyPreedit.loadDictLines(
-                    File("src/main/assets/rime/hakka.dict.yaml").readLines().asSequence()
+                    File("src/main/assets/rime/dicts/hakka.dict.yaml").readLines().asSequence()
                 )
             )
             TwelveKeyPreedit.finishWordIndex()

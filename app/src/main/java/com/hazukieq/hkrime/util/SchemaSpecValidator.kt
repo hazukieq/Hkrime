@@ -87,8 +87,14 @@ object SchemaSpecValidator {
         }
         val resolver: (String) -> String? = { fileName ->
             val cleanName = fileName.trim()
-            val candidateUser = userDataDir?.let { File(it, cleanName) }?.takeIf { it.isFile }
-            val candidateShared = sharedDataDir?.let { File(it, cleanName) }?.takeIf { it.isFile }
+            val candidateUser = userDataDir?.let { dir ->
+                File(dir, "schemas/$cleanName").takeIf { it.isFile }
+                    ?: File(dir, cleanName).takeIf { it.isFile }
+            }
+            val candidateShared = sharedDataDir?.let { dir ->
+                File(dir, "schemas/$cleanName").takeIf { it.isFile }
+                    ?: File(dir, cleanName).takeIf { it.isFile }
+            }
             runCatching { (candidateUser ?: candidateShared)?.readText(Charsets.UTF_8) }.getOrNull()
         }
         val rootText = resolver("$schemaId.schema.yaml")

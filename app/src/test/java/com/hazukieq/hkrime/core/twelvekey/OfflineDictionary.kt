@@ -13,8 +13,10 @@ internal object OfflineDictionary {
         val appAssets = File("src/main/assets/app")
         val fallback = File("src/main/assets/rime")
         fun source(name: String) =
-            File(root, name).takeIf { it.isFile }
+            File(root, "dicts/$name").takeIf { it.isFile }
+                ?: File(root, name).takeIf { it.isFile }
                 ?: File(appAssets, name).takeIf { it.isFile }
+                ?: File(fallback, "dicts/$name").takeIf { it.isFile }
                 ?: File(fallback, name)
         val standard = source("hakka_syllables.txt")
         TwelveKeyPreedit.updateTokenBindings(emptyMap())

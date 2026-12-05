@@ -156,6 +156,8 @@ public class Config {
     }
     // 從 /sdcard/rime 補充用戶學習數據，來源目錄保持只讀。
     migrateLegacyUserDict(methodName);
+    // 冪等遷移舊根目錄散落文件至分層子目錄（schemas/、dicts/、models/、userdb/）。
+    migrateToLayeredDirs(methodName);
     Timber.d("%sRime.get", methodName);
     if (!isExist) {
       // 首次全新安裝需要同步解壓並全量部署
@@ -181,15 +183,93 @@ public class Config {
       if (items == null) return;
       for (File src : items) {
         String n = src.getName();
-        if (!n.endsWith(".userdb") && !n.equals("custom_phrase.txt")) continue;
-        File dst = new File(userDir, n);
-        if (dst.exists()) continue;
+        String subDir;
+        if (n.endsWith(".userdb")) {
+          subDir = "userdb";
+        } else if (n.equals("custom_phrase.txt")) {
+          subDir = "dicts";
+        } else {
+          continue;
+        }
+        File legacyDst = new File(userDir, n);
+        File targetDir = new File(userDir, subDir);
+        File dst = new File(targetDir, n);
+        if (dst.exists() || legacyDst.exists()) continue;
+        if (!targetDir.exists() && !targetDir.mkdirs()) continue;
         if (src.isDirectory()) copyDir(src, dst);
         else copyFile(src, dst);
-        Timber.d("%slegacy: copied %s", methodName, n);
+        Timber.d("%slegacy: copied %s -> %s/", methodName, n, subDir);
       }
     } catch (Exception e) {
       Timber.e(e, "%slegacy migrate failed", methodName);
+    }
+  }
+
+  /**
+   * 冪等整理舊版根目錄散落文件到分層子目錄（schemas/、dicts/、models/、userdb/）。
+   * 不覆蓋目標已存在的同名文件/目錄；已整理完成時僅掃描根目錄一次（< 1ms）。
+   */
+  private void migrateToLayeredDirs(String methodName) {
+    migrateDirToLayered(methodName, new File(userDataDir));
+    if (sharedDataDir != null && !sharedDataDir.equals(userDataDir)) {
+      migrateDirToLayered(methodName, new File(sharedDataDir));
+    }
+  }
+
+  private static String layeredSubdirFor(File f) {
+    String n = f.getName();
+    if (f.isDirectory()) {
+      if (n.endsWith(".userdb")) return "userdb";
+      if (n.equals("cn_dicts")) return "dicts";
+      return null;
+    }
+    if (n.endsWith(".schema.yaml")) return "schemas";
+    if (n.endsWith(".custom.yaml")) {
+      if (n.equals("default.custom.yaml")
+          || n.equals("user.custom.yaml")
+          || n.equals("installation.custom.yaml")) {
+        return null;
+      }
+      return "schemas";
+    }
+    if (n.endsWith(".dict.yaml")
+        || n.equals("custom_phrase.txt")
+        || n.equals("hakka_syllables.txt")
+        || n.equals("hakka_char_freq.txt")
+        || n.equals("hakka_char_rank.txt")) {
+      return "dicts";
+    }
+    if (n.endsWith(".gram") || n.endsWith(".klm")) return "models";
+    if (n.endsWith(".userdb.fastidx.bin")
+        || n.endsWith(".userdb.txt")
+        || n.endsWith(".bigram.tsv")) {
+      return "userdb";
+    }
+    return null;
+  }
+
+  private static void migrateDirToLayered(String methodName, File root) {
+    try {
+      if (!root.isDirectory()) return;
+      File[] items = root.listFiles();
+      if (items == null) return;
+      int moved = 0;
+      for (File src : items) {
+        String sub = layeredSubdirFor(src);
+        if (sub == null) continue;
+        File dstDir = new File(root, sub);
+        if (!dstDir.exists() && !dstDir.mkdirs()) continue;
+        File dst = new File(dstDir, src.getName());
+        if (dst.exists()) continue;
+        if (src.renameTo(dst)) {
+          moved++;
+        }
+      }
+      if (moved > 0) {
+        Timber.i("%ssegmented %d legacy entries in %s", methodName, moved, root.getAbsolutePath());
+      }
+    } catch (Exception e) {
+      Timber.w(e, "%ssegmented migrate failed for %s", methodName, root);
     }
   }
 
@@ -245,7 +325,7 @@ public class Config {
         // Dirs
         final File dir = new File(sharedDataDir, path);
 
-        if (!dir.exists())  dir.mkdir();
+        if (!dir.exists()) dir.mkdirs();
         for (String asset : assets) {
           final String subPath = new File(path, asset).getPath();
           copyFileOrDir(subPath, overwrite);

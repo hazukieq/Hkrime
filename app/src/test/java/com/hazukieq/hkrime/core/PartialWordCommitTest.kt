@@ -19,7 +19,7 @@ class PartialWordCommitTest {
         @JvmStatic
         fun load() {
             preedit = TwelveKeyPreedit
-            val dict = File("src/main/assets/rime/hakka.dict.yaml").readLines()
+            val dict = File("src/main/assets/rime/dicts/hakka.dict.yaml").readLines()
             val counts = HashMap<String, Int>()
             dict.forEach { line ->
                 val parts = line.split('\t')

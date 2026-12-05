@@ -428,7 +428,8 @@ object TwelveKeyPreedit {
         for (name in names) {
             var matched = false
             for (dir in dirs) {
-                val f = java.io.File(dir, name)
+                val layered = java.io.File(dir, "dicts/$name")
+                val f = if (layered.isFile) layered else java.io.File(dir, name)
                 if (f.isFile) {
                     sb.append(name).append(':').append(f.length()).append(':').append(f.lastModified()).append('|')
                     matched = true
@@ -563,7 +564,9 @@ object TwelveKeyPreedit {
             // 否則段組/讀音/聯想詞會整片消失，比「看不到新詞」糟得多。
             Timber.e("TwelveKeyPreedit: shared dict unusable, falling back to assets")
             runCatching {
-                context.assets.open("rime/$MAIN_DICT.dict.yaml").bufferedReader(Charsets.UTF_8)
+                val stream = runCatching { context.assets.open("rime/dicts/$MAIN_DICT.dict.yaml") }.getOrNull()
+                    ?: context.assets.open("rime/$MAIN_DICT.dict.yaml")
+                stream.bufferedReader(Charsets.UTF_8)
                     .use { r -> counts = loadDictLines(r.readLines().asSequence()) }
             }.onFailure { Timber.w(it, "TwelveKeyPreedit: assets dict fallback failed") }
         }
@@ -594,8 +597,9 @@ object TwelveKeyPreedit {
         runCatching {
             val lines = RimeDictSource.textLines(context, "hakka_syllables.txt")
                 ?: runCatching {
-                    context.assets.open("rime/hakka_syllables.txt").bufferedReader(Charsets.UTF_8)
-                        .use { it.readLines() }
+                    val stream = runCatching { context.assets.open("rime/dicts/hakka_syllables.txt") }.getOrNull()
+                        ?: context.assets.open("rime/hakka_syllables.txt")
+                    stream.bufferedReader(Charsets.UTF_8).use { it.readLines() }
                 }.getOrNull()
             lines?.let { loadStandardSyllableLines(it.asSequence()) }
             Timber.i("TwelveKeyPreedit: fixedStandardSyllables=%d", standardSyllables.size)

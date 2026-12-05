@@ -168,7 +168,7 @@ class CandidateRankingTest {
 
     // ------------------------------------------------------------------ 真實數據校驗
 
-    private val assetDir = File("src/main/assets/rime")
+    private val assetDir = File("src/main/assets/rime/dicts")
 
     private fun weights(name: String): Map<String, Int> {
         val out = HashMap<String, Int>()

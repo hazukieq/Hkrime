@@ -16,7 +16,7 @@ import java.io.File
  */
 class SyllableGroupCountTest {
 
-    private val assetDir = File("src/main/assets/rime")
+    private val assetDir = File("src/main/assets/rime/dicts")
 
     /** 字 -> 讀音（多讀音只取第一個，與生產代碼 `charTable.putIfAbsent` 一致）。 */
     private val charTable = HashMap<String, String>()

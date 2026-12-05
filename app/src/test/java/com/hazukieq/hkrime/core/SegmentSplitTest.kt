@@ -33,16 +33,16 @@ class SegmentSplitTest {
         fun load() {
             // 直接讀 assets 的行餵給生產代碼，確保測的就是 App 用的那套邏輯。
             val counts = TwelveKeyPreedit.loadDictLines(
-                File("src/main/assets/rime/hakka.dict.yaml").readLines().asSequence()
+                File("src/main/assets/rime/dicts/hakka.dict.yaml").readLines().asSequence()
             )
             runCatching {
                 TwelveKeyPreedit.loadCharFreqLines(
-                    File("src/main/assets/rime/hakka_char_freq.txt").readLines().asSequence()
+                    File("src/main/assets/rime/dicts/hakka_char_freq.txt").readLines().asSequence()
                 )
             }
             runCatching {
                 TwelveKeyPreedit.loadCharRankLines(
-                    File("src/main/assets/rime/hakka_char_rank.txt").readLines().asSequence()
+                    File("src/main/assets/rime/dicts/hakka_char_rank.txt").readLines().asSequence()
                 )
             }
             TwelveKeyPreedit.finishLoading(counts)

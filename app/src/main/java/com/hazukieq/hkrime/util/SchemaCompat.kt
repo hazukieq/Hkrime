@@ -83,7 +83,8 @@ object SchemaCompat {
                 continue
             }
             if (id in TWELVE_KEY_SCHEMAS) continue
-            val patched = runCatching { ensurePatched(File(userDir, "$id.custom.yaml")) }
+            val schemasDir = File(userDir, "schemas").apply { mkdirs() }
+            val patched = runCatching { ensurePatched(File(schemasDir, "$id.custom.yaml")) }
                 .onFailure { Timber.e(it, "SchemaCompat: patch %s failed", id) }
                 .getOrDefault(false)
             if (patched) {
