@@ -136,9 +136,20 @@ class KeyboardSyllableSidebarController(
             hide()
             return
         }
-        val rect = keyboard.computeLeftSidebarRect()
+        val rect = keyboard.leftSidebarRect
         if (rect == null || rect.width() <= 0 || rect.height() <= 0) {
             hide()
+            return
+        }
+
+        val rows = if (isNon26Phonetic && snapshot.phoneticNavigation && !snapshot.isEmpty) {
+            snapshot.sidebarGroups
+        } else {
+            emptyList()
+        }
+
+        // O(1) 空閒態熱路徑：鍵盤未變、本就在顯示固定標點列表且無新音節，直接跳過全部佈局與適配器工作。
+        if (!showingSyllables && rows.isEmpty() && lastKeyboard === keyboard && view.visibility == View.VISIBLE) {
             return
         }
 
@@ -160,12 +171,6 @@ class KeyboardSyllableSidebarController(
             lp.topMargin = targetRect.top
             view.layoutParams = lp
             adapter.setCompactWidthPx(targetRect.width())
-        }
-
-        val rows = if (isNon26Phonetic && snapshot.phoneticNavigation && !snapshot.isEmpty) {
-            snapshot.sidebarGroups
-        } else {
-            emptyList()
         }
 
         if (rows.isNotEmpty()) {

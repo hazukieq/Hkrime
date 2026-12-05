@@ -131,7 +131,7 @@ data class KeyboardSpec(
                     linkedMapOf<String, Any>(
                         "width" to sidebarWidth,
                         "click" to "",
-                        "key_role" to "sidebar_slot",
+                        "key_role" to "spacer",
                     ),
                 )
             }

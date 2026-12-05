@@ -84,13 +84,17 @@ class UiThemeAndKeyboardDslTest {
 
     @Test
     fun non26KeyBuiltinSpecsReserveFixedLeftSidebarSlot() {
-        for (spec in listOf(BuiltinKeyboardSpecs.hakka12Key, BuiltinKeyboardSpecs.pinyin9Key)) {
+        for (spec in listOf(
+            BuiltinKeyboardSpecs.hakka12Key,
+            BuiltinKeyboardSpecs.pinyin9Key,
+            BuiltinKeyboardSpecs.stroke9Key,
+        )) {
             val map = spec.toLegacyKeyboardMap()
             assertEquals(true, map["syllable_sidebar_enabled"])
             @Suppress("UNCHECKED_CAST")
             val keys = map["keys"] as List<Map<String, Any>>
-            val slots = keys.filter { it["key_role"] == "sidebar_slot" }
-            assertEquals("${spec.id} should reserve 3 left sidebar slots (rows 0..2)", 3, slots.size)
+            val slots = keys.filter { it["key_role"] == "spacer" }
+            assertEquals("${spec.id} should reserve 3 left sidebar spacer slots (rows 0..2)", 3, slots.size)
             val totalWidth = keys.sumOf { (it["width"] as Number).toDouble() }
             assertEquals("${spec.id} 4 rows should total 400%", 400.0, totalWidth, 0.05)
         }

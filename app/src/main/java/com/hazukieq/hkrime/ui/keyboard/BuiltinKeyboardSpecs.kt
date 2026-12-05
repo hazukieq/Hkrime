@@ -108,22 +108,20 @@ object BuiltinKeyboardSpecs {
         keyboard(id = "stroke_9key", name = "笔画·五笔划", type = KeyboardLayoutResolver.TYPE_STROKE) {
             horizontalGap = 5
             verticalGap = 7
+            syllableSidebar = SyllableSidebarSpec(enabled = true, startRow = 0, endRow = 2, widthPercent = 15f)
             row {
-                func("，", long = "-", weight = 15f)
                 key("stroke_h", long = "1", weight = 23f)
                 key("stroke_s", long = "2", weight = 23f)
                 key("stroke_p", long = "3", weight = 23f)
                 func("BackSpace", weight = 16f)
             }
             row {
-                func("。", long = "#", weight = 15f)
                 key("stroke_n", long = "4", weight = 23f)
                 key("stroke_z", long = "5", weight = 23f)
                 key("stroke_wild", long = "Keyboard_edit", weight = 23f)
                 func("Escape", weight = 16f)
             }
             row {
-                func("？", long = "！", weight = 15f)
                 key("delimiter", weight = 23f)
                 key("：", weight = 23f)
                 key("！", weight = 23f)
