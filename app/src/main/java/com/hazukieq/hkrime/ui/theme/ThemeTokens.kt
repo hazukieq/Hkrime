@@ -266,7 +266,7 @@ data class ThemeTokens(
             ),
         )
 
-        /** 经典白蓝（深色模式自动派生深海蓝暗夜配色）。 */
+        /** 谷歌经典白蓝（Gboard 风格：极简冷白底 + 纯白主键 + Google Blue 浅蓝功能键与钴蓝回车）。 */
         @JvmField
         val CLASSIC_BLUE = ThemeScheme(
             id = "classic_blue",
@@ -274,16 +274,16 @@ data class ThemeTokens(
             lightScheme = "classic_blue",
             darkScheme = "",
             palette = ThemePalette(
-                canvas = 0xFFEBF2FA.toInt(),
-                bar = 0xFFF5F9FD.toInt(),
+                canvas = 0xFFEFF3F8.toInt(),
+                bar = 0xFFF7F9FC.toInt(),
                 preedit = 0xFFFFFFFF.toInt(),
-                border = 0xFFCFDDF0.toInt(),
+                border = 0xFFDCE3EE.toInt(),
                 key = 0xFFFFFFFF.toInt(),
-                functional = 0xFFD9E6F5.toInt(),
+                functional = 0xFFD3E3FD.toInt(),
                 accent = 0xFF1A73E8.toInt(),
                 accentInk = 0xFFFFFFFF.toInt(),
-                ink = 0xFF162436.toInt(),
-                secondaryInk = 0xFF5D7390.toInt(),
+                ink = 0xFF1F1F1F.toInt(),
+                secondaryInk = 0xFF5F6368.toInt(),
             ),
         )
 
