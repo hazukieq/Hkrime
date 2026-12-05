@@ -936,21 +936,14 @@ class TextInputManager private constructor() :
         if (preferredChanged && (Rime.isComposing() || composition.active)) refreshPreeditAfterSnapshot()
     }
 
-    /** 同步鍵盤左側常駐強制覆蓋列（開啟 `syllableSidebar` 且無全屏面板遮擋時始終與音節推進列保持同一套 UI）。 */
+    /** 同步標準非 26 鍵原生左側固定列（與 KeyboardView 同屬鍵盤層，不隨覆蓋面板開合反覆顯隱）。 */
     @JvmOverloads
     fun syncKeyboardSyllableSidebar(snapshot: PanelSnapshot = currentSnapshot) {
-        val anyOverlayOpen =
-            candidatePanelController?.isShown == true ||
-                symbolPanelController?.isShown == true ||
-                editPanelController?.isShown == true ||
-                clipboardPanelController?.isShown == true ||
-                quickSheetPanelController?.isShown == true
         val keyboard = runCatching { trime.keyboardSwitcher?.currentKeyboard }.getOrNull()
         keyboardSyllableSidebarController?.sync(
             snapshot = snapshot,
             keyboard = keyboard,
             isNon26Phonetic = isMultiKeyMode(),
-            panelShown = anyOverlayOpen,
         )
     }
 

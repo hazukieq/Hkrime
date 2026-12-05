@@ -121,18 +121,17 @@ class KeyboardSyllableSidebarController(
     }
 
     /**
-     * 按當前鍵盤與快照刷新左側常駐強制覆蓋列：
-     * - 鍵盤開啟 `syllableSidebar` 且無全屏面板遮擋時始終顯示同一套 UI；
-     * - 非 26 鍵音碼輸入態顯示音節推進，空閒態顯示可滾動標點列表。
+     * 作為標準非 26 鍵鍵盤本體的原生左側固定列：
+     * - 只要當前鍵盤具備左側固定列（`isSyllableSidebarEnabled`），始終與 `KeyboardView` 同生共死（由 Z-order 自然被上層全屏面板覆蓋，不再隨面板開合反覆 GONE/VISIBLE）；
+     * - 非 26 鍵音碼輸入態顯示音節推進，其餘時刻顯示固定可滾動標點列表。
      */
     fun sync(
         snapshot: PanelSnapshot,
         keyboard: Keyboard?,
         isNon26Phonetic: Boolean,
-        panelShown: Boolean,
     ) {
         val view = sidebarView ?: return
-        if (panelShown || keyboard == null || !keyboard.isSyllableSidebarEnabled) {
+        if (keyboard == null || !keyboard.isSyllableSidebarEnabled) {
             hide()
             return
         }
