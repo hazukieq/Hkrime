@@ -369,7 +369,7 @@ object TwelveKeyPreedit {
         private set
     private val coreLatch = java.util.concurrent.CountDownLatch(1)
 
-    /** 異步在後台線程載入字表與聯想索引，絕不阻塞主線程冷啟動（實測主線程節省 ~540ms）。 */
+    /** 異步在後台線程載入固定標準音節集與單字表（優先命中指紋二進制緩存），絕不阻塞主線程冷啟動。 */
     fun initAsync(context: Context) {
         if (!initStarted.compareAndSet(false, true)) return
         val appContext = context.applicationContext
@@ -381,7 +381,6 @@ object TwelveKeyPreedit {
                 isCoreReady = true
                 coreLatch.countDown()
             }
-            loadAssoc(appContext)
         }, "twelvekey-init").apply {
             isDaemon = true
             start()
@@ -399,10 +398,6 @@ object TwelveKeyPreedit {
             isCoreReady = true
             coreLatch.countDown()
         }
-        Thread({ loadAssoc(appContext) }, "twelvekey-assoc").apply {
-            isDaemon = true
-            start()
-        }
     }
 
     /** 後台候選構建線程調用：若字表仍在異步載入中則短暫等待完成，避免並發讀到半初始化表。 */
@@ -413,9 +408,9 @@ object TwelveKeyPreedit {
         }
     }
 
-    private const val CORE_CACHE_FILE = "twelvekey_core_v1.bin"
+    private const val CORE_CACHE_FILE = "twelvekey_core_v2.bin"
     private const val CORE_CACHE_MAGIC = 0x484B5043 // "HKPC"
-    private const val CORE_CACHE_VERSION = 1
+    private const val CORE_CACHE_VERSION = 2
 
     private fun coreCacheFingerprint(context: Context): String {
         val sb = StringBuilder(256)
@@ -594,18 +589,20 @@ object TwelveKeyPreedit {
             Timber.i("TwelveKeyPreedit: charRank=%d", charRank.size)
         }.onFailure { Timber.w(it, "TwelveKeyPreedit: load char rank failed") }
 
-        // 標準音節集（可選資源）：只參與「孤單聯想」的完整音節判定與通配列表，
-        // 運行時搜索集合由主詞典及進口詞典的合法單字讀音建立。
+        // 固定標準音節集（權威音集 hakka_syllables.txt）：不再靠詞典動態猜測合法音節，
+        // 確保標準集內全部音節固定可用；主詞典與進口詞典僅補充單字表與字頻排序。
         runCatching {
-            RimeDictSource.textLines(context, "hakka_syllables.txt")?.let { lines ->
-                loadStandardSyllableLines(lines.asSequence())
-            }
-            Timber.i("TwelveKeyPreedit: standardSyllables=%d", standardSyllables.size)
+            val lines = RimeDictSource.textLines(context, "hakka_syllables.txt")
+                ?: runCatching {
+                    context.assets.open("rime/hakka_syllables.txt").bufferedReader(Charsets.UTF_8)
+                        .use { it.readLines() }
+                }.getOrNull()
+            lines?.let { loadStandardSyllableLines(it.asSequence()) }
+            Timber.i("TwelveKeyPreedit: fixedStandardSyllables=%d", standardSyllables.size)
         }.onFailure { Timber.w(it, "TwelveKeyPreedit: load standard syllables failed") }
 
-        // 進口詞典（尤其 hakka_zon）的單字讀音並入運行時音節/字表：方言用字（`渠 gia`）
-        // 只在 zon 收錄，主詞典沒有；不併會讓標準集音節有字卻無法在面板顯示。
-        // 通過字節上限 + 流式讀取自動跳過超大型純詞表（由原生 librime table.bin 承載），不寫死表名、不 OOM。
+        // 進口詞典（尤其 hakka_zon）的單字讀音並入單字表：方言用字（`渠 gia`）
+        // 只在 zon 收錄，主詞典沒有；不併會讓標準集音節缺少常用單字。
         runCatching {
             val names = RimeDictSource.namesWithImports(context, MAIN_DICT).filter { it != MAIN_DICT }
             val allowed = standardSyllables
@@ -616,7 +613,6 @@ object TwelveKeyPreedit {
                 } ?: return@forEach
                 merged++
                 extra.forEach { (syllable, count) ->
-                    // 只並入標準音集收錄的音節；進口詞典可能混有方案外的拼寫（bon/hop）。
                     if (allowed.isEmpty() || syllable in allowed) {
                         counts[syllable] = (counts[syllable] ?: 0) + count
                     }
@@ -624,189 +620,19 @@ object TwelveKeyPreedit {
             }
             Timber.i("TwelveKeyPreedit: merged imports=%d/%d", merged, names.size)
         }.onFailure { Timber.w(it, "TwelveKeyPreedit: merge import dicts failed") }
+
+        // 以固定標準音節集為最終音節邊界：標準集內全部音節固定保留，非標準拼寫自動排除。
+        if (standardSyllables.isNotEmpty()) {
+            val fixedCounts = HashMap<String, Int>((standardSyllables.size * 4) / 3 + 1)
+            for (syl in standardSyllables) {
+                fixedCounts[syl] = counts[syl] ?: 1
+            }
+            counts = fixedCounts
+        }
         finishLoading(counts)
         if (counts.isNotEmpty()) {
             saveCoreCache(context, fingerprint, counts)
         }
-    }
-
-    private const val ASSOC_CACHE_FILE = "twelvekey_assoc_v1.bin"
-    private const val ASSOC_CACHE_MAGIC = 0x484B4153 // "HKAS"
-    private const val ASSOC_CACHE_VERSION = 1
-
-    private fun assocCacheFingerprint(context: Context, names: List<String>): String {
-        val sb = StringBuilder(256)
-        sb.append("av").append(ASSOC_CACHE_VERSION).append('|')
-        sb.append(coreCacheFingerprint(context)).append('|')
-        val prefs = runCatching { com.hazukieq.hkrime.data.AppPrefs.defaultInstance().conf }.getOrNull()
-        val dirs = listOfNotNull(prefs?.userDataDir, prefs?.sharedDataDir).distinct()
-        for (name in names) {
-            sb.append(name).append('=')
-            sb.append(RimeDictSource.describe(context, name)).append(':')
-            var matched = false
-            for (dir in dirs) {
-                val f = java.io.File(dir, "$name.dict.yaml")
-                if (f.isFile) {
-                    sb.append(f.length()).append(':').append(f.lastModified()).append('|')
-                    matched = true
-                    break
-                }
-            }
-            if (!matched) sb.append("asset|")
-        }
-        return sb.toString()
-    }
-
-    private fun tryLoadAssocCache(context: Context, fingerprint: String): Boolean {
-        val cacheFile = java.io.File(context.cacheDir, ASSOC_CACHE_FILE)
-        if (!cacheFile.isFile) return false
-        val t0 = System.nanoTime()
-        return try {
-            java.io.DataInputStream(java.io.BufferedInputStream(java.io.FileInputStream(cacheFile), 65536)).use { dis ->
-                if (dis.readInt() != ASSOC_CACHE_MAGIC || dis.readInt() != ASSOC_CACHE_VERSION) return false
-                if (dis.readUTF() != fingerprint) return false
-                // 1) assocByFirst
-                val firstCount = dis.readInt()
-                val loadedAssoc = HashMap<String, LinkedHashMap<String, List<String>>>((firstCount * 4) / 3 + 1)
-                repeat(firstCount) {
-                    val first = dis.readUTF()
-                    val secCount = dis.readInt()
-                    val bySec = LinkedHashMap<String, List<String>>((secCount * 4) / 3 + 1)
-                    repeat(secCount) {
-                        val sec = dis.readUTF()
-                        val wCount = dis.readInt()
-                        val words = ArrayList<String>(wCount)
-                        repeat(wCount) { words.add(dis.readUTF()) }
-                        bySec[sec] = words
-                    }
-                    loadedAssoc[first] = bySec
-                }
-                // 2) wordCodeIndex
-                val wcCount = dis.readInt()
-                val loadedWc = ArrayList<WordCodeEntry>(wcCount)
-                repeat(wcCount) {
-                    val tokCount = dis.readInt()
-                    val toks = ArrayList<String>(tokCount)
-                    repeat(tokCount) { toks.add(dis.readUTF()) }
-                    val word = dis.readUTF()
-                    val code = dis.readUTF()
-                    loadedWc.add(WordCodeEntry(toks, word, code))
-                }
-                // 3) initialPatternIndex
-                val ipCount = dis.readInt()
-                val loadedIp = HashMap<String, List<Pair<String, List<String>>>>((ipCount * 4) / 3 + 1)
-                repeat(ipCount) {
-                    val key = dis.readUTF()
-                    val rCount = dis.readInt()
-                    val pairs = ArrayList<Pair<String, List<String>>>(rCount)
-                    repeat(rCount) {
-                        val reading = dis.readUTF()
-                        val wCount = dis.readInt()
-                        val words = ArrayList<String>(wCount)
-                        repeat(wCount) { words.add(dis.readUTF()) }
-                        pairs.add(reading to words)
-                    }
-                    loadedIp[key] = pairs
-                }
-                assocByFirst = loadedAssoc
-                assocReady = loadedAssoc.isNotEmpty()
-                wordCodeIndex = loadedWc
-                initialPatternIndex = loadedIp
-                assocGeneration++
-                Timber.i(
-                    "TwelveKeyPreedit: assoc binary cache hit (%d KB, byFirst=%d, wc=%d) in %dms",
-                    cacheFile.length() / 1024, loadedAssoc.size, loadedWc.size,
-                    (System.nanoTime() - t0) / 1_000_000,
-                )
-                true
-            }
-        } catch (t: Throwable) {
-            Timber.w(t, "TwelveKeyPreedit: assoc binary cache corrupt, rebuilding")
-            runCatching { cacheFile.delete() }
-            false
-        }
-    }
-
-    private fun saveAssocCache(context: Context, fingerprint: String) {
-        val cacheFile = java.io.File(context.cacheDir, ASSOC_CACHE_FILE)
-        val tmpFile = java.io.File(context.cacheDir, "$ASSOC_CACHE_FILE.tmp")
-        runCatching {
-            val snapAssoc = assocByFirst
-            val snapWc = wordCodeIndex
-            val snapIp = initialPatternIndex
-            java.io.DataOutputStream(java.io.BufferedOutputStream(java.io.FileOutputStream(tmpFile), 65536)).use { dos ->
-                dos.writeInt(ASSOC_CACHE_MAGIC)
-                dos.writeInt(ASSOC_CACHE_VERSION)
-                dos.writeUTF(fingerprint)
-                dos.writeInt(snapAssoc.size)
-                for ((first, bySec) in snapAssoc) {
-                    dos.writeUTF(first)
-                    dos.writeInt(bySec.size)
-                    for ((sec, words) in bySec) {
-                        dos.writeUTF(sec)
-                        dos.writeInt(words.size)
-                        for (w in words) dos.writeUTF(w)
-                    }
-                }
-                dos.writeInt(snapWc.size)
-                for (e in snapWc) {
-                    dos.writeInt(e.tokens.size)
-                    for (t in e.tokens) dos.writeUTF(t)
-                    dos.writeUTF(e.word)
-                    dos.writeUTF(e.code)
-                }
-                dos.writeInt(snapIp.size)
-                for ((key, pairs) in snapIp) {
-                    dos.writeUTF(key)
-                    dos.writeInt(pairs.size)
-                    for ((reading, words) in pairs) {
-                        dos.writeUTF(reading)
-                        dos.writeInt(words.size)
-                        for (w in words) dos.writeUTF(w)
-                    }
-                }
-            }
-            if (!tmpFile.renameTo(cacheFile)) {
-                cacheFile.delete()
-                tmpFile.renameTo(cacheFile)
-            }
-        }.onFailure {
-            runCatching { tmpFile.delete() }
-            Timber.w(it, "TwelveKeyPreedit: save assoc binary cache failed")
-        }
-    }
-
-    private fun loadAssoc(appContext: Context) {
-        // 詞表與聯想索引在後台流式載入，嚴格受字節與全局條目預算約束，大詞表完全交給原生 librime。
-        val t0 = System.nanoTime()
-        runCatching {
-            val names = RimeDictSource.namesWithImports(appContext, MAIN_DICT)
-                .filter { it != MAIN_DICT }
-                .ifEmpty { DEFAULT_WORD_LISTS }
-            val fp = assocCacheFingerprint(appContext, names)
-            if (tryLoadAssocCache(appContext, fp)) {
-                return
-            }
-            var remainingBudget = MAX_APP_WORD_LINES
-            val loadedNames = ArrayList<String>()
-            for (name in names) {
-                if (remainingBudget <= 0) break
-                val consumed = RimeDictSource.useBodyLines(appContext, name, maxBytes = MAX_IMPORT_DICT_BYTES) { seq ->
-                    var count = 0
-                    loadWordLines(seq.take(remainingBudget).onEach { count++ })
-                    count
-                } ?: continue
-                remainingBudget -= consumed
-                loadedNames.add(name)
-            }
-            finishWordIndex()
-            saveAssocCache(appContext, fp)
-            Timber.i(
-                "TwelveKeyPreedit: assoc keys=%d byFirst=%d lists=%s load=%dms",
-                assocWords.size, assocByFirst.size, loadedNames.joinToString(","),
-                (System.nanoTime() - t0) / 1_000_000,
-            )
-        }.onFailure { Timber.w(it, "TwelveKeyPreedit: load word lists failed") }
     }
 
     /** 主詞典名（`hakka.dict.yaml`）；它自己的 `import_tables` 決定聯想詞要讀哪些詞表。 */
