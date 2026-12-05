@@ -64,7 +64,7 @@ class CandidateGroupAdapter(
 
     private val pillMarginH = dp(if (compact) 2f else 6f)
     private val pillMarginV = dp(2f)
-    private val pillHeight = dp(if (compact) 32f else 34f)
+    private var pillHeight = dp(if (compact) 32f else 34f)
     private val pillRadius = dp(if (compact) 6f else 8f).toFloat()
 
     private var columnWidth = dp(78f)
@@ -75,6 +75,15 @@ class CandidateGroupAdapter(
         if (compactContentWidthPx == inner) return
         compactContentWidthPx = inner
         if (compact && items.isNotEmpty()) notifyDataSetChanged()
+    }
+
+    /** 窄側邊欄模式按列高整除設定每行高度，確保視覺上均勻鋪滿 4 行、底行不被半截裁切。 */
+    fun setCompactItemHeightPx(totalRowHeightPx: Int) {
+        if (!compact || totalRowHeightPx <= 0) return
+        val targetPillH = (totalRowHeightPx - pillMarginV * 2).coerceAtLeast(dp(28f))
+        if (pillHeight == targetPillH) return
+        pillHeight = targetPillH
+        if (items.isNotEmpty()) notifyDataSetChanged()
     }
 
     init {
@@ -193,6 +202,11 @@ class CandidateGroupAdapter(
     }
 
     override fun onBindViewHolder(holder: VH, position: Int) {
+        val lp = holder.pill.layoutParams as? RecyclerView.LayoutParams
+        if (lp != null && lp.height != pillHeight) {
+            lp.height = pillHeight
+            holder.pill.layoutParams = lp
+        }
         val item = items[position]
         val label = if (item.reading.isBlank()) "推荐" else item.reading
         val multiSyllable = item.reading.count { it == ' ' } >= 1

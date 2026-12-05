@@ -3,6 +3,7 @@ package com.hazukieq.hkrime.core.panel
 import android.content.Context
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.view.View
 import android.widget.FrameLayout
 import androidx.core.content.ContextCompat
@@ -71,7 +72,9 @@ class KeyboardSyllableSidebarController(
         applyTheme()
     }
 
-    fun applyTheme() {
+    private var lastCornerRadiusPx: Float = -1f
+
+    fun applyTheme(cornerRadiusPx: Float? = null) {
         val view = sidebarView ?: return
         val cfg = runCatching { Config.get(context) }.getOrNull()
         val fallbackSurface = ContextCompat.getColor(context, R.color.panel_surface_fallback)
@@ -88,18 +91,34 @@ class KeyboardSyllableSidebarController(
             cfg != null -> ColorUtils.blendARGB(canvas, ink, 0.06f)
             else -> fallbackGroup
         }
-        val borderColor = cfg?.getColor("key_border_color")
-            ?.let { ColorUtils.setAlphaComponent(it, 160) }
-            ?: ColorUtils.setAlphaComponent(ink, 28)
+        val isDark = ColorUtils.calculateLuminance(canvas) < 0.4
+        val lipColor = if (isDark) {
+            ColorUtils.setAlphaComponent(0xFF000000.toInt(), 110)
+        } else {
+            ColorUtils.setAlphaComponent(0xFF000000.toInt(), 42)
+        }
 
         val density = context.resources.displayMetrics.density
-        val radius = (cfg?.getFloat("round_corner") ?: 6f).coerceAtLeast(4f) * density
-        view.background = GradientDrawable().apply {
+        val lipPx = Math.max(1, Math.round(1.0f * density))
+        // 與 KeyboardView 畫鍵帽使用完全同一像素單位的 round_corner（不再重複乘 density）
+        val radius = (cornerRadiusPx ?: cfg?.getFloat("round_corner") ?: (5f * density)).coerceAtLeast(2f)
+        lastCornerRadiusPx = radius
+
+        val lipLayer = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radius
+            setColor(lipColor)
+        }
+        val surfaceLayer = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = radius
             setColor(bgColor)
-            setStroke((1f * density).toInt().coerceAtLeast(1), borderColor)
         }
+        val layered = LayerDrawable(arrayOf(lipLayer, surfaceLayer)).apply {
+            setLayerInset(0, 0, lipPx, 0, 0)
+            setLayerInset(1, 0, 0, 0, lipPx)
+        }
+        view.background = layered
         view.recycledViewPool.clear()
         adapter.applyTheme()
     }
@@ -152,14 +171,19 @@ class KeyboardSyllableSidebarController(
             return
         }
 
+        val density = context.resources.displayMetrics.density
+        val lipPx = Math.max(1, Math.round(1.0f * density))
         val padLeft = keyboardView?.paddingLeft ?: 0
         val padTop = keyboardView?.paddingTop ?: 0
         val targetRect = Rect(
             rect.left + padLeft,
             rect.top + padTop,
             rect.right + padLeft,
-            rect.bottom + padTop,
+            rect.bottom + padTop + lipPx,
         )
+        if (keyboard.roundCorner > 0f && keyboard.roundCorner != lastCornerRadiusPx) {
+            applyTheme(keyboard.roundCorner)
+        }
         if (lastBounds != targetRect) {
             lastBounds = targetRect
             val lp = (view.layoutParams as? FrameLayout.LayoutParams)
@@ -170,6 +194,10 @@ class KeyboardSyllableSidebarController(
             lp.topMargin = targetRect.top
             view.layoutParams = lp
             adapter.setCompactWidthPx(targetRect.width())
+            val innerH = (rect.height() - view.paddingTop - view.paddingBottom).coerceAtLeast(0)
+            if (innerH > 0) {
+                adapter.setCompactItemHeightPx(innerH / 4)
+            }
         }
 
         if (rows.isNotEmpty()) {

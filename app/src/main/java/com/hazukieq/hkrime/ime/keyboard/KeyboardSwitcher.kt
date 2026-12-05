@@ -42,6 +42,7 @@ class KeyboardSwitcher {
         val methodName = "\t<TrimeInit>\t" + Thread.currentThread().stackTrace[2].methodName + "\t"
         Timber.d(methodName)
         val ims = Trime.getService()
+        currentDisplayWidth = ims.resources.displayMetrics.widthPixels
         Timber.d(methodName + "getConfig")
         keyboardNames = Config.get(ims).keyboardNames
         Timber.d(methodName + "land")
