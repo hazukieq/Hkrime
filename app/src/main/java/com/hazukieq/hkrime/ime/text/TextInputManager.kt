@@ -1674,13 +1674,9 @@ class TextInputManager private constructor() :
         if (Rime.isInitialized()) {
             targetAscii?.let { Rime.setOption("ascii_mode", it) }
             isComposable = isComposable && !Rime.isEmpty()
-        } else {
-            // 引擎仍在後台線程冷啟動：絕不在主線程等 ENGINE_LOCK 阻塞彈出，把 ascii_mode 排入引擎串行隊列。
-            val appCtx = trime.applicationContext
-            com.hazukieq.hkrime.core.RimeEngineExecutor.post {
-                Rime.get(appCtx, false)
-                targetAscii?.let { Rime.setOption("ascii_mode", it) }
-            }
+        } else if (targetAscii != null) {
+            // 僅延後同步 ascii_mode，不在首幀繪製前搶先啟動 Rime.get()
+            trime.setPendingAsciiModeAfterWarmup(targetAscii)
         }
         if (!trime.onEvaluateInputViewShown()) {
             // Show candidate view when using physical keyboard

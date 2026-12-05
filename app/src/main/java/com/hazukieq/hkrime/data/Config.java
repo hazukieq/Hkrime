@@ -157,19 +157,11 @@ public class Config {
     // 從 /sdcard/rime 補充用戶學習數據，來源目錄保持只讀。
     migrateLegacyUserDict(methodName);
     Timber.d("%sRime.get", methodName);
-    if (isExist) {
-      // 數據目錄已就緒（冷啟動/覆蓋安裝）：將 Rime 引擎初始化與 .klm mmap 剝離至專用後台引擎線程，
-      // 不再阻塞 Trime.onCreate() 與鍵盤首幀彈出；就緒後回調主線程同步方案與選項。
-      final Context appCtx = context.getApplicationContext();
-      com.hazukieq.hkrime.core.RimeEngineExecutor.post(
-          () -> {
-            Rime.get(appCtx, false);
-            new android.os.Handler(android.os.Looper.getMainLooper())
-                .post(com.hazukieq.hkrime.ime.core.Trime::onAsyncEngineReady);
-          });
-    } else {
-      Rime.get(context, true); // 首次全新部署同步執行
+    if (!isExist) {
+      // 首次全新安裝需要同步解壓並全量部署
+      Rime.get(context, true);
     }
+    // 已有數據目錄時不在 onCreate 搶佔首幀 CPU/IO；由 Trime 在鍵盤首幀繪製完成後統一觸發後台引擎初始化。
     Timber.d("%sfinish", methodName);
   }
 

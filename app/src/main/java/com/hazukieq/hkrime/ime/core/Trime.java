@@ -254,9 +254,8 @@ public class Trime extends LifecycleInputMethodService {
   public void onCreate() {
     final boolean hardwareLaunch =
         com.hazukieq.hkrime.ime.hardware.HardwareKeyboardController.isHardwareModeLikelyAtLaunch(this);
-    if (!hardwareLaunch) {
-      com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.INSTANCE.initAsync(this);
-    }
+    // UI 先行：任何模式（含外設物理鍵盤與觸屏）都不在 onCreate 提前啟動 TwelveKeyPreedit / Rime / NeuralLM，
+    // 讓首幀繪製獨佔 CPU 與磁盤帶寬，首幀落地後再由 schedulePostFirstFrameWarmup() 統一預熱。
 
     StrictMode.setVmPolicy(
         new StrictMode.VmPolicy.Builder(StrictMode.getVmPolicy())
@@ -278,10 +277,7 @@ public class Trime extends LifecycleInputMethodService {
         Timber.d("%sInputFeedbackManager", methodName);
         inputFeedbackManager = new InputFeedbackManager(this);
 
-        if (hardwareLaunch) {
-          // 外設物理鍵盤模式徹底隔離觸屏軟鍵盤鏈路：只啟動 Rime 引擎，跳過觸屏 KeyboardSwitcher/軟鍵盤解析。
-          Rime.get(this);
-        } else {
+        if (!hardwareLaunch) {
           Timber.d("%skeyboardSwitcher", methodName);
           keyboardSwitcher = new KeyboardSwitcher();
         }
@@ -682,8 +678,7 @@ public class Trime extends LifecycleInputMethodService {
 
   private View createTouchInputView() {
     showingHardwareCanvas = false;
-    com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.INSTANCE.initAsync(this);
-    if (!Rime.isEmpty()) {
+    if (Rime.isInitialized() && !Rime.isEmpty()) {
       com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updatePhonology(
           com.hazukieq.hkrime.core.multikey.PhonologySpec.fromJson(Rime.getPhonologySpecJson()));
     }
@@ -738,6 +733,48 @@ public class Trime extends LifecycleInputMethodService {
     return inputRootBinding.inputRoot;
   }
 
+  private boolean postFirstFrameWarmupScheduled = false;
+  @Nullable private Boolean pendingAsciiModeAfterWarmup = null;
+
+  public void setPendingAsciiModeAfterWarmup(boolean asciiMode) {
+    pendingAsciiModeAfterWarmup = asciiMode;
+  }
+
+  /**
+   * UI 先行（First-Frame-First）：等鍵盤首幀真正繪製提交後，才啟動 Rime 引擎初始化、
+   * .klm mmap、NeuralLM 與 TwelveKeyPreedit 詞典預熱，絕不在首幀繪製期間搶佔大核與磁盤 I/O。
+   */
+  private void schedulePostFirstFrameWarmup() {
+    if (postFirstFrameWarmupScheduled) return;
+    postFirstFrameWarmupScheduled = true;
+    final Context appCtx = getApplicationContext();
+    final Runnable startWarmup =
+        () -> {
+          com.hazukieq.hkrime.core.RimeEngineExecutor.post(
+              () -> {
+                Rime.get(appCtx, false);
+                new android.os.Handler(android.os.Looper.getMainLooper())
+                    .post(Trime::onAsyncEngineReady);
+              });
+          com.hazukieq.hkrime.core.panel.NeuralLmReranker.ensureLoadedAsync(null);
+          com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.INSTANCE.initAsync(appCtx);
+        };
+    final View anchor = mainKeyboardView;
+    if (anchor != null) {
+      // 等首幀 layout + draw 提交到 Choreographer 之後，主線程首個 idle 再觸發
+      anchor.post(
+          () ->
+              android.os.Looper.myQueue()
+                  .addIdleHandler(
+                      () -> {
+                        startWarmup.run();
+                        return false;
+                      }));
+    } else {
+      startWarmup.run();
+    }
+  }
+
   /** 後台引擎線程完成 Rime.get() 後在主線程觸發：同步音位表、Rime 選項，若與快取布局不一致再重綁鍵盤。 */
   public static void onAsyncEngineReady() {
     final Trime svc = self;
@@ -769,6 +806,11 @@ public class Trime extends LifecycleInputMethodService {
       }
     }
     svc.updateRimeOption();
+    final Boolean pendingAscii = svc.pendingAsciiModeAfterWarmup;
+    if (pendingAscii != null) {
+      svc.pendingAsciiModeAfterWarmup = null;
+      Rime.setOption("ascii_mode", pendingAscii);
+    }
   }
 
   @Override
@@ -824,6 +866,7 @@ public class Trime extends LifecycleInputMethodService {
     bindKeyboardToInputView();
     if (!restarting) setNavBarColor();
     setCandidatesViewShown(!Rime.isInitialized() || !Rime.isEmpty()); // 軟鍵盤出現時立即顯示候選欄（引擎異步收尾中亦可見）
+    schedulePostFirstFrameWarmup();
 
     if ((attribute.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION)
         == EditorInfo.IME_FLAG_NO_ENTER_ACTION) {
@@ -889,7 +932,9 @@ public class Trime extends LifecycleInputMethodService {
     super.onStartInput(info, restarting);
     com.hazukieq.hkrime.util.SentenceCorpusRecorder.onEditorBoundary();
     com.hazukieq.hkrime.core.panel.NeuralLmReranker.onEditorBoundary();
-    com.hazukieq.hkrime.core.panel.NeuralLmReranker.ensureLoadedAsync(null);
+    if (Rime.isInitialized()) {
+      com.hazukieq.hkrime.core.panel.NeuralLmReranker.ensureLoadedAsync(null);
+    }
     if (textInputManager != null) textInputManager.onEditorSessionChanged();
     if (isHardwareKeyboardModeActive()) {
       getHardwareController().onStartInput(info, getCurrentInputConnection());
