@@ -22,6 +22,10 @@
         android:defaultValue="@string/conf__default_user_data_dir"
         app:useSimpleSummaryProvider="true"/>
 
+    <SwitchPreferenceCompat android:key="other__destroy_on_quit"
+        app:iconSpaceReserved="false"
+        android:title="@string/other__destroy_on_quit_title" />
+
     <Preference android:key="conf__reset"
         app:iconSpaceReserved="false"
         android:title="@string/conf__reset_title"

@@ -32,15 +32,16 @@
     <string name="about__licensing_title">許可證</string>
     <string name="pref_credits">貢獻代碼</string>
     <string name="about__privacy_policy">隱私權政策</string>
-    <string name="settings__configuration_title">輸入配置</string>
+    <string name="settings__configuration_title">資料與進階</string>
+    <string name="settings__configuration_summary">詞庫同步、資料目錄與維護</string>
     <string name="looks__selected_theme_title">主題</string>
     <string name="pref_schemas">方案</string>
     <string name="pref_schemas_summary">從已安裝的方案中選擇要使用的方案</string>
     <string name="looks__selected_color_title">配色</string>
     <string name="looks__selected_color_summary">選取想要的鍵盤配色</string>
     <string name="looks__selected_keyboard_layout_title">鍵盤布局</string>
-    <string name="looks__symbol_tabs_title">符號與表情分類</string>
-    <string name="looks__symbol_tabs_summary">調整底部標籤次序、顯示隱藏或新增分類</string>
+    <string name="looks__symbol_tabs_title">符號表情</string>
+    <string name="looks__symbol_tabs_summary">拖曳排序或編輯各分類符號</string>
     <string name="looks__symbol_tabs_dialog_hint">勾選控制顯示，點箭頭調整順序；也可新增自訂 .txt 分類。</string>
     <string name="looks__symbol_tabs_add">新增分類</string>
     <string name="looks__symbol_tabs_add_name_hint">分類名稱（如：常用詞）</string>
@@ -111,7 +112,7 @@
     <string name="set_ime">設定</string>
     <string name="no_schemas">請在使用者資料夾中放入default.yaml、輸入法方案！</string>
     <string name="other_ime">其他輸入法</string>
-    <string name="other__ui_mode_title">夜間模式</string>
+    <string name="other__ui_mode_title">設定介面外觀</string>
     <string name="pref_other">其他設置</string>
     <string name="other__destroy_on_quit_title">離開時清理記憶體</string>
     <string name="pref_themes_name_tongwenfeng">同文風</string>
@@ -119,7 +120,8 @@
     <string name="conf__user_data_dir_title">使用者資料夾</string>
     <string name="pref_keyboard__function">檢視</string>
     <string name="pref_keyboard__effect">按键效果</string>
-    <string name="pref_keyboard_appearance">鍵盤外觀</string>
+    <string name="pref_keyboard_appearance">外觀與配色</string>
+    <string name="pref_keyboard_appearance_summary">鍵盤配色與深淺外觀</string>
     <string name="pref__default">預設</string>
     <string name="deploy_finish">部署完成</string>
     <string name="about__app_info">應用資訊</string>
@@ -165,7 +167,7 @@
     <string name="setup__hero3_subtitle">原生蘋果風圓角鍵盤與快捷內嵌面板，內建 OpenCC 簡繁轉換、剪貼簿及視覺化主題配置工坊。</string>
     <string name="setup__notify_hint">請完成鍵盤設定</string>
     <string name="setup__skip">跳過</string>
-    <string name="keyboard__auto_dark_title">自動切換暗黑/明亮配色方案</string>
+    <string name="keyboard__auto_dark_title">鍵盤跟隨系統深色</string>
     <string name="about__buildinfo">編譯信息</string>
     <string name="keyboard__record_sentences_title">記錄個人語句資料集</string>
     <string name="keyboard__record_sentences_summary">將日常輸入的中文句子本地記錄至 corpus/sentences.tsv，供後續重訓語法模型（自動跳過密碼與數字框）。</string>

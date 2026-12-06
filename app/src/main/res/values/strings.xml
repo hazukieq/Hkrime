@@ -31,7 +31,8 @@
     <string name="about__licensing_title">License</string>
     <string name="pref_credits">Contribute</string>
     <string name="about__privacy_policy">Privacy Policy</string>
-    <string name="settings__configuration_title">Configurations</string>
+    <string name="settings__configuration_title">Data &amp; Advanced</string>
+    <string name="settings__configuration_summary">Dictionary sync, data directory and reset</string>
     <string name="looks__selected_theme_title">Themes</string>
     <string name="pref_themes_name_tongwenfeng">Tongwenfeng</string>
     <string name="pref_themes_name_trime">Default</string>
@@ -40,8 +41,8 @@
     <string name="looks__selected_color_title">Colors</string>
     <string name="looks__selected_color_summary">Select Desired Color for Keyboard</string>
     <string name="looks__selected_keyboard_layout_title">Keyboard Layout</string>
-    <string name="looks__symbol_tabs_title">Symbol &amp; Emoji Tabs</string>
-    <string name="looks__symbol_tabs_summary">Reorder, show/hide, or add custom symbol categories</string>
+    <string name="looks__symbol_tabs_title">Symbols &amp; Emoji</string>
+    <string name="looks__symbol_tabs_summary">Reorder or edit symbol categories</string>
     <string name="looks__symbol_tabs_dialog_hint">Check to show in bottom bar, use arrows to reorder, or add a custom .txt category.</string>
     <string name="looks__symbol_tabs_add">Add Category</string>
     <string name="looks__symbol_tabs_add_name_hint">Category name (e.g. Custom)</string>
@@ -112,13 +113,14 @@
     <string name="set_ime">Preferences</string>
     <string name="no_schemas">Put default.yaml and schema files into user directory!</string>
     <string name="other_ime">Other IMEs</string>
-    <string name="other__ui_mode_title">Night Mode</string>
+    <string name="other__ui_mode_title">Settings UI appearance</string>
     <string name="pref_other">Others</string>
     <string name="other__destroy_on_quit_title">Free memory on quit</string>
     <string name="conf__user_data_dir_title">User directory</string>
     <string name="pref_keyboard__function">View</string>
     <string name="pref_keyboard__effect">Keypress Effect</string>
-    <string name="pref_keyboard_appearance">Appearance</string>
+    <string name="pref_keyboard_appearance">Appearance &amp; Colors</string>
+    <string name="pref_keyboard_appearance_summary">Keyboard colors and light/dark appearance</string>
     <string name="pref__default">Default</string>
     <string name="deploy_finish">Deploy finish</string>
     <string name="about__app_info">App Information</string>
@@ -164,7 +166,7 @@
     <string name="setup__hero3_subtitle">Refined rounded themes, inline quick sheets, OpenCC conversion, clipboard, and visual Config Studio customization.</string>
     <string name="setup__notify_hint">Finish setting up the keyboard</string>
     <string name="setup__skip">Skip</string>
-    <string name="keyboard__auto_dark_title">Auto change dark/light color scheme</string>
+    <string name="keyboard__auto_dark_title">Keyboard follows system dark mode</string>
     <string name="about__buildinfo">Build info</string>
     <string name="keyboard__record_sentences_title">Record personal sentence corpus</string>
     <string name="keyboard__record_sentences_summary">Save committed sentences locally to corpus/sentences.tsv for future grammar model training (skips passwords and numeric fields).</string>

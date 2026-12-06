@@ -5,13 +5,16 @@
         app:iconSpaceReserved="false"
         android:title="@string/looks__selected_color_title"
         android:summary="@string/looks__selected_color_summary" />
-    <Preference android:key="looks__symbol_tabs"
-        app:iconSpaceReserved="false"
-        android:title="@string/looks__symbol_tabs_title"
-        android:summary="@string/looks__symbol_tabs_summary"
-        android:fragment="com.hazukieq.hkrime.settings.fragments.SymbolTabsFragment" />
     <SwitchPreferenceCompat android:key="looks__auto_dark"
         app:iconSpaceReserved="false"
         android:title="@string/keyboard__auto_dark_title"
         android:defaultValue="false"/>
+    <com.hazukieq.hkrime.settings.components.ModernListPreference
+        android:defaultValue="auto"
+        app:iconSpaceReserved="false"
+        app:entries="@array/other__ui_mode_entries"
+        app:entryValues="@array/other__ui_mode_values"
+        app:key="other__ui_mode"
+        app:title="@string/other__ui_mode_title"
+        app:useSimpleSummaryProvider="true" />
 </PreferenceScreen>

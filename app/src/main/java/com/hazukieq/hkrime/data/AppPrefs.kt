@@ -132,7 +132,6 @@ class AppPrefs(
                 PreferenceManager.setDefaultValues(context, R.xml.keyboard_preference, true)
                 PreferenceManager.setDefaultValues(context, R.xml.looks_preference, true)
                 PreferenceManager.setDefaultValues(context, R.xml.conf_preference, true)
-                PreferenceManager.setDefaultValues(context, R.xml.other_preference, true)
             }
         } catch (e: Exception) {
             e.fillInStackTrace()

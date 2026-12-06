@@ -1,17 +1,16 @@
 package com.hazukieq.hkrime.settings.fragments
 
-import com.hazukieq.hkrime.settings.tunePreferenceList
-
 import android.os.Bundle
 import android.view.Menu
+import android.view.View
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.view.forEach
+import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
-import android.view.View
 import com.hazukieq.hkrime.R
-import com.hazukieq.hkrime.data.AppPrefs
-import com.hazukieq.hkrime.ime.symbol.SymbolRepository
 import com.hazukieq.hkrime.settings.components.ColorPickerDialog
+import com.hazukieq.hkrime.settings.tunePreferenceList
 
 class LooksFragment : PreferenceFragmentCompat() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -21,14 +20,18 @@ class LooksFragment : PreferenceFragmentCompat() {
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         addPreferencesFromResource(R.xml.looks_preference)
+        findPreference<ListPreference>("other__ui_mode")?.setOnPreferenceChangeListener { _, newValue ->
+            val uiMode = when (newValue) {
+                "auto" -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+                "light" -> AppCompatDelegate.MODE_NIGHT_NO
+                "dark" -> AppCompatDelegate.MODE_NIGHT_YES
+                else -> AppCompatDelegate.MODE_NIGHT_UNSPECIFIED
+            }
+            AppCompatDelegate.setDefaultNightMode(uiMode)
+            true
+        }
 
         setHasOptionsMenu(true)
-        refreshSymbolTabsSummary()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        refreshSymbolTabsSummary()
     }
 
     @Deprecated("Deprecated in Java")
@@ -44,27 +47,6 @@ class LooksFragment : PreferenceFragmentCompat() {
                 true
             }
             else -> super.onPreferenceTreeClick(preference)
-        }
-    }
-
-    private fun refreshSymbolTabsSummary() {
-        val pref = findPreference<Preference>("looks__symbol_tabs") ?: return
-        runCatching {
-            val ctx = context ?: return
-            val prefs = AppPrefs.defaultInstance()
-            val visible = SymbolRepository.loadCategories(
-                context = ctx,
-                userDataDir = prefs.conf.userDataDir,
-                order = prefs.looks.symbolTabOrder,
-                hidden = prefs.looks.symbolTabHidden,
-                includeHidden = false,
-            )
-            if (visible.isNotEmpty()) {
-                val preview = visible.take(4).joinToString(" · ") { it.title }
-                val suffix = if (visible.size > 4) "…" else ""
-                val next = "${visible.size} 项：$preview$suffix"
-                if (pref.summary != next) pref.summary = next
-            }
         }
     }
 }
