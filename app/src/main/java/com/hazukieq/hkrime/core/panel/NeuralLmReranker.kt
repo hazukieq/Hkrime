@@ -93,8 +93,8 @@ object NeuralLmReranker {
                 contextBuf.delete(0, contextBuf.length - MAX_CONTEXT_CHARS)
             }
         }
-        // 將本次上屏詞與上屏前的上下文隱狀態寫入 C++ 128 槽 Neural Continuous Cache（異步不阻塞 UI）
-        if (loaded && isEnabled() && s.length in 1..4 && s.all(::isCjkChar)) {
+        // 將本次上屏詞/句（1..12 字）與上屏前的上下文隱狀態寫入 C++ 128 槽持久化 Neural Continuous Cache（異步不阻塞 UI）
+        if (loaded && isEnabled() && s.length in 1..12 && s.all(::isCjkChar)) {
             val langId = activeLanguageSlot()
             loaderExec.execute {
                 runCatching { Rime.neural_lm_record_commit(langId, prefixBefore, s) }
@@ -141,9 +141,12 @@ object NeuralLmReranker {
         val anchorLen = anchor.text.length
         val anchorSpanEnd = anchor.inputSpan?.end
         val isLongSentence = cleanLen > 8 || anchorLen >= 5
-        val maxCands = if (isLongSentence) 5 else MAX_RERANK_CANDS
-        val minChars = if (isLongSentence) (anchorLen - 1).coerceAtLeast(3) else anchorLen
-        val maxChars = if (isLongSentence) (anchorLen + 1).coerceAtMost(16) else anchorLen
+        // 長句已在 C++ ScriptTranslator 內以真實 Poet+KenLM 權重與 NeuralLM 聯合精排，
+        // App 層僅精排短中碼同音字/詞（2..8 鍵），避免二次重排覆蓋真實引擎分差。
+        if (isLongSentence) return emptyList()
+        val maxCands = MAX_RERANK_CANDS
+        val minChars = anchorLen
+        val maxChars = anchorLen
 
         val eligibleSlots = ArrayList<Int>(maxCands)
         for (i in anchorIdx until barEntries.size) {

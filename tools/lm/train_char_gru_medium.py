@@ -74,6 +74,37 @@ def save_ckpt(model: TinyCharGRU, path: Path, meta: dict) -> None:
     )
 
 
+def compute_lm_loss(logits: torch.Tensor, ys: torch.Tensor, self_norm_alpha: float) -> torch.Tensor:
+    logits_flat = logits.view(-1, logits.size(-1))
+    ys_flat = ys.view(-1)
+    loss = F.cross_entropy(logits_flat, ys_flat, ignore_index=PAD_ID)
+    if self_norm_alpha > 0.0:
+        valid = ys_flat != PAD_ID
+        if valid.any():
+            log_z = torch.logsumexp(logits_flat[valid].float(), dim=-1)
+            loss = loss + self_norm_alpha * (log_z * log_z).mean()
+    return loss
+
+
+@torch.no_grad()
+def eval_logz_rms(model: TinyCharGRU, val_rows: list[tuple[str, str, int, str]], vocab: dict[str, int], device: torch.device) -> float:
+    model.eval()
+    enc = [encode_row(lang, t, vocab) for lang, _, _, t in val_rows[:512]]
+    loader = DataLoader(enc, batch_size=128, collate_fn=collate_pad)
+    sq_sum = 0.0
+    count = 0
+    for xs, ys in loader:
+        xs = xs.to(device)
+        ys = ys.to(device)
+        logits, _ = model(xs)
+        valid = ys.view(-1) != PAD_ID
+        if valid.any():
+            lz = torch.logsumexp(logits.view(-1, logits.size(-1))[valid].float(), dim=-1)
+            sq_sum += float((lz * lz).sum().item())
+            count += int(valid.sum().item())
+    return math.sqrt(sq_sum / max(1, count))
+
+
 def eval_bilingual_val(model: TinyCharGRU, val_rows: list[tuple[str, str, int, str]], vocab: dict[str, int], device: torch.device):
     zh_enc = [encode_row("ZH", t, vocab) for lang, _, _, t in val_rows if lang != "HAKKA"]
     hk_enc = [encode_row("HAKKA", t, vocab) for lang, _, _, t in val_rows if lang == "HAKKA"]
@@ -128,7 +159,7 @@ def run_pretrain(args) -> None:
             opt.zero_grad(set_to_none=True)
             with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=(device.type == "cuda")):
                 logits, _ = model(xs)
-                loss = F.cross_entropy(logits.view(-1, logits.size(-1)), ys.view(-1), ignore_index=PAD_ID)
+                loss = compute_lm_loss(logits, ys, args.self_norm_alpha)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             opt.step()
@@ -260,7 +291,7 @@ def run_adapt(args) -> None:
             opt.zero_grad(set_to_none=True)
             with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=(device.type == "cuda")):
                 logits, _ = model(xs)
-                loss = F.cross_entropy(logits.view(-1, logits.size(-1)), ys.view(-1), ignore_index=PAD_ID)
+                loss = compute_lm_loss(logits, ys, args.self_norm_alpha)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             opt.step()
@@ -269,9 +300,11 @@ def run_adapt(args) -> None:
             n_b += 1
 
         all_ppl, zh_ppl, hk_ppl = eval_bilingual_val(model, val_rows, vocab, device)
+        lz_rms = eval_logz_rms(model, val_rows, vocab, device) if args.self_norm_alpha > 0.0 else 0.0
         print(
             f"[adapt ep {ep:2d}/{args.epochs}] tr_loss={tot_loss/max(1,n_b):.3f} "
-            f"val_ppl={all_ppl:.2f} (zh={zh_ppl:.2f}, hk={hk_ppl:.2f}) ({time.time()-t0:.0f}s)",
+            f"val_ppl={all_ppl:.2f} (zh={zh_ppl:.2f}, hk={hk_ppl:.2f}) "
+            f"logz_rms={lz_rms:.3f} ({time.time()-t0:.0f}s)",
             flush=True,
         )
         if all_ppl < best_ppl:
@@ -302,6 +335,8 @@ def main() -> None:
     ap.add_argument("--lr", type=float, default=2e-3)
     ap.add_argument("--log-every", type=int, default=500)
     ap.add_argument("--replay-samples", type=int, default=120000)
+    ap.add_argument("--self-norm-alpha", type=float, default=0.0,
+                    help="Self-normalization penalty alpha * (log Z)^2 for O(1) HKLM v3 output")
     args = ap.parse_args()
 
     if args.stage == "pretrain":

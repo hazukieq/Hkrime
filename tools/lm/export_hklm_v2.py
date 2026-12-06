@@ -34,6 +34,8 @@ def main() -> None:
     ap.add_argument("--ckpt", type=Path, default=None)
     ap.add_argument("--vocab", type=Path, default=None)
     ap.add_argument("--out", type=Path, default=None)
+    ap.add_argument("--version", type=int, choices=[2, 3], default=2,
+                    help="HKLM binary version: 2=full softmax, 3=self-normalized O(1) output")
     args = ap.parse_args()
 
     model_dir = args.lm_dir / "models"
@@ -65,7 +67,7 @@ def main() -> None:
 
     with out_path.open("wb") as f:
         f.write(b"HKLM")
-        f.write(struct.pack("<IIIIIII", 2, vocab_size, embed_dim, hidden_dim, num_layers, mlp_in_dim, mlp_hidden))
+        f.write(struct.pack("<IIIIIII", args.version, vocab_size, embed_dim, hidden_dim, num_layers, mlp_in_dim, mlp_hidden))
         f.write(struct.pack(f"<{vocab_size}I", *codepoints))
 
         # 1) Tied embedding / output matrix
@@ -89,7 +91,7 @@ def main() -> None:
 
     size_mb = out_path.stat().st_size / (1024 * 1024)
     print(f"[exported] {out_path} ({out_path.stat().st_size:,} B = {size_mb:.2f} MB) "
-          f"vocab={vocab_size} emb={embed_dim} hid={hidden_dim} layers={num_layers} mlp={mlp_in_dim}->{mlp_hidden}->1")
+          f"v{args.version} vocab={vocab_size} emb={embed_dim} hid={hidden_dim} layers={num_layers} mlp={mlp_in_dim}->{mlp_hidden}->1")
 
 
 if __name__ == "__main__":
