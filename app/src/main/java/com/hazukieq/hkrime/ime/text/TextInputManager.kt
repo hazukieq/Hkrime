@@ -2136,8 +2136,10 @@ class TextInputManager private constructor() :
             // Gboard 式左側菜單：原生內嵌開關面板（與剪切板視覺一致）
             Candidate.MENU_BUTTON ->
                 toggleQuickSheetPanel(com.hazukieq.hkrime.ime.panel.QuickSheetPanelController.Mode.SWITCH)
-            // 菜單右側：原生剪切板面板
+            // 原生剪切板面板
             Candidate.CLIPBOARD_BUTTON -> toggleClipboardPanel()
+            // 剪切板右側：原生文字編輯面板
+            Candidate.EDIT_BUTTON -> toggleEditPanel()
             // 剪切板右側：原生輸入方案切換面板
             Candidate.SCHEMA_BUTTON ->
                 toggleQuickSheetPanel(com.hazukieq.hkrime.ime.panel.QuickSheetPanelController.Mode.SCHEMA)
@@ -2163,6 +2165,17 @@ class TextInputManager private constructor() :
 
     private fun toggleClipboardPanel() {
         val controller = ensureClipboardPanelController() ?: return
+        if (controller.isShown) {
+            controller.hide()
+            return
+        }
+        if (composition.active) cancelTwelveKeyComposition()
+        hideCandidatePanel()
+        controller.show()
+    }
+
+    private fun toggleEditPanel() {
+        val controller = ensureEditPanelController() ?: return
         if (controller.isShown) {
             controller.hide()
             return

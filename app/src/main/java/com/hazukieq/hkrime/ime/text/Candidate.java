@@ -93,6 +93,8 @@ public class Candidate extends View {
   public static final String HIDE_KEYBOARD_BUTTON = "⌄";
   /** 候選為空時的剪切板按鈕：點它開/關原生剪切板面板 */
   public static final String CLIPBOARD_BUTTON = "📋";
+  /** 候選為空時的編輯按鈕：點它開/關原生文字編輯面板 */
+  public static final String EDIT_BUTTON = "✎";
   /** 候選為空時的快速切換方案按鈕：點它開/關原生輸入方案面板 */
   public static final String SCHEMA_BUTTON = "⧉";
   /** 候選為空時的快速切換布局按鈕：點它開/關原生鍵盤布局面板 */
@@ -165,6 +167,7 @@ public class Candidate extends View {
   private boolean showCommentRow = false;
   @Nullable private Drawable iconSliders;
   @Nullable private Drawable iconClipboard;
+  @Nullable private Drawable iconEdit;
   @Nullable private Drawable iconSchema;
   @Nullable private Drawable iconKeyboard;
   @Nullable private Drawable iconContrast;
@@ -181,6 +184,7 @@ public class Candidate extends View {
     Config config = Config.get(context);
     iconSliders = loadIcon(context, R.drawable.ic_sf_sliders);
     iconClipboard = loadIcon(context, R.drawable.ic_sf_clipboard);
+    iconEdit = loadIcon(context, R.drawable.ic_sf_edit);
     iconSchema = loadIcon(context, R.drawable.ic_sf_schema);
     iconKeyboard = loadIcon(context, R.drawable.ic_sf_keyboard);
     iconContrast = loadIcon(context, R.drawable.ic_sf_contrast);
@@ -535,6 +539,8 @@ public class Candidate extends View {
         drawMenuIcon(canvas, computedCandidate.getGeometry());
       } else if (CLIPBOARD_BUTTON.equals(arrow)) {
         drawClipboardIcon(canvas, computedCandidate.getGeometry());
+      } else if (EDIT_BUTTON.equals(arrow)) {
+        drawEditIcon(canvas, computedCandidate.getGeometry());
       } else if (SCHEMA_BUTTON.equals(arrow)) {
         drawSchemaIcon(canvas, computedCandidate.getGeometry());
       } else if (LAYOUT_BUTTON.equals(arrow)) {
@@ -596,6 +602,11 @@ public class Candidate extends View {
         new ComputedCandidate.Symbol(CLIPBOARD_BUTTON, symbolRect(left, symbolBoxSize)));
   }
 
+  private void addEditSymbol(int left) {
+    computedCandidates.add(
+        new ComputedCandidate.Symbol(EDIT_BUTTON, symbolRect(left, symbolBoxSize)));
+  }
+
   private void addSchemaSymbol(int left) {
     computedCandidates.add(
         new ComputedCandidate.Symbol(SCHEMA_BUTTON, symbolRect(left, symbolBoxSize)));
@@ -638,6 +649,11 @@ public class Candidate extends View {
   /** 剪切板：SF clipboard 圖標。 */
   private void drawClipboardIcon(Canvas canvas, Rect rect) {
     drawVectorIcon(canvas, rect, iconClipboard);
+  }
+
+  /** 編輯：SF square.and.pencil 圖標。 */
+  private void drawEditIcon(Canvas canvas, Rect rect) {
+    drawVectorIcon(canvas, rect, iconEdit);
   }
 
   /** 輸入方案：SF square.stack 圖標。 */
@@ -730,9 +746,10 @@ public class Candidate extends View {
       final int rightMost = avail - edge - symbolBoxSize;
       final int themeLeft = rightMost - symbolBoxSize;
       addMenuSymbol(edge);
-      addClipboardSymbol(edge + symbolBoxSize);
-      addSchemaSymbol(edge + symbolBoxSize * 2);
-      addLayoutSymbol(edge + symbolBoxSize * 3);
+      addSchemaSymbol(edge + symbolBoxSize);
+      addLayoutSymbol(edge + symbolBoxSize * 2);
+      addClipboardSymbol(edge + symbolBoxSize * 3);
+      addEditSymbol(edge + symbolBoxSize * 4);
       addThemeSymbol(themeLeft);
       computedCandidates.add(
           new ComputedCandidate.Symbol(HIDE_KEYBOARD_BUTTON, symbolRect(rightMost, symbolBoxSize)));
