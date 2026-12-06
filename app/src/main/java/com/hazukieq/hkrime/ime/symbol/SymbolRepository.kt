@@ -291,4 +291,61 @@ object SymbolRepository {
             target.exists() && target.delete()
         }.getOrDefault(false)
     }
+
+    /**
+     * Saves updated symbol [items] for an existing [category] (bundled or custom) into
+     * `<userDataDir>/symbols/<fileName>`.
+     */
+    fun saveCategoryItems(
+        userDataDir: String,
+        category: SymbolCategory,
+        items: List<SymbolItem>,
+    ): SymbolCategory? {
+        if (items.isEmpty()) return null
+        val targetFileName = category.fileName.ifBlank { "${category.title}.txt" }
+        val needsLineSplit = items.any { it.text.any { ch -> ch.isWhitespace() } || !it.badge.isNullOrEmpty() }
+        val body = buildString {
+            append("# 分类：").append(category.title).append('\n')
+            if (needsLineSplit) {
+                append("# split: line\n")
+                for (item in items) {
+                    append(item.text)
+                    if (!item.badge.isNullOrEmpty()) {
+                        append('\t').append(item.badge)
+                    }
+                    append('\n')
+                }
+            } else {
+                items.chunked(12).forEach { chunk ->
+                    append(chunk.joinToString(" ") { it.text }).append('\n')
+                }
+            }
+        }
+        return runCatching {
+            val dir = File(userDataDir, USER_SUBDIR)
+            if (!dir.exists()) dir.mkdirs()
+            File(dir, targetFileName).writeText(body, Charsets.UTF_8)
+            category.copy(items = items, fileName = targetFileName)
+        }.onFailure { Timber.w(it, "SymbolRepository: save category items failed") }.getOrNull()
+    }
+
+    /**
+     * Restores a bundled category's `.txt` file from APK assets into `<userDataDir>/symbols/`.
+     */
+    fun resetBundledCategory(
+        context: Context,
+        userDataDir: String,
+        category: SymbolCategory,
+    ): SymbolCategory? {
+        if (!category.isBundled || category.fileName.isBlank()) return null
+        return runCatching {
+            val assetText = context.assets.open("$ASSET_DIR/${category.fileName}").use {
+                InputStreamReader(it, Charsets.UTF_8).readText()
+            }
+            val dir = File(userDataDir, USER_SUBDIR)
+            if (!dir.exists()) dir.mkdirs()
+            File(dir, category.fileName).writeText(assetText, Charsets.UTF_8)
+            parseTxt(category.fileName, assetText, isBundled = true)
+        }.onFailure { Timber.w(it, "SymbolRepository: reset bundled category failed") }.getOrNull()
+    }
 }

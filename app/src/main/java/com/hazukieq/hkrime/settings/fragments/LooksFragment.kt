@@ -12,7 +12,6 @@ import com.hazukieq.hkrime.R
 import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.ime.symbol.SymbolRepository
 import com.hazukieq.hkrime.settings.components.ColorPickerDialog
-import com.hazukieq.hkrime.settings.components.SymbolTabsManagerDialog
 
 class LooksFragment : PreferenceFragmentCompat() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -42,12 +41,6 @@ class LooksFragment : PreferenceFragmentCompat() {
         return when (preference.key) {
             "looks__selected_color" -> {
                 ColorPickerDialog(requireContext()).show()
-                true
-            }
-            "looks__symbol_tabs" -> {
-                SymbolTabsManagerDialog(requireContext()) {
-                    refreshSymbolTabsSummary()
-                }.show()
                 true
             }
             else -> super.onPreferenceTreeClick(preference)
