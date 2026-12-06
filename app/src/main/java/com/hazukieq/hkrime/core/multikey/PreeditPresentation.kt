@@ -113,6 +113,25 @@ object PreeditPresentation {
     }
 
     /**
+     * 返回當前 preedit 文本中「已確認音節」的字元區間 `[start, end)`，用於懸浮編碼條加下劃線區分已確認與未確認段。
+     * 無已確認音節或與當前文本不匹配時返回 null。
+     */
+    fun confirmedUnderlineRange(rendered: String): Pair<Int, Int>? {
+        val current = state
+        if (current.phonetics.isEmpty() || rendered.isEmpty()) return null
+        val confirmedPart = current.phonetics.joinToString("'") { it.reading }
+        if (confirmedPart.isEmpty()) return null
+        val start = current.selected.length
+        val end = start + confirmedPart.length
+        if (end > rendered.length) return null
+        return if (rendered.regionMatches(start, confirmedPart, 0, confirmedPart.length)) {
+            start to end
+        } else {
+            null
+        }
+    }
+
+    /**
      * 直接使用 ONCT 引擎透传的逐音节真实按键顶点（`syllableVertices`）具象化 preedit，
      * 无需在 App 侧重新猜测每段消费了几个键；剩余未覆盖尾段仍交由 [MultiKeyProfile.rewritePreedit]。
      */

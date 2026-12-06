@@ -28,6 +28,7 @@ import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.style.BackgroundColorSpan;
 import android.text.style.ForegroundColorSpan;
+import android.text.style.UnderlineSpan;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.MotionEvent;
@@ -116,6 +117,11 @@ public class Composition extends AppCompatTextView {
             hiEnd,
             Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
       }
+    }
+    final int ulStart = Math.max(0, Math.min(state.getUnderlineStart(), len));
+    final int ulEnd = Math.max(ulStart, Math.min(state.getUnderlineEnd(), len));
+    if (ulEnd > ulStart) {
+      ss.setSpan(new UnderlineSpan(), ulStart, ulEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
     setText(ss);
     if (textChanged && getParent() instanceof PreeditScrollView) {

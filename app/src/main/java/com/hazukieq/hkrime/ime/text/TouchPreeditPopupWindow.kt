@@ -32,6 +32,8 @@ data class TouchPreeditDisplayState(
     val text: String,
     val highlightStart: Int,
     val highlightEnd: Int,
+    val underlineStart: Int = 0,
+    val underlineEnd: Int = 0,
 ) {
     val isEmpty: Boolean get() = text.isEmpty()
 
@@ -283,13 +285,16 @@ class TouchPreeditPopupWindow(private val appContext: Context) {
         } else {
             null
         }
-        return resolveDisplayState(
+        val base = resolveDisplayState(
             rawText = raw,
             rawStart = comp.start,
             rawEnd = comp.end,
             materializeFromCandidate = materialize,
             topCandidateComment = topComment,
         )
+        if (!caps.useTwelveKeySession) return base
+        val ul = PreeditPresentation.confirmedUnderlineRange(base.text) ?: return base
+        return base.copy(underlineStart = ul.first, underlineEnd = ul.second)
     }
 
     companion object {
