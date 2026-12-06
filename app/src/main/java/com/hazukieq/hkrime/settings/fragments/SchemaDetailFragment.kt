@@ -287,19 +287,14 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
             infoPairs.add("作者" to authors.joinToString("、"))
         }
         val engineDesc = when {
-            hasPhonology -> "ONCT 音位槽原生解码（${SchemasFragment.formatKeyboardType(kbType)}）"
-            hasTable -> "码表原生解码（${SchemasFragment.formatKeyboardType(kbType)}）"
+            hasPhonology -> "音码方案（${SchemasFragment.formatKeyboardType(kbType)}）"
+            hasTable -> "码表方案（${SchemasFragment.formatKeyboardType(kbType)}）"
             else -> SchemasFragment.formatKeyboardType(kbType)
         }
-        infoPairs.add("解码架构" to engineDesc)
+        infoPairs.add("方案类型" to engineDesc)
         if (dictName.isNotEmpty()) {
             val scriptLabel = if (script.equals("hant", ignoreCase = true)) "繁体" else "简体"
-            val grammarPart = when {
-                grammar.isNotEmpty() -> " · 语法 $grammar"
-                isPhoneticSchema -> " · 通用语法模型"
-                else -> ""
-            }
-            infoPairs.add("词库模型" to "$dictName（$scriptLabel）$grammarPart")
+            infoPairs.add("词库" to "$dictName（$scriptLabel）")
         }
 
         infoPairs.forEachIndexed { idx, (label, value) ->
@@ -528,18 +523,18 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
                 if (suffixOnly.isNotEmpty()) {
                     guides.add("韵尾与特殊后缀" to "支持韵尾 ${codas.joinToString(" / ")}；后缀 ${suffixOnly.joinToString(" / ")} 支持词中及词尾输入（如手儿头）。")
                 }
-                guides.add("音位模糊与纠错" to "可在「输入与按键 → 音位模糊与纠错（ONCT）」按需开启 -m↔-n、-p↔-t、-n↔-ng 或添加自定义规则。")
+                guides.add("模糊音与纠错" to "可在「输入与按键 → 模糊音与纠错」按需开启模糊音或添加自定义规则。")
             }
             kbType.equals("9key", ignoreCase = true) -> {
-                guides.add("9 键连打与分词" to "按数字九宫格键连续输入整句，ONCT 自动按音位槽切分音节；需要精确切分时可使用左列音节确认或分词键。")
-                guides.add("简拼与模糊音" to "支持首字母简拼与全拼混打；可在「输入与按键 → 音位模糊与纠错（ONCT）」实时开启模糊音或自定义规则。")
+                guides.add("9 键连打与分词" to "按九宫格连续输入整句，需要精确切分时可使用左侧音节列或分词键。")
+                guides.add("简拼与模糊音" to "支持首字母简拼与全拼混打，可在「输入与按键 → 模糊音与纠错」按需配置。")
             }
             hasTable -> {
-                guides.add("码表输入方式" to "按码表编码直接输入，支持编码补全与精确匹配；可配合外接物理键盘使用桌面式光标跟随候选窗。")
+                guides.add("码表输入" to "按编码直接输入，支持补全与精确匹配，也支持外接物理键盘。")
             }
             hasPhonology -> {
-                guides.add("26 键全拼与简拼" to "支持全拼、首字母简拼及整句连打；ONCT 音位槽原生隔离声母与韵尾。")
-                guides.add("模糊音与外接键盘" to "可在「输入与按键 → 音位模糊与纠错（ONCT）」实时配置模糊与纠错规则；连接物理键盘时自动支持桌面式候选窗。")
+                guides.add("26 键全拼与简拼" to "支持全拼、首字母简拼及整句连打。")
+                guides.add("模糊音与外接键盘" to "可在「输入与按键 → 模糊音与纠错」按需配置，连接物理键盘时自动支持悬浮候选窗。")
             }
             else -> {
                 guides.add("基本输入" to "启用并设为当前方案后即可在任意输入框使用。")

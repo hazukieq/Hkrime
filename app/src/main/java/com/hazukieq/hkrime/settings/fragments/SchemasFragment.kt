@@ -122,7 +122,7 @@ class SchemasFragment : PreferenceFragmentCompat() {
             key = "schemas__batch_manage"
             isIconSpaceReserved = false
             title = "批量启用 / 停用方案"
-            summary = "勾选需要保留在输入法方案列表中的方案并重新部署"
+            summary = "勾选需要启用的方案并部署"
             setOnPreferenceClickListener {
                 SchemaPickerDialog(ctx).apply {
                     onDismiss = { rebuildListIfNeeded(force = false) }

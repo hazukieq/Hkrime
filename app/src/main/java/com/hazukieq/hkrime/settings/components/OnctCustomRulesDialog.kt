@@ -110,7 +110,7 @@ data class OnctCustomRule(
         fun summarize(spec: String): String {
             val list = parseList(spec)
             if (list.isEmpty()) {
-                return "最多 $MAX_RULES 条，点击添加或管理（如 f↔h、n↔l、-t↔-k）"
+                return "最多 $MAX_RULES 条，如 f↔h、n↔l、-t↔-k"
             }
             val preview = list.take(3).joinToString("、") { r ->
                 val arrow = if (r.kind == Kind.FUZZY) "↔" else "→"
@@ -185,7 +185,7 @@ class OnctCustomRulesDialog(
             setPadding(dp(20), dp(20), dp(20), dp(4))
         }
         val subtitleView = TextView(context).apply {
-            text = "ONCT 槽位级实时生效 · 最多 ${OnctCustomRule.MAX_RULES} 条以保证输入流畅"
+            text = "实时生效 · 最多 ${OnctCustomRule.MAX_RULES} 条"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
             setTextColor(inkSecondary)
             gravity = Gravity.CENTER
@@ -229,7 +229,7 @@ class OnctCustomRulesDialog(
         card.addView(footer)
 
         fun rebuildList() {
-            titleView.text = "自定义 ONCT 音位规则（${current.size}/${OnctCustomRule.MAX_RULES}）"
+            titleView.text = "自定义模糊音规则（${current.size}/${OnctCustomRule.MAX_RULES}）"
             listContainer.removeAllViews()
             if (current.isEmpty()) {
                 listContainer.addView(TextView(context).apply {
@@ -381,7 +381,7 @@ class OnctCustomRulesDialog(
         }
 
         val titleView = TextView(context).apply {
-            text = "添加 ONCT 音位规则"
+            text = "添加规则"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
             setTextColor(inkPrimary)
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)

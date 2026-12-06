@@ -34,13 +34,13 @@
     <string name="settings__configuration_title">数据与同步</string>
     <string name="looks__selected_theme_title">主题</string>
     <string name="pref_schemas">输入方案</string>
-    <string name="pref_schemas_summary">启用或切换已安装的输入方案</string>
+    <string name="pref_schemas_summary">管理或切换输入方案</string>
     <string name="looks__selected_color_title">配色</string>
-    <string name="looks__selected_color_summary">选择键盘颜色方案</string>
+    <string name="looks__selected_color_summary">选择键盘配色</string>
     <string name="looks__selected_keyboard_layout_title">键盘布局</string>
     <string name="looks__symbol_tabs_title">符号与表情分类</string>
-    <string name="looks__symbol_tabs_summary">调整底部标签次序、显示隐藏或新增分类</string>
-    <string name="looks__symbol_tabs_dialog_hint">勾选控制显示，点箭头调整顺序；也可新增自定义 .txt 分类。</string>
+    <string name="looks__symbol_tabs_summary">调整分类顺序或新增自定义分类</string>
+    <string name="looks__symbol_tabs_dialog_hint">勾选显示分类，点箭头排序，或新增自定义分类</string>
     <string name="looks__symbol_tabs_add">新增分类</string>
     <string name="looks__symbol_tabs_add_name_hint">分类名称（如：热词）</string>
     <string name="looks__symbol_tabs_add_content_hint">输入符号或表情，用空格或换行分隔</string>
@@ -49,7 +49,7 @@
     <string name="looks__selected_keyboard_layout_dialog_title">键盘布局 · %1$s（%2$s）</string>
     <string name="looks__keyboard_layout_follow_theme">跟随主题默认</string>
     <string name="conf__reset_title">恢复默认配置</string>
-    <string name="conf__reset_summary">用内置文件覆盖默认方案与主题</string>
+    <string name="conf__reset_summary">用内置文件恢复默认方案与配置</string>
     <string name="settings__keyboard_preferences_title">输入与按键</string>
     <string name="keyboard__key_sound_title">按键音</string>
     <string name="keyboard__key_sound_volume_title">按键音量</string>
@@ -59,18 +59,18 @@
     <string name="keyboard__show_window_title">悬浮编码条</string>
     <string name="keyboard__show_window_summary">在键盘上方显示正在输入的拼音</string>
     <string name="pref_keyboard__hardware">物理键盘</string>
-    <string name="pref_keyboard__hardware_entry_summary">桌面式光标跟随候选窗（仅 26 键方案，独立于触屏设置）</string>
-    <string name="keyboard__hw_manual_title">物理键盘使用说明书</string>
-    <string name="keyboard__hw_manual_summary">点击查看接手条件、按键编修、快捷键悬浮层及候选标记说明</string>
+    <string name="pref_keyboard__hardware_entry_summary">外接键盘悬浮候选窗与快捷键（仅 26 键）</string>
+    <string name="keyboard__hw_manual_title">使用说明</string>
+    <string name="keyboard__hw_manual_summary">查看外接键盘操作与快捷键</string>
     <string name="keyboard__hw_manual_close">知道了</string>
-    <string name="keyboard__hw_manual_content">一、自动接手与退出条件\n1. 同时满足「连接物理键盘 + 开启接手模式 + 当前为 26 键方案（如全拼/五笔）」时，自动隐藏软键盘并在光标旁显示桌面式候选悬浮层。\n2. 切回 12 键/九宫格等非 26 键方案，或断开/收起物理键盘时，自动恢复触屏软键盘。\n3. 物理键盘候选排列、每页数量与输入框内预编辑均独立保存，不影响触屏模式。\n\n二、选词、翻页、编修与中英切换\n• 单击 Shift：切换中/英文模式，并在光标旁弹出「中 / 英」状态胶囊。\n• 1–9：选择对应序号候选词上屏。\n• Space / Enter：确认当前高亮候选；未组字时直接交给应用处理。\n• ← / →：移动编码内编辑光标；↑ / ↓：切换高亮候选（跨页自动翻页）。\n• - / = / PageUp / PageDown / , / .：上下翻页。\n• BackSpace / Delete：删除编码；Esc（或组字时按 Back）：清空当前编码。\n• 连续编码上限为 48 键，达到上限时悬浮层顶部会提示「已达 48 键上限」。\n\n三、候选标记说明\n• 候选词右上角出现琥珀色小圆点，表示该词条经过 OpenCC（如繁简或词表滤镜）转换。\n\n四、随光标悬浮工具（连续三键，避开文档冲突）\n• Ctrl + Shift + , ：符号与表情悬浮窗\n  [ ] / - = / PageUp / PageDown 切分类（不冲突应用亦可用 Tab），方向键移动，Enter / Space / 1–9 上屏，Esc 关闭。\n• Ctrl + Shift + . ：剪切板历史悬浮窗\n  ↑ / ↓ 选中，Enter / Space / 1–9 粘贴，P 置顶，BackSpace / Delete 删除，Esc 关闭。\n• Ctrl + Shift + ?（/）：外设菜单悬浮窗\n  ← / → 或 [ ] 切换「方案 / 开关 / 主题 / 说明」，↑ / ↓ 选中，Enter / 1–9 应用；在「方案」页按 Space 可启停支持的 26 键方案并自动部署，Esc 关闭。\n\n五、宿主应用快捷键冲突说明\n部分富文本编辑器（如系统笔记）会抢先拦截 Tab 键；若在浮窗中按 Tab 被宿主抢占，底部会自动高亮提示并引导改用 [ ] 或方向键。</string>
+    <string name="keyboard__hw_manual_content">一、自动启用条件\n1. 连接物理键盘、开启接手模式且使用 26 键方案时，自动隐藏软键盘并在光标旁显示候选窗。\n2. 切回非 26 键方案或断开物理键盘时，自动恢复软键盘。\n3. 外接键盘的候选排列、每页数量与输入框内显示均独立保存。\n\n二、常用按键\n• Shift：切换中/英文。\n• 1–9：选择对应候选上屏。\n• Space / Enter：确认首选。\n• ← / →：移动编码光标；↑ / ↓：切换高亮候选。\n• - / = / PageUp / PageDown / , / .：上下翻页。\n• BackSpace / Delete：删除编码；Esc：清空编码。\n\n三、悬浮工具快捷键\n• Ctrl + Shift + , ：符号与表情（[ ] / - = 切分类，方向键选择，Enter / 1–9 上屏，Esc 关闭）。\n• Ctrl + Shift + . ：剪贴板历史（↑ / ↓ 选择，Enter / 1–9 粘贴，P 置顶，Del 删除，Esc 关闭）。\n• Ctrl + Shift + / ：快捷菜单（← / → 切分页，Enter 应用，Space 启停方案，Esc 关闭）。</string>
     <string name="pref_keyboard__hardware_mode_section">外设接手</string>
-    <string name="pref_keyboard__hardware_candidate_section">候选窗与预编辑</string>
+    <string name="pref_keyboard__hardware_candidate_section">候选窗与显示</string>
     <string name="keyboard__hw_keyboard_mode_title">物理键盘接手模式</string>
-    <string name="keyboard__hw_keyboard_mode_summary">连接物理键盘时隐藏软键盘，仅跟随光标显示桌面式候选窗（仅支持 26 键方案）</string>
+    <string name="keyboard__hw_keyboard_mode_summary">连接物理键盘时隐藏软键盘，在光标旁显示候选窗（仅 26 键）</string>
     <string name="keyboard__hw_candidate_orientation_title">候选窗排列方式</string>
     <string name="keyboard__hw_candidate_count_title">每页候选数量</string>
-    <string name="keyboard__hw_inline_preedit_title">输入框内预编辑（外设独立）</string>
+    <string name="keyboard__hw_inline_preedit_title">输入框内显示</string>
     <string name="pref_keyboard__hardware_shortcuts_section">快捷键说明</string>
     <string name="keyboard__hw_shortcut_symbol_summary">光标旁弹出；[ ] / - = 切分类，方向键选，Enter / 1-9 上屏，Esc 关闭</string>
     <string name="keyboard__hw_shortcut_clipboard_summary">光标旁弹出；↑↓ / 1-9 粘贴，P 置顶，Del 删除，Esc 关闭</string>
@@ -98,9 +98,9 @@
         <item name="dark">深色</item>
     </string-array>
     <string name="pref_deploy">部署</string>
-    <string name="pref_deploy_summary">修改设置后需要再次部署同文输入法平台</string>
+    <string name="pref_deploy_summary">修改方案或词库后重新生效</string>
     <string name="conf__synchronize_title">同步词库</string>
-    <string name="conf__synchronize_summary">备份和合并个人词库到 sync 目录</string>
+    <string name="conf__synchronize_summary">备份并合并个人词库</string>
     <string name="reset_success">重置成功</string>
     <string name="reset_failure">重置失败</string>
     <string name="deploy_progress">正在部署…</string>
@@ -154,20 +154,20 @@
     <string name="setup__checklist_title">快速开始</string>
     <string name="setup__checklist_subtitle">完成以下三步，立即体验客语整句输入</string>
     <string name="setup__privacy_title">隐私与数据采集说明</string>
-    <string name="setup__privacy_summary">本应用未申请联网权限，所有按键、词库与学习记录仅在本地设备处理，不收集或上传任何个人数据。存储权限仅用于读写 /sdcard/hkrime 方案、词典与主题。</string>
+    <string name="setup__privacy_summary">本应用无联网权限，所有按键与词库仅在本机处理，不上传任何个人数据。</string>
     <string name="setup__privacy_link">查看完整《隐私政策》与权限明细 ›</string>
     <string name="setup__hero1_title">方言整句联想</string>
-    <string name="setup__hero1_subtitle">内置 hakka-zh-hans.gram 语言模型与双层无噪重排，200 万跨词搭配、毫秒级端侧长句解码。</string>
+    <string name="setup__hero1_subtitle">本地整句联想与长句解码，日常输入更连贯准确。</string>
     <string name="setup__hero2_title">12 键 · 26 键 · 实体键盘</string>
-    <string name="setup__hero2_subtitle">客语统一方案与雾凇拼音自由切换，12 键按读音分组选词，实体键盘配备桌面级悬浮候选窗。</string>
-    <string name="setup__hero3_title">优雅视觉，自由定制</string>
-    <string name="setup__hero3_subtitle">原生苹果风圆角键盘与快捷内嵌面板，内置 OpenCC 简繁转换、剪贴板及可视化主题配置工坊。</string>
+    <string name="setup__hero2_subtitle">客语与拼音自由切换，适配 12 键、9 键、26 键及外接物理键盘。</string>
+    <string name="setup__hero3_title">优雅视觉，简洁好用</string>
+    <string name="setup__hero3_subtitle">多款内置配色与快捷面板，支持简繁转换与剪贴板。</string>
     <string name="setup__notify_hint">请完成键盘设置</string>
     <string name="setup__skip">跳过</string>
     <string name="keyboard__auto_dark_title">跟随系统深色</string>
     <string name="about__buildinfo">编译信息</string>
-    <string name="keyboard__record_sentences_title">记录个人语句数据集</string>
-    <string name="keyboard__record_sentences_summary">将日常输入的中文句子本地记录到 corpus/sentences.tsv，用于后续重训语法模型（自动跳过密码与数字框）。</string>
+    <string name="keyboard__record_sentences_title">本地记录输入语句</string>
+    <string name="keyboard__record_sentences_summary">仅保存在本机，用于优化整句联想（自动跳过密码与数字框）</string>
     <string name="copy_done">已复制</string>
     <string name="pref__title">设置</string>
     <string name="back">返回</string>
