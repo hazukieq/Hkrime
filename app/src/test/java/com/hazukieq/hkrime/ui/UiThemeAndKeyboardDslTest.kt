@@ -41,11 +41,7 @@ class UiThemeAndKeyboardDslTest {
         assertEquals(KeyRole.FUNCTIONAL, row4[0].role)
         assertEquals(KeyRole.ACCENT, row4[4].role)
         assertEquals("Return", row4[4].click)
-
-        // Normalized widths per row sum to ~100.0
-        val legacy = spec.toLegacyKeyboardMap()
-        val flat = legacy["keys"] as List<Map<String, Any>>
-        assertEquals(23, flat.size)
+        assertEquals(20, spec.rows.sumOf { it.keys.size })
     }
 
     @Test
@@ -89,14 +85,11 @@ class UiThemeAndKeyboardDslTest {
             BuiltinKeyboardSpecs.pinyin9Key,
             BuiltinKeyboardSpecs.stroke9Key,
         )) {
-            val map = spec.toLegacyKeyboardMap()
-            assertEquals(true, map["syllable_sidebar_enabled"])
-            @Suppress("UNCHECKED_CAST")
-            val keys = map["keys"] as List<Map<String, Any>>
-            val slots = keys.filter { it["key_role"] == "spacer" }
-            assertEquals("${spec.id} should reserve 3 left sidebar spacer slots (rows 0..2)", 3, slots.size)
-            val totalWidth = keys.sumOf { (it["width"] as Number).toDouble() }
-            assertEquals("${spec.id} 4 rows should total 400%", 400.0, totalWidth, 0.05)
+            val sidebar = spec.syllableSidebar
+            assertNotNull("${spec.id} should declare syllableSidebar", sidebar)
+            assertEquals(true, sidebar!!.enabled)
+            assertEquals(0, sidebar.startRow)
+            assertEquals(2, sidebar.endRow)
         }
     }
 

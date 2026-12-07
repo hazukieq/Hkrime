@@ -26,13 +26,6 @@
             android:name=".setup.LaunchActivity"
             android:theme="@style/LaunchTheme">
         </activity>
-        <!-- 輸入法內對話框宿主：透明 Activity，避免從 Service 直接彈 Dialog。 -->
-        <activity
-            android:name=".settings.PickerHostActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:theme="@style/PickerHostTheme"
-            android:windowSoftInputMode="stateAlwaysHidden|adjustNothing" />
 
         <service
             android:name=".TrimeImeService"
@@ -47,15 +40,6 @@
                 android:name="android.view.im"
                 android:resource="@xml/method" />
         </service>
-        <!--
-        <activity android:name="Pref" android:label="@string/ime_name">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
-        -->
         <!-- Settings activity -->
         <activity
             android:name=".settings.PrefMainActivity"

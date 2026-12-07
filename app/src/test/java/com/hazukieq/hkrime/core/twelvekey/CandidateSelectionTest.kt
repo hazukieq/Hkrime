@@ -7,7 +7,6 @@ import com.hazukieq.hkrime.core.multikey.CandidateSelection
 import com.hazukieq.hkrime.core.multikey.CompositionInput
 import com.hazukieq.hkrime.core.multikey.CompositionSession
 import com.hazukieq.hkrime.core.panel.CandidateItem
-import com.hazukieq.hkrime.core.panel.ISOLATED_CHAR_SEGMENT
 
 import org.junit.Assert.*
 import org.junit.BeforeClass
@@ -33,12 +32,10 @@ class CandidateSelectionTest {
         assertFalse(CandidateSelection.isCurrent(before, CandidateSelection.contextKey("same input", 2, 0)))
         assertFalse(CandidateSelection.isCurrent(before, CandidateSelection.contextKey("same input", 1, 1)))
     }
-    @Test fun explicitDictionarySplitAndIsolatedConsumeOnlyTheirOwnSpan() {
+    @Test fun explicitDictionarySplitConsumesOnlyItsOwnSpan() {
         val dictionary = CandidateItem("哥", "go", -1, segment = 0, restCode = "8i5i73")
         assertEquals(2, boundEnd(dictionary, "i48i5i73", CompositionSession.Origin.PANEL))
         assertNull(boundEnd(dictionary.copy(restCode = "wrong"), "i48i5i73", CompositionSession.Origin.PANEL))
-        val isolated = CandidateItem("客", "ka", -1, segment = ISOLATED_CHAR_SEGMENT)
-        assertEquals(1, boundEnd(isolated, "55", CompositionSession.Origin.ISOLATED))
     }
     @Test fun abbreviationAliasesAndPartialTailKeepUnselectedCode() {
         assertEquals(1, CandidateInputBoundary.selectedInputEnd("ka", "55"))

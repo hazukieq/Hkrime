@@ -1,7 +1,7 @@
 package com.hazukieq.hkrime.core.twelvekey
 
 import com.hazukieq.hkrime.core.panel.CandidateItem
-import com.hazukieq.hkrime.core.panel.ISOLATED_SEGMENT
+import com.hazukieq.hkrime.core.panel.RECOMMEND_SEGMENT
 import com.hazukieq.hkrime.core.panel.SyllableGroup
 
 import org.junit.Assert.assertEquals
@@ -51,15 +51,15 @@ class PanelDisplayFoldTest {
     }
 
     @Test
-    fun isolatedSyllableRowsAreNotFolded() {
+    fun recommendGroupIsNotFolded() {
         val groups = listOf(
-            SyllableGroup("d", emptyList(), listOf(CandidateItem("da", "da", -1, segment = ISOLATED_SEGMENT))),
+            SyllableGroup("", emptyList(), listOf(word("慢走", "man jiu")), segment = RECOMMEND_SEGMENT),
             SyllableGroup("man", listOf("man"), listOf(char("慢")), segment = 0),
             SyllableGroup("man jiu", listOf("man", "jiu"), listOf(word("慢走", "man jiu")), segment = 1),
         )
         val display = foldGroupsForDisplay(groups)
 
-        assertEquals(listOf("d", "man"), display.map { it.reading })
-        assertTrue(display.first { it.reading == "d" }.items.any { it.text == "da" })
+        assertEquals(listOf("", "man"), display.map { it.reading })
+        assertTrue(display.first { it.reading == "" }.items.any { it.text == "慢走" })
     }
 }

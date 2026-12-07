@@ -87,8 +87,6 @@ class AllSchemasAndUiRegressionTest {
                 val sumWeight = row.keys.sumOf { it.weight.toDouble() }
                 assertTrue("$id row $rIdx weight sum > 0", sumWeight > 0.0)
             }
-            val legacy = spec.toLegacyKeyboardMap()
-            assertNotNull("$id legacy map keys", legacy["keys"])
         }
 
         // 工具键盘必须自动开启 asciiMode = 1

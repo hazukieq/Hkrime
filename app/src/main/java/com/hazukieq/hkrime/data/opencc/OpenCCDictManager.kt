@@ -4,10 +4,8 @@ import com.hazukieq.hkrime.data.DataManager
 import com.hazukieq.hkrime.data.opencc.dict.Dictionary
 import com.hazukieq.hkrime.data.opencc.dict.OpenCCDictionary
 import com.hazukieq.hkrime.data.opencc.dict.TextDictionary
-import com.hazukieq.hkrime.util.appContext
 import timber.log.Timber
 import java.io.File
-import java.io.InputStream
 import kotlin.system.measureTimeMillis
 
 object OpenCCDictManager {
@@ -24,24 +22,6 @@ object OpenCCDictManager {
         ?.mapNotNull { Dictionary.new(it) }
         ?.toList() ?: listOf()
 
-    fun openccDictionaries(): List<OpenCCDictionary> =
-        dictionaries().mapNotNull { it as? OpenCCDictionary }
-
-    fun importFromFile(file: File): OpenCCDictionary {
-        val raw = Dictionary.new(file)
-            ?: throw IllegalArgumentException("${file.path} is not a opencc/text dictionary")
-        // convert to opencc format in dictionaries dir
-        // preserve original file name
-        val new = raw.toOpenCCDictionary(
-            File(
-                openccDictDir,
-                file.nameWithoutExtension + ".${Dictionary.Type.OPENCC.ext}"
-            )
-        )
-        Timber.d("Converted $raw to $new")
-        return new
-    }
-
     /**
      * Convert internal text dict to opencc format
      */
@@ -55,16 +35,6 @@ object OpenCCDictManager {
                 }.also { Timber.d("Took $it to convert to $result") }
             }
         }
-    }
-
-    fun importFromInputStream(stream: InputStream, name: String): OpenCCDictionary {
-        val tempFile = File(appContext.cacheDir, name)
-        tempFile.outputStream().use {
-            stream.copyTo(it)
-        }
-        val new = importFromFile(tempFile)
-        tempFile.delete()
-        return new
     }
 
     @JvmStatic

@@ -224,89 +224,6 @@ public class Rime {
       return candidates;
     }
 
-    /** 開關的易懂名稱：librime 的 option name 對普通用戶沒意義。 */
-    private static String switchTitle(String name, List<?> states) {
-      switch (name) {
-        case "ywz":
-          return "颜文字";
-        case "emoji":
-          return "表情";
-        case "lenth":
-          return "联想短语";
-        case "simplification":
-          return "简繁转换";
-        case "ascii_mode":
-          return "中英文";
-        case "half_shape":
-        case "full_shape":
-          return "全半角";
-        default:
-          if (states != null && states.size() >= 2) {
-            String a = states.get(0).toString();
-            String b = states.get(1).toString();
-            // 像 [关, 情] 這種：用後一個狀態當名稱（情 / 联）
-            if (("关".equals(a) || "關".equals(a)) && !"开".equals(b) && !"開".equals(b)) {
-              return b;
-            }
-          }
-          return name;
-      }
-    }
-
-    /**
-     * 方案開關標籤同時顯示名稱、當前狀態與點按後狀態。
-     */
-    public String[] getSwitchDialogLabels() {
-      if (switches.isEmpty()) return new String[0];
-      String[] out = new String[switches.size()];
-      for (int i = 0; i < switches.size(); i++) {
-        Map<String, Object> o = switches.get(i);
-        List<?> states = (List<?>) o.get("states");
-        String name = String.valueOf(o.get("name"));
-        String title = switchTitle(name, states);
-        Integer value = (Integer) o.get("value");
-        if (value == null) value = 0;
-        if (states == null || states.size() < 2) {
-          out[i] = title;
-          continue;
-        }
-        int cur = Math.floorMod(value, states.size());
-        int next = (cur + 1) % states.size();
-        String curLabel = states.get(cur).toString().trim();
-        String nextLabel = states.get(next).toString().trim();
-        boolean on = value != 0;
-        out[i] =
-            (on ? "✓ " : "○ ")
-                + title
-                + "：当前 "
-                + curLabel
-                + "（点按切到 "
-                + nextLabel
-                + "）";
-      }
-      return out;
-    }
-
-    /** 方案開關的「當前 → 下一個」標籤，供 ☰ 菜單列表使用。 */
-    public String[] getSwitchLabels() {
-      if (switches.isEmpty()) return new String[0];
-      String[] out = new String[switches.size()];
-      for (int i = 0; i < switches.size(); i++) {
-        Map<String, Object> o = switches.get(i);
-        List<?> states = (List<?>) o.get("states");
-        if (states == null || states.isEmpty()) {
-          out[i] = "";
-          continue;
-        }
-        Integer value = (Integer) o.get("value");
-        if (value == null) value = 0;
-        String cur = states.get(value % states.size()).toString().trim();
-        String next = states.get((value + 1) % states.size()).toString().trim();
-        out[i] = cur + "  →  " + next;
-      }
-      return out;
-    }
-
     public void getValue() {
       if (switches.isEmpty()) return; // 無方案
       for (int j = 0; j < switches.size(); j++) {
@@ -363,10 +280,6 @@ public class Rime {
 
   public static void setDeploying(boolean value) {
     deploying = value;
-  }
-
-  public static boolean isDeploying() {
-    return deploying;
   }
 
   /** 背景維護完成後需要重綁鍵盤；由 Trime.onCreateInputView() 消費（此時控件才建好）。 */
@@ -433,13 +346,6 @@ public class Rime {
     return (isComposing() && ctx != null && ctx.menu != null && ctx.menu.num_candidates != 0)
         ? ctx.menu.page_no
         : 0;
-  }
-
-  public static int getMenuPageSize() {
-    RimeContext ctx = mContext;
-    return (ctx != null && ctx.menu != null && ctx.menu.page_size > 0)
-        ? ctx.menu.page_size
-        : 5;
   }
 
   public static boolean isMenuLastPage() {
@@ -907,16 +813,6 @@ public class Rime {
     }
   }
 
-  /** [hkrime] 細化指定碼位上的候選音素集（保留同會話其餘碼位）。 */
-  public static boolean narrowTokenAtom(int index, @NonNull String[] tokens) {
-    synchronized (ENGINE_LOCK) {
-      if (!isEngineReady() || index < 0 || tokens.length == 0) return false;
-      boolean ok = narrow_token_atom(index, tokens);
-      getContexts();
-      return ok;
-    }
-  }
-
   /** [hkrime] 使用會話內部句柄串恢復待選輸入與對應音素集（部分選字後重放剩餘碼）。 */
   public static boolean setTokenInput(@NonNull String handles) {
     synchronized (ENGINE_LOCK) {
@@ -984,28 +880,6 @@ public class Rime {
       }
     }
     return false;
-  }
-
-  @NonNull
-  @SuppressWarnings("unchecked")
-  public static List<String> getSchemaSuffixOnly() {
-    String schemaId = getSchemaId();
-    Object v = getSchemaValueCached(schemaId, "phonology/finals/suffix_only");
-    if (v == null) {
-      v = getSchemaValueCached(schemaId, "speller/suffix_only");
-    }
-    if (v instanceof List<?>) {
-      List<?> raw = (List<?>) v;
-      List<String> out = new ArrayList<>(raw.size());
-      for (Object item : raw) {
-        if (item != null) {
-          String s = item.toString().trim();
-          if (!s.isEmpty()) out.add(s);
-        }
-      }
-      return out;
-    }
-    return java.util.Collections.emptyList();
   }
 
   /**
@@ -1108,18 +982,6 @@ public class Rime {
       if (schema == null) return; // 延後維護期間沒有 schema
       schema.toggleOption(i);
     }
-  }
-
-  /** ☰ 菜單：方案開關的「當前 → 下一個」列表；沒有開關時返回空數組。 */
-  public static String[] getSchemaSwitchLabels() {
-    RimeSchema schema = mSchema;
-    return schema == null ? new String[0] : schema.getSwitchLabels();
-  }
-
-  /** 方案開關對話框的行標籤（明確顯示「當前/切到」，見 Schema#getSwitchDialogLabels）。 */
-  public static String[] getSchemaSwitchDialogLabels() {
-    RimeSchema schema = mSchema;
-    return schema == null ? new String[0] : schema.getSwitchDialogLabels();
   }
 
   public static void setProperty(String prop, String value) {
@@ -1599,17 +1461,6 @@ public class Rime {
       join_maintenance_thread();
       Timber.i("Rime.check: joined maintenance in %dms", (System.nanoTime() - t1) / 1_000_000);
     }
-  }
-
-  public static boolean syncUserData(Context context) {
-    // sync 任務只排隊；銷毀 session 前必須等待維護完成並寫盤。
-    get(context, false);
-    boolean b = sync_user_data();
-    Timber.i("syncUserData: scheduled=%b", b);
-    join_maintenance_thread();
-    destroy();
-    get(context, true);
-    return b;
   }
 
   // init

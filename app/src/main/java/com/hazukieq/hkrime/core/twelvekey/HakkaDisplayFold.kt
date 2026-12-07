@@ -1,12 +1,12 @@
 package com.hazukieq.hkrime.core.twelvekey
 
 import com.hazukieq.hkrime.core.panel.CandidateItem
-import com.hazukieq.hkrime.core.panel.ISOLATED_SEGMENT
 import com.hazukieq.hkrime.core.panel.PanelDisplayGroup
+import com.hazukieq.hkrime.core.panel.RECOMMEND_SEGMENT
 import com.hazukieq.hkrime.core.panel.SyllableGroup
 
 /**
- * 客語 12 鍵專屬左列折疊：多音節詞行並進第一個音節的組；孤立音節行與推薦組不受影響。
+ * 客語 12 鍵專屬左列折疊：多音節詞行並進第一個音節的組；推薦組不受影響。
  * 26 鍵直出方案與非客語多鍵方案嚴禁呼叫此函數（由 `core.panel.PanelNavigation` 按 `PanelMode` 徹底隔離）。
  */
 internal fun foldGroupsForDisplay(
@@ -17,9 +17,8 @@ internal fun foldGroupsForDisplay(
     val segments = HashMap<String, Int>()
     groups.forEach { group ->
         val tokens = group.reading.split(' ').filter { it.isNotBlank() }
-        // 詞行可能來自引擎組（segment=-1）或詞行（segment=1），都折；
-        // 推薦組（-3，reading 空）與孤立音節（-4..-6）保持獨立。
-        val fold = tokens.size > 1 && group.segment > ISOLATED_SEGMENT
+        // 詞行可能來自引擎組（segment=-1）或詞行（segment=1），都折；推薦組（-3，reading 空）保持獨立。
+        val fold = tokens.size > 1 && group.segment > RECOMMEND_SEGMENT
         val key = if (fold) tokens.first() else group.reading
         val bucket = order.getOrPut(key) { ArrayList() }
         if (segments[key] == null) segments[key] = group.segment

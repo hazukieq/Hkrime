@@ -5,9 +5,6 @@ import com.hazukieq.hkrime.core.panel.INITIAL_CHAR_SEGMENT
 import com.hazukieq.hkrime.core.panel.InputCodeSpan
 
 import com.hazukieq.hkrime.core.panel.CandidateItem
-import com.hazukieq.hkrime.core.panel.ISOLATED_BACK_SEGMENT
-import com.hazukieq.hkrime.core.panel.ISOLATED_CHAR_SEGMENT
-import com.hazukieq.hkrime.core.panel.ISOLATED_SEGMENT
 import com.hazukieq.hkrime.core.panel.PanelSnapshotCommon
 
 /** 候選構建時綁定原碼跨度；點擊時只驗證，不解析顯示文字。 */
@@ -63,10 +60,6 @@ object CandidateSelection {
     private fun resolveEnd(item: CandidateItem, code: String,
         inputPlan: CandidateInputBoundary.InputPlan): Int? {
         if (code.isEmpty() || item.text.isEmpty()) return null
-        if (item.segment == ISOLATED_CHAR_SEGMENT) {
-            return code.indexOfFirst { it != '\'' && !it.isWhitespace() }.takeIf { it >= 0 }?.plus(1)
-        }
-        if (item.segment == ISOLATED_SEGMENT || item.segment == ISOLATED_BACK_SEGMENT) return null
         if (item.segment == INITIAL_CHAR_SEGMENT || item.segment == CONFIRM_COMBO_SEGMENT) {
             // 首段漢字 / 已確認多音節可組合推薦：跨度由剩餘碼反推，且剩餘碼必須是真後綴。
             if (!code.endsWith(item.restCode)) return null

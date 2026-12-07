@@ -595,13 +595,9 @@ object TwelveKeyPreedit {
         // 固定標準音節集（權威音集 hakka_syllables.txt）：不再靠詞典動態猜測合法音節，
         // 確保標準集內全部音節固定可用；主詞典與進口詞典僅補充單字表與字頻排序。
         runCatching {
-            val lines = RimeDictSource.textLines(context, "hakka_syllables.txt")
-                ?: runCatching {
-                    val stream = runCatching { context.assets.open("rime/dicts/hakka_syllables.txt") }.getOrNull()
-                        ?: context.assets.open("rime/hakka_syllables.txt")
-                    stream.bufferedReader(Charsets.UTF_8).use { it.readLines() }
-                }.getOrNull()
-            lines?.let { loadStandardSyllableLines(it.asSequence()) }
+            RimeDictSource.textLines(context, "hakka_syllables.txt")?.let { lines ->
+                loadStandardSyllableLines(lines.asSequence())
+            }
             Timber.i("TwelveKeyPreedit: fixedStandardSyllables=%d", standardSyllables.size)
         }.onFailure { Timber.w(it, "TwelveKeyPreedit: load standard syllables failed") }
 

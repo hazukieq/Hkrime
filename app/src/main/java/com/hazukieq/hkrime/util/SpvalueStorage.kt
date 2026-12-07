@@ -11,26 +11,8 @@ class SpvalueStorage private constructor(context: Context) {
         editor = sp.edit()
     }
 
-    fun getStringValue(key: String?, defaultValue: String?): String? {
-        return sp.getString(key, defaultValue)
-    }
-
-    fun getBooleanValue(key: String?, bool: Boolean): Boolean{
+    fun getBooleanValue(key: String?, bool: Boolean): Boolean {
         return sp.getBoolean(key, bool)
-    }
-
-    fun setStringvalue(key: String?, value: String?) {
-        editor.putString(key, value)
-        editor.commit()
-    }
-
-    fun getInt(key: String?, defaultValue: Int): Int {
-        return sp.getInt(key, defaultValue)
-    }
-
-    fun setIntValue(key: String?, value: Int) {
-        editor.putInt(key, value)
-        editor.commit()
     }
 
     fun setBooleanValue(key: String?, bool: Boolean) {

@@ -151,7 +151,7 @@ class EditorInstance(private val ims: InputMethodService) {
                 } else {
                     Rime.getComposingText()
                 }
-            InlineModeType.INLINE_COMPOSITION, InlineModeType.INLINE_INPUT ->
+            InlineModeType.INLINE_COMPOSITION ->
                 com.hazukieq.hkrime.core.panel.TableDisplayXlit.apply(
                     Rime.getSchemaId(),
                     Rime.getCompositionText().orEmpty(),

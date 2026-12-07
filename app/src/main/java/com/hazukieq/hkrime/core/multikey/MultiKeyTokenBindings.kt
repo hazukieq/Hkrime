@@ -54,11 +54,7 @@ object MultiKeyTokenBindings {
 
     fun snapshot(): Map<Char, List<String>> = activeBindings
 
-    fun sortedAtomsSnapshot(): List<Pair<String, Char>> = sortedAtoms
-
     fun isBoundHandle(c: Char): Boolean = c in activeBindings
-
-    fun lettersFor(c: Char): String? = lettersByHandle[c]
 
     fun fallbackLetter(codeChar: Char): String {
         val tokens = activeBindings[codeChar] ?: return codeChar.toString()

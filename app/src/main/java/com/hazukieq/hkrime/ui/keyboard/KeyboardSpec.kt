@@ -18,19 +18,6 @@ enum class KeyRole {
 
     /** 纯横向留白占位（不响应点击） */
     SPACER,
-    ;
-
-    companion object {
-        @JvmStatic
-        fun fromName(raw: String?): KeyRole? = when (raw?.trim()?.lowercase()) {
-            "primary" -> PRIMARY
-            "functional", "func" -> FUNCTIONAL
-            "accent" -> ACCENT
-            "ghost", "transparent" -> GHOST
-            "spacer" -> SPACER
-            else -> null
-        }
-    }
 }
 
 /** 单个按键的强类型声明。 */
@@ -45,39 +32,7 @@ data class KeySpec(
     val role: KeyRole = KeyRole.PRIMARY,
     val textSize: Int? = null,
     val sendBindings: Boolean = true,
-) {
-    fun toLegacyKeyMap(widthPercent: Double): Map<String, Any> {
-        val m = linkedMapOf<String, Any>()
-        m["width"] = widthPercent
-        m["key_role"] = role.name.lowercase()
-        if (role == KeyRole.SPACER) {
-            return m
-        }
-        if (!label.isNullOrEmpty()) m["label"] = label
-        if (atoms.isNotEmpty()) m["atoms"] = atoms
-        if (!click.isNullOrEmpty()) m["click"] = click
-        if (!longClick.isNullOrEmpty()) m["long_click"] = longClick
-        if (!composing.isNullOrEmpty()) m["composing"] = composing
-        if (!hint.isNullOrEmpty()) m["hint"] = hint
-        if (textSize != null && textSize > 0) m["key_text_size"] = textSize
-        if (!sendBindings) m["send_bindings"] = false
-        when (role) {
-            KeyRole.FUNCTIONAL -> {
-                m["key_back_color"] = "off_key_back_color"
-                m["key_text_color"] = "off_key_text_color"
-            }
-            KeyRole.ACCENT -> {
-                m["key_back_color"] = "hilited_key_back_color"
-                m["key_text_color"] = "hilited_key_text_color"
-            }
-            KeyRole.GHOST -> {
-                m["key_back_color"] = 0
-            }
-            KeyRole.PRIMARY, KeyRole.SPACER -> Unit
-        }
-        return m
-    }
-}
+)
 
 /** 显式的一行按键（行内按键权重自动归一化为 100%，彻底告别手算百分比折行与假 spacer）。 */
 data class KeyRowSpec(
@@ -111,67 +66,7 @@ data class KeyboardSpec(
     val roundCorner: Float? = null,
     val syllableSidebar: SyllableSidebarSpec? = null,
     val rows: List<KeyRowSpec>,
-) {
-    /**
-     * 导出为 [com.hazukieq.hkrime.ime.keyboard.Keyboard] 可直接消费的结构化 Map，
-     * 每一行自动按权重精确归一化到 100%，并携带 `key_role` 供纯 Canvas 渲染器直接绘制。
-     * 若開啟 `syllableSidebar`，會在 `startRow..endRow` 行首自動預留系統固定側邊欄槽位（不允許自定義）。
-     */
-    fun toLegacyKeyboardMap(): Map<String, Any> {
-        val flatKeys = ArrayList<Map<String, Any>>()
-        val sidebar = syllableSidebar?.takeIf { it.enabled }
-        val sidebarWidth = sidebar?.widthPercent?.toDouble()?.coerceIn(10.0, 24.0) ?: 0.0
-        for (rowIdx in rows.indices) {
-            val row = rows[rowIdx]
-            if (row.keys.isEmpty()) continue
-            val reserveLeft = sidebar != null && rowIdx in sidebar.startRow..sidebar.endRow
-            val availableWidth = if (reserveLeft) 100.0 - sidebarWidth else 100.0
-            if (reserveLeft) {
-                flatKeys.add(
-                    linkedMapOf<String, Any>(
-                        "width" to sidebarWidth,
-                        "click" to "",
-                        "key_role" to "spacer",
-                    ),
-                )
-            }
-            val totalWeight = row.keys.sumOf { it.weight.toDouble().coerceAtLeast(0.01) }
-            var acc = 0.0
-            for (i in row.keys.indices) {
-                val spec = row.keys[i]
-                val pct = if (i == row.keys.lastIndex) {
-                    (availableWidth - acc).coerceAtLeast(1.0)
-                } else {
-                    val w = (spec.weight.toDouble().coerceAtLeast(0.01) / totalWeight) * availableWidth
-                    acc += w
-                    w
-                }
-                flatKeys.add(spec.toLegacyKeyMap(pct))
-            }
-        }
-        val out = linkedMapOf<String, Any>(
-            "name" to name,
-            "type" to type,
-            "ascii_mode" to asciiMode,
-            "reset_ascii_mode" to resetAsciiMode,
-            "full_shape" to fullShape,
-            "height" to 57,
-            "key_press_offset_x" to 0,
-            "key_press_offset_y" to 0,
-            "keys" to flatKeys,
-        )
-        if (!asciiKeyboard.isNullOrEmpty()) out["ascii_keyboard"] = asciiKeyboard
-        if (horizontalGap != null) out["horizontal_gap"] = horizontalGap
-        if (verticalGap != null) out["vertical_gap"] = verticalGap
-        if (roundCorner != null) out["round_corner"] = roundCorner
-        if (syllableSidebar != null && syllableSidebar.enabled) {
-            out["syllable_sidebar_enabled"] = true
-            out["syllable_sidebar_start_row"] = syllableSidebar.startRow
-            out["syllable_sidebar_end_row"] = syllableSidebar.endRow
-        }
-        return out
-    }
-}
+)
 
 // -----------------------------------------------------------------------------
 // Kotlin DSL Builder（用于简洁声明内置键盘）

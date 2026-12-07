@@ -14,9 +14,6 @@ import com.hazukieq.hkrime.core.multikey.PreeditPresentation
 import com.hazukieq.hkrime.core.panel.CandidateBarBinder
 import com.hazukieq.hkrime.core.panel.CandidateItem
 import com.hazukieq.hkrime.core.panel.Fallback
-import com.hazukieq.hkrime.core.panel.ISOLATED_BACK_SEGMENT
-import com.hazukieq.hkrime.core.panel.ISOLATED_CHAR_SEGMENT
-import com.hazukieq.hkrime.core.panel.ISOLATED_SEGMENT
 import com.hazukieq.hkrime.core.panel.SYNTHETIC_SEGMENT
 import com.hazukieq.hkrime.core.panel.CandidatePanelController
 import com.hazukieq.hkrime.core.panel.KeyboardSyllableSidebarController
@@ -536,11 +533,6 @@ class TextInputManager private constructor() :
             immediate = true,
             full = panelWanted || isCandidatePanelShown(),
         )
-    }
-
-    fun onCandidateAlgorithmChanged() {
-        multiKeyController?.appRankingEnabled = prefs.keyboard.candidateAlgorithmEnabled
-        if (isMultiKeyMode()) refreshTwelveKey()
     }
 
     /** 主題/配色/深淺模式切換時即時同步展開面板、符號面板、編輯面板與剪切板面板。 */
@@ -1405,47 +1397,9 @@ class TextInputManager private constructor() :
         }
     }
 
-    /**
-     * 孤單聯想：點字母行（d/f）後，右列列出該字母下所有可延伸單音節。
-     * 只做展示替換，不改輸入。
-     */
-    private fun onPickIsolatedSyllable(syllable: String) {
-        if (syllable.isEmpty()) return
-        if (com.hazukieq.hkrime.core.multikey.MultiKeyProfile.active !=
-            com.hazukieq.hkrime.core.multikey.MultiKeyProfile.Hakka12Key
-        ) return
-        val chars = runCatching { TwelveKeyPreedit.charsForSyllable(syllable) }.getOrElse { emptyList() }
-        val items = ArrayList<CandidatePanelAdapter.Item>(chars.size + 1)
-        items.add(
-            CandidatePanelAdapter.Item(
-                text = "← 返回",
-                comment = syllable,
-                index = -1,
-                segment = ISOLATED_BACK_SEGMENT,
-            ),
-        )
-        chars.forEach { ch ->
-            items.add(
-                CandidatePanelAdapter.Item(
-                    text = ch,
-                    comment = syllable,
-                    index = -1,
-                    segment = ISOLATED_CHAR_SEGMENT,
-                    inputSpan = CandidateSelection.bind(
-                        CandidateItem(ch, syllable, -1, segment = ISOLATED_CHAR_SEGMENT),
-                        currentSnapshot.remaining,
-                    ).inputSpan,
-                ),
-            )
-        }
-        candidatePanelController?.showDrilldown(items)
-    }
-
     private fun onPickPanelCandidate(item: CandidatePanelAdapter.Item) {
         if (activeInputPipeline().isDirect) { pickDirectPanelCandidate(item); return }
         if (item.contextKey != currentSnapshot.contextKey) { refreshTwelveKey(); return }
-        if (item.segment == ISOLATED_SEGMENT) { onPickIsolatedSyllable(item.text); return }
-        if (item.segment == ISOLATED_BACK_SEGMENT) { candidatePanelController?.restoreGrid(); return }
         val fallback = currentSnapshot.fallback
         if (fallback != null && item.index < 0 && item.segment == -1 && item.text == fallback.letters) {
             chooseTwelveKey(CandidateSelection.fallback(item.text, currentSnapshot.remaining),
@@ -1464,7 +1418,7 @@ class TextInputManager private constructor() :
                 openccModified = item.openccModified,
             ),
             item.contextKey,
-            if (item.segment == ISOLATED_CHAR_SEGMENT) CompositionSession.Origin.ISOLATED else CompositionSession.Origin.PANEL,
+            CompositionSession.Origin.PANEL,
         )
     }
 

@@ -19,14 +19,14 @@ package com.hazukieq.hkrime.ime.enums
 
 /** 嵌入模式枚举  */
 enum class InlineModeType {
-    INLINE_NONE, INLINE_PREVIEW, INLINE_COMPOSITION, INLINE_INPUT;
+    INLINE_NONE, INLINE_PREVIEW, INLINE_COMPOSITION;
 
     companion object {
         fun fromString(string: String): InlineModeType {
             return when (string) {
                 "preview", "preedit", "true" -> INLINE_PREVIEW
-                "composition" -> INLINE_COMPOSITION
-                "input" -> INLINE_INPUT
+                // 兼容老版本曾存儲的 "input" 選項，統一回落到拼音編碼模式
+                "composition", "input" -> INLINE_COMPOSITION
                 else -> INLINE_NONE
             }
         }

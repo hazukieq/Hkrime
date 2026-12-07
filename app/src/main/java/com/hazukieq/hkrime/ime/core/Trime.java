@@ -77,8 +77,6 @@ import com.hazukieq.hkrime.ime.text.Candidate;
 import com.hazukieq.hkrime.ime.text.TextInputManager;
 import com.hazukieq.hkrime.ime.text.TouchPreeditPopupWindow;
 import com.hazukieq.hkrime.settings.PrefMainActivity;
-import com.hazukieq.hkrime.settings.components.SchemaPickerDialog;
-import com.hazukieq.hkrime.settings.components.ThemePickerDialog;
 import com.hazukieq.hkrime.util.ShortcutUtils;
 import com.hazukieq.hkrime.util.StringUtils;
 import com.hazukieq.hkrime.util.ViewUtils;
@@ -1392,49 +1390,6 @@ public class Trime extends LifecycleInputMethodService {
     return startNum;
   }
 
-  /**
-   * 螢幕上彈出「選擇器」對話框。
-   *
-   * 不能在 InputMethodService 上直接 Dialog.show()：這種窗口沒有 Activity Token，
-   * 過去靠改寫 windowToken + TYPE_APPLICATION_OVERLAY 才能顯示，而這條路徑要求
-   * SYSTEM_ALERT_WINDOW；權限被拒時會拋 BadTokenException 直接把輸入法進程打死。
-   * 現在統一由透明的 {@link com.hazukieq.hkrime.settings.PickerHostActivity} 承載，
-   * 對話框落在普通 Activity Window 上，不需要任何懸浮窗權限。
-   */
-  private void showPickerActivity(@NonNull String kind) {
-    com.hazukieq.hkrime.settings.PickerHostActivity.start(this, kind);
-  }
-
-  /** 彈出現代風格（類 Apple）配色選擇對話框。 */
-  public void showColorDialog() {
-    showPickerActivity(com.hazukieq.hkrime.settings.PickerHostActivity.KIND_COLOR);
-  }
-
-  /**
-   * 12 鍵候選條左側 ☰ 菜單：列出當前方案的開關（简/繁、情、联…），點一下即切換。
-   * 沒有開關時退回方案選擇對話框。
-   */
-  public void showSchemaSwitchDialog() {
-    showPickerActivity(com.hazukieq.hkrime.settings.PickerHostActivity.KIND_SCHEMA_SWITCH);
-  }
-
-  /**
-   * 長按 meta/Menu 顯示方案選單，支持切換當前方案及啟用/停用方案。
-   */
-  public void showSchemaMenuDialog() {
-    showPickerActivity(com.hazukieq.hkrime.settings.PickerHostActivity.KIND_SCHEMA_MENU);
-  }
-
-  /** 彈出{@link SchemaPickerDialog 輸入法方案對話框} */
-  public void showSchemaDialog() {
-    showPickerActivity(com.hazukieq.hkrime.settings.PickerHostActivity.KIND_SCHEMA);
-  }
-
-  /** 彈出{@link ThemePickerDialog 主題對話框} */
-  public void showThemeDialog() {
-    showPickerActivity(com.hazukieq.hkrime.settings.PickerHostActivity.KIND_THEME);
-  }
-
   /** Hides the IME and launches {@link PrefMainActivity}. */
   public void launchSettings() {
     requestHideSelf(0);
@@ -1444,10 +1399,6 @@ public class Trime extends LifecycleInputMethodService {
             | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
             | Intent.FLAG_ACTIVITY_CLEAR_TOP);
     getApplicationContext().startActivity(i);
-  }
-
-  public void showOptionsDialog() {
-    showPickerActivity(com.hazukieq.hkrime.settings.PickerHostActivity.KIND_OPTIONS);
   }
 
   /**

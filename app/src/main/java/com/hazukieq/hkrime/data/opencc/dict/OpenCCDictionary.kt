@@ -30,24 +30,6 @@ class OpenCCDictionary(file: File) : Dictionary() {
         }
     }
 
-    fun useOCD2() {
-        if (isOCD2)
-            return
-        val newFile = file.resolveSibling(name + ".${type.ext}")
-        file.renameTo(newFile)
-        file = newFile
-        isOCD2 = true
-    }
-
-    fun useOCD() {
-        if (!isOCD2)
-            return
-        val newFile = file.resolveSibling(name + ".$OLD_FORMAT")
-        file.renameTo(newFile)
-        file = newFile
-        isOCD2 = false
-    }
-
     override fun toTextDictionary(dest: File): TextDictionary {
         ensureTxt(dest)
         OpenCCDictManager.openccDictConv(

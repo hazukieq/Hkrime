@@ -40,9 +40,6 @@ object NeuralLmReranker {
         AppPrefs.defaultInstance().keyboard.neuralRerankerEnabled
     }.getOrDefault(true)
 
-    @JvmStatic
-    fun isReady(): Boolean = loaded && isEnabled()
-
     /** 後台異步嘗試熱加載本地個人模型（若已加載同路徑則跳過）。 */
     @JvmStatic
     fun ensureLoadedAsync(userDataDir: String? = null) {
@@ -61,17 +58,6 @@ object NeuralLmReranker {
             loaded = ok
             val ms = (System.nanoTime() - t0) / 1_000_000.0
             Timber.i("neural-lm: load ok=%s ms=%.1f path=%s", ok, ms, path)
-        }
-    }
-
-    @JvmStatic
-    fun setEnabled(enabled: Boolean) {
-        if (!enabled && loaded) {
-            loaded = false
-            attemptedPath = null
-            loaderExec.execute { runCatching { Rime.neural_lm_unload() } }
-        } else if (enabled) {
-            ensureLoadedAsync()
         }
     }
 

@@ -441,27 +441,5 @@ class ModernListDialog private constructor(
             context, title, emptyList(), -1, actionMode = false,
             onPick = {}, onConfirm = { onConfirm.onIndex(it) }, message = message,
         )
-
-        /** 點行立即回調並關閉（方案開關）。 */
-        @JvmStatic
-        fun actionList(
-            context: Context,
-            title: String,
-            items: List<String>,
-            onPick: OnIndex,
-        ): ModernListDialog = actionList(context, title, items, null, onPick)
-
-        /** 帶說明文字的 action 列表（如「沒有啟用方案」）。 */
-        @JvmStatic
-        fun actionList(
-            context: Context,
-            title: String,
-            items: List<String>,
-            message: String?,
-            onPick: OnIndex,
-        ): ModernListDialog = ModernListDialog(
-            context, title, items, -1, actionMode = true,
-            onPick = { onPick.onIndex(it) }, onConfirm = {}, message = message,
-        )
     }
 }

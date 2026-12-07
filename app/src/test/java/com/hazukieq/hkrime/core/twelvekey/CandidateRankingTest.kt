@@ -23,14 +23,14 @@ class CandidateRankingTest {
     // ------------------------------------------------------------------ 固定候選區
 
     @Test
-    fun `isCjkWord only accepts 2 plus CJK ideographs`() {
-        assertTrue(CandidateRanking.isCjkWord("你好"))
-        assertTrue(CandidateRanking.isCjkWord("㐀㐁")) // 擴展 A（0x3400..0x4DBF）
-        assertFalse(CandidateRanking.isCjkWord("")) // 空
-        assertFalse(CandidateRanking.isCjkWord("你")) // 單字
-        assertFalse(CandidateRanking.isCjkWord("abc")) // 拉丁
-        assertFalse(CandidateRanking.isCjkWord("(＞﹏＜)")) // 顏文字（含非漢字）
-        assertFalse(CandidateRanking.isCjkWord("你a")) // 混合
+    fun `isWordLike accepts 2 plus chars containing CJK`() {
+        assertTrue(CandidateRanking.isWordLike("你好"))
+        assertTrue(CandidateRanking.isWordLike("㐀㐁")) // 擴展 A（0x3400..0x4DBF）
+        assertTrue(CandidateRanking.isWordLike("b站"))
+        assertFalse(CandidateRanking.isWordLike("")) // 空
+        assertFalse(CandidateRanking.isWordLike("你")) // 單字
+        assertFalse(CandidateRanking.isWordLike("abc")) // 純拉丁
+        assertFalse(CandidateRanking.isWordLike("(＞﹏＜)")) // 顏文字（無漢字）
     }
 
     @Test
@@ -95,49 +95,6 @@ class CandidateRankingTest {
     // ------------------------------------------------------------------ 展開面板
 
     @Test
-    fun `rankPanelItems prefers user char score then general score then engine index`() {
-        val items = listOf(
-            item("甲", index = 5), // 用户 0 / 通用 9000
-            item("乙", index = 4), // 用户 0 / 通用 9000（同分 → index 小者前）
-            item("丙", index = 3), // 用户 7 / 通用 0
-            item("丁", index = 2), // 用户 0 / 通用 100
-        )
-        val charScore = mapOf("丙" to 7)
-        val general = mapOf("甲" to 9000, "乙" to 9000, "丁" to 100)
-        val out = CandidateRanking.rankPanelItems(
-            items,
-            charScore = { charScore[it] ?: 0 },
-            generalScore = { general[it] ?: 0 },
-        )
-        assertEquals(listOf("丙", "乙", "甲", "丁"), out.map { it.text })
-    }
-
-    @Test
-    fun `rankPanelItems keeps single item and stable when all scores equal`() {
-        val one = listOf(item("以", index = 9))
-        assertEquals(one, CandidateRanking.rankPanelItems(one, { 0 }, { 0 }))
-        val many = listOf(item("以", index = 3), item("而", index = 1), item("如", index = 2))
-        assertEquals(listOf(1, 2, 3), CandidateRanking.rankPanelItems(many, { 0 }, { 0 }).map { it.index })
-    }
-
-    @Test
-    fun `rankSegmentChars anchors on previous char then user score then tie break`() {
-        val chars = listOf("域", "為", "區", "位")
-        val bigram = mapOf("區區" to 10, "區域" to 50, "区位" to 0)
-        val userScore = mapOf("為" to 99)
-        val out = CandidateRanking.rankSegmentChars(
-            chars = chars,
-            anchor = '區',
-            bigramScore = { anchor, text -> bigram[(anchor ?: ' ').toString() + text] ?: 0 },
-            charScore = { userScore[it] ?: 0 },
-            tieBreak = { 0 },
-        )
-        // 「域」與前一字關聯最高（bigram 50）；其次「區」（bigram 10）優先於用戶常用字「為」——
-        // 關聯度是第一級比較鍵；「位」兩項都是 0，靠穩定保序留在最後
-        assertEquals(listOf("域", "區", "為", "位"), out)
-    }
-
-    @Test
     fun `groupCandidates puts single syllable groups first and blank comment last`() {
         val items = listOf(
             item("你好", comment = "ni hau", index = 0),
@@ -170,75 +127,6 @@ class CandidateRankingTest {
 
     private val assetDir = File("src/main/assets/rime/dicts")
 
-    private fun weights(name: String): Map<String, Int> {
-        val out = HashMap<String, Int>()
-        val file = File(assetDir, name)
-        if (!file.isFile) {
-            File(assetDir, "hakka.dict.yaml").forEachLine { line ->
-                val columns = line.split('\t')
-                if (columns.size >= 3 && columns[0].length == 1) {
-                    columns[2].toIntOrNull()?.let { out[columns[0]] = maxOf(out[columns[0]] ?: 0, it) }
-                }
-            }
-            return out
-        }
-        file.forEachLine { raw ->
-            if (raw.isEmpty() || raw.startsWith("#")) return@forEachLine
-            val tab = raw.indexOf('\t')
-            if (tab <= 0) return@forEachLine
-            raw.substring(tab + 1).trim().toIntOrNull()?.let { out[raw.substring(0, tab)] = it }
-        }
-        return out
-    }
-
-    private fun percentile(values: Map<String, Int>): Map<Int, Int> {
-        val ordered = values.entries.sortedByDescending { it.value }
-        val n = ordered.size
-        return ordered.foldIndexed(HashMap(n * 2)) { index, acc, entry ->
-            acc[entry.key.codePointAt(0)] = (n - index) * 10000 / n
-            acc
-        }
-    }
-
-    private fun generalScores(): Map<Int, Int> {
-        val byFreq = percentile(weights("hakka_char_freq.txt"))
-        val byRank = percentile(weights("hakka_char_rank.txt"))
-        val out = HashMap<Int, Int>(byFreq.size + byRank.size)
-        byFreq.forEach { (cp, score) -> out[cp] = score }
-        byRank.forEach { (cp, score) -> out[cp] = maxOf(out[cp] ?: 0, score) }
-        return out
-    }
-
-    /** 真實字表裡某個讀音的字（按詞典出現順序 = 引擎「無 weight」時的文件順序）。 */
-    private fun charsOfSyllable(syllable: String): List<String> {
-        val out = ArrayList<String>()
-        File(assetDir, "hakka.dict.yaml").forEachLine { raw ->
-            if (raw.isBlank() || raw.startsWith("#")) return@forEachLine
-            val parts = raw.split('\t')
-            val ch = parts[0].trim()
-            if (ch.length == 1 && parts.getOrNull(1)?.trim() == syllable && !out.contains(ch)) out.add(ch)
-        }
-        return out
-    }
-
-    @Test
-    fun `real data - panel ordering is non increasing by general score for a ji group`() {
-        val general = generalScores()
-        val chars = charsOfSyllable("ji")
-        assertTrue("字表裡應有 ji 讀音的字", chars.size >= 5)
-        val items = chars.mapIndexed { index, ch -> item(ch, comment = "ji", index = index) }
-        val ranked = CandidateRanking.rankPanelItems(items, { 0 }, { general[it.codePointAt(0)] ?: 0 })
-        val scores = ranked.map { general[it.text.codePointAt(0)] ?: 0 }
-        for (i in 0 until scores.size - 1) {
-            assertTrue(
-                "面板排序應按通用頻度非遞增：${ranked.map { it.text }}",
-                scores[i] >= scores[i + 1],
-            )
-        }
-        // 「以」是 ji 讀音裡的高頻字，必須排在最前面（生僻字不許插隊）
-        assertEquals("以", ranked.first().text)
-    }
-
     @Test
     fun `real data - bar preserves mixed engine order`() {
         val words = ArrayList<String>()
@@ -246,7 +134,7 @@ class CandidateRankingTest {
             if (words.size >= 5) return@forEachLine
             if (raw.isBlank() || raw.startsWith("#") || raw.contains(':')) return@forEachLine
             val word = raw.substringBefore('\t').trim()
-            if (word.length >= 2 && CandidateRanking.isCjkWord(word)) words.add(word)
+            if (word.length >= 2 && CandidateRanking.isWordLike(word)) words.add(word)
         }
         assertTrue("必須使用當前進口詞表", words.size >= 5)
         val singles = listOf("以", "而", "如", "意")
@@ -256,107 +144,6 @@ class CandidateRankingTest {
         // 單字在前或詞在前都不作類型分區。
         assertEquals(engine.take(9).map { it.text }, bar.map { it.text })
         assertEquals(engine.take(9).map { it.index }, bar.map { it.index })
-    }
-
-    // 左列各檔按讀音字典序排列。
-    @Test
-    fun orderGroupsSortsAlphabetically() {
-        val g = { reading: String, text: String, index: Int ->
-            CandidateRanking.groupCandidates(listOf(item(text, reading, index))).first()
-        }
-        // 引擎順序：a(低頻) / b(高頻) / c(詞組) / 未知讀音
-        val groups = listOf(
-            g("a", "阿", 0),
-            g("b", "家", 1),
-            CandidateRanking.groupCandidates(listOf(item("家加", "b a", 2))).first(),
-            CandidateRanking.groupCandidates(listOf(item("?", "", 3))).first(),
-        )
-        val score = mapOf("阿" to 1, "家" to 99, "家加" to 50, "?" to 0)
-        val ordered = CandidateRanking.orderGroups(groups, { score[it] ?: 0 }, { 0 })
-        // 單節與多節檔各自排序。
-        assertEquals(listOf("a", "b", "b a", "…"), ordered.map { it.reading })
-    }
-
-    @Test
-    fun orderGroupsKeepsAssociationRowsInTheirOwnBucket() {
-        // 不同檔位不互相混排。
-        val single = CandidateRanking.groupCandidates(listOf(item("共", "kiung", 0))).first()
-        val assoc = CandidateRanking.groupCandidates(listOf(item("共產黨", "kiung than", 1)))
-            .first().copy(segment = 1)
-        val word = CandidateRanking.groupCandidates(listOf(item("共生", "kiung sen", 2))).first()
-        val blank = CandidateRanking.groupCandidates(listOf(item("?", "", 3))).first()
-        val ordered = CandidateRanking.orderGroups(listOf(blank, word, assoc, single))
-        assertEquals(
-            listOf("kiung", "kiung than", "kiung sen", "…"),
-            ordered.map { it.reading },
-        )
-    }
-
-    // -------------------------------------------------- 學習排序（少量調整，尊重引擎順序）
-
-    @Test
-    fun `rankWithLearning keeps engine order when nothing learned`() {
-        val engine = listOf(
-            item("共产党", "kiung than dong", 0),
-            item("共产", "kiung than", 1),
-            item("穷", "kiung", 2),
-        )
-        val ranked = CandidateRanking.rankWithLearning(engine) { 0 }
-        assertEquals(engine.map { it.text }, ranked.map { it.text })
-    }
-
-    @Test
-    fun `rankWithLearning lifts picked word but keeps engine order for the rest`() {
-        val engine = listOf(
-            item("穷酸", "kiung thon", 0),
-            item("共产", "kiung than", 1),
-            item("穷", "kiung", 2),
-        )
-        val ranked = CandidateRanking.rankWithLearning(engine) {
-            if (it.text == "共产") 9000 else 0
-        }
-        assertEquals(listOf("共产", "穷酸", "穷"), ranked.map { it.text })
-    }
-
-    @Test
-    fun `rankWithLearning lets single char compete equally`() {
-        // 已學單字也能依分數提升至首位。
-        val engine = listOf(
-            item("里", "li", 0),
-            item("理会", "li voi", 1),
-            item("柳眉", "liu mei", 2),
-            item("柳", "liu", 3),
-        )
-        val ranked = CandidateRanking.rankWithLearning(engine) {
-            when (it.text) {
-                "里" -> 9000
-                "柳眉" -> 8000
-                else -> 0
-            }
-        }
-        assertEquals(listOf("里", "柳眉", "理会", "柳"), ranked.map { it.text })
-    }
-
-    @Test
-    fun `rankWithLearning falls back to engine order when scores all zero`() {
-        val engine = listOf(item("甲", "", 0), item("乙", "", 1))
-        val ranked = CandidateRanking.rankWithLearning(engine) { 0 }
-        assertEquals(listOf("甲", "乙"), ranked.map { it.text })
-    }
-
-    @Test
-    fun syllableCountCountsSpaces() {
-        assertEquals(3, CandidateRanking.syllableCount("kiung than dong"))
-        assertEquals(1, CandidateRanking.syllableCount("kiung"))
-        assertEquals(0, CandidateRanking.syllableCount(""))
-        assertEquals(0, CandidateRanking.syllableCount("   "))
-    }
-
-    @Test
-    fun orderGroupsKeepsEngineOrderWhenScoresTie() {
-        val groups = (1..4).map { CandidateRanking.groupCandidates(listOf(item("字$it", "ji", it))).first() }
-        val ordered = CandidateRanking.orderGroups(groups, { 0 }, { 0 })
-        assertEquals(groups.map { it.reading }, ordered.map { it.reading })
     }
 
     // ------------------------------------------------------------------ 推薦組（候選條續頁）
@@ -390,10 +177,10 @@ class CandidateRankingTest {
         val singles = (1..12).map { i -> item("${cjk(i + 900)}", index = 100 + i) }
         val recommend = TwelveKeySnapshotBuilder.recommendWords(words + singles, emptyList())
         assertEquals(40, recommend.size)
-        assertEquals(30, recommend.count { CandidateRanking.isCjkWord(it.text) })
+        assertEquals(30, recommend.count { CandidateRanking.isWordLike(it.text) })
         assertEquals(10, recommend.count { CandidateRanking.isSingleCjkChar(it.text) })
         // 詞在前、單字在後
-        assertEquals(true, CandidateRanking.isCjkWord(recommend[29].text))
+        assertEquals(true, CandidateRanking.isWordLike(recommend[29].text))
         assertEquals(true, CandidateRanking.isSingleCjkChar(recommend[30].text))
     }
 
@@ -427,7 +214,7 @@ class CandidateRankingTest {
         val words = (1..50).map { i -> item("${cjk(i)}${cjk(i + 200)}", index = i) }
         val recommend = TwelveKeySnapshotBuilder.recommendWords(words)
         assertEquals(TwelveKeyTuning.RECOMMEND_WORDS, recommend.size)
-        assertTrue(recommend.all { CandidateRanking.isCjkWord(it.text) })
+        assertTrue(recommend.all { CandidateRanking.isWordLike(it.text) })
     }
 
     @Test

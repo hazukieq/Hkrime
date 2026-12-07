@@ -150,7 +150,6 @@ class AppPrefs(
     class General(private val prefs: AppPrefs) {
         companion object {
             const val LAST_VERSION_NAME = "general__last_version_name"
-            const val PID = "general__pid"
             const val LAST_ACTIVE_SCHEMA_ID = "general__last_active_schema_id"
             const val LAST_ACTIVE_KEYBOARD_TYPE = "general__last_active_keyboard_type"
             const val LAST_ACTIVE_LAYOUT_ID = "general__last_active_layout_id"
@@ -159,9 +158,6 @@ class AppPrefs(
         var lastVersionName: String
             get() = prefs.getPref(LAST_VERSION_NAME, "")
             set(v) = prefs.setPref(LAST_VERSION_NAME, v)
-        var pid: Int
-            get() = prefs.getPref(PID, 0)
-            set(v) = prefs.setPref(PID, v)
         var lastActiveSchemaId: String
             get() = prefs.getPref(LAST_ACTIVE_SCHEMA_ID, "")
             set(v) = prefs.setPref(LAST_ACTIVE_SCHEMA_ID, v)
@@ -340,7 +336,6 @@ class AppPrefs(
         companion object {
             const val SHARED_DATA_DIR = "conf__shared_data_dir"
             const val USER_DATA_DIR = "conf__user_data_dir"
-            val EXTERNAL_PATH_PREFIX: String = appContext.getExternalFilesDir(null)!!.absolutePath
 
             /**
              * 默認數據目錄名。
@@ -383,15 +378,11 @@ class AppPrefs(
     class Other(private val prefs: AppPrefs) {
         companion object {
             const val UI_MODE = "other__ui_mode"
-            const val SHOW_APP_ICON = "other__show_app_icon"
             const val DESTROY_ON_QUIT = "other__destroy_on_quit"
         }
         var uiMode: String
             get() = prefs.getPref(UI_MODE, "auto")
             set(v) = prefs.setPref(UI_MODE, v)
-        var showAppIcon: Boolean
-            get() = prefs.getPref(SHOW_APP_ICON, true)
-            set(v) = prefs.setPref(SHOW_APP_ICON, v)
         var destroyOnQuit: Boolean = false
             get() = prefs.getPref(DESTROY_ON_QUIT, false)
             private set

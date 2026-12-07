@@ -117,10 +117,6 @@ public class Config {
     Timber.d("%sfinish", methodName);
   }
 
-  public String getTheme() {
-    return themeName;
-  }
-
   public void prepareRime(Context context) {
     String methodName =
         "\t<TrimeInit>\t" + Thread.currentThread().getStackTrace()[2].getMethodName() + "\t";
@@ -296,18 +292,6 @@ public class Config {
     String[] list = d.list(trimeFilter);
     if (list != null) return list;
     return new String[] {};
-  }
-
-  public static String[] getYamlFileNames(String[] keys) {
-    if (keys == null) return null;
-    final int n = keys.length;
-    final String[] names = new String[n];
-    for (int i = 0; i < keys.length; i++) {
-      final String k =
-          keys[i].replace(".trime.yaml", "").replace(".sound.yaml", "").replace(".yaml", "");
-      names[i] = k;
-    }
-    return names;
   }
 
   @SuppressLint("SuspiciousIndentation")
@@ -703,16 +687,6 @@ public class Config {
     return getPixel(v);
   }
 
-  public static Integer getPixel(Map<?, ?> m, String k, Object s) {
-    Object o = getValue(m, k, s);
-    if (o == null) return null;
-    return getPixel(Float.valueOf(o.toString()));
-  }
-
-  public static Integer getPixel(Map<?, ?> m, String k) {
-    return getPixel(m, k, null);
-  }
-
   public static Integer getColor(Context context, @NonNull Map<?, ?> m, String k) {
     Integer color = null;
     if (m.containsKey(k)) {
@@ -1031,13 +1005,6 @@ public class Config {
     return (Integer) o;
   }
 
-  // 获取当前背景图路径 Config 2.0
-  public String getCurrentImage(String key) {
-    Object o = curcentColors.get(key);
-    if (o instanceof String) return (String) o;
-    return "";
-  }
-
   //  返回drawable。  Config 2.0
   //  参数可以是颜色或者图片。如果参数缺失，返回null
   public Drawable getDrawable_(String key) {
@@ -1213,22 +1180,5 @@ public class Config {
 
     if (f.exists()) return f.getPath();
     return null;
-  }
-
-  //  把int和long打印为hex，对color做debug使用
-  public static String data2hex(Object data) {
-    Long a;
-    if (data instanceof Integer) a = (long) (int) data;
-    else a = (Long) data;
-    int len = (int) Math.ceil(Math.log(a) / Math.log(16));
-    char[] result = new char[len];
-    String s = "0123456789ABCDEF";
-
-    for (int i = len - 1; i >= 0; i--) {
-      int b = (int) (15 & a);
-      result[i] = s.charAt(b);
-      a = a >> 4;
-    }
-    return new String(result);
   }
 }
