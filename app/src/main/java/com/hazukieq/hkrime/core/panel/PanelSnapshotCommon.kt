@@ -8,7 +8,7 @@ import com.hazukieq.hkrime.core.multikey.PhoneticSelection
 
 /**
  * 展開面板三路模式：徹底隔離「客語 12 鍵」「非客語多鍵（如 9 鍵拼音）」「直出方案（如 26 鍵、五筆、音標）」，
- * 防止客語 12 鍵專屬邏輯（如首音節折疊、客語單字表、孤單聯想）誤入其它方案。
+ * 防止客語 12 鍵專屬邏輯（如首音節折疊、客語單字表）誤入其它方案。
  */
 enum class PanelMode {
     HAKKA_12KEY,
@@ -126,13 +126,12 @@ object PanelSnapshotCommon {
         full: Boolean,
         segmentAnchor: Char? = null,
         segmented: Boolean = false,
-        appRankingEnabled: Boolean = true,
     ): String =
         local.contextKey +
             "|p" + profileId +
             (if (full) "|full" else "|bar") +
             (if (segmentAnchor == null) "" else "|a" + segmentAnchor.code) +
-            (if (segmented) "|seg" else "") + "|r" + (if (appRankingEnabled) "1" else "0")
+            (if (segmented) "|seg" else "")
 
     /**
      * 把 librime preedit 中被 `speller/delimiter: " '"` 轉成空格的用戶分詞鍵 `'` 還原回 `'`。

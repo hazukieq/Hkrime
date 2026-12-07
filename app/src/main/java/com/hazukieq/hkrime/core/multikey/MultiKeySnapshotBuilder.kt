@@ -32,7 +32,6 @@ object MultiKeySnapshotBuilder {
         maxCandidates: Int = PanelTuning.MAX_CANDIDATES,
         wantGroups: Boolean = true,
         candidatesOverride: List<CandidateItem>? = null,
-        appRankingEnabled: Boolean = true,
         phonetics: List<PhoneticSelection> = emptyList(),
         preFetchedSnapshot: List<Array<String>>? = null,
         preFetchedInlinePrefix: String? = null,
@@ -83,40 +82,7 @@ object MultiKeySnapshotBuilder {
         }
 
         if (phonetics.isNotEmpty()) {
-            return phoneticSnapshot(local, flat, wantGroups, phonetics, appRankingEnabled, degraded, maxCandidates, hasEngineMore, profile)
-        }
-        if (!appRankingEnabled) {
-            val binder = CandidateSelection.InputBinder(remaining, consumedEnd)
-            val candidates = flat.map(binder::bind)
-            val rec = RecommendationLayer.engineOnly(candidates, wantGroups)
-            val sidebarConfirm = confirmGroups(remaining, emptyList(), profile)
-            val groups = if (wantGroups && candidates.isNotEmpty()) {
-                listOf(SyllableGroup("", emptyList(), rec.recommend, RECOMMEND_SEGMENT)) +
-                    sidebarConfirm
-            } else {
-                emptyList()
-            }
-            val preview = rec.barEntries.firstOrNull()?.text.orEmpty()
-            return PanelSnapshot(
-                input = input,
-                consumedEnd = consumedEnd,
-                remaining = remaining,
-                groups = groups,
-                fallback = null,
-                degradedToSinglePage = degraded,
-                barEntries = rec.barEntries,
-                recommend = rec.recommend,
-                previewText = preview,
-                inlineText = (preFetchedInlinePrefix ?: runCatching { Rime.getCompositionPrefix() }.getOrDefault("")) + preview,
-                contextKey = local.contextKey,
-                rawPreedit = local.rawPreedit,
-                initialChoices = if (wantGroups) InitialDisambiguation.choices(remaining) else emptyList(),
-                initial = null,
-                engineOrderOnly = true,
-                phoneticNavigation = true,
-                mode = PanelMode.MULTI_KEY,
-                sidebarGroups = sidebarConfirm,
-            )
+            return phoneticSnapshot(local, flat, wantGroups, phonetics, degraded, maxCandidates, hasEngineMore, profile)
         }
 
         val barOrdered = if (wantGroups && flat.size > PanelTuning.BAR_CANDIDATES) {
@@ -191,7 +157,6 @@ object MultiKeySnapshotBuilder {
         flat: List<CandidateItem>,
         wantGroups: Boolean,
         phonetics: List<PhoneticSelection>,
-        appRankingEnabled: Boolean,
         degraded: Boolean,
         maxCandidates: Int,
         hasEngineMore: Boolean,
@@ -219,27 +184,18 @@ object MultiKeySnapshotBuilder {
         val words = matched.distinctBy { it.text }
         val exactRun = phonetics.takeWhile { !it.initialOnly && it.reading.isNotBlank() }
         val confirmedExactEnd = exactRun.sumOf { it.code.length }
-        val firstChars = if (appRankingEnabled) {
-            words.filter { !it.openccModified && com.hazukieq.hkrime.core.panel.CandidateRanking.isSingleCjkChar(it.text) }
-        } else {
-            emptyList()
+        val firstChars = words.filter {
+            !it.openccModified && com.hazukieq.hkrime.core.panel.CandidateRanking.isSingleCjkChar(it.text)
         }
-        val rec = if (appRankingEnabled) {
-            RecommendationLayer.confirmed(
-                engineWords = words.take(maxCandidates),
-                barEngineWords = barMatched.distinctBy { it.text },
-                firstChars = firstChars,
-                confirmedExactEnd = confirmedExactEnd,
-                codeLength = code.length,
-                exactCount = exactRun.size,
-                wantGroups = wantGroups,
-            )
-        } else {
-            RecommendationLayer.Result(
-                barEntries = barMatched.distinctBy { it.text }.take(PanelTuning.BAR_ITEMS),
-                recommend = if (wantGroups) words.take(maxCandidates) else emptyList(),
-            )
-        }
+        val rec = RecommendationLayer.confirmed(
+            engineWords = words.take(maxCandidates),
+            barEngineWords = barMatched.distinctBy { it.text },
+            firstChars = firstChars,
+            confirmedExactEnd = confirmedExactEnd,
+            codeLength = code.length,
+            exactCount = exactRun.size,
+            wantGroups = wantGroups,
+        )
         val recommend = rec.recommend
         val hasMore = wantGroups && !degraded &&
             hasEngineMore &&
@@ -273,7 +229,6 @@ object MultiKeySnapshotBuilder {
             rawPreedit = local.rawPreedit,
             initialChoices = PanelSnapshotCommon.phoneticLetterChoices(code, phonetics),
             initial = PanelSnapshotCommon.phoneticSelectedLetter(code, phonetics),
-            engineOrderOnly = !appRankingEnabled,
             phonetics = phonetics,
             phoneticNavigation = true,
             hasMore = hasMore,
@@ -287,7 +242,6 @@ object MultiKeySnapshotBuilder {
         previous: PanelSnapshot,
         remaining: String,
         phonetics: List<PhoneticSelection>,
-        appRankingEnabled: Boolean,
         profile: MultiKeyProfile = MultiKeyProfile.active,
     ): PanelSnapshot? {
         if (remaining.isEmpty() || previous.isEmpty || previous.remaining != remaining) return null
@@ -332,7 +286,6 @@ object MultiKeySnapshotBuilder {
             rawPreedit = previous.rawPreedit,
             initialChoices = PanelSnapshotCommon.phoneticLetterChoices(remaining, phonetics),
             initial = PanelSnapshotCommon.phoneticSelectedLetter(remaining, phonetics),
-            engineOrderOnly = !appRankingEnabled,
             phonetics = phonetics,
             phoneticNavigation = true,
             mode = PanelMode.MULTI_KEY,

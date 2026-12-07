@@ -11,7 +11,6 @@ import com.hazukieq.hkrime.core.panel.SyllableGroup
  */
 internal fun foldGroupsForDisplay(
     groups: List<SyllableGroup>,
-    engineOrderOnly: Boolean = false,
 ): List<PanelDisplayGroup> {
     val order = LinkedHashMap<String, MutableList<CandidateItem>>()
     val segments = HashMap<String, Int>()
@@ -25,11 +24,6 @@ internal fun foldGroupsForDisplay(
         bucket.addAll(group.items)
     }
     return order.map { (reading, items) ->
-        if (engineOrderOnly) return@map PanelDisplayGroup(
-            reading,
-            items.sortedBy { it.index },
-            segments[reading] ?: -1,
-        )
         val seen = HashSet<String>()
         val unique = items.filter { seen.add(it.text) }
         // 單字在前、折進來的詞在後：三音節碼時第一音節組會併入大量詞行，

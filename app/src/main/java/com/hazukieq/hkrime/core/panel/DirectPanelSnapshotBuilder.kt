@@ -132,7 +132,6 @@ object DirectPanelSnapshotBuilder {
             rawPreedit = local.rawPreedit,
             initialChoices = emptyList(),
             initial = null,
-            engineOrderOnly = true,
             phoneticNavigation = false,
             hasMore = hasMore,
             mode = PanelMode.DIRECT,

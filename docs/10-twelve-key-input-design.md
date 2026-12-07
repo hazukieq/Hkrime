@@ -24,11 +24,11 @@
 引擎意外 commit 由 `consumeTwelveKeyEngineCommit` 拦截并恢复待选码。
 DEL 在任意界面撤回最后一次选择并恢复该次选择前的完整原码，可逐次回退重选。
 切换输入框或退出取消未完成组合；回车只选择一次首候选。
-嵌入式 preedit（`InlineModeType`：`INLINE_PREVIEW` 首选词 / `INLINE_COMPOSITION` 拼音 / `INLINE_NONE` 不显示，已移除 `INLINE_INPUT`）现已支持全方案（含 12 键与笔画）；仅在 `INLINE_NONE` 时不向宿主写入 composing 文本。
+嵌入式 preedit（`InlineModeType`：`INLINE_PREVIEW` 首选词 / `INLINE_COMPOSITION` 拼音 / `INLINE_NONE` 不显示）支持全方案（含 12 键与笔画）；仅在 `INLINE_NONE` 时不向宿主写入 composing 文本。
 
 ## 候选与学习
 
-候选条与面板候选按引擎原生顺序（+ 可选端侧 `NeuralLmReranker`）生成；常规态 App 侧不再维护独立的 `SelectionMemory` / `PhraseMemory` / `SegmentMemory`，用户造词、邻字转移与常用词频率统一归属 librime 原生 `userdb`、`UserBigramGrammar`（`*.bigram.tsv`）与端侧神经精排 Continuous Cache（`userdb/neural_cache.bin`），详见 [21](21-recommendation-architecture.md)。
+候选条与面板候选按引擎原生顺序（+ 可选端侧 `NeuralLmReranker`）生成；用户造词、邻字转移与常用词频率统一归属 librime 原生 `userdb`、`UserBigramGrammar`（`*.bigram.tsv`）与端侧神经精排 Continuous Cache（`userdb/neural_cache.bin`），详见 [21](21-recommendation-architecture.md)。
 
 固定候选条从前 64 条引擎窗口产生最多 `PanelTuning.BAR_ITEMS = 48` 项（首屏参考 12 项，支持横向滚动）；展开面板最多枚举 600 项，采用左右解耦架构（左列确认行 + 右列 `RecommendationLayer` 推荐编排）。
 面板关闭时 groups 为空，判断可选项必须用 hasCandidates。引擎空时先用字典段组兜底，

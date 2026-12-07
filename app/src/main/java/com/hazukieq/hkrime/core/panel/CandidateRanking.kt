@@ -4,7 +4,7 @@ import com.hazukieq.hkrime.core.multikey.CompositionInput
 
 /**
  * 候選條與面板排序純函數；裝配與 UI 不在此處。
- * 候選條以引擎/學習混排為基礎，首位優先完整原碼匹配；面板行最終合併與分檔由 PanelRow 負責。
+ * 候選條以引擎（+ 可選神經精排）順序為基礎，首位優先完整原碼匹配。
  */
 object CandidateRanking {
 
@@ -56,8 +56,7 @@ object CandidateRanking {
     }
 
     /**
-     * 按 comment 分組；空 comment 使用 blankReading。
-     * 組間按讀音 token 數與字典序排序；最終面板排序由 PanelRow 流水線決定。
+     * 按 comment 分組；空 comment 使用 blankReading，組間按讀音 token 數與字典序排序。
      */
     fun groupCandidates(
         items: List<CandidateItem>,

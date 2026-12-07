@@ -163,7 +163,6 @@ data class PanelSnapshot(
     val rawPreedit: String = "",
     val initialChoices: List<String> = emptyList(),
     val initial: String? = null,
-    val engineOrderOnly: Boolean = false,
     val phonetics: List<PhoneticSelection> = emptyList(),
     val phoneticNavigation: Boolean = false,
     /** 當前快照是否命中了枚舉上限、且仍可點擊「全部」懶加載更多候選。 */

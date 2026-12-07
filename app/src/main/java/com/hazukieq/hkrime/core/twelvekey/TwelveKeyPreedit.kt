@@ -81,7 +81,7 @@ object TwelveKeyPreedit {
     /** 客家話音節集合（由主詞典「字→讀音」建立）；詞表解析只認集合內的音節。 */
     private val syllableSet = HashSet<String>()
 
-    /** 音節 → 主詞典詞頻（孤單聯想/音節排序用）。 */
+    /** 音節 → 主詞典詞頻（音節排序用）。 */
     private val syllableFreq = HashMap<String, Int>()
 
     /** 標準音節集（assets/rime/hakka_syllables.txt）；只用於「整串是否完整音節」判定。 */
@@ -804,9 +804,6 @@ object TwelveKeyPreedit {
         }
         return sb.toString()
     }
-
-    /** 學習記憶已收歸 librime 原生 userdb，App 側不再維護獨立學習詞索引。 */
-    internal fun isLearnedWord(@Suppress("UNUSED_PARAMETER") word: String): Boolean = false
 
     /** 診斷：整串碼表裡到底有沒有某個詞（真機排查「面板查不到」用；數量小，開銷可忽略）。 */
     fun debugWordCodeEntries(probeWord: String = "Linux"): String {
@@ -1754,7 +1751,7 @@ object TwelveKeyPreedit {
         else codeToSyllables.containsKey(codes)
 
     /**
-     * 載入標準音節集；只用於孤單聯想的完整音節判定與通配列表，不擴大運行時集合。
+     * 載入標準音節集，用於進口詞典過濾與完整音節判定，不擴大運行時集合。
      */
     internal fun loadStandardSyllableLines(lines: Sequence<String>) {
         standardSyllables.clear()
@@ -1815,28 +1812,6 @@ object TwelveKeyPreedit {
             }
         }
         return reachable[clean.length]
-    }
-
-    /**
-     * 孤單聯想：多鍵輸入且整串不是完整音節時，首鍵字母各列該字母下的**全部**單音節。
-     *
-     * 列表是通配口徑：只看音節首字母，不受剩餘碼前綴限制（`55` → 所有 k/l 開頭音節），
-     * 所以不會出現 `gia*` 這種「按剩餘碼前綴收窄」的假組合。標準集音節也納入。
-     */
-    internal fun isolatedSyllables(code: String): List<Pair<String, List<String>>> {
-        val clean = code.replace("'", "")
-        if (clean.length < 2 || hasFullSyllable(clean)) return emptyList()
-        val universe = LinkedHashSet<String>(syllableSet.size + standardSyllables.size)
-        universe.addAll(syllableSet)
-        universe.addAll(standardSyllables)
-        val out = ArrayList<Pair<String, List<String>>>(2)
-        keyInitialUnits(clean[0], isLast = false).forEach { unit ->
-            val syls = universe
-                .filter { initialUnit(it) == unit }
-                .sortedWith(compareByDescending<String> { syllableFreq[it] ?: 0 }.thenBy { it })
-            if (syls.isNotEmpty()) out.add(unit to syls)
-        }
-        return out
     }
 
     fun splitHeads(codes: String, limit: Int = 2): List<Pair<String, String>> {

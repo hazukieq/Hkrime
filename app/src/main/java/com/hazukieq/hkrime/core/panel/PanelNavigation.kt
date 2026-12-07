@@ -24,7 +24,7 @@ internal class PanelNavigation {
         val previous = groups.getOrNull(activeIndex)?.reading?.takeIf { it.isNotEmpty() }
         val changed = snapshot.remaining != lastRemaining || snapshot.phonetics != phonetics
         groups = when (snapshot.mode) {
-            PanelMode.HAKKA_12KEY -> foldGroupsForDisplay(snapshot.groups, snapshot.engineOrderOnly)
+            PanelMode.HAKKA_12KEY -> foldGroupsForDisplay(snapshot.groups)
             PanelMode.MULTI_KEY, PanelMode.DIRECT -> directDisplayGroups(snapshot.groups)
         }
         // 確認導航模式（12 鍵/9 鍵）左列是確認行、右列固定推薦組：不做「保留上次讀音」的選組。

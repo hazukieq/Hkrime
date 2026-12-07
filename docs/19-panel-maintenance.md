@@ -1,21 +1,13 @@
 # 面板实现与维护约定
 
-> **架构更新说明**：旧版 6 源面板补集与 `PanelRow` 合并流水线（`mergeRows → collapsePrefixRows → tierAndSort → capRows`）及 `PanelGoldenTest` 已彻底移除。当前推荐架构与真实生效来源见 [21 推荐架构总览](21-recommendation-architecture.md)。
-
-候选算法开启时以 `librime` 原生引擎为主、App 侧做轻量辅助；关闭时直接发布引擎源。
+多键面板以 `librime` 原生引擎为主、App 侧做轻量辅助与展示编排。
 具体产品规则和配额见 [17](17-candidate-panel.md) 与 [21](21-recommendation-architecture.md)；本篇规定修改边界和一致性验证。
-
-“候选算法排序”关闭时，SnapshotBuilder 直接发布引擎候选与其读音分组，跳过 App 来源和排序流水线。
-推荐组保持全量引擎顺序，折叠组按引擎全局下标排列并保留重复项。
-模式进入快照缓存键；切换增加 options 版本，拒绝旧候选点击，不清除 CompositionSession。
-验证必须同时覆盖启用、停用、切回及部分选字后切换；不能用 `applyLearning=false` 代替关闭模式，
-该参数仅关闭学习混排，不会停用完整匹配置顶、补位和字典补充。
 
 ## 文件边界（全方案通用 → 非 26 键多键通用 → 客语 12 键专属三层严格隔离）
 
 | 目录 / 文件 | 允许承担的职责 |
 |---|---|
-| `core/panel/` (`PanelModels`, `PanelTuning`, `PanelSnapshotCommon`, `DirectPanelSnapshotBuilder`, `RecommendationLayer`, `NeuralLmReranker`, `CandidateRanking`, `PanelNavigation`, `CandidateBarBinder`, `CandidatePanelController`) | **全方案通用层**（26 键音码 / 双拼 / 形码 / 非 26 键多键共享）：快照模型、直出构建、推荐三路径编排、端侧神经精排、只读左栏导航与 UI 绑定；严禁反向依赖 `core/twelvekey`（由 `PipelineBoundaryTest` 强守卫） |
+| `core/panel/` (`PanelModels`, `PanelTuning`, `PanelSnapshotCommon`, `DirectPanelSnapshotBuilder`, `RecommendationLayer`, `NeuralLmReranker`, `CandidateRanking`, `PanelNavigation`, `CandidateBarBinder`, `CandidatePanelController`) | **全方案通用层**（26 键音码 / 双拼 / 形码 / 非 26 键多键共享）：快照模型、直出构建、推荐编排、端侧神经精排、只读左栏导航与 UI 绑定；严禁反向依赖 `core/twelvekey`（由 `PipelineBoundaryTest` 强守卫） |
 | `core/multikey/` (`MultiKeyController`, `MultiKeySnapshotBuilder`, `MultiKeyProfile`, `MultiKeyTokenBindings`, `CandidateInputBoundary`, `CandidateSelection`, `CompositionSession`, `PhoneticSelection`, `PreeditPresentation`) | **非 26 键多键音码通用层**（9 键 / 12 键 / 14～18 键动态多键共享）：后台异步刷新、逐段确认、原码跨度绑定、DEL 逐级撤回、preedit 具象化；严禁依赖 `core/twelvekey`（`Hakka12KeyHooks` 仅作可选扩展注入） |
 | `core/twelvekey/` (`TwelveKeyPreedit`, `TwelveKeySnapshotBuilder`, `TwelveKeyTuning`, `HakkaDisplayFold`) | **客语 12 键专属方言扩展**：客语离线字表/音节集、12 键快照与展示折叠；非客语 12 键方案严禁调用（注：`OfflineDictionary` 仅存在于测试目录 `app/src/test/`） |
 | `ime/text/TextInputManager` | 点击、部分选择、撤销、提交与学习 |
@@ -27,7 +19,7 @@ PanelNavigation 本身仍只读。确认态由 `phoneticSnapshot` 发布引擎�
 首段汉字 `INITIAL_CHAR_SEGMENT` 的跨度由 restCode 反推，只消费首段。
 
 调参只改 Tuning，注释描述当前作用与上下调影响。
-App 侧新增辅助能力必须定位为引擎补位，不得破坏 `librime` 主序或关闭模式（纯引擎直出）。
+App 侧新增辅助能力必须定位为引擎补位，不得破坏 `librime` 主序。
 
 ## 规则镜像与回归覆盖
 

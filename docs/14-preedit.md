@@ -9,12 +9,10 @@
 
 统一入口为 `PreeditPresentation`：`publish` 绑定当前快照，`render`/`preview` 以实际输入码、
 原始 preedit、候选 comment 与本地解码结果计算显示，`TwelveKeyPreedit` 只负责解码与改写。
-候选条首选、快照预览和待选拼音要保持同源。
-关闭“候选算法排序”后，同源首选直接取引擎第一个候选；不应用 App 学习重排、完整匹配置顶或单字补位。
-切换设置只更新候选显示，不消费原码、不提交、不丢失已选前缀或撤销记录。
+候选条首选、快照预览和待选拼音保持同源。
 已选文字（`CompositionSession.selectedText`）与引擎已选前缀只能各带一次，不能把光标标记当成已选文字。
 
-嵌入式 preedit（`InlineModeType`：`INLINE_PREVIEW` 首选词 / `INLINE_COMPOSITION` 拼音 / `INLINE_NONE` 不显示，已移除 `INLINE_INPUT`）由 `EditorInstance.updateComposingText()` 统一驱动，**适用于全部方案（含 12 键与笔画）**；开启首选词时 12 键取 `PreeditPresentation.currentPreviewOrNull()` 防止异步快照期间闪烁，笔画等码表方案经 `TableDisplayXlit` 映射显示。仅当设置为 `INLINE_NONE` 时不调用宿主 `setComposingText`。
+嵌入式 preedit（`InlineModeType`：`INLINE_PREVIEW` 首选词 / `INLINE_COMPOSITION` 拼音 / `INLINE_NONE` 不显示）由 `EditorInstance.updateComposingText()` 统一驱动，**适用于全部方案（含 12 键与笔画）**；开启首选词时 12 键取 `PreeditPresentation.currentPreviewOrNull()` 防止异步快照期间闪烁，笔画等码表方案经 `TableDisplayXlit` 映射显示。仅当设置为 `INLINE_NONE` 时不调用宿主 `setComposingText`。
 触屏模式的悬浮 preedit 由 `TouchPreeditPopupWindow` 集中管理 Android `PopupWindow` 生命周期、固定位置与纯数据/UI 分离渲染（与外设键盘模式 `ime/hardware/` 的 `Hardware*Overlay` 彻底隔离）：
 不再读取主题中的 `layout/*`、`window`、`preedit_text_size`、`preedit_disable_touch` 等自定义参数；
 展示容器由 `PreeditScrollView` 锁定系统最大宽度（`280dp`），单行裁切溢出并支持用户触摸左右滚动查看；
@@ -27,7 +25,7 @@ preedit 按首候选的原始读音逐码位具体化已输入内容，不补齐
 完整音节、简拼及最后一节前缀均须实际匹配原码；失配部分保留原码，不按读音长度猜覆盖范围。
 `ng/th/nz` 各占一个键位，显示时保留完整声母。合法别名按实际输入拼写显示。
 表情说明不是读音，使用候选的原始读音元数据；所有显示匹配均不参与消费码位。
-开启“候选算法排序”时，候选条首位优先取实际跨度覆盖全部剩余原码的候选，匹配候选内部仍按引擎/学习混排顺序。
+候选条首位优先取实际跨度覆盖全部剩余原码的候选，匹配候选内部仍按引擎（+ 可选端侧神经精排）顺序竞争。
 仅覆盖首段的候选不能因学习记录抢占完整匹配的首位；其余项保序，不按文字长度或音节数分区。
 第一段单字兜底仅在条尾补位，不能替换此首选。
 如 `7i4aa4` 首选「平板」时显示 `pin ban`，不能因单字补位变成 `sin aa4`。
@@ -110,7 +108,7 @@ python3 tools/preedit_flow.py --scenario tools/flow-scenarios/userdb-learned.flo
 PC 工具的 `initial` 是底层单段过滤探针；Android 的逐段拼音确认尚未镜像到此模拟器，
 不能用该命令验证新版首拼推进和撤销交互。
 
-> 注：模拟器仍保留可选的 `--prefs-dir` / `--no-learning` / `--engine-order` 参数供历史场景脚本回归；生产 Kotlin 侧已移除 `PhraseMemory` / `SelectionMemory`，用户学习统一归属 librime 原生 `userdb`、`UserBigramGrammar` 与神经精排 Continuous Cache。
+> 注：用户学习统一归属 librime 原生 `userdb`、`UserBigramGrammar` 与神经精排 Continuous Cache；模拟器脚本中的 `--prefs-dir` / `--no-learning` / `--engine-order` 参数仅用于离线场景回放。
 
 候选条与面板窗口：`bar`/`pick` 只在前 64 条引擎候选中做学习排序与学习词混排、展示 12 项；
 `left`/`right` 合并 App 字典行与全量引擎候选（host-test 最多印 600 条），对应展开面板路径。
@@ -126,7 +124,7 @@ librime 自己加载并在本次 session 结束时写回 user dir。脚本再把
 `panel` 与 `assert panel_has` 查询 App 字典来源；`left/right` 模拟展示分组与原码跨度选择，不等同于 Android 点击测试。
 找不到候选、引擎提前退出、未知命令及断言失败均报错，不能据此宣称 UI 或设备用户词库验收通过。
 
-复现选「太」后的面板与退格还原（fixture 只提供 SelectionMemory 排序，使太出现在候选条）：
+复现选「太」后的面板与退格还原：
 
 ```bash
 python3 tools/preedit_flow.py --data app/src/main/assets/rime \

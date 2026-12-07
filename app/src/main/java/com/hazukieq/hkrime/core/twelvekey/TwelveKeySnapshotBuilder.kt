@@ -71,13 +71,12 @@ object TwelveKeySnapshotBuilder {
         full: Boolean,
         segmentAnchor: Char? = null,
         segmented: Boolean = false,
-        appRankingEnabled: Boolean = true,
     ): String =
         local.contextKey +
             "|p" + MultiKeyProfile.active.id +
             (if (full) "|full" else "|bar") +
             (if (segmentAnchor == null) "" else "|a" + segmentAnchor.code) +
-            (if (segmented) "|seg" else "") + "|r" + (if (appRankingEnabled) "1" else "0")
+            (if (segmented) "|seg" else "")
 
     /**
      * 全量枚舉 + 分組；不讀引擎以外的東西。調用方需持引擎鎖（可在後台線程）。
@@ -98,7 +97,6 @@ object TwelveKeySnapshotBuilder {
         /** 單測注入：非 null 時不碰引擎，直接用這份候選（text/comment/index）。 */
         candidatesOverride: List<CandidateItem>? = null,
         initial: String? = null,
-        appRankingEnabled: Boolean = true,
         phonetics: List<PhoneticSelection> = emptyList(),
         preFetchedSnapshot: List<Array<String>>? = null,
         preFetchedInlinePrefix: String? = null,
@@ -155,9 +153,8 @@ object TwelveKeySnapshotBuilder {
         }
 
         if (phonetics.isNotEmpty()) {
-            return phoneticSnapshot(local, flat, wantGroups, phonetics, appRankingEnabled, degraded, maxCandidates, hasEngineMore)
+            return phoneticSnapshot(local, flat, wantGroups, phonetics, degraded, maxCandidates, hasEngineMore)
         }
-        if (!appRankingEnabled) return engineOnlySnapshot(local, flat, wantGroups, mapFallbackLetters, initial, degraded)
 
         val __tFlat = System.nanoTime()
         // 排序與學習已收歸 librime 原生引擎（Table 烘焙字頻 + UserDictionary + Bigram + Gram），
@@ -290,7 +287,6 @@ object TwelveKeySnapshotBuilder {
         flat: List<CandidateItem>,
         wantGroups: Boolean,
         phonetics: List<PhoneticSelection>,
-        appRankingEnabled: Boolean,
         degraded: Boolean,
         maxCandidates: Int = TwelveKeyTuning.CONFIRM_RECOMMEND_LIMIT,
         hasEngineMore: Boolean = false,
@@ -321,25 +317,18 @@ object TwelveKeySnapshotBuilder {
         val exactRun = phonetics.takeWhile { !it.initialOnly && it.reading.isNotBlank() }
         val confirmedExactEnd = exactRun.sumOf { it.code.length }
         // 候選條與面板都需要首段漢字（引擎菜單沒有只覆蓋首段的單字）。
-        val firstChars = if (appRankingEnabled && first != null) {
+        val firstChars = if (first != null) {
             firstSegmentChars(first, code).map(binder::bind)
         } else emptyList()
-        val rec = if (appRankingEnabled) {
-            RecommendationLayer.confirmed(
-                engineWords = words.take(maxCandidates),
-                barEngineWords = barMatched.distinctBy { it.text },
-                firstChars = firstChars,
-                confirmedExactEnd = confirmedExactEnd,
-                codeLength = code.length,
-                exactCount = exactRun.size,
-                wantGroups = wantGroups,
-            )
-        } else {
-            RecommendationLayer.Result(
-                barEntries = barMatched.distinctBy { it.text }.take(TwelveKeyTuning.BAR_ITEMS),
-                recommend = if (wantGroups) words.take(maxCandidates) else emptyList(),
-            )
-        }
+        val rec = RecommendationLayer.confirmed(
+            engineWords = words.take(maxCandidates),
+            barEngineWords = barMatched.distinctBy { it.text },
+            firstChars = firstChars,
+            confirmedExactEnd = confirmedExactEnd,
+            codeLength = code.length,
+            exactCount = exactRun.size,
+            wantGroups = wantGroups,
+        )
         val recommend = rec.recommend
         val hasMore = wantGroups && !degraded &&
             hasEngineMore &&
@@ -365,7 +354,6 @@ object TwelveKeySnapshotBuilder {
             contextKey = local.contextKey, rawPreedit = local.rawPreedit,
             initialChoices = letters,
             initial = selectedLetter(code, phonetics),
-            engineOrderOnly = !appRankingEnabled,
             phonetics = phonetics, phoneticNavigation = true,
             hasMore = hasMore,
             sidebarGroups = sidebarConfirm,
@@ -380,7 +368,6 @@ object TwelveKeySnapshotBuilder {
         previous: TwelveKeySnapshot,
         remaining: String,
         phonetics: List<PhoneticSelection>,
-        appRankingEnabled: Boolean,
     ): TwelveKeySnapshot? {
         if (remaining.isEmpty() || previous.isEmpty || previous.remaining != remaining) return null
         val binder = CandidateSelection.InputBinder(remaining, 0)
@@ -407,7 +394,7 @@ object TwelveKeySnapshotBuilder {
         }
         val words = matched.distinctBy { it.text }
         val first = phonetics.firstOrNull()
-        val firstChars = if (appRankingEnabled && first != null) {
+        val firstChars = if (first != null) {
             firstSegmentChars(first, remaining).take(32).map(binder::bind)
         } else emptyList()
         val rankedWords = words.take(TwelveKeyTuning.CONFIRM_RECOMMEND_LIMIT)
@@ -435,7 +422,6 @@ object TwelveKeySnapshotBuilder {
             rawPreedit = previous.rawPreedit.ifEmpty { remaining },
             initialChoices = letters,
             initial = selectedLetter(remaining, phonetics),
-            engineOrderOnly = !appRankingEnabled,
             phonetics = phonetics,
             phoneticNavigation = true,
             sidebarGroups = sidebarConfirm,
@@ -566,47 +552,6 @@ object TwelveKeySnapshotBuilder {
                 restCode = rest,
             )
         }
-    }
-
-    private fun engineOnlySnapshot(
-        local: EngineLocalState,
-        flat: List<CandidateItem>,
-        wantGroups: Boolean,
-        mapFallbackLetters: Boolean,
-        initial: String?,
-        degraded: Boolean,
-    ): TwelveKeySnapshot {
-        val binder = CandidateSelection.InputBinder(local.remaining, local.consumedEnd)
-        val candidates = flat.map(binder::bind)
-        val rec = RecommendationLayer.engineOnly(candidates, wantGroups)
-        val bar = rec.barEntries
-        val groups = if (wantGroups && candidates.isNotEmpty()) {
-            listOf(SyllableGroup("", emptyList(), rec.recommend, RECOMMEND_SEGMENT)) +
-                CandidateRanking.groupCandidates(candidates, maxGroups = TwelveKeyTuning.MAX_GROUPS - 1)
-        } else emptyList()
-        val preview = bar.firstOrNull()?.text.orEmpty()
-        DiagLog.d("snapshot", "build code=${local.input} mode=engine wantGroups=$wantGroups" +
-            " groups=${groups.size} bar=${bar.size} engine=${candidates.size}" +
-            " indices=${bar.joinToString(",") { it.index.toString() }}")
-        return TwelveKeySnapshot(
-            input = local.input,
-            consumedEnd = local.consumedEnd,
-            remaining = local.remaining,
-            groups = groups,
-            fallback = null,
-            degradedToSinglePage = degraded,
-            barEntries = bar,
-            recommend = if (wantGroups) candidates else emptyList(),
-            previewText = preview,
-            inlineText = runCatching { Rime.getCompositionPrefix() }.getOrDefault("") + preview,
-            contextKey = local.contextKey,
-            rawPreedit = local.rawPreedit,
-            initialChoices = if (mapFallbackLetters) InitialDisambiguation.choices(local.remaining) else emptyList(),
-            initial = null,
-            engineOrderOnly = true,
-            phoneticNavigation = mapFallbackLetters,
-            sidebarGroups = if (mapFallbackLetters) confirmGroups(local.remaining, emptyList()) else emptyList(),
-        )
     }
 
     /**

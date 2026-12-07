@@ -1,6 +1,6 @@
 # 候选面板实现
 
-> 当前多键面板采用**左右解耦确认架构**（左列 `confirmGroups`、右列 `RecommendationLayer` 推荐编排），旧版 App 侧 6 源补集（`ASSOC / INITIAL_COMBO / WHOLE_WORD / ISOLATED / ENGINE`）与 `PanelRow` 合并流水线已彻底退场。完整双层推荐架构请结合 [21 推荐架构总览](21-recommendation-architecture.md) 阅读。
+> 当前多键面板采用**左右解耦确认架构**（左列 `confirmGroups`、右列 `RecommendationLayer` 推荐编排）。完整双层推荐架构请结合 [21 推荐架构总览](21-recommendation-architecture.md) 阅读。
 
 ## 数据与入口
 
@@ -27,12 +27,11 @@
 只移动这一项，其余保序，再按文字去重；无完整匹配时保持原首选。
 判断用 `InputCodeSpan.code/end`，不用显示拼音、音节数或文字长度，也不能从 64 项窗口外补首选。
 
-## 纯引擎模式 vs 常规模式
+## 推荐编排与字表来源
 
-- 关闭 `keyboard__candidate_algorithm` 时只使用引擎源：候选条取前 `BAR_ITEMS`（48，首屏 12）项，推荐组按原始顺序展示全部已枚举候选（最多 600），音节分组及折叠后组内按原始全局下标保序，不按文字去重或补位。
-- 开启时走 `RecommendationLayer` 编排：常规态为「引擎主序 + 完整匹配置顶 + 缺单字尾补 + 前缀成句保底 + 字典兜底」，确认态为「Native 全图剪枝原生重算 + 三区混排」。切换开关只重建快照，选择与撤销记录不变。
-
-字表来自主词典和 `hakka` 的 `import_tables` 中标准集允许的单字读音；标准音节集（838 个）唯一真源为 `assets/app/hakka_syllables.txt`。
+- 常规态经 `RecommendationLayer.normal()` 编排：引擎主序 + 完整匹配置顶 + 缺单字尾补 + 前缀成句保底 + 字典兜底。
+- 确认态经 `RecommendationLayer.confirmed()` 编排：Native 全图剪枝原生重算 + 三区混排。
+- 字表来自主词典和 `hakka` 的 `import_tables` 中标准集允许的单字读音；标准音节集（838 个）唯一真源为 `assets/app/hakka_syllables.txt`。
 
 ## 单字组与音节
 

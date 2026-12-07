@@ -303,12 +303,12 @@ class InitialDisambiguationTest {
             rawPreedit = "i4",
         )
         // 撤銷選字後 remaining 從 "i4" 變回 "9aii4"：絕不能復用 "i4" 的舊候選與 contextKey
-        assertNull(TwelveKeySnapshotBuilder.optimisticPhonetic(prev, "9aii4", emptyList(), true))
-        assertNull(TwelveKeySnapshotBuilder.optimisticPhonetic(TwelveKeySnapshot.EMPTY, "i4", emptyList(), true))
+        assertNull(TwelveKeySnapshotBuilder.optimisticPhonetic(prev, "9aii4", emptyList()))
+        assertNull(TwelveKeySnapshotBuilder.optimisticPhonetic(TwelveKeySnapshot.EMPTY, "i4", emptyList()))
 
         // 同一 remaining 上的拼音確認/撤銷可安全產生樂觀快照
         val same = TwelveKeySnapshotBuilder.optimisticPhonetic(
-            prev, "i4", listOf(PhoneticSelection("g", "i", true)), true,
+            prev, "i4", listOf(PhoneticSelection("g", "i", true)),
         )
         assertNotNull(same)
         assertEquals("i4", same!!.input)
@@ -385,7 +385,6 @@ class InitialDisambiguationTest {
             wantGroups = true,
             candidatesOverride = overLongEngine + exactEngine,
             phonetics = phonetics,
-            appRankingEnabled = true,
         )
         val recTexts = snap.recommend.map { it.text }
         assertEquals("长句猜0", recTexts[0])
@@ -414,7 +413,6 @@ class InitialDisambiguationTest {
             wantGroups = true,
             candidatesOverride = enginePrefix,
             phonetics = phonetics,
-            appRankingEnabled = true,
         )
         val recTexts = snap.recommend.map { it.text }
         val specialIdx = recTexts.indexOf("特殊")
@@ -443,7 +441,6 @@ class InitialDisambiguationTest {
             wantGroups = true,
             candidatesOverride = engine,
             phonetics = phonetics,
-            appRankingEnabled = true,
         )
         val recTexts = snap.recommend.map { it.text }
         assertEquals("引擎真詞『夜间』必須保持首位", "夜间", recTexts.first())
@@ -470,7 +467,6 @@ class InitialDisambiguationTest {
                 wantGroups = true,
                 candidatesOverride = multiWords + deChar,
                 phonetics = listOf(PhoneticSelection("de", "33", false)),
-                appRankingEnabled = true,
                 profile = com.hazukieq.hkrime.core.multikey.MultiKeyProfile.Mandarin9Key,
             )
             val deBarIdx = snap9.barItems.indexOfFirst { it.text == "的" }
@@ -482,7 +478,6 @@ class InitialDisambiguationTest {
                 wantGroups = true,
                 candidatesOverride = listOf(deChar.copy(index = 0)) + multiWords,
                 phonetics = listOf(PhoneticSelection("de", "33", false)),
-                appRankingEnabled = true,
                 profile = com.hazukieq.hkrime.core.multikey.MultiKeyProfile.Mandarin9Key,
             )
             assertEquals("引擎原生排首位的「的」必須保持 #0", "的", snap9Lead.barItems.first().text)
@@ -499,7 +494,6 @@ class InitialDisambiguationTest {
             wantGroups = true,
             candidatesOverride = hakkaMulti,
             phonetics = listOf(PhoneticSelection("ge", "ie", false)),
-            appRankingEnabled = true,
         )
         val firstSingleInBar = snap12.barItems.indexOfFirst { it.text.length == 1 }
         assertTrue("12 鍵確認 ge 時首段單字必須出現在候選條前 5 格內（actual=$firstSingleInBar, bar=${snap12.barItems.map { it.text }}）", firstSingleInBar in 0..4)

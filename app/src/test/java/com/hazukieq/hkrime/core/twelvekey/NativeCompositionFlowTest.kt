@@ -110,10 +110,10 @@ class NativeCompositionFlowTest {
         private fun local() = TwelveKeySnapshotBuilder.Local(
             state.input, 0, state.input, state.segments.joinToString("|"), state.preedit,
         )
-        fun snapshot(full: Boolean = false, learning: Boolean = true, appRankingEnabled: Boolean = true): TwelveKeySnapshot = TwelveKeySnapshotBuilder.build(
+        fun snapshot(full: Boolean = false, learning: Boolean = true): TwelveKeySnapshot = TwelveKeySnapshotBuilder.build(
             local(), maxCandidates = if (full) 600 else 64, applyLearning = learning, wantGroups = full,
             candidatesOverride = state.candidates, initial = session.initial,
-            appRankingEnabled = appRankingEnabled, phonetics = session.phonetics,
+            phonetics = session.phonetics,
         ).also { PreeditPresentation.publish(it, session.selectedText) }
         fun barWord(text: String): Pair<TwelveKeySnapshot, CandidateItem> {
             val snap = snapshot()
@@ -191,44 +191,6 @@ class NativeCompositionFlowTest {
                 // 一次性测试临时副本直接删除，避免 trash 写入根分区 /.Trash-1000 占满根目录。
                 work.deleteRecursively()
             }
-        }
-    }
-
-    @Test(timeout = 90000) fun engineModeCanBeSwitchedWithoutLosingPartialSelectionOrUndo() {
-        Driver().use { d ->
-            val original = d.type("7i4aa4")
-            val native = d.state.candidates.toList()
-            val off = d.snapshot(appRankingEnabled = false)
-            val full = d.snapshot(true, appRankingEnabled = false)
-            assertEquals(native.take(12).map { it.index }, off.barItems.map { it.index })
-            assertEquals(off.barItems, full.barItems)
-            assertEquals(native.map { it.index }, full.recommend.map { it.index })
-            assertTrue(full.groups.flatMap { it.items }.all { it.index >= 0 })
-            d.confirmLetter('s')
-            assertTrue(d.state.candidates.isNotEmpty())
-            assertTrue(d.state.candidates.all { it.engineSpan!!.sourceComment.startsWith('s') })
-            val confirmedBar = d.snapshot(appRankingEnabled = false).barItems
-            assertTrue(confirmedBar.isNotEmpty())
-            assertTrue("確認後仍用引擎全局下標", confirmedBar.all { it.index >= 0 })
-            assertEquals(confirmedBar, d.snapshot(true, appRankingEnabled = false).barItems)
-            d.undo()
-            val restored = d.snapshot(true, appRankingEnabled = false)
-            val partial = restored.recommend.first { it.text == "肾" }
-            assertTrue(d.choose(restored to partial, CompositionSession.Origin.PANEL))
-            val tail = original.substring(3)
-            assertEquals(tail, d.state.input)
-            assertEquals("肾", d.session.selectedText)
-            val picks = d.session.picks
-            d.snapshot(true)
-            d.snapshot(appRankingEnabled = false)
-            assertEquals(picks, d.session.picks)
-            assertEquals(tail, d.session.remaining)
-            assertTrue(d.commits.isEmpty())
-            d.undo()
-            assertEquals(original, d.state.input)
-            val final = d.snapshot(appRankingEnabled = false)
-            assertTrue(d.choose(final to final.barItems.first(), CompositionSession.Origin.BAR))
-            assertEquals(listOf(native.first().text), d.commits)
         }
     }
 

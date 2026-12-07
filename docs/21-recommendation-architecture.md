@@ -1,6 +1,6 @@
 # 推荐架构与候选来源总览
 
-本文档记录当前工程**真实生效**的候选推荐整体面貌、Native 与 App 的职责边界、各模式下的全部候选来源，以及已清理的历史遗留代码。
+本文档记录当前工程**真实生效**的候选推荐整体面貌、Native 与 App 的职责边界以及各交互状态下的候选来源。
 
 > **核心定位**：`librime`（Native 引擎）是唯一核心大脑，负责全部解码、词频、学习、Bigram、语言模型与造句排序；端侧轻量神经精排（`NeuralLmReranker` + C++ INT8 GRU/Continuous Cache）在多键短中码上做无硬编码的统一概率插值；App 侧只做**轻量辅助与展示编排**，不得侵入或破坏引擎主序。
 >
@@ -24,9 +24,8 @@ flowchart TD
 
     FLAT --> ROUTE{"RecommendationLayer<br/>（App 唯一推荐代理人）"}
 
-    ROUTE -->|"关闭 App 算法<br/>appRankingEnabled = false"| P0["路径 A · engineOnly()<br/>100% 引擎原序透传"]
-    ROUTE -->|"12 键常规态<br/>phonetics 为空"| P1["路径 B · normal()<br/>引擎主序 + 3 轻辅助"]
-    ROUTE -->|"12 键拼音确认态<br/>左列点了音节/声母"| P2["路径 C · confirmed()<br/>librime 全图剪枝原生重算 + 三区混排"]
+    ROUTE -->|"多键常规态<br/>phonetics 为空"| P1["路径 A · normal()<br/>引擎主序 + 3 轻辅助"]
+    ROUTE -->|"多键拼音确认态<br/>左列点了音节/声母"| P2["路径 B · confirmed()<br/>librime 全图剪枝原生重算 + 三区混排"]
 ```
 
 ---
@@ -42,22 +41,16 @@ flowchart TD
 5. **统一 `Poet::MakeSentences` + 引擎级神经精排**（`NeuralSentenceRescorer`）：全方案单一职责纯 Viterbi/Beam N-best 解码器（`1.0 * entry->weight + edge_score`、未连通边禁止借用句尾加分、末词多样性限额 `kMaxPerLastWord = 3`）；加载本地个人 GRU 模型时扩展 N-best 至 12 并按 `poet_weight + alpha * neural_sum_lp` 融合精排（8ms 预算保护）。
 6. **ONCT 多键/模糊音解码器与确认态过滤**：原生支持多键音素集、自定义模糊音规则，以及确认态 `hkrime_initial` 在窗口前收窄并保留简拼分支。
 
-> **关键现状**：App 侧已完全移除历史上的 `SelectionMemory` / `PhraseMemory` 常规态二次重排（[TwelveKeySnapshotBuilder.kt](../../app/src/main/java/com/hazukieq/hkrime/core/twelvekey/TwelveKeySnapshotBuilder.kt) 中直接 `val ordered = flat`），常规态排序权 100% 归属 `librime`。
+> **核心分工**：常规态排序权 100% 归属 `librime`（[TwelveKeySnapshotBuilder.kt](../../app/src/main/java/com/hazukieq/hkrime/core/twelvekey/TwelveKeySnapshotBuilder.kt) 中直接透传 `flat`），App 侧不做常规态二次学习重排。
 
 ---
 
-## 3. Layer 2：App 侧编排层（3 条互斥路径）
+## 3. Layer 2：App 侧编排层（2 条互斥路径）
 
-[TwelveKeySnapshotBuilder.kt](../../app/src/main/java/com/hazukieq/hkrime/core/twelvekey/TwelveKeySnapshotBuilder.kt) 的 `build()` 入口按设置与交互状态分出三条互斥路径：
+[TwelveKeySnapshotBuilder.kt](../../app/src/main/java/com/hazukieq/hkrime/core/twelvekey/TwelveKeySnapshotBuilder.kt) 与 [MultiKeySnapshotBuilder.kt](../../app/src/main/java/com/hazukieq/hkrime/core/multikey/MultiKeySnapshotBuilder.kt) 的 `build()` 入口按交互状态分出两条互斥路径：
 
-### 路径 A：纯引擎模式（`appRankingEnabled == false`）
-
-- **入口**：`engineOnlySnapshot()`
-- **生效来源（1 个）**：
-  1. `librime` 原始 `flat`：候选条取前 12 项，展开面板推荐取前 600 项，保留原序、全局下标与重复项，零 App 辅助介入。
-
-### 路径 B：12 键常规态（`phonetics.isEmpty()` 且 `appRankingEnabled == true`）
-日常盲打时走的默认路径，共 **1 主 + 3 轻辅助**（已废除逐键假词合成，未覆盖尾码改由 `PreeditPresentation.renderReadableCode()` 纯展示具象化，绝不向 `#0` 塞假词）：
+### 路径 A：多键常规态（`phonetics.isEmpty()`）
+日常盲打时走的默认路径，共 **1 主 + 3 轻辅助**（未覆盖尾码由 `PreeditPresentation.renderReadableCode()` 纯展示具象化，绝不向 `#0` 塞假词）：
 
 | 角色 | 来源 / 函数 | 作用范围 | 说明 |
 |---|---|---|---|
@@ -68,7 +61,7 @@ flowchart TD
 
 *(注：方案分流由三個獨立快照構建器各司其職，共用通用 UI 與 `RecommendationLayer`：客語 12 鍵走 [TwelveKeySnapshotBuilder.kt](../../app/src/main/java/com/hazukieq/hkrime/core/twelvekey/TwelveKeySnapshotBuilder.kt)；普通話 9 鍵等非客語多鍵方案走 [MultiKeySnapshotBuilder.kt](../../app/src/main/java/com/hazukieq/hkrime/core/multikey/MultiKeySnapshotBuilder.kt)（左列同段恆定順序，杜絕選中後重排）；26 鍵等直出方案走 [DirectPanelSnapshotBuilder.kt](../../app/src/main/java/com/hazukieq/hkrime/core/panel/DirectPanelSnapshotBuilder.kt)。)*
 
-### 路径 C：非 26 键多键音码确认态（`phonetics.isNotEmpty()`）
+### 路径 B：非 26 键多键音码确认态（`phonetics.isNotEmpty()`）
 用户在展开面板左列主动点击音节或声母（由模糊推进至确切）时，由 **Native `librime`（补丁 0020 同步剪枝 `g->indices` 与 `g->edges`）原生重算整句**（直接调动全量词典 + `.gram` + `userdb` + `bigram` + `Poet::MakeSentences`），App 侧经 [RecommendationLayer.kt](../../app/src/main/java/com/hazukieq/hkrime/core/panel/RecommendationLayer.kt) 的 `confirmed()` 做清晰混排，**绝不自造假词**：
 
 1. **≥2 确切音节**：第一区（最多 12 个引擎多字真词：全码/超长≤2 → 精确全确认 → 前缀多字降序）→ 第二区（最多 16 个首段常用单字）→ 第三区（长尾与 OpenCC）。
@@ -78,16 +71,3 @@ flowchart TD
 - **实现**：`rime-jni/glue/neural_lm.*`（零外部依赖纯 C++ INT8 2 层 GRU + ARM64 NEON 加速 + 9→16→1 Fusion MLP + 128 槽 Neural Continuous Cache）。
 - **统一概率插值**：融合 GRU 上下文概率、Continuous Cache 隐状态相似度插值（即时适应新词/人名/热梗）、持久化 `user_phrase` 偏置（重启有效、强语境仍可自然覆盖）与运行时连续 `keyAmbiguity`，零硬编码特判。
 - **隐私与降级**：个人模型本地热加载自 `<userDataDir>/models/hkrime_bilingual_lm.bin`（约 1.36 MB），绝不进入 Git 或公开 APK；无模型文件或关闭开关时零开销自动降级回纯 `librime`。
-
----
-
-## 4. 已退场并清除的历史代码
-
-以下旧版代码已从代码库彻底清除，不再参与任何路径：
-
-- **旧 6 源构造**：`assocRows`、`initialComboRows`、`wholeWordRows`、`isolatedRows`、`engineRows`、`buildPanelRows`、`computePanel`、`debugPanelSources`、`debugSegmentGroups`。
-- **旧合并流水线与孤单联想**：`RowSource`、`PanelRow`、`mergeRows`、`collapsePrefixRows`、`tierAndSort`、`capRows` 及 `ISOLATED_SEGMENT` 孤单联想钻取链路已完全清除（展示层折叠已迁至 `core/twelvekey/HakkaDisplayFold.kt`，`PanelDisplayGroup` 在 `core/panel/PanelModels.kt`）。
-- **旧逐键假词合成**：`synthesizeLongCode`、`synthesizePrefixTailCompletion`（防 preedit 裸码职责已解耦至 `PreeditPresentation.renderReadableCode()`）。
-- **旧 App 侧确认态 Beam DP 与排序方法**：`confirmedComboRecommendations`、`singleConfirmedFreshWords`、`CandidateRanking` 7 个旧排序方法及 `TwelveKeyTuning` 12 个旧联想常量已清除。
-- **旧 App 学习重排与自动 patch**：`SelectionMemory`、`PhraseMemory`、`SegmentMemory`、`SchemaCompat`（均已收归 `librime` 原生 `userdb`、`UserBigramGrammar` 与 v2 方案编译器）。
-- **旧面板测试**：`ComboWordTest`、`IsolatedComboTest`、`PanelCapTest`、`PanelGoldenTest` 及 `AssociatedWordsTest` / `TwelveKeyCoverageTest` / `RealCorpusTest` 中针对旧 6 源流水线的用例。

@@ -105,7 +105,6 @@ class TextInputManager private constructor() :
             segmentAnchor: Char?,
             segmented: Boolean,
             wantGroups: Boolean,
-            appRankingEnabled: Boolean,
             phonetics: List<com.hazukieq.hkrime.core.multikey.PhoneticSelection>,
             preFetchedSnapshot: List<Array<String>>?,
             preFetchedInlinePrefix: String?,
@@ -116,7 +115,6 @@ class TextInputManager private constructor() :
             segmented = segmented,
             wantGroups = wantGroups,
             initial = null,
-            appRankingEnabled = appRankingEnabled,
             phonetics = phonetics,
             preFetchedSnapshot = preFetchedSnapshot,
             preFetchedInlinePrefix = preFetchedInlinePrefix,
@@ -527,7 +525,6 @@ class TextInputManager private constructor() :
      * 統一刷新：面板已顯示或要求顯示時傳 full=true，確保連續選字後仍有完整分組。
      */
     private fun refreshTwelveKey() {
-        multiKeyController?.appRankingEnabled = prefs.keyboard.candidateAlgorithmEnabled
         multiKeyController?.phonetics = composition.phonetics
         multiKeyController?.refresh(
             immediate = true,
@@ -760,14 +757,12 @@ class TextInputManager private constructor() :
             previous = currentSnapshot,
             remaining = remaining,
             phonetics = confirmed,
-            appRankingEnabled = prefs.keyboard.candidateAlgorithmEnabled,
         )
     } else {
         MultiKeySnapshotBuilder.optimisticPhonetic(
             previous = currentSnapshot,
             remaining = remaining,
             phonetics = confirmed,
-            appRankingEnabled = prefs.keyboard.candidateAlgorithmEnabled,
         )
     }
 
@@ -1438,7 +1433,7 @@ class TextInputManager private constructor() :
         if (item.index < 0) {
             withEngineLock { runCatching { Rime.commitComposition() } }
             runCatching { activeEditorInstance.commitRimeText() }
-                .onFailure { Timber.e(it, "legacy panel: commitRimeText failed") }
+                .onFailure { Timber.e(it, "direct panel: commitRimeText failed") }
             return
         }
         val ok = withEngineLock {
@@ -1449,11 +1444,11 @@ class TextInputManager private constructor() :
             }.getOrDefault(false)
         }
         if (!ok) {
-            Timber.w("legacy panel: select_candidate(%d) failed", item.index)
+            Timber.w("direct panel: select_candidate(%d) failed", item.index)
             return
         }
         runCatching { activeEditorInstance.commitRimeText() }
-            .onFailure { Timber.e(it, "legacy panel: commitRimeText failed") }
+            .onFailure { Timber.e(it, "direct panel: commitRimeText failed") }
     }
 
     /** 除錯：只印出分段信息，不再移動 caret / 改引擎狀態。 */

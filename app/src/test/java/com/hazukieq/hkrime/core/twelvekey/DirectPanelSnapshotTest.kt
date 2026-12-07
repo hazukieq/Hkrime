@@ -38,7 +38,6 @@ class DirectPanelSnapshotTest {
         )
 
         assertFalse(snap.phoneticNavigation)
-        assertTrue(snap.engineOrderOnly)
         assertEquals(listOf("全部", "ni"), snap.groups.map { it.reading })
         assertEquals(listOf("你好", "拟好", "你", "泥"), snap.groups[0].items.map { it.text })
         assertEquals(listOf("你", "泥"), snap.groups[1].items.map { it.text })

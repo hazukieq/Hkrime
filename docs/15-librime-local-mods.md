@@ -2,15 +2,15 @@
 
 `rime-jni/librime/` 基于 librime 1.17.0 并已**直接合入 `rime-jni` 仓库维护**（脱离上游关联，不再以 `patches/00*.patch` 补丁序列维护）；`librime/deps/` 与 `plugins/librime-octagram` 仍由 `rime-jni/script/setup-deps.sh` 管理。
 
-## 核心内置改造（原 0001~0026 已全部合入并统一精简）
+## 核心内置能力
 
-- **统一 `Poet::MakeSentences`（单一职责）**：彻底移除早期手写 POS 规则表（`sentence_pos_prior.h`）、运行时词典解析（`NativeDialectLexicon`）、`smart_fallback` 与 `require_sentence_connections_` 双轨分支。全部音码方案共用唯一 Viterbi/Beam N-best 解码公式（`1.0 * entry->weight + edge_score`、未连通边禁止借用句尾 `rear` 加分、DP 顶点末词多样性限额 `kMaxPerLastWord = 3` 及确定性前缀句）；语言/方言风格与语义精排交由各自 KenLM/`.gram`、`UserBigramGrammar` 与端侧双语神经精排（`neural_lm.cc` / `neural_sentence_rescorer.cc`）负责。
+- **统一 `Poet::MakeSentences`（单一职责）**：全部音码方案共用唯一 Viterbi/Beam N-best 解码公式（`1.0 * entry->weight + edge_score`、未连通边禁止借用句尾 `rear` 加分、DP 顶点末词多样性限额 `kMaxPerLastWord = 3` 及确定性前缀句）；语言/方言风格与语义精排交由各自 KenLM/`.gram`、`UserBigramGrammar` 与端侧双语神经精排（`neural_lm.cc` / `neural_sentence_rescorer.cc`）负责。
 - **全音码 `.gram` 自动发现与运行时开关**：按 `<schema_id>-zh-<script>.gram` → `<schema_id>.gram` → `zh-<script>.gram` → `zh-hans.gram` 自动绑定隔离，并支持运行时 `hkrime_grammar_off` 开关免重部署切换。
 - **Host C++ 真实回归套件**：`multischema_engine_test`（真实部署 `rime_ice` 26/9 键 + `hakka` 12/26 键）、`sentence_quality_test`、`octagram_evidence_test`、`onct_decoder_test`、`user_db_value_test`。
 
-## 历史特性索引（原 0001~0026 已全部直接合入 `rime-jni/librime/src/`，不再保留 `patches/00*.patch`）
+## 核心内置能力索引
 
-| 历史编号与主题 | 当前源码位置 | 当前行为 |
+| 能力主题 | 当前源码位置 | 当前行为 |
 |---|---|---|
 | 0001 性能 | `librime/src/rime/dict/table.cc` | `Table::Query` 预算/桶配额、分支选择；简拼跳过用户词典 DFS，限制句子装配 |
 | 0002 方案扫描守卫 | `librime/src/rime/switcher.cc` | 空目录返回，文件系统异常不穿出 JNI |

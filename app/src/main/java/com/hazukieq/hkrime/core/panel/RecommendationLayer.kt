@@ -7,12 +7,11 @@ import com.hazukieq.hkrime.core.multikey.CandidateSelection
  * App 側唯一推薦代理人（Recommendation Layer）。
  *
  * 職責邊界：
- * - 所有核心語言學推薦（詞典、用戶詞庫、動態 Bigram、200 萬 Gram、方言先驗、確認態全圖剪枝重算）
+ * - 所有核心語言學推薦（詞典、用戶詞庫、動態 Bigram、KenLM/.gram 語言模型、引擎級神經精排、確認態全圖剪枝重算）
  *   全部由 Native librime 引擎原生完成；
- * - 本層絕不自造假詞、絕不喧賓奪主覆蓋引擎主序，僅負責三種模式的邊界編排與三區展示分流：
- *   1. [engineOnly]：關閉 App 算法，100% 透傳引擎原序；
- *   2. [normal]：12 鍵常規態（全碼置頂 + 條末單字補位 + 長句前綴保底分流 + 面板 30 詞 10 字分檔 + 0 候選單字兜底）；
- *   3. [confirmed]：12 鍵確認態三區明確混排（第一區最多 12 個引擎真詞 → 第二區 16 個首段常用單字 → 第三區長尾與 OpenCC）。
+ * - 本層不自造假詞、不覆蓋引擎主序，負責兩種輸入狀態的邊界編排與分流：
+ *   1. [normal]：多鍵常規態（全碼置頂 + 條末單字補位 + 長句前綴保底分流 + 面板 30 詞 10 字分檔 + 0 候選單字兜底）；
+ *   2. [confirmed]：多鍵確認態三區明確混排（第一區最多 12 個引擎真詞 → 第二區 16 個首段常用單字 → 第三區長尾與 OpenCC）。
  */
 internal object RecommendationLayer {
 
@@ -29,13 +28,7 @@ internal object RecommendationLayer {
         val recommend: List<CandidateItem>,
     )
 
-    /** 路徑 A：純引擎直出模式（零 App 編排介入）。 */
-    fun engineOnly(candidates: List<CandidateItem>, wantGroups: Boolean): Result = Result(
-        barEntries = candidates.take(BAR_ITEMS),
-        recommend = if (wantGroups) candidates else emptyList(),
-    )
-
-    /** 路徑 B：12 鍵常規態（1 主 + 3 輕輔助）。 */
+    /** 路徑 A：多鍵常規態（1 主 + 3 輕輔助）。 */
     fun normal(
         ordered: List<CandidateItem>,
         barOrdered: List<CandidateItem>,

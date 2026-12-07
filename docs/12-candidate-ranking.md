@@ -6,12 +6,6 @@
 
 ## 固定候选条
 
-开关 `keyboard__candidate_algorithm`（默认开启）控制 App 侧候选增强。
-关闭后，候选条直接使用引擎前 `BAR_ITEMS`（48，首屏 12）项，保留重复项、全局下标与原始顺序；
-不应用完整匹配首位优先、单字补位或字典兜底。
-展开面板的推荐组显示最多 600 个原始引擎候选，音节分组只整理这些候选，组内保留引擎顺序和重复项。
-分组导航、逐段拼音确认、原码跨度、撤销与最终提交保护继续工作。引擎自己的词频与 userdb 学习不受影响。
-
 ```text
 前 64 条引擎候选，保留全局 index（常规态由 librime + KenLM/.gram + UserBigramGrammar + 引擎级 NeuralSentenceRescorer 排定）
 → 可选端侧 NeuralLmReranker 精排（本地热加载个人模型时生效）
@@ -30,7 +24,7 @@
 
 ## 学习与字频
 
-用户造词、常用字词频率与上下文转移学习已完全归属引擎与神经模型（App 侧已移除 `SelectionMemory` / `PhraseMemory` / `SegmentMemory`）：
+用户造词、常用字词频率与上下文转移学习均归属引擎与神经模型：
 
 | 来源 | 用途 |
 |---|---|

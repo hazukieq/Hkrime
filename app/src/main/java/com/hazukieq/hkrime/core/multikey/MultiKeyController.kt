@@ -28,7 +28,6 @@ interface Hakka12KeyHooks {
         segmentAnchor: Char?,
         segmented: Boolean,
         wantGroups: Boolean,
-        appRankingEnabled: Boolean,
         phonetics: List<PhoneticSelection>,
         preFetchedSnapshot: List<Array<String>>?,
         preFetchedInlinePrefix: String?,
@@ -48,13 +47,6 @@ class MultiKeyController(
 
     var snapshot: PanelSnapshot = PanelSnapshot.EMPTY
         private set
-
-    @Volatile var appRankingEnabled: Boolean = true
-        set(value) {
-            if (field == value) return
-            field = value
-            invalidateForOptions()
-        }
 
     @Volatile var phonetics: List<PhoneticSelection> = emptyList()
         set(value) {
@@ -129,13 +121,12 @@ class MultiKeyController(
         remaining: String,
         full: Boolean,
         constraint: String,
-        rankingEnabled: Boolean,
         loadAll: Boolean = false,
     ): String =
         "f|p${profile.id}|$remaining|${if (full) (if (loadAll) "all" else "full") else "bar"}" +
             (if (segmentAnchor == null) "" else "|a" + segmentAnchor!!.code) +
             (if (segmentMode) "|seg" else "") +
-            "|r${if (rankingEnabled) "1" else "0"}|h$constraint|o$optionsVersion|e$engineVersion${assocTag(profile)}"
+            "|h$constraint|o$optionsVersion|e$engineVersion${assocTag(profile)}"
 
     fun lookupCached(
         remaining: String,
@@ -145,7 +136,7 @@ class MultiKeyController(
         if (remaining.isEmpty()) return null
         val profile = MultiKeyProfile.active
         val constraint = PhoneticSelection.constraint(confirmed)
-        val key = fastCacheKey(profile, remaining, full, constraint, appRankingEnabled)
+        val key = fastCacheKey(profile, remaining, full, constraint)
         return cacheLookup(key) { it }
     }
 
@@ -153,7 +144,6 @@ class MultiKeyController(
     private var refreshJob: Job? = null
 
     fun refresh(immediate: Boolean = false, full: Boolean = false, loadAll: Boolean = false) {
-        val rankingEnabled = appRankingEnabled
         val gen = ++generation
         refreshJob?.cancel()
         refreshJob = scope.launch(RimeEngineExecutor.dispatcher) {
@@ -190,11 +180,10 @@ class MultiKeyController(
                                 full = full,
                                 segmentAnchor = segmentAnchor,
                                 segmented = segmentMode,
-                                appRankingEnabled = rankingEnabled,
                             ) + (if (full && loadAll) "|all" else "") +
                                 "|h" + constraint + "|o" + optionsVersion + "|e" + engineVersion +
                                 assocTag(profile)
-                            val fKey = fastCacheKey(profile, local.remaining, full, constraint, rankingEnabled, full && loadAll)
+                            val fKey = fastCacheKey(profile, local.remaining, full, constraint, full && loadAll)
                             val cached = cacheLookup(key) { it } ?: cacheLookup(fKey) { it }
                             val limit = when {
                                 !full -> BAR_CANDIDATES
@@ -235,7 +224,6 @@ class MultiKeyController(
                             segmentAnchor = segmentAnchor,
                             segmented = segmentMode,
                             wantGroups = full,
-                            appRankingEnabled = rankingEnabled,
                             phonetics = offLockConfirmed,
                             preFetchedSnapshot = offLockRaw,
                             preFetchedInlinePrefix = offLockPrefix,
@@ -245,7 +233,6 @@ class MultiKeyController(
                             local = local,
                             maxCandidates = offLockLimit,
                             wantGroups = full,
-                            appRankingEnabled = rankingEnabled,
                             phonetics = offLockConfirmed,
                             preFetchedSnapshot = offLockRaw,
                             preFetchedInlinePrefix = offLockPrefix,
