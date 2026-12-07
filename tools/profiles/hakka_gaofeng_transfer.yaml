@@ -193,6 +193,10 @@ concept_slots:
     triggers: ["才行", "才可以"]
     formal: 正得
     colloquial: 正得
+  - slot: JUST_OK
+    triggers: ["就行", "就行了"]
+    formal: 著得矣
+    colloquial: 著得矣
   - slot: GIRL
     triggers: ["女孩", "女孩子", "小姑娘"]
     formal: 女孩

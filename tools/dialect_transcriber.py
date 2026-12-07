@@ -647,6 +647,15 @@ class LexicalTransferDecider:
                 i += 1
                 continue
 
+            # L3-3b: Bare classifier `个` after copula/verb (`是个/真是个/来个/买个`) -> `只`
+            if w == "个" and (
+                tok.pos == "q"
+                or (prev_w and (prev_w.endswith("是") or prev_w in ("来", "有", "买", "做", "找", "拿", "给")))
+            ):
+                decisions.append(TransferDecision(w, "只", "L3_DISAMBIG", "bare_clf_ge->只", "q"))
+                i += 1
+                continue
+
             # L3-4: `到` disambiguation (achievement `倒` vs endpoint `到`)
             if w == "到" and prev_w:
                 last_prev = prev_w[-1]
@@ -704,9 +713,11 @@ class LexicalTransferDecider:
                 i += 1
                 continue
 
-            # L3-7: `地` disambiguation: only adverbial `地` (POS `uv` & not clause-final) -> `个`; nominal `地` (三摩地/土地) stays `地`
+            # L3-7: `地` disambiguation: only adverbial `地` (`uv`, preceded by non-quantifier & followed by predicate v/a/d/p) -> `个`
             if w == "地":
-                if tok.pos == "uv" and i < n - 1:
+                prev_is_num_q = bool(prev_w) and (tokens[i - 1].pos in ("m", "q") or prev_w[-1] in self.profile.num_clf_prefixes or prev_w.endswith("里"))
+                next_is_pred = bool(next_w) and tokens[i + 1].pos.startswith(("v", "a", "d", "p"))
+                if tok.pos == "uv" and not prev_is_num_q and next_is_pred:
                     decisions.append(TransferDecision(w, "个", "L3_DISAMBIG", "adverbial_de->个", tok.pos))
                 else:
                     decisions.append(TransferDecision(w, "地", "L3_DISAMBIG", "nominal_di_keep", tok.pos))
