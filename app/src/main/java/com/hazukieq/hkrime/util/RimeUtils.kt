@@ -25,12 +25,6 @@ object RimeUtils {
      * 在 IO 線程執行，記錄部署前後狀態與本次 glog，完成後通知界面。
      */
     suspend fun deploy(context: Context, full: Boolean = false) = withContext(Dispatchers.IO) {
-        // 全字母方案（客語 26 鍵、朙月拼音…）先補 App 適配 patch，再部署讓 patch 生效。
-        // 見 SchemaCompat：面板左列的音節分組靠候選 comment = 精確拼寫。
-        runCatching { SchemaCompat.ensureRimeLua(context) }
-            .onFailure { Timber.e(it, "SchemaCompat: rime.lua failed") }
-        runCatching { SchemaCompat.ensureForEnabledSchemas() }
-            .onFailure { Timber.e(it, "SchemaCompat failed before deploy") }
         // 部署日誌（覆蓋寫 `<userDataDir>/logs/hkrime-deploy.log`）：librime 的
         // `collecting entries from ...` / `rebuilding pack ...` / `Encode failure` 只在 logcat，
         // 用戶查「改了詞典為什麼不生效」時拿不到；這裡把這次部署的 logcat 整段落盤。
