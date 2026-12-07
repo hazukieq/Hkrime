@@ -205,6 +205,55 @@ concept_slots:
     triggers: ["知道", "晓得"]
     formal: 知得
     colloquial: 知得
+  # 亲属称谓概念槽（统一口语/书面同义称谓，全部采用系统规范用字）
+  - slot: KIN_GRANDPA
+    triggers: ["爷爷", "祖父"]
+    formal: 爷爷
+    colloquial: 阿公
+  - slot: KIN_GRANDMA
+    triggers: ["奶奶", "祖母"]
+    formal: 阿婆
+    colloquial: 阿婆
+  - slot: KIN_M_GRANDPA
+    triggers: ["外公", "姥爷", "外祖父"]
+    formal: 外公
+    colloquial: 姐公
+  - slot: KIN_M_GRANDMA
+    triggers: ["外婆", "姥姥", "外祖母"]
+    formal: 外婆
+    colloquial: 姐婆
+  - slot: KIN_FATHER_IN_LAW
+    triggers: ["岳父", "老丈人"]
+    formal: 岳父
+    colloquial: 丈人佬
+  - slot: KIN_MOTHER_IN_LAW
+    triggers: ["岳母", "丈母娘"]
+    formal: 岳母
+    colloquial: 丈人婆
+  - slot: KIN_HUSBAND_FATHER
+    triggers: ["公公"]
+    formal: 公公
+    colloquial: 家官爷
+  - slot: KIN_HUSBAND_MOTHER
+    triggers: ["婆婆"]
+    formal: 婆婆
+    colloquial: 家娘婆
+  - slot: KIN_ELDER_BRO
+    triggers: ["哥哥"]
+    formal: 哥哥
+    colloquial: 阿哥
+  - slot: KIN_ELDER_SIS
+    triggers: ["姐姐"]
+    formal: 姐姐
+    colloquial: 阿姊
+  - slot: KIN_YOUNGER_BRO
+    triggers: ["弟弟"]
+    formal: 弟弟
+    colloquial: 老弟
+  - slot: KIN_YOUNGER_SIS
+    triggers: ["妹妹"]
+    formal: 老妹
+    colloquial: 老妹
   # 数量/程度概念槽（对应语法体系 §8 `偌多 / 佇多 / 佇久`）
   - slot: DEG_MANY
     triggers: ["很多", "好多", "许多", "非常多", "特别多", "那么多", "这么多"]
@@ -470,11 +519,6 @@ l2_content:
   起来: 䟘身来
   孩子: 细人
   小孩: 细人
-  奶奶: 阿婆
-  丈母娘:
-    formal: 丈母娘
-    colloquial: 丈人婆
-  妹妹: 老妹
   赶集: 赶墟
   刚才: 头先
   以前: 往时

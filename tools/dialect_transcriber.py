@@ -214,6 +214,25 @@ def _load_authority_lexicon(paths: Sequence[str | Path]) -> frozenset[str]:
     return frozenset(words)
 
 
+_ORTHOGRAPHY_NORMALIZE: tuple[tuple[str, str], ...] = (
+    ("昌年婆", "丈人婆"),
+    ("昌年佬", "丈人佬"),
+    ("尔人", "汝人"),
+    ("木该", "木該"),
+    ("恁久", "佇久"),
+    ("恁多", "佇多"),
+    ("忘记开了", "忘记开矣"),
+    ("惗倒了", "惗倒矣"),
+)
+
+
+def _normalize_orthography(word: str) -> str:
+    for old, new in _ORTHOGRAPHY_NORMALIZE:
+        if old in word:
+            word = word.replace(old, new)
+    return word
+
+
 def load_parallel_vocab(
     paths: Sequence[str | Path],
     blocked: frozenset[str] = frozenset(),
@@ -249,7 +268,7 @@ def load_parallel_vocab(
             parts = line.split("\t")
             if len(parts) < 4:
                 continue
-            dial = parts[0].strip()
+            dial = _normalize_orthography(parts[0].strip())
             gloss = parts[3].strip()
             if not dial or not gloss or len(dial) > 4 or dial in exclude_targets:
                 continue
@@ -573,6 +592,23 @@ class LexicalTransferDecider:
                 i += 2
                 continue
 
+            # L3-1b: Locative demonstrative after `在/到/去/来` (语法体系 §2 `#107 吾在埕，尔在介埕`)
+            #   `在这 -> 在埕`, `在那 -> 在介埕`, `在哪 -> 在哪埕` (when not followed by a classifier/noun)
+            if (
+                w in ("这", "那", "哪")
+                and prev_w in ("在", "到", "去", "来")
+                and (not next_w or tokens[i + 1].pos.startswith(("v", "d", "u", "y", "c", "p")) or next_w in ("里", "儿"))
+            ):
+                if next_w in ("里", "儿"):
+                    loc = "埕" if (w == "这" and prev_w == "在") else ("亟埕" if w == "这" else ("介埕" if w == "那" else "哪埕"))
+                    decisions.append(TransferDecision(w + next_w, loc, "L3_DISAMBIG", f"loc_dem:{prev_w}+{w}{next_w}->{loc}", "r"))
+                    i += 2
+                    continue
+                loc = "埕" if (w == "这" and prev_w == "在") else ("亟埕" if w == "这" else ("介埕" if w == "那" else "哪埕"))
+                decisions.append(TransferDecision(w, loc, "L3_DISAMBIG", f"loc_dem:{prev_w}+{w}->{loc}", "r"))
+                i += 1
+                continue
+
             # L3-2: Bare pronoun directly before kinship/possession noun (e.g. 我家 -> 我家/吾屋家, 你鞋 -> 汝鞋)
             if w in self.profile.possessive_pronouns and next_w in ("家", "屋家", "鞋", "手", "妈", "爸", "哥", "弟", "姐", "妹"):
                 tgt = self.profile.possessive_pronouns[w]["bare"]
@@ -791,10 +827,10 @@ class LexicalTransferDecider:
         return seg
 
     def _try_morph_decomp(self, w: str, pos: str, register: str) -> tuple[str, str] | None:
-        if len(w) < 2 or len(w) > 3 or w in self.l0_all or w in self.profile.literary_neg_keep:
+        if len(w) < 2 or len(w) > 4 or w in self.l0_all or w in self.profile.literary_neg_keep:
             return None
         # 1. `X + 是` (2-3 chars: 真是->真係, 只是->只係, 而是->而係, 是否是->是否係)
-        if w.endswith("是") and "是" in self.profile.l1_functional:
+        if len(w) <= 3 and w.endswith("是") and "是" in self.profile.l1_functional:
             prefix = w[:-1]
             if (len(prefix) == 1 and prefix in "真只总都也还便倒才就却更偏仍本而") or prefix in ("是否", "或者", "抑或", "尤其"):
                 p_tgt = self._lookup_inner(prefix, register)
@@ -815,20 +851,20 @@ class LexicalTransferDecider:
                 de_tgt = self.profile.l1_functional["的"][register]
                 return p_tgt + de_tgt, f"morph_x_de:{w}->{p_tgt+de_tgt}"
         # 2b. `Adj/V + 点(儿)` -> `Adj/V + 啲(儿)` (语法体系 §13.2 `早啲儿/快啲/慢啲/做啲/食啲/买啲`)
-        if w.endswith(("点", "点儿")) and w not in ("一点", "两点", "三点", "四点", "五点", "六点", "七点", "八点", "九点", "十点", "重点", "优点", "缺点", "特点", "观点", "焦点", "热点", "考点", "盲点", "起点", "终点", "节点", "要点", "难点", "亮点", "污点", "冰点", "沸点", "弱点", "卖点", "看点", "痛点", "拐点", "盘点", "清点", "指点", "点点"):
+        if len(w) <= 3 and w.endswith(("点", "点儿")) and w not in ("一点", "两点", "三点", "四点", "五点", "六点", "七点", "八点", "九点", "十点", "重点", "优点", "缺点", "特点", "观点", "焦点", "热点", "考点", "盲点", "起点", "终点", "节点", "要点", "难点", "亮点", "污点", "冰点", "沸点", "弱点", "卖点", "看点", "痛点", "拐点", "盘点", "清点", "指点", "点点"):
             stem = w[:-2] if w.endswith("点儿") else w[:-1]
             if len(stem) == 1 and stem in "早晚快慢大小多少长短高低远近好轻重软硬松紧亮黑热冷清做吃喝买看读听写讲拿找学玩给放加减留省":
                 s_tgt = self._lookup_inner(stem, register)
                 sfx = "啲儿" if w.endswith("点儿") or stem == "早" else "啲"
                 return s_tgt + sfx, f"morph_adj_v_dian:{w}->{s_tgt+sfx}"
-        # 3. `不 / 没 + rest` (2-3 chars, e.g. 不止->无止, 没事->冇事, 没什么->冇儿該, 不愿意->无愿意)
-        if w[0] in ("不", "没") and w[0] in self.profile.l1_functional:
+        # 3. `不 / 没 + rest` (2-4 chars, POS-gated: excludes idioms `pos == "i"` like 不可思议/不知所措)
+        if w[0] in ("不", "没") and w[0] in self.profile.l1_functional and pos != "i":
             # Do not split 3-char V+不+C potential complements here (Stage 3 handles them)
             if not (len(w) == 3 and w[1] == "不"):
                 neg_tgt = self.profile.l1_functional[w[0]][register]
                 rest = w[1:]
                 rest_tgt = self._lookup_inner(rest, register)
-                if len(w) == 2 or rest in self.profile.l1_functional or rest in self.profile.l2_content:
+                if len(w) in (2, 3, 4):
                     return neg_tgt + rest_tgt, f"morph_neg_prefix:{w[0]}+{rest}"
         # 4. Demonstrative prefix `这 / 那 / 哪` (2-3 chars, e.g. 这边->亟边, 那本书->介本书)
         if w[0] in ("这", "那", "哪") and w[0] in self.profile.l1_functional:
