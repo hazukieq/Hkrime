@@ -662,23 +662,42 @@ class TextInputManager private constructor() :
             EditPanelController.EditAction.COPY -> ic.performContextMenuAction(android.R.id.copy)
             EditPanelController.EditAction.CUT -> {
                 resetEditSelectionAnchor()
-                if (!ic.performContextMenuAction(android.R.id.cut)) {
-                    sendKey(KeyEvent.KEYCODE_X, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON)
+                val cutText = runCatching { ic.getSelectedText(0)?.toString() }.getOrNull().orEmpty()
+                val ok = ic.performContextMenuAction(android.R.id.cut) ||
+                    run { sendKey(KeyEvent.KEYCODE_X, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON); true }
+                if (ok && cutText.isNotEmpty()) {
+                    activeEditorInstance.recordUndoDelete(cutText)
                 }
             }
             EditPanelController.EditAction.PASTE -> {
                 resetEditSelectionAnchor()
-                ic.performContextMenuAction(android.R.id.paste)
+                val clipText = runCatching {
+                    val cm = trime.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                        as? android.content.ClipboardManager
+                    cm?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(trime)?.toString()
+                }.getOrNull().orEmpty()
+                if (ic.performContextMenuAction(android.R.id.paste) && clipText.isNotEmpty()) {
+                    activeEditorInstance.recordUndoInsert(clipText)
+                }
             }
             EditPanelController.EditAction.UNDO -> {
                 resetEditSelectionAnchor()
-                if (!ic.performContextMenuAction(android.R.id.undo)) {
-                    sendKey(KeyEvent.KEYCODE_Z, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON)
+                if (!activeEditorInstance.performImeUndo()) {
+                    if (!ic.performContextMenuAction(android.R.id.undo)) {
+                        sendKey(KeyEvent.KEYCODE_Z, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON)
+                    }
                 }
             }
             EditPanelController.EditAction.DELETE -> {
                 resetEditSelectionAnchor()
+                val deleted = runCatching {
+                    ic.getSelectedText(0)?.toString()?.takeIf { it.isNotEmpty() }
+                        ?: ic.getTextBeforeCursor(1, 0)?.toString()
+                }.getOrNull().orEmpty()
                 sendKey(KeyEvent.KEYCODE_DEL)
+                if (deleted.isNotEmpty()) {
+                    activeEditorInstance.recordUndoDelete(deleted)
+                }
             }
         }
     }
@@ -932,8 +951,15 @@ class TextInputManager private constructor() :
         // 面板可能被 submit() 自動收起（上屏後無剩餘碼），箭頭方向要跟著回到 ▼
         candidateView?.setPanelOpen(candidatePanelController?.isShown == true)
         syncKeyboardSyllableSidebar(snapshot)
-        // 首選變化或上一幀未完成讀音渲染時補畫 preedit，使用已發布快照。
-        if (preferredChanged && (Rime.isComposing() || composition.active)) refreshPreeditAfterSnapshot()
+        // 首選變化或上一幀未完成讀音渲染時補畫 preedit，使用已發布快照；
+        // 同時同步嵌入式輸入框預覽（内部有等值去重，未變化時 0 開銷）。
+        if (Rime.isComposing() || composition.active) {
+            if (preferredChanged) {
+                refreshPreeditAfterSnapshot()
+            } else {
+                activeEditorInstance.updateComposingText()
+            }
+        }
     }
 
     /** 同步標準非 26 鍵原生左側固定列（與 KeyboardView 同屬鍵盤層，不隨覆蓋面板開合反覆顯隱）。 */

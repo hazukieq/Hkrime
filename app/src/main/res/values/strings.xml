@@ -92,7 +92,6 @@
     <string-array name="keyboard__inline_entries">
         <item>Preview</item>
         <item>Composition</item>
-        <item>Input</item>
         <item>None</item>
     </string-array>
     <string-array name="other__ui_mode_entries">

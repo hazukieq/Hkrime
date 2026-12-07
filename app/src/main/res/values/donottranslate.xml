@@ -26,7 +26,6 @@
     <string-array name="keyboard__inline_values">
         <item>preview</item>
         <item>composition</item>
-        <item>input</item>
         <item>none</item>
     </string-array>
     <string-array name="other__ui_mode_values">

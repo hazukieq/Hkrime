@@ -113,6 +113,22 @@ object PreeditPresentation {
     }
 
     /**
+     * 供嵌入式「首選詞」預覽直接取當前已發布快照的 `已選文字 + 首選詞`。
+     * 若新按鍵的異步快照尚未到達（`frame.input != input`），返回 `null` 表示暫緩更新，
+     * 避免在快照落地前的瞬間把輸入框內預覽清空閃爍。
+     */
+    fun currentPreviewOrNull(input: String): String? {
+        val current = state
+        if (input.isEmpty()) return current.selected
+        val frame = current.frame?.takeIf { it.input == input } ?: return null
+        return when {
+            frame.inline.isNotEmpty() -> current.selected + frame.inline
+            frame.text.isNotEmpty() -> current.selected + frame.text
+            else -> current.selected
+        }
+    }
+
+    /**
      * 返回當前 preedit 文本中「已確認音節」的字元區間 `[start, end)`，用於懸浮編碼條加下劃線區分已確認與未確認段。
      * 無已確認音節或與當前文本不匹配時返回 null。
      */

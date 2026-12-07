@@ -91,7 +91,6 @@
     <string-array name="keyboard__inline_entries">
         <item>首選</item>
         <item>編碼</item>
-        <item>輸入碼</item>
         <item>無</item>
     </string-array>
     <string-array name="other__ui_mode_entries" >

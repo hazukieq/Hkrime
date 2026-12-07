@@ -90,7 +90,6 @@
     <string-array name="keyboard__inline_entries">
         <item>首选词</item>
         <item>拼音</item>
-        <item>原始编码</item>
         <item>不显示</item>
     </string-array>
     <string-array name="other__ui_mode_entries" >

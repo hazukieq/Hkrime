@@ -34,6 +34,60 @@ class EditorInstance(private val ims: InputMethodService) {
     var lastCommittedText: CharSequence = ""
     private var lastInlineComposingText: String = ""
 
+    private sealed class EditUndoOp {
+        data class Insert(val text: String) : EditUndoOp()
+        data class Delete(val text: String) : EditUndoOp()
+    }
+    private val undoStack = ArrayDeque<EditUndoOp>()
+    private var undoOwnerPackage: String? = null
+    private var undoOwnerFieldId: Int = 0
+    private val maxUndoOps = 24
+
+    private fun syncUndoOwner() {
+        val ei = editorInfo
+        val pkg = ei?.packageName
+        val fid = ei?.fieldId ?: 0
+        if (pkg != undoOwnerPackage || fid != undoOwnerFieldId) {
+            undoStack.clear()
+            undoOwnerPackage = pkg
+            undoOwnerFieldId = fid
+        }
+    }
+
+    fun recordUndoInsert(text: String) {
+        if (text.isEmpty()) return
+        syncUndoOwner()
+        if (undoStack.size >= maxUndoOps) undoStack.removeFirst()
+        undoStack.addLast(EditUndoOp.Insert(text))
+    }
+
+    fun recordUndoDelete(text: String) {
+        if (text.isEmpty()) return
+        syncUndoOwner()
+        if (undoStack.size >= maxUndoOps) undoStack.removeFirst()
+        undoStack.addLast(EditUndoOp.Delete(text))
+    }
+
+    fun performImeUndo(): Boolean {
+        val ic = inputConnection ?: return false
+        syncUndoOwner()
+        while (undoStack.isNotEmpty()) {
+            when (val op = undoStack.removeLast()) {
+                is EditUndoOp.Insert -> {
+                    val n = op.text.length
+                    val before = runCatching { ic.getTextBeforeCursor(n, 0)?.toString() }.getOrNull()
+                    if (before == op.text) {
+                        return ic.deleteSurroundingText(n, 0)
+                    }
+                }
+                is EditUndoOp.Delete -> {
+                    return ic.commitText(op.text, 1)
+                }
+            }
+        }
+        return false
+    }
+
     fun resetInlineComposingCache() {
         lastInlineComposingText = ""
     }
@@ -47,6 +101,8 @@ class EditorInstance(private val ims: InputMethodService) {
         if (!textInputManager.commitEditorText(text.toString(),
                 com.hazukieq.hkrime.core.multikey.CompositionSession.EditorIdentity(editorInfo, ic)) { ic.commitText(text, 1) }) return false
         lastCommittedText = text
+        lastInlineComposingText = ""
+        recordUndoInsert(text.toString())
         com.hazukieq.hkrime.util.SentenceCorpusRecorder.onCommitText(
             text, editorInfo, Rime.getSchemaId(),
         )
@@ -77,16 +133,29 @@ class EditorInstance(private val ims: InputMethodService) {
 
     fun updateComposingText() {
         val isHwMode = (ims as? Trime)?.isHardwareKeyboardModeActive == true
-        // 切換焦點可由宿主自行結束 composing，不能靠事後取消阻止未選內容上屏。
-        // 十二鍵的待選狀態只畫在輸入法 preedit，全部選完才經提交許可寫入宿主。
-        if (!isHwMode && (textInputManager.isMultiKeyMode() || textInputManager.hasTwelveKeySession())) return
         val ic = inputConnection ?: return
         val inlineMode = if (isHwMode) prefs.keyboard.hwInlinePreedit else prefs.keyboard.inlinePreedit
+        val isMultiKey = !isHwMode && (textInputManager.isMultiKeyMode() || textInputManager.hasTwelveKeySession())
         val composingText = when (inlineMode) {
             InlineModeType.INLINE_PREVIEW ->
-                Rime.getComposingText()
-            InlineModeType.INLINE_COMPOSITION -> Rime.getCompositionText()
-            InlineModeType.INLINE_INPUT -> Rime.RimeGetInput()
+                if (isMultiKey) {
+                    val inp = Rime.RimeGetInput().orEmpty()
+                    val preview = com.hazukieq.hkrime.core.multikey.PreeditPresentation.currentPreviewOrNull(inp)
+                    if (preview == null) {
+                        val fallback = Rime.getComposingText().orEmpty()
+                        if (fallback.isEmpty()) return
+                        fallback
+                    } else {
+                        preview
+                    }
+                } else {
+                    Rime.getComposingText()
+                }
+            InlineModeType.INLINE_COMPOSITION, InlineModeType.INLINE_INPUT ->
+                com.hazukieq.hkrime.core.panel.TableDisplayXlit.apply(
+                    Rime.getSchemaId(),
+                    Rime.getCompositionText().orEmpty(),
+                )
             else -> ""
         }.orEmpty()
         // 快速路徑：INLINE_NONE 或空串且上次已清空，跳過昂貴的同步 Binder IPC（getSelectedText）
