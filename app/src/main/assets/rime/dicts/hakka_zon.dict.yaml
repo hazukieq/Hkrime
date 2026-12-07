@@ -3912,11 +3912,10 @@ QQ好友		150000
 去念	si nziam	550000
 无晓读	mo sau tuk	500000
 
-# === 论文《高峰客家话研究》增补方言词汇（新增方言词 2076） ===
+# === 论文《高峰客家话研究》增补方言词汇（系统用字规范化后新增 1910） ===
 天河	ten ho	25000
 咒罗风	ziu lo fung	25000
 日头晒倒	nzit teu thai dau	25000
-日头𤊶	nzit teu lat	25000
 天火	ten fo	25000
 晒倒	thai dau	25000
 月光照倒	nziet gong zau dau	25000
@@ -3924,7 +3923,6 @@ QQ好友		150000
 天星射屎	ten thin sa si	25000
 台风	toi fung	25000
 薄云	pok jun	25000
-火蛇叶	fo sa jap	25000
 小雨	thiau ji	25000
 雷阵雨	lui cin ji	25000
 落雪	lok thet	25000
@@ -3940,13 +3938,9 @@ QQ好友		150000
 牛暗窝	nziu qam vo	25000
 平原	pin nzien	25000
 旱地	hon ti	25000
-地勒	ti lak	25000
 荒地	fong ti	25000
 斜坡	cia po	25000
 沙土	tha tu	25000
-河坜	ho lak	25000
-坜儿	lak r	25000
-河坜唇	ho lak sun	25000
 沟坜	geu lak	25000
 田沟	ten geu	25000
 陂头	bi teu	25000
@@ -3955,9 +3949,7 @@ QQ好友		150000
 水井	sui ziang	25000
 水渠	sui ki	25000
 胡坜坑	fu lak hang	25000
-水函窿	sui ham lung	25000
 生水	thang sui	25000
-浣水	me sui	25000
 塘碶	tong ce	20000
 水窝	sui vo	25000
 水库	sui ku	25000
@@ -3991,8 +3983,6 @@ QQ好友		150000
 火种	fo zung	25000
 以上	ji song	25000
 以下	ji ha	25000
-督底	duk dai	25000
-知背	di boi	25000
 正面	zin men	25000
 背面	boi men	25000
 对面	dui men	25000
@@ -4002,12 +3992,9 @@ QQ好友		150000
 中央	zung jong	25000
 半路	ban lu	25000
 地方	ti fong	25000
-田唇	ten sun	25000
 以前	ji cen	25000
 以后	ji heu	25000
-今娜	gim na	25000
 后来	heu loi	25000
-今娜下儿	gim na han r	25000
 平时	pin si	25000
 今年	gim nzien	25000
 明年	min nzien	25000
@@ -4015,7 +4002,6 @@ QQ好友		150000
 后年	heu nzien	25000
 大后年	tai heu nzien	25000
 往年	vong nzien	25000
-三十奔夜	tham sip bun ja	25000
 过年	go nzien	25000
 二月	nzi nziet	25000
 三月	tham nziet	25000
@@ -4028,8 +4014,6 @@ QQ好友		150000
 十月	sip nziet	25000
 十一月	sip jit nziet	25000
 十二月	sip nzi nziet	25000
-前奔日	cen bun nzit	25000
-大前奔日	tai cen bun nzit	25000
 半夜	ban ja	25000
 初一	co jit	25000
 初二	co nzi	25000
@@ -4067,8 +4051,6 @@ QQ好友		150000
 一星期	jit thin ki	25000
 上半夜	song ban ja	25000
 下半夜	ha ban ja	25000
-耐夜	nai ja	25000
-日甲夜	nzit gap ja	25000
 到时间	dau si gan	25000
 过时间	go si gan	25000
 较钟	gau zung	25000
@@ -4096,40 +4078,28 @@ QQ好友		150000
 松鼠	cung cu	25000
 鸡头	gai teu	25000
 野鸭	ja qap	25000
-雕儿	diau r	25000
 白鸽儿	pak gap r	25000
 老鹰	lau jin	25000
 鹞婆	jau po	25000
 猫头鹰	miau teu jin	25000
-屎公雕	si gung diau	25000
-河毕儿	ho bit r	25000
 凤凰	fung vong	25000
 红边泥蛇	fung ben nai sa	25000
-羊页儿	jong jap r	25000
 蟧蠄	lia kia	20000
-黄蛰	vong cat	25000
 蛁盐儿	ze jam r	20000
-青蛁	ciang ze	20000
 大蛁	tai ze	20000
-马娘狂	ma long kong	25000
 蜂王	fung vong	25000
 黄牯狗	vong gu geu	25000
-鼻齉蜂	pi nung fung	25000
 地蜜	ti met	25000
 阿啤窦	qa be deu	25000
 土狗儿	tu geu r	25000
-志炸虫	zi za cung	25000
 瓢虫	piau cung	25000
 绿虻	luk mang	25000
 观碑王	gon bi vong	25000
 牛虱	nziu thit	25000
-鸡支	gai zi	25000
 鼻齉虫	pi nung cung	25000
 蛆虫	cu cung	25000
 樟树蚕	zong su cam	25000
-蟮公	sen gung	20000
 蛤解儿	gep gai r	25000
-念解儿	nziam gai r	25000
 石螺	sak lo	25000
 田螺	ten lo	25000
 鱼子	ngh zu	25000
@@ -4143,9 +4113,7 @@ QQ好友		150000
 水牛墩	sui nziu dun	25000
 马鬃	ma zung	25000
 猪鬃	zu zung	25000
-鸡记	gai gi	25000
 鸡瘌痢	gai lat li	25000
-鸡肫	gai kin	25000
 雕嘴	diau zoi	25000
 蟧蠄网	lia kia mong	20000
 蟧蠄丝	lia kia thi	20000
@@ -4164,7 +4132,6 @@ QQ好友		150000
 猪花	zu fa	25000
 杂生鸡	cap thang gai	25000
 菢窦鸡	pu deu gai	25000
-赖菢鸡	lai pu gai	25000
 土鸡	tu gai	25000
 饲料鸡	cu liau gai	25000
 芦花鸡	lu fa gai	25000
@@ -4184,8 +4151,6 @@ QQ好友		150000
 淡菜	tam coi	25000
 螺肉	lo nziuk	25000
 缸撬	gong kiau	25000
-箭拐	zen gai	25000
-念拐儿	nziam gai r	25000
 山笑	than thiau	25000
 杉树皮	cam su pi	25000
 柳树	liu su	25000
@@ -4202,7 +4167,6 @@ QQ好友		150000
 葡萄	pu tau	25000
 粉蕉	fun ziau	25000
 三华李	tham fa li	25000
-碌碡果	luk puk go	25000
 白肉蔗	pak nziuk za	25000
 乌肉蔗	vu nziuk za	25000
 向日葵	song nzit kui	25000
@@ -4211,8 +4175,6 @@ QQ好友		150000
 茅草	mau cau	25000
 杨蓝	jong lam	25000
 盖蓝	goi lam	25000
-鲁箕	lu gi	25000
-辣蓼	lat liau	25000
 鸡冠花	gai gon fa	25000
 莲藕花	len ngau fa	25000
 八角	bat gok	25000
@@ -4224,47 +4186,35 @@ QQ好友		150000
 竹膜	zuk mok	25000
 竹节	zuk zet	25000
 毛竹	mau zuk	25000
-大捏竹	tai net zuk	25000
-细捏竹	the net zuk	25000
 晚春谷	man cun guk	25000
-胖谷	pang guk	25000
 谷种	guk zung	25000
 稗子	pai zu	25000
-包粟	bau thuk	25000
-包粟芯	bau thuk thim	25000
-包粟渣	bau thuk za	25000
-包粟梗	bau thuk gang	25000
-包粟苗	bau thuk miau	25000
+苞粟苗	bau thuk miau	25000
 面麦	men mak	25000
 豆儿	teu r	25000
 黄豆	vong teu	25000
 刀豆	dau teu	25000
-牙懒豆	nga lan teu	25000
 蚕豆	cam teu	25000
 饭豆	fan teu	25000
 绿豆	luk teu	25000
 红豆	fung teu	25000
 豆壳	teu hok	25000
 大豆	tai teu	25000
-蕃茄	fan kio	25000
-蟹瓜	hai ga	25000
 油麦菜	jiu mak coi	25000
 同勺麦	tung sok mak	25000
 油菜	jiu coi	25000
-捏心菜	net thim coi	25000
 金针	gim zim	25000
 蒜子	thon zu	25000
 辣椒	lat ziau	25000
 胡椒	fu ziau	25000
-红瓤瓜	fung nong ga	25000
 瓜瓤	ga nong	25000
 丝瓜布	thi ga bu	25000
 大薯	tai su	25000
-雕儿薯	diau r su	25000
+鸟儿薯	diau r su	25000
 香芋	song vu	25000
 番鬼芋	fan gui vu	25000
 薯菇	su ku	25000
-包粟粉	bau thuk fun	25000
+苞粟粉	bau thuk fun	25000
 高粱	gau liong	25000
 大米	tai mi	25000
 早春米	zau cun mi	25000
@@ -4324,10 +4274,6 @@ QQ好友		150000
 塘角鱼草	tong gok ngh cau	25000
 地胆头	ti dam teu	25000
 假麻甲	ga ma gap	25000
-嚗果	bak go	20000
-灯钩捏	den geu net	25000
-镬盖捏	vok goi net	25000
-黄霜捏	vong thong net	25000
 油柑树	jiu gam su	25000
 大油柑	tai jiu gam	25000
 香胶树	song gau su	25000
@@ -4343,7 +4289,6 @@ QQ好友		150000
 桐油果	tung jiu go	25000
 苦楝果	fu len go	25000
 更榕果	gang jung go	25000
-百基树	bak gi su	25000
 泥竹	nai zuk	25000
 枫树叶	fung su jap	25000
 木棉花	muk men fa	25000
@@ -4377,18 +4322,11 @@ QQ好友		150000
 苏茅花	thu mau fa	25000
 双串	thung con	25000
 面墩	men dun	25000
-眼眨毛	ngan nziap mau	20000
 鼻公头儿	pi gung teu r	25000
 老虎牙	lau fu nga	25000
 门牙	mun nga	25000
-下耙	ha pa	25000
 喉咙	heu lung	25000
 喉咙梗	heu lung gang	20000
-背瓢	boi nong	25000
-勒拆	lak cak	25000
-勒拆窝	lak cak vo	25000
-肚脐办	du ci pan	25000
-手踭督	siu zang duk	25000
 手背	siu boi	25000
 手心	siu thim	25000
 手腕	siu von	25000
@@ -4396,7 +4334,6 @@ QQ好友		150000
 脚心	giok thim	25000
 脚背	giok boi	25000
 脚底	giok dai	25000
-脚踭督	giok zang duk	25000
 脚㜣肉	giok nen nziuk	20000
 核仁儿	hak jin r	20000
 小肠	thiau cong	25000
@@ -4408,7 +4345,6 @@ QQ好友		150000
 眼屎	ngan si	25000
 耳屎	nzi si	25000
 鼻水	pi sui	25000
-鼻膿	pi nung	25000
 口水	heu sui	25000
 乌蝇屎	vu jin si	25000
 胎记	toi gi	25000
@@ -4430,9 +4366,6 @@ QQ好友		150000
 鸭嫲蹄	qap ma tai	25000
 鸭嫲脚	qap ma giok	25000
 阿公	qa gung	25000
-爷娘	ja qoi	25000
-阿婺	qa me	25000
-后来娘	heu loi qoi	25000
 老公	lau gung	25000
 老婆	lau po	25000
 阿哥	qa go	25000
@@ -4450,23 +4383,19 @@ QQ好友		150000
 子孙	zu thun	25000
 孙子	thun zu	25000
 孙女儿	thun ngh r	25000
-伯婺	bak me	25000
-叔婺儿	suk meng r	25000
 侄女儿	cit ngh r	25000
-大舅婺	tai kiu me	25000
-舅婺	kiu me	25000
+大舅姆	tai kiu me	25000
 表哥	biau go	25000
 表嫂	biau thau	25000
 外甥女	ngoi thang ngh	25000
 外孙	ngoi thun	25000
 外孙女	ngoi thun ngh	25000
 家娘婆	ga nziong po	25000
-契娘	ke qoi	25000
 亲戚	cin cit	25000
 乡巴佬	song ba lau	25000
 外地人	ngoi ti nzin	25000
 外国人	ngoi get nzin	25000
-子家夸人	zu ga ka nzin	25000
+自家下人	zu ga ka nzin	25000
 外人	ngoi nzin	25000
 同年	tung nzien	25000
 外行	ngoi hong	25000
@@ -4483,17 +4412,13 @@ QQ好友		150000
 外哥	ngoi go	25000
 外老弟	ngoi lau tai	25000
 叔伯兄弟	suk bak sung ti	25000
-亲家娘	cin ga qoi	25000
-阿婺夸	qa me ka	25000
 主人	zu nzin	25000
 长辈	zong bui	25000
 老辈	lau bui	25000
 同辈	tung bui	25000
 晚辈	man bui	25000
-老㜷	lau me	20000
 老姆儿	lau meng r	20000
 老人	lau nzin	25000
-𡜵娘嫲	bu nziong ma	25000
 新娘公	thin nziong gung	25000
 新娘儿	thin nziong r	25000
 情人	cin nzin	25000
@@ -4511,14 +4436,13 @@ QQ好友		150000
 贫农	pin nung	25000
 地主	ti zu	25000
 石匠	sak thiong	25000
-做先礼嘅人	zo then li ge nzin	25000
+做先礼个人	zo then li ge nzin	25000
 厨手	cu siu	25000
 屠坊佬	tu fong lau	25000
 歌手	go siu	25000
 猎人	liap nzin	25000
-掌牛阿僬儿	zong nziu qa ziau r	20000
+掌牛亚僬儿	zong nziu qa ziau r	20000
 闲佬	han lau	20000
-箍腰佬儿	keu jau lau r	25000
 好人	hau nzin	25000
 坏人	fai nzin	25000
 犯人	fan nzin	25000
@@ -4527,28 +4451,25 @@ QQ好友		150000
 皇帝	vong di	25000
 农民	nung min	25000
 代表	toi biau	25000
-屋夸	quk ka	25000
 灶门	zau mun	25000
 灶眼	zau ngan	25000
-烟通	jen tung	25000
 粮食	liong sit	25000
 禾埕	vo tang	20000
 菜园	coi jen	25000
 牛栏	nziu lan	25000
 猪栏	zu lan	25000
 鸡窦	gai deu	25000
-雕儿窦	diau r deu	25000
+鸟儿窦	diau r deu	25000
 蜜蜂笼	met fung lung	25000
 黄蜂窦	vong fung deu	25000
 蚁公窦	ni gung deu	25000
 猪搚	zu lep	20000
 鸡搚	gai lep	20000
-雕儿笼	diau r lung	25000
+鸟儿笼	diau r lung	25000
 檐鸡	jam gai	25000
 大梁	tai liong	25000
 二梁	nzi liong	25000
 桷子	gok zu	25000
-门鬼儿	mun gui r	25000
 门脚	mun giok	25000
 门头板	mun teu ban	25000
 门蹄	mun tai	25000
@@ -4585,7 +4506,6 @@ QQ好友		150000
 汽车	si ca	25000
 牛车	nziu ca	25000
 木车	muk ca	25000
-车灵	ca lin	25000
 车髀	ca bi	25000
 木轮心	muk lun thim	25000
 轮儿	leng r	20000
@@ -4633,7 +4553,6 @@ QQ好友		150000
 马蹄凹	ma tai ngap	20000
 天花板	ten fa ban	25000
 火炉	fo lu	25000
-禾寮	vo liau	25000
 牛寮	nziu liau	25000
 单衫	dan tham	25000
 衫领	tham liang	25000
@@ -4667,7 +4586,6 @@ QQ好友		150000
 草帽	cau mau	25000
 头巾	teu gin	25000
 揹带	bi dai	25000
-手轭	siu qak	25000
 颈链	giang len	25000
 长命锁	cong miang tho	25000
 唐装	tong zong	25000
@@ -4706,8 +4624,6 @@ QQ好友		150000
 铁圈	tet ken	25000
 锅架	go ga	25000
 铁猫儿	tet miau r	25000
-灰趟	foi tong	25000
-火甲	fo gap	25000
 茶壶	ca fu	25000
 钵头	bat teu	25000
 宾盘	bin pan	25000
@@ -4821,8 +4737,8 @@ QQ好友		150000
 高长凳	gau cong den	25000
 矮长凳	qai cong den	25000
 床凳	cong den	25000
-明床板	min cong ban	25000
-明床栏	min cong lan	25000
+眠床板	min cong ban	25000
+眠床栏	min cong lan	25000
 架床	ga cong	25000
 沙发床	tha fat cong	25000
 帐簾	zong liam	25000
@@ -4855,7 +4771,7 @@ QQ好友		150000
 洗身桶	the sin tung	25000
 洗碗布	the von bu	25000
 火烘棚	fo vun pang	20000
-趟批	tong pai	20000
+摥批	tong pai	20000
 灰批	foi pai	20000
 吊砣	diau to	25000
 胡须刀	fu thi dau	25000
@@ -4885,16 +4801,14 @@ QQ好友		150000
 犁脚	lai giok	25000
 牛藤	nziu ten	25000
 九齿耙	giu ci pa	25000
-趟耙	tong pa	25000
-趟儿	tong r	25000
-大趟耙	tai tong pa	25000
+摥儿	tong r	25000
+大摥耙	tai tong pa	25000
 齿锄	ci co	25000
 鎒儿	nap r	20000
 水车	sui ca	25000
 光斗	gong deu	25000
 龙骨车	lung gut ca	25000
 潘桶	pan tung	25000
-粪箕	bun gi	25000
 米箩	mi lo	25000
 禾落	vo lok	25000
 草杠	cau gong	25000
@@ -4971,7 +4885,7 @@ QQ好友		150000
 情歌	cin go	25000
 跳舞	tiau vu	25000
 电影	ten jang	25000
-厌盐逸	jam jam jat	25000
+掞盐逸	jam jam jat	25000
 内盐逸	nui jam jat	25000
 铃儿	lang r	25000
 喇叭	la ba	25000
@@ -5008,14 +4922,12 @@ QQ好友		150000
 八字	bat thu	25000
 看人	kon nzin	25000
 聘金	pin gim	25000
-下羹水	ha gang sui	25000
 酒期	ziu ki	25000
 喜酒	si ziu	25000
 嫁妆	ga zong	25000
 花轿	fa kiau	25000
 交杯酒	gau bui ziu	25000
-带有身嘅奔娘嫲	dai jiu sin ge bun nziong ma	25000
-碓岁	doi thoi	25000
+带有身个妇娘嫲	dai jiu sin ge bun nziong ma	25000
 头胎	teu toi	25000
 佛堂	fut tong	25000
 冥币	men bi	25000
@@ -5094,7 +5006,6 @@ QQ好友		150000
 糯米饭	no mi fan	25000
 米粉	mi fun	25000
 饭汤	fan tong	25000
-饭𤊶	fan lat	25000
 食朝	sit zau	25000
 面粉	men fun	25000
 面条	men tiau	25000
@@ -5104,7 +5015,7 @@ QQ好友		150000
 鸡头粄	gai teu ban	25000
 米花	mi fa	25000
 酸菜	thon coi	25000
-包粟羹	bau thuk gang	25000
+苞粟羹	bau thuk gang	25000
 牛肉	nziu nziuk	25000
 牛腩	nziu nam	25000
 猪肉	zu nziuk	25000
@@ -5268,14 +5179,12 @@ QQ好友		150000
 道理	tau li	25000
 理由	li jiu	25000
 脾气	pi si	25000
-惯势	gan se	20000
 记性	gi thin	25000
 总路线	zung lu then	25000
 人民公社	nzin min gung sa	25000
 文化	vun fa	25000
 办法	pan fat	25000
 托儿所	tok ji tho	25000
-甲伙	gap fo	25000
 招牌	zau pai	25000
 广告	gong gau	25000
 铺面	pu men	25000
@@ -5301,7 +5210,6 @@ QQ好友		150000
 好先礼	hau then li	25000
 冇有生意	mau jiu thang ji	25000
 亏本	kui bun	25000
-舌本	set bun	25000
 定钱	tin cen	25000
 大爽	tai thong	25000
 开销	hoi thiau	25000
@@ -5317,9 +5225,6 @@ QQ好友		150000
 散纸	than zi	25000
 一分纸	jit fun zi	25000
 一角纸	jit gok zi	25000
-一蚊纸	jit mun zi	25000
-十蚊纸	sip mun zi	25000
-百蚊纸	bak mun zi	25000
 天平	ten piang	25000
 秤盘索	cin pan thok	25000
 头纽	teu neu	25000
@@ -5353,12 +5258,11 @@ QQ好友		150000
 宣纸	then zi	25000
 占水	zam sui	25000
 毛笔	mau bit	25000
-笔塔	bit tap	25000
 蜡笔	lap bit	25000
 读书人	tuk su nzin	25000
 知书识礼	di su sit li	25000
-识字嘅	sit thu ge	25000
-冇识字嘅	mau sit thu ge	25000
+识字个	sit thu ge	25000
+冇识字个	mau sit thu ge	25000
 读书	tuk su	25000
 听写	tang thia	25000
 语文	nzi vun	25000
@@ -5381,11 +5285,9 @@ QQ好友		150000
 一划	jit vak	25000
 三点水	tham diam sui	25000
 两点水	liong diam sui	25000
-匽伏儿	biang puk r	20000
 跳双杠	tiau thung gong	25000
 碾铁圈	len tet ken	20000
 打胶箭	da gau zen	25000
-教杰落	gau ket lok	25000
 挑绳	tiau sun	25000
 牌九	pai giu	25000
 落注	lok zu	25000
@@ -5393,12 +5295,10 @@ QQ好友		150000
 烟花	jen fa	25000
 嚗筒儿	bak tung r	20000
 象棋	thiong ki	25000
-老师	lau thai	25000
 坐下	co ha	25000
 坐出	co cut	25000
 梗马脚	kang ma giok	20000
 立中炮出马	lip zung pau cut ma	25000
-壅卒	qung zut	20000
 起士	si thu	25000
 落士	lok thu	25000
 飞象	fui thiong	25000
@@ -5468,7 +5368,6 @@ QQ好友		150000
 花旦	fa dan	25000
 小旦	thiau dan	25000
 鬼面壳	gui men hok	25000
-夜麻	la ma	20000
 暗断	qam ton	25000
 天狗食日	ten geu sit nzit	25000
 天狗食月	ten geu sit nziet	25000
@@ -5494,7 +5393,6 @@ QQ好友		150000
 掌屋	zong quk	25000
 拂尾	fit mui	20000
 着虫	cok cung	25000
-骨哚	gut dok	20000
 赞去赞转	zan si zan zon	25000
 喑水	qam sui	25000
 暗湴	qam pan	25000
@@ -5506,7 +5404,6 @@ QQ好友		150000
 到草	dau cau	25000
 走寥	zeu lau	20000
 起生	si thang	25000
-菰窦	pu deu	25000
 爆芽	bau nga	25000
 蜕芽	tun nga	25000
 寸芽	cun nga	25000
@@ -5520,8 +5417,7 @@ QQ好友		150000
 下去	ha si	25000
 应当	jin dong	25000
 应该	jin goi	25000
-你来得冇	nzi loi det mau	25000
-大忘神	tai mong sin	25000
+尔来得冇	nzi loi det mau	25000
 高兴	gau sin	25000
 眼热	ngan nziet	25000
 大舍	tai sa	25000
@@ -5537,14 +5433,11 @@ QQ好友		150000
 忍耐	nziun nai	25000
 忍受	nziun siu	25000
 发病	bot piang	25000
-浪倒	long dau	25000
 发烧	fat sau	25000
 发热	fat nziet	25000
-头那晕	teu na fun	20000
 抽筋	ciu gin	25000
 发颤风	bot tan fung	25000
 出天花	cut ten fa	25000
-递倒	ce dau	25000
 眼花	ngan fa	25000
 受伤	siu song	25000
 订婚	dang fun	25000
@@ -5558,60 +5451,47 @@ QQ好友		150000
 算命	thon miang	25000
 祭祀	zi thu	25000
 供神	gung sin	25000
-掣鬼	cet gui	20000
 念经	nziam gin	25000
 招魂	zau fun	25000
-喃么	nam mo	25000
 过节	go zet	25000
 抬头	toi teu	25000
 低头	dai teu	25000
 点头	diam teu	25000
 摇头	jau teu	25000
-笑微微	thiau ve ve	20000
 大笑	tai thiau	25000
 吩咐	fun fu	25000
-车大炮	ce tai pau	20000
-车大炮	ca tai pau	25000
-做佢媒	zo gi ma	20000
 唱歌	cong go	25000
 唱山歌	cong than go	25000
 叹气	tan si	25000
 敨气	teu si	25000
 啜气	nziot si	20000
 啜㜣	nziot nen	20000
-打洽浪	da hap long	25000
 喉咙响	heu lung song	25000
 打翯臭	da hat ciu	20000
 吹嘒嘒	cui fe fe	20000
 打餩䐨	da qet duk	20000
 偷看	teu kon	25000
 开眼	hoi ngan	25000
-核眼	fut ngan	25000
 瞄准	miau zun	25000
 偷听	teu tang	25000
 睡觉	soi gau	25000
 翻身	fan sin	25000
 睡熟	soi suk	25000
 说梦话	gong mung va	25000
-巷身	hong sin	25000
 抻腰骨	cun jau gut	25000
 做囥伏	zo biang puk	20000
 洗身子	the sin zu	25000
 打拳	da ken	25000
 跌倒	det dau	25000
-跌交	det gau	25000
 赞来赞去	zan loi zan si	25000
 赞地泥	zan ti nai	25000
 兜尿	deu nziau	25000
 出汗	cut hon	25000
-犁尿	lai nziau	25000
 大汗	tai hon	25000
 见面	gen men	25000
 分别	fun pet	25000
 跟踪	gen zung	25000
 转弯	zon van	25000
-盖地头	goi ti teu	25000
-摸暗摸	mia qam mo	20000
 乱摸	lon mia	20000
 带头	dai teu	25000
 打扮	da pan	25000
@@ -5626,8 +5506,6 @@ QQ好友		150000
 防火	fong fo	25000
 分家	fun ga	25000
 隔开	gak hoi	25000
-杯紧来	bui gin loi	25000
-杯做	bui zo	25000
 留出	liu cut	25000
 猜马	cai ma	25000
 过滤	go li	25000
@@ -5635,13 +5513,12 @@ QQ好友		150000
 挂死	gak thi	25000
 放好	fong hau	25000
 扣鸡	keu gai	25000
-下明床	ha min cong	25000
+下眠床	ha min cong	25000
 挂眠帐	gak min zong	20000
 放眠帐	fong min zong	20000
 熝脚	luk giok	25000
 屙屎冇出	qo si mau cut	25000
 捝着灯	dui cok den	20000
-去墟	si si	25000
 搭顺风车	dap sun fung ca	25000
 拉客	lai hak	25000
 搭客	dap hak	25000
@@ -5660,8 +5537,6 @@ QQ好友		150000
 煮菜	zu coi	25000
 转镬	zon vok	25000
 淌水	tong sui	25000
-冇着鞋	mau zok hai	25000
-光跉脚	gong le giok	20000
 开荒	hoi fong	25000
 间苗	gan miau	25000
 补苗	bu miau	25000
@@ -5672,15 +5547,12 @@ QQ好友		150000
 烧火	sau fo	25000
 掩火	qep fo	20000
 整热	zang nziet	25000
-散墟	than si	25000
 增加	zen ga	25000
 减少	gam sau	25000
-介倒	gai dau	25000
 涨价	zong ga	25000
 跌价	det ga	25000
 抵押	dai qap	25000
 浪费	long fui	25000
-整瘥	zang thai	20000
 赌博	du bok	25000
 比赛	bi thai	25000
 过瘾	go jin	25000
@@ -5688,7 +5560,6 @@ QQ好友		150000
 当家	dong ga	25000
 作主	zok zu	25000
 轮流	lun liu	25000
-好得係你	hau det he nzi	25000
 冤枉	jen vong	25000
 连累	len lui	25000
 拼命	pin miang	25000
@@ -5707,7 +5578,6 @@ QQ好友		150000
 斩头	zam teu	25000
 枪决	ciong ket	25000
 枪毙	ciong bi	25000
-踎监	meu gam	20000
 按手印	qon siu jin	25000
 交代	gau toi	25000
 坦白	tan pak	25000
@@ -5722,13 +5592,10 @@ QQ好友		150000
 发请贴	fat ciang tiap	25000
 插嘴	cap zoi	25000
 过家嫽	go ga liau	25000
-头搭搭	teu dap dap	25000
-六六转	luk luk zon	25000
 眼睛睛	ngan zin zin	25000
 眼箭箭	ngan zen zen	25000
 嘴爹爹	zoi de de	25000
 摇手	jau siu	25000
-拂手	fit siu	20000
 放手	fong siu	25000
 伸手	cun siu	25000
 动手	tung siu	25000
@@ -5744,23 +5611,19 @@ QQ好友		150000
 嘢势	je se	20000
 后退	heu tui	25000
 闪闪儿	sam sam r	25000
-走惹嘅	zeu nzia ge	20000
 弯腰	van jau	25000
 伸腰	cun jau	25000
 拱屎窟	gung si fut	25000
 捶背	cui boi	25000
-欶鼻膿	sot pi nung	20000
 打翯丑	da hat ciu	20000
-层巷身	cen hong sin	25000
 放心	fong thim	25000
 指望	zi mong	25000
-忘记开了	mong gi hoi qe	25000
-惗倒了	nem dau qe	25000
+忘记开矣	mong gi hoi qe	25000
+惗倒矣	nem dau qe	25000
 偏心	pen thim	25000
 怄气	qeu si	25000
 伤神	song sin	25000
 做功德	zo gung det	25000
-番生	fan thang	25000
 土改	tu goi	25000
 宣传	then con	25000
 团结	ton get	25000
@@ -5794,7 +5657,7 @@ QQ好友		150000
 劳动	lau tung	25000
 锻炼	ton len	25000
 新鲜	thin then	25000
-弯弯曲曲嘅	van van kiuk kiuk ge	25000
+弯弯曲曲个	van van kiuk kiuk ge	25000
 四方	thi fong	25000
 鸡窦窝	gai deu vo	25000
 滑儿	vat r	25000
@@ -5837,17 +5700,13 @@ QQ好友		150000
 糊涂	fu tu	25000
 婗婗岩岩	nge nge ngam ngam	20000
 多嘴	do zoi	25000
-交间	gau gan	25000
-巧喜	kiau si	20000
-慊喜	kiap si	20000
 骄傲	giau ngau	25000
 大胆	tai dam	25000
 小心	thiau thim	25000
 粗心	cu thim	25000
-业腻	nziap nzie	20000
 贪心	tam thim	25000
 野蛮	ja man	25000
-同佢好	tung gi hau	25000
+同其好	tung gi hau	25000
 公平	gung pin	25000
 丰收	fung siu	25000
 光彩	gong cai	25000
@@ -5863,7 +5722,6 @@ QQ好友		150000
 勇敢	jung gam	25000
 万岁	van thoi	25000
 软烂	nzion lan	25000
-底得	dai det	25000
 烂洒洒	lan tha tha	20000
 朱红	zu fung	25000
 粉红	fun fung	25000
@@ -5884,10 +5742,8 @@ QQ好友		150000
 肉色	nziuk thet	25000
 棕色	zung thet	25000
 伤脑	song nau	25000
-纸纸管管	zi zi gon gon	25000
 胆定	dam tin	25000
 肉毛姑巷	nziuk mau gu hong	25000
-呆板	ngoi ban	25000
 开朗	hoi long	25000
 多话	do va	25000
 突出	tut cut	25000
@@ -5895,10 +5751,8 @@ QQ好友		150000
 随随便便	cui cui pen pen	25000
 阴功	jim gung	25000
 有分寸	jiu fun cun	25000
-发狂	bot kong	25000
 合适	hap sit	25000
 啱着	ngam zok	25000
-恁逞	nen sin	20000
 咁逞	gan sin	20000
 顶瘾	din jin	25000
 好嫽	hau liau	25000
@@ -5907,7 +5761,6 @@ QQ好友		150000
 不啲䠽	but dit hoi	20000
 温温屈屈痛	vun vun vut vut tung	25000
 辣痛	lat tung	25000
-涉舐眼	sap se ngan	25000
 董有咁狼	dung jiu gan long	25000
 冇比得来	mau bi det loi	25000
 十二	sip nzi	25000
@@ -5939,27 +5792,11 @@ QQ好友		150000
 路儿	lun r	25000
 枕儿	zim r	25000
 撮儿	dap r	20000
-𠊎人	ngai r	25000
-尔人	nzian r	20000
-佢人	gia r	20000
-子家	zu ga	25000
-𠊎人两只人	ngai r liong zak nzin	25000
-尔人两只人	nzian r liong zak nzin	20000
-佢人两只人	gia r liong zak nzin	20000
-趟只	tang zak	25000
-咁让	gan nziong	25000
-一趟	jit tang	25000
-介趟	gai tang	25000
-耐日	nai nzit	25000
-耐人	nai nzin	25000
-难人	nan nzin	25000
-娜人	na nzin	25000
-做儿该	zo r gai	20000
-耐样	nai jong	25000
-酿边样	nziong ben jong	25000
-耐只	nai zak	25000
-耐趟	nai tang	25000
-约膜儿	jok mok r	25000
+汝人	nzian r	20000
+吾人两只人	ngai r liong zak nzin	25000
+汝人两只人	nzian r liong zak nzin	20000
+渠人两只人	gia r liong zak nzin	20000
+约莫儿	jok mok r	25000
 啱啱	ngam ngam	25000
 正啱	zang ngam	20000
 开头	hoi teu	25000
@@ -5968,15 +5805,12 @@ QQ好友		150000
 连续	len cuk	25000
 一定	jit tin	25000
 偏偏	pen pen	25000
-另诉	lang thu	25000
 仍旧	jin kiu	25000
 当然	dong jen	25000
 硬着	nziang cok	20000
 咁啱	gan ngam	25000
 好得	hau det	25000
 可能	ko nen	25000
-盟田	men ten	25000
-冇田	mau ten	25000
 可以	ko ji	25000
 大概	tai koi	25000
 好像	hau ciong	25000
@@ -5988,4 +5822,4 @@ QQ好友		150000
 虽然	thui jen	25000
 但係	tan si	25000
 只要	zit jau	25000
-禾庭	vo tang	20000
+不啲	but dit	100

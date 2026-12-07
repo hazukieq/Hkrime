@@ -13,6 +13,15 @@ frozen_compounds:
   - 客音方典
   - 无然个话
   - 讲䟘身来
+  - 写䟘身来
+  - 颠倒转来
+  - 无得无讲
+  - 无听得识
+  - 好得个系
+  - 好得个係
+  - 嫌之嫌北
+  - 今那下儿
+  - 处理䟘身
   # 3 字
   - 屋家话
   - 屋家人
@@ -22,6 +31,17 @@ frozen_compounds:
   - 无个话
   - 无知得
   - 冇得冇
+  - 无开矣
+  - 冇开矣
+  - 啱啱好
+  - 卡无係
+  - 卡无系
+  - 卡著係
+  - 卡著系
+  - 卡时係
+  - 卡时系
+  - 要无係
+  - 要无系
   - 无办法
   - 无要紧
   - 无明白
@@ -49,12 +69,43 @@ frozen_compounds:
   - 系无咯
   - 係无咯
   - 毋单止
+  - 无单止
   - 无法度
   - 差粒儿
+  - 一粒儿
+  - 一下儿
+  - 一下的
+  - 一世人
+  - 紧得紧
+  - 係靡係
+  - 係冇係
+  - 读识书
+  - 听得识
+  - 听无识
+  - 来得切
+  - 冇使爱
+  - 冇容易
+  - 冇至于
+  - 今田地
+  - 夜分头
+  - 有成时
+  - 前分日
+  - 平常时
+  - 半烂灿
+  - 敢样子
+  - 捻䟘身
+  - 真真个
+  - 哪人喊
+  - 發火起
   - 作物介
   - 做物介
   - 作木该
   - 做木该
+  - 做儿该
+  - 做儿該
+  - 弥係著
+  - 弥系著
+  - 眠床底
   - 清早朝
   - 晨朝日
   - 明朝日
@@ -84,6 +135,29 @@ frozen_compounds:
   - 杭过
   - 弥著
   - 弥有
+  - 弥係
+  - 弥系
+  - 著得
+  - 逐只
+  - 另事
+  - 尽使
+  - 时境
+  - 时图
+  - 扯常
+  - 扯长
+  - 今下
+  - 今朝
+  - 下昼
+  - 参夜
+  - 整得
+  - 搞得
+  - 转来
+  - 转去
+  - 转倒
+  - 来倒
+  - 为該
+  - 冇正
+  - 无曾
   - 无知
   - 无晓
   - 无识
@@ -144,6 +218,7 @@ frozen_compounds:
   - 亚啲
   - 哪啲
   - 非啲
+  - 不啲
   - 亚的
   - 亚种
   - 今摆
@@ -169,6 +244,8 @@ frozen_compounds:
   - 物介
   - 木该
   - 木該
+  - 儿该
+  - 儿該
   - 咁样
   - 哪样
   - 哪人
@@ -213,20 +290,29 @@ frozen_compounds:
   - 矣噜
   - 矣咯
   - 矣呐
+  - 矣也
+  - 矣呢
+  - 欸矣
+  - 吆矣
+  - 吆噜
   - 个哇
   - 个呢
   - 个啦
   - 个吆
   - 个咯
+  - 个咧
+  - 诶啦
+  - 才哇
+  - 其哦
 
 # 2. 按语法槽位分类的功能字（非凝固词/非保护现代词时，强制剥离为独立单字单元）
 functional_slots:
   aspect_complement: "开紧倒过忒噻"
-  structural_final: "个矣才哇吆噜喔噢咯啦呢哦嘛啰呀啊吧哈咧嘞呗呐咩啵喽诶吁呜么"
-  focus_negation_prep: "著正无冇吂唔莫毋弥靡佟分捞喊"
+  structural_final: "个矣才哇吆哟噜喔噢咯啦呢哦嘛啰呀啊吧哈咧嘞呗呐咩啵喽诶吁呜么哜哕捏挪せセ"
+  focus_negation_prep: "著着正无冇吂唔莫毋弥靡佟分捞喊穰"
   modal_core_verb: "爱孬嫽惗睥"
-  degree_demonstrative: "恁偌咁蛮介亚"
-  pronoun: "吾尔汝其渠佢𠊎"
+  degree_demonstrative: "佇恁偌咁蛮介亚"
+  pronoun: "吾尔汝其渠佢𠊎該"
 
 # 3. 含功能字的现代汉语/书面语保护词（严禁被功能槽拆碎）
 protected_words:
@@ -300,6 +386,12 @@ protected_words:
   - 着火
   - 执着
   - 沉着
+  - 着重
+  - 着想
+  - 着落
+  - 着陆
+  - 着力
+  - 穿着
   - 正常
   - 正式
   - 正确
@@ -394,7 +486,62 @@ protected_words:
   - 方案
   - 问题
 
-# 4. 黄金回归断言用例（`dialect_segmenter.py eval` 自动校验，防止规则演化回退）
+# 4. 能产构词与句法槽转移先验（供 DAG + 2D Grammar-Guided Viterbi 解码器使用）
+morphology:
+  diminutive_suffixes: "儿"
+  numerals: "一两三四五六七八九十几每逐完"
+  classifiers: "只棵榤幅帮摆条间张粒块件把本碗杯双对副句样日年月"
+  sfp_heads: "矣个吆才欸"
+  sfp_tails: "啦哇呐呢噜咯嘛咧也啰喔哦矣"
+  allow_reduplication: true
+
+positional_priors:
+  "slot:structural_final":
+    bos: -2.0
+    mid: 0.2
+    eos: 2.2
+  "slot:aspect_complement":
+    bos: -1.8
+    mid: 0.6
+    eos: 1.0
+  "slot:pronoun":
+    bos: 1.2
+    mid: 0.5
+    eos: 0.8
+  "slot:focus_negation_prep":
+    bos: 0.6
+    mid: 0.8
+    eos: 0.4
+  "slot:degree_demonstrative":
+    bos: 0.4
+    mid: 0.8
+    eos: -0.8
+  "slot:modal_core_verb":
+    bos: 0.3
+    mid: 0.7
+    eos: 0.6
+
+grammar_transitions:
+  - ["BOS", "slot:pronoun", 1.0]
+  - ["slot:pronoun", "slot:focus_negation_prep", 1.2]
+  - ["slot:pronoun", "slot:modal_core_verb", 0.9]
+  - ["slot:pronoun", "frozen", 0.8]
+  - ["slot:focus_negation_prep", "slot:pronoun", 1.0]
+  - ["slot:focus_negation_prep", "slot:modal_core_verb", 0.9]
+  - ["slot:focus_negation_prep", "content", 0.8]
+  - ["slot:focus_negation_prep", "frozen", 0.8]
+  - ["content", "slot:aspect_complement", 1.4]
+  - ["slot:modal_core_verb", "slot:aspect_complement", 1.2]
+  - ["slot:aspect_complement", "slot:structural_final", 1.2]
+  - ["slot:aspect_complement", "slot:aspect_complement", 0.5]
+  - ["content", "slot:structural_final", 0.9]
+  - ["frozen", "slot:structural_final", 0.9]
+  - ["slot:structural_final", "slot:structural_final", 1.1]
+  - ["slot:structural_final", "slot:pronoun", 0.9]
+  - ["slot:degree_demonstrative", "content", 1.3]
+  - ["slot:degree_demonstrative", "slot:modal_core_verb", 0.8]
+
+# 5. 黄金回归断言用例（`dialect_segmenter.py eval` 自动校验，防止规则演化回退）
 golden_cases:
   - text: "其著会去我家嫽"
     tokens: ["其", "著", "会", "去", "我家", "嫽"]
@@ -415,8 +562,34 @@ golden_cases:
   - text: "吾紧惗紧觉得有亟只必要"
     tokens: ["吾", "紧惗", "紧", "觉得", "有", "亟只", "必要"]
   - text: "在平常时也遇倒过咁样子个情况哇"
-    tokens: ["在", "平常", "时", "也", "遇倒", "过", "咁样子", "个", "情况", "哇"]
+    tokens: ["在", "平常时", "也", "遇倒", "过", "咁样子", "个", "情况", "哇"]
   - text: "开始开发软件不过个人无法分开"
     tokens: ["开始", "开发", "软件", "不过", "个人", "无法", "分开"]
   - text: "讲䟘身来弥著无使担心"
     tokens: ["讲䟘身来", "弥著", "无使", "担心"]
+  - text: "着其食矣"
+    tokens: ["着", "其", "食", "矣"]
+  - text: "我个东西着哪人摞矣"
+    tokens: ["我个", "东西", "着", "哪人", "摞", "矣"]
+  - text: "弥其去尔著无去"
+    tokens: ["弥", "其", "去", "尔", "著", "无", "去"]
+  - text: "尔也去靡"
+    tokens: ["尔", "也", "去", "靡"]
+  - text: "汝鞋在眠床底矣"
+    tokens: ["汝", "鞋", "在", "眠床底", "矣"]
+  - text: "恁势恁靓偌多"
+    tokens: ["恁", "势", "恁", "靓", "偌", "多"]
+  - text: "啲係儿該花其哦"
+    tokens: ["啲", "係", "儿該", "花", "其哦"]
+  - text: "渠人两只人佇好"
+    tokens: ["渠人", "两只", "人", "佇", "好"]
+  - text: "读个书无係佇多"
+    tokens: ["读", "个", "书", "无係", "佇", "多"]
+  - text: "吾穰我个实现思路写开下来"
+    tokens: ["吾", "穰", "我个", "实现", "思路", "写", "开", "下来"]
+  - text: "无论哪人著得佟惗爱做好"
+    tokens: ["无论", "哪人", "著得", "佟", "惗", "爱", "做好"]
+  - text: "老妹连阿婆讲个话著无听得识"
+    tokens: ["老妹", "连", "阿婆", "讲", "个", "话", "著", "无听得识"]
+  - text: "无然个话时间真个白白整噻开吆"
+    tokens: ["无然个话", "时间", "真个", "白白", "整噻", "开", "吆"]

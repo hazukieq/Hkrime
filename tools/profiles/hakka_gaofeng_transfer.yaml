@@ -1,0 +1,844 @@
+# Gaofeng Hakka Syntax-Guided Mandarin -> Dialect Transfer Profile
+# 供 dialect_transcriber.py 离线语料扩增使用（全方案数据驱动，核心引擎零方言硬编码）
+
+dialect_id: hakka_gaofeng
+name: 玉林高峰客家话（普通话→客语五阶段语法制导转写配置）
+version: "1.0"
+segmenter_profile: hakka_gaofeng.yaml
+# 自动加载的方言—普通话对照词汇表（仅作参考源；自动跳过带括号语境限定、同名通用词与冲突/屏蔽项）
+parallel_vocab_files:
+  - /home/hazukie/Documents/texs/高峰客家话研究论文/论文内的词典.txt
+# 用于在多对一冲突时辅助优选的用户权威词典（只读优先权，不覆盖人工规则）
+parallel_vocab_authority_dicts:
+  - /home/hazukie/Projects/common/trime-workspace/hkrime/app/src/main/assets/rime/dicts/hakka_zon.dict.yaml
+# 显式屏蔽论文词典中的陈旧/错误记字（目标方言词）
+parallel_vocab_exclude_targets:
+  - 鱼家
+# 显式屏蔽不宜在现代语境中被旧词硬替换的普通话词（源词）
+parallel_vocab_exclude_sources:
+  - 父亲
+  - 母亲
+  - 别人
+  - 叉子
+  - 中间
+  - 平原
+  - 耳背
+  - 以前
+  - 平时
+  - 听讲
+  - 今摆
+  - 时候
+
+# Stage 2 - L0: 强保留词（现代抽象词/技术词/专名/保护词，严禁方言词形替换，保留文读）
+l0_keep:
+  - 软件
+  - 数据库
+  - 算法
+  - 系统
+  - 程序
+  - 代码
+  - 接口
+  - 界面
+  - 组件
+  - 模型
+  - 专业
+  - 课程
+  - 学校
+  - 大学
+  - 高中
+  - 义务教育
+  - 动机
+  - 单纯
+  - 目的
+  - 的确
+  - 供给
+  - 给予
+  - 开始
+  - 开发
+  - 开源
+  - 开放
+  - 公开
+  - 不过
+  - 无法
+  - 分开
+  - 个人
+  - 个体
+  - 个性
+  - 过程
+  - 过去
+  - 正常
+  - 正式
+  - 正确
+  - 正在
+  - 无论
+  - 无所谓
+  - 实现
+  - 思路
+  - 时间
+  - 情况
+  - 感觉
+  - 必要
+  - 担心
+  - 担忧
+  - 办法
+  - 关系
+  - 压力
+  - 计划
+  - 技术
+  - 拼音
+  - 方案
+  - 资料
+  - 内容
+  - 数据
+  - 结构
+  - 分布
+  - 毕业
+  - 考试
+  - 学习
+  - 工作
+  - 问题
+  - 方法
+  - 尝试
+  - 生活
+  - 青年
+  - 通用语
+  - 批评
+  - 承认
+  - 满意
+  - 努力
+  - 比较
+  - 一般
+  - 一定
+  - 一直
+  - 非常
+  - 根本
+  - 确实
+  - 突然
+  - 当然
+  - 原来
+  - 可能
+  - 可以
+  - 继续
+  - 连续
+  - 虽然
+  - 因为
+  - 所以
+  - 但是
+  - 如果
+  - 只要
+  - 我国
+  - 我省
+  - 我市
+  - 我校
+  - 我方
+  - 自我
+  - 忘我
+  - 他人
+  - 东西
+  - 汽车
+  - 摩托车
+
+# Stage 2 - 语义概念槽归一化（消除“逐词死查表”：将同义异形/口语变体先归并到统一语义槽，再按语体投射）
+concept_slots:
+  # 疑问概念槽
+  - slot: WH_WHAT_EVENT
+    triggers: ["怎么回事", "咋回事", "咋回事儿", "什么回事", "啥回事", "啥回事儿"]
+    formal: 哪样回事
+    colloquial: 該回事
+  - slot: WH_WHAT
+    triggers: ["什么", "啥", "啥子", "么子"]
+    formal: 木該
+    colloquial: 儿該
+  - slot: WH_HOW
+    triggers: ["怎么", "怎样", "咋", "咋样", "怎的"]
+    formal: 哪样
+    colloquial: 哪样
+  - slot: WH_WHY
+    triggers: ["为什么", "为啥", "为啥子", "干嘛", "干啥"]
+    formal: 做木該
+    colloquial: 做儿該
+  - slot: WH_CAUSE_WHO
+    triggers: ["谁让", "谁叫"]
+    formal: 哪人喊
+    colloquial: 哪喊
+  - slot: OTHER_PLACE
+    triggers: ["别处", "别的地方", "其他地方"]
+    formal: 别二埕
+    colloquial: 别二埕
+  - slot: FORTUNATELY
+    triggers: ["幸亏", "幸好", "还好"]
+    formal: 好得
+    colloquial: 好得
+  - slot: COINCIDENTALLY
+    triggers: ["恰好", "恰巧"]
+    formal: 敢啱
+    colloquial: 敢啱
+  - slot: JUST_ONLY
+    triggers: ["光是", "净是"]
+    formal: 净係
+    colloquial: 净係
+  - slot: SOMEWHAT_NEG
+    triggers: ["不怎么", "不太"]
+    formal: 无正
+    colloquial: 冇正
+  - slot: YESNO_COPULA
+    triggers: ["是不是"]
+    formal: 係冇係
+    colloquial: 係靡係
+  - slot: YESNO_CAN
+    triggers: ["可不可以"]
+    formal: 可无可以
+    colloquial: 可无可以
+  - slot: ONLY_THEN_OK
+    triggers: ["才行", "才可以"]
+    formal: 正得
+    colloquial: 正得
+  - slot: GIRL
+    triggers: ["女孩", "女孩子", "小姑娘"]
+    formal: 女孩
+    colloquial: 妹儿
+  - slot: BOY
+    triggers: ["男孩", "男孩子"]
+    formal: 男孩
+    colloquial: 赖儿
+  - slot: KNOW
+    triggers: ["知道", "晓得"]
+    formal: 知得
+    colloquial: 知得
+  # 数量/程度概念槽（对应语法体系 §8 `偌多 / 佇多 / 佇久`）
+  - slot: DEG_MANY
+    triggers: ["很多", "好多", "许多", "非常多", "特别多", "那么多", "这么多"]
+    formal: 偌多
+    colloquial: 偌多
+  - slot: DEG_LONG_TIME
+    triggers: ["很久", "好久", "那么久", "这么久"]
+    formal: 佇久
+    colloquial: 佇久
+  - slot: TIME_SHORT_MOMENT
+    triggers: ["一会儿", "一会", "一下", "一下子"]
+    formal: 一下儿
+    colloquial: 一下儿
+  # 程度疑问 `多 + Adj -> 几 + Adj`（语法体系 §2：程度疑问一律用「几」，不用普通话「多」）
+  - slot: WH_DEG_ADJ
+    prefix: "多"
+    stems: "大久长高远重好快慢深宽厚贵近丑美靓难冷热痛累"
+    target_prefix: "几"
+
+# Stage 2 - L1: 强转化功能词与代词（分 formal / colloquial 两档，不区分时写字符串）
+l1_functional:
+  # 代词（领属格由 Stage 1/2 格位规则优先处理，此处为主/宾/复数默认）
+  我们: 吾人
+  咱们: 吾人
+  你们: 汝人
+  他们: 渠人
+  她们: 渠人
+  它们: 渠人
+  自己: 自家
+  大家: 大家
+  别人: 人家
+  我: 吾
+  你: 尔
+  他: 其
+  她: 其
+  它: 其
+  # 指示与疑问代词
+  这个: 亟只
+  这些: 亟啲
+  这几天: 埕几日
+  前几天: 前几日
+  今后: 今摆
+  下一次: 下摆
+  下次: 下摆
+  整个: 完只
+  这里: 亟埕
+  这儿: 亟埕
+  这: 亟
+  那个: 介只
+  那些: 介啲
+  这种: 亟种
+  那种: 介种
+  那里: 介埕
+  那儿: 介埕
+  那: 介
+  这么: 咁
+  那么: 咁
+  这样: 咁样子
+  这样子: 咁样子
+  那样: 咁样子
+  哪个: 哪只
+  哪些: 哪啲
+  哪里: 哪埕
+  哪儿: 哪埕
+  谁: 哪人
+  什么:
+    formal: 木該
+    colloquial: 儿該
+  为什么:
+    formal: 做木該
+    colloquial: 做儿該
+  怎么: 哪样
+  怎样: 哪样
+  怎么样: 哪样子
+  多少: 几多
+  # 否定词
+  还没有: 吂曾
+  还没:
+    formal: 吂曾
+    colloquial: 吂
+  未曾: 吂曾
+  没有:
+    formal: 无有
+    colloquial: 冇有
+  没了:
+    formal: 无开矣
+    colloquial: 冇开矣
+  没什么:
+    formal: 无有木該
+    colloquial: 冇儿該
+  没:
+    formal: 无
+    colloquial: 冇
+  不是:
+    formal: 无係
+    colloquial: 冇係
+  不用: 无使
+  不必: 无使
+  不知道: 无知得
+  不懂: 无识
+  不会:
+    formal: 无晓
+    colloquial: 冇晓
+  不行: 冇得
+  不能:
+    formal: 无得
+    colloquial: 冇得
+  不好:
+    formal: 无好
+    colloquial: 冇好
+  不要: 莫
+  别: 莫
+  不:
+    formal: 无
+    colloquial: 冇
+  # 介词 / 连词 / 焦点 / 程度副词
+  是: 係
+  就是: 著係
+  正是: 正係
+  就: 著
+  才: 正
+  都:
+    formal: 都
+    colloquial: 佟
+  一起: 一齐
+  从: 打
+  自从: 打
+  跟: 捞
+  和: 同
+  与: 同
+  很:
+    formal: 佇
+    colloquial: 佇
+  挺: 恁
+  非常:
+    formal: 非常
+    colloquial: 不啲
+  特别:
+    formal: 不啲
+    colloquial: 非啲
+  更加: 迒过
+  越来越: 紧得紧
+  刚刚好: 啱啱好
+  刚刚: 啱啱
+  刚好: 啱好
+  差不多: 争啲儿
+  稍微: 啲儿
+  一点儿: 啲儿
+  一些: 一啲
+  有些: 有啲
+  不太:
+    formal: 无正
+    colloquial: 冇正
+  不得不:
+    formal: 无得无
+    colloquial: 冇得冇
+  岂不是:
+    formal: 岂无係
+    colloquial: 卡无係
+  要不是: 要无係
+  根本就是:
+    formal: 根本著係
+    colloquial: 卡著係
+  还真的是:
+    formal: 还真个係
+    colloquial: 卡时係
+  没关系: 无要紧
+  没办法: 无法度
+  不仅: 无单止
+  不但: 无单止
+  否则:
+    formal: 无然个话
+    colloquial: 弥係
+  不然:
+    formal: 无个话
+    colloquial: 弥係
+  不然的话: 无然个话
+  否则的话: 无然个话
+  除了: 除开
+  免得: 弥係
+  所以: 故所
+  因此: 故所
+  但是: 但係
+  可是: 但係
+  不过: 不过
+  如果:
+    formal: 如果
+    colloquial: 假使
+  要是: 假使
+  或者:
+    formal: 或者
+    colloquial: 或者係
+  还是: 还係
+  就像: 著像
+  为了:
+    formal: 为了
+    colloquial: 为开
+  不管: 毋管
+  不管谁: 无论哪人
+  好歹: 好识不识
+  不得不说: 无得无讲
+  不至于: 冇至于
+  想要:
+    formal: 想爱
+    colloquial: 惗爱
+  弄得:
+    formal: 整得
+    colloquial: 搞得
+  叫做: 喊做
+  叫作: 喊做
+  胡乱: 仅知
+  一样:
+    formal: 一样
+    colloquial: 共样
+  而已: 吆
+  罢了: 吆
+  吧: 哇
+  的: 个
+  地: 个
+  得: 得
+
+# Stage 2 - L2: 语体感知高频方言实词
+l2_content:
+  吃饭: 食饭
+  吃得饱: 食得饱
+  吃: 食
+  还要: 还爱
+  一株: 一棵
+  两株: 两棵
+  喝: 食
+  喝酒: 饮酒
+  喝茶: 饮茶
+  耍: 搞
+  看见: 看倒
+  看到: 看倒
+  看: 看
+  寻找: 睥
+  找到: 睥倒
+  找:
+    formal: 寻
+    colloquial: 睥
+  听说: 听讲
+  听到: 听倒
+  听懂: 听得识
+  听不懂: 无听得识
+  知道: 知得
+  想: 惗
+  思考: 惗
+  玩: 嫽
+  玩耍: 嫽
+  害怕: 怕
+  讨厌: 孬
+  厌恶: 孬
+  说: 讲
+  说话: 讲话
+  回家: 转屋家
+  回来: 转来
+  回去: 转去
+  回: 转
+  家里: 屋家埕
+  家: 屋家
+  起床: 䟘身
+  起来: 䟘身来
+  孩子: 细人
+  小孩: 细人
+  奶奶: 阿婆
+  丈母娘:
+    formal: 丈母娘
+    colloquial: 丈人婆
+  妹妹: 老妹
+  赶集: 赶墟
+  刚才: 头先
+  以前: 往时
+  现在: 今下
+  今天: 今日
+  今早: 今朝
+  今天早上: 今朝
+  明天: 晨朝日
+  昨天: 参日
+  昨晚: 参夜
+  昨天晚上: 参夜
+  前天: 前分日
+  早上: 清早朝
+  早晨: 清早朝
+  下午: 下昼
+  晚上:
+    formal: 晚上
+    colloquial: 夜分头
+  小时候: 细时
+  从小: 打小
+  从早到晚: 打天光到夜
+  有时: 有成时
+  有时候: 有成时
+  平时: 平常时
+  经常: 扯常
+  常常: 扯常
+  转头: 捩头
+  转眼: 捩头
+  立刻: 跟首
+  马上: 跟首
+  最后: 榜尾
+  前面: 念前
+  后面: 背尾
+  上面: 上高
+  下面: 下背
+  里面:
+    formal: 里面
+    colloquial: 底背
+  外面:
+    formal: 外面
+    colloquial: 落背
+  旁边:
+    formal: 旁边
+    colloquial: 唇边
+  屋里: 屋肚
+  锅里: 镬肚
+  心里: 心肚
+  眼里: 眼中
+  床底: 眠床底
+  床底下: 眠床底
+  桌上:
+    formal: 桌上
+    colloquial: 台面上
+  好看: 靓
+  漂亮: 靓
+  好玩: 好嫽
+  好吃: 好食
+  容易: 容易
+  不容易: 冇容易
+  不幸:
+    formal: 不幸
+    colloquial: 无好彩
+  倒霉:
+    formal: 倒霉
+    colloquial: 无好彩
+  拿: 摞
+  走路: 行路
+  走: 行
+  要: 爱
+  需要: 爱
+  必须: 一定爱
+  学会: 学晓
+  遇到: 遇倒
+  遇见: 遇倒
+  学到: 学倒
+  买到: 买倒
+  来得及: 来得切
+  来不及: 冇来得切
+  刚刚好: 啱啱好
+  刚刚: 啱啱
+  刚好: 啱好
+  差不多: 争啲儿
+  慢慢: 慢慢儿
+  快点: 快啲
+  还行: 还得
+  # 全语体通用的客语核心基本词（口语与方言书面语一致使用，避免出现「佇亮/佇黑」类半土不洋表达）
+  亮: 光
+  黑: 乌
+  晚: 迟
+  丑:
+    formal: 难看
+    colloquial: 邪
+  小: 细
+  胖: 肥
+  窄: 狭
+  烫: 熝
+  累: 攰
+  穿: 着
+  跑: 走
+  站: 徛
+  叫: 喊
+  关门: 闩门
+  锅: 镬
+  绳子: 索
+  绳: 索
+  # 真正存在文白/雅俗双层并存的实词（按 formal / colloquial 分档）
+  厉害:
+    formal: 厉害
+    colloquial: 势
+  休息:
+    formal: 休息
+    colloquial: 敨攰
+  生气:
+    formal: 生气
+    colloquial: 焗火
+  衣服:
+    formal: 衣服
+    colloquial: 衫裤
+
+# Stage 2 - L3: 句法消歧词表
+l3_disambig:
+  # 接在这些动词后的「到」表动作达成 -> 读上声「倒」(dau3)
+  achievement_verbs:
+    - 听
+    - 看
+    - 睥
+    - 遇
+    - 找
+    - 查
+    - 学
+    - 买
+    - 拿
+    - 摞
+    - 接
+    - 收
+    - 讲
+    - 惗
+    - 嫽
+    - 夹
+    - 绠
+    - 跌
+    - 转
+  # 接在这些动词后的「到」表空间/时间终点 -> 读去声「到」(dau4)
+  endpoint_verbs:
+    - 来
+    - 去
+    - 落
+    - 上
+    - 下
+    - 回
+    - 走
+    - 行
+    - 跑
+    - 坐
+    - 飞
+    - 开
+  # 领属格替换（主/宾格 + 的 -> 领属格，或直接加亲属/物品名词）
+  possessive_pronouns:
+    我:
+      before_de: 我个
+      bare: 吾
+    你:
+      before_de: 汝
+      bare: 汝
+    他:
+      before_de: 渠
+      bare: 渠
+    她:
+      before_de: 渠
+      bare: 渠
+    我们:
+      before_de: 吾人个
+      bare: 吾人
+    你们:
+      before_de: 汝人个
+      bare: 汝人
+    他们:
+      before_de: 渠人个
+      bare: 渠人
+  # 能产「数词/限定词 + 量词/时间单位」映射（如 一天->一日、每天->每日、两个->两只、一次->一摆）
+  num_clf_prefixes: "一两二三四五六七八九十百千万几每半好上下前后端整"
+  num_clf_transfer:
+    天: 日
+    个: 只
+    次: 摆
+    株: 棵
+  # 能产「否定/指示前缀 + 词干」构词分解（防止 jieba 合并「不止/不错/不够/没事/这边」导致漏转）
+  # 仅对未列入 l0_keep / l1 / l2 且不在 literary_neg_keep 中的双字词触发
+  literary_neg_keep:
+    - 不过
+    - 不料
+    - 不禁
+    - 不免
+    - 不朽
+    - 不幸
+    - 不凡
+    - 不妥
+    - 不堪
+    - 不胜
+    - 不妨
+    - 不愧
+    - 不甘
+    - 不屑
+    - 不公
+    - 不法
+    - 不平
+    - 不安
+    - 不满
+    - 不利
+    - 不良
+    - 不当
+    - 不详
+    - 不明
+    - 不均
+    - 不稳
+    - 不善
+    - 不雅
+    - 不轨
+    - 不济
+    - 不力
+    - 不备
+    - 不测
+    - 不齿
+    - 不轨
+    - 不俗
+    - 不菲
+    - 不羁
+    - 不懈
+    - 不绝
+    - 不息
+    - 不渝
+    - 不惑
+    - 不朽
+    - 没落
+    - 没收
+  # 否定可能补语动词+补语常用方言映射
+  potential_comp_map:
+    懂: 识
+    清: 清
+    见: 倒
+    到: 倒
+    着: 倒
+    住: 住
+    完: 齐
+    出: 出
+    起: 起
+    动: 动
+    开: 开
+    过: 过
+    上: 上
+    下: 落
+    进: 落
+    去: 过
+    回: 转
+    成: 成
+    了: 倒
+
+# Stage 3: 构式重写参数（分语体）
+constructions:
+  disposal_prep:
+    primary: 穰
+    alt: 拿
+  passive_prep:
+    primary: 着
+    alt: 分
+  comparative_marker: 过
+  ditransitive_prep: 分
+  aspect_complete: 开
+  aspect_progressive: 紧
+  aspect_exhaust: 噻
+  aspect_finish: 齐
+  sfp_change:
+    formal: 矣
+    colloquial: 矣
+  sfp_unrealized:
+    formal: 才
+    colloquial: 才
+  sfp_xian:
+    formal: 先
+    colloquial: 先
+  sfp_yesno_realized: 冇
+  sfp_yesno_unrealized: 吂
+
+# Stage 4: 确定性符号文法校正规则
+grammar_checker:
+  # 绝不允许残留在输出中的普通话/非规范单字（独立词元时触发惩罚或自动校正）
+  forbidden_standalone:
+    把: 穰
+    被: 着
+    的: 个
+    这: 亟
+    𠊎: 吾
+    佢: 其
+    嘅: 个
+  forbidden_substrings:
+    - 尔人
+    - 木该
+    - 忘记开了
+    - 惗倒了
+  # 常见格位自动修复（仅针对明确错误组合）
+  case_repairs:
+    - ["尔鞋", "汝鞋"]
+    - ["尔家", "汝家"]
+    - ["尔屋家", "汝屋家"]
+    - ["其家", "渠家"]
+    - ["其屋家", "渠屋家"]
+    - ["尔个", "汝个"]
+    - ["其个", "渠个"]
+
+# Stage 5: 黄金转写回归用例（`dialect_transcriber.py eval` 自动验收）
+golden_transfers:
+  - src: "我把所有东西收拾好先"
+    register: formal
+    must_contain: ["吾", "穰", "东西", "先"]
+    must_not_contain: ["把", "我把"]
+  - src: "他比我高"
+    register: formal
+    must_contain: ["其", "高过", "吾"]
+    must_not_contain: ["比"]
+  - src: "买衣服和鞋给我"
+    register: formal
+    must_contain: ["买", "同", "分", "吾"]
+    must_not_contain: ["给"]
+  - src: "我的东西被谁拿走了？"
+    register: colloquial
+    must_contain: ["我个", "东西", "着", "哪人", "摞"]
+    must_not_contain: ["被", "的", "谁"]
+  - src: "妹妹连奶奶说的话都听不懂"
+    register: formal
+    must_contain: ["老妹", "连", "阿婆", "讲", "个", "无听得识"]
+    must_not_contain: ["的", "听不懂"]
+  - src: "在学校学了好多专业的课程了"
+    register: formal
+    must_contain: ["在", "学校", "学", "开", "专业", "个", "课程", "矣"]
+    must_not_contain: ["的", "了"]
+  - src: "我还没吃饭"
+    register: formal
+    must_contain: ["吾", "吂曾", "食饭"]
+    must_not_contain: ["还没", "吃"]
+  - src: "我还没吃饭呢"
+    register: colloquial
+    must_contain: ["吾", "吂", "食饭", "才"]
+    must_not_contain: ["还没", "吃", "呢"]
+  - src: "开始开发软件不过个人无法分开"
+    register: formal
+    must_contain: ["开始", "开发", "软件", "不过", "个人", "无法", "分开"]
+    must_not_contain: ["无有", "冇"]
+  - src: "先做好一个拼音表"
+    register: colloquial
+    must_contain: ["做好", "拼音", "先"]
+    must_not_contain: ["先做好"]
+  - src: "我从高中毕业以来一直在学习"
+    register: formal
+    must_contain: ["吾", "打", "高中", "毕业", "学习"]
+    must_not_contain: ["从"]
+  - src: "你很喜欢去我家玩吗？"
+    register: colloquial
+    must_contain: ["尔", "佇", "去", "嫽", "冇"]
+    must_not_contain: ["很", "玩", "吗"]
+  - src: "我吃不下也受不了"
+    register: formal
+    must_contain: ["无食得落", "无受得倒"]
+    must_not_contain: ["无吃得落", "吃不下", "受不了"]
+  - src: "你找到那本书了吗？"
+    register: colloquial
+    must_contain: ["尔", "睥倒", "介", "书"]
+    must_not_contain: ["查倒"]

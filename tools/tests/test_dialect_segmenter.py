@@ -15,10 +15,13 @@ if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
 from dialect_segmenter import (  # noqa: E402
+    CharBMESModel,
     DEFAULT_PROFILE_PATH,
     DialectProfile,
     DialectSegmenter,
+    GrammarGuidedSegmenter,
     LexiconViterbi,
+    PrefixDict,
     discover_oov_compounds,
     evaluate_golden,
     extract_ngrams,
@@ -156,6 +159,52 @@ class DialectSegmenterTest(unittest.TestCase):
             self.assertEqual(len(lines), 2)
             self.assertEqual(lines[0]["tokens"], ["吾", "吂曾", "食饭"])
             self.assertEqual(lines[1]["tokens"], ["尔", "先", "去", "嫽", "矣哇"])
+
+    def test_prefix_dict_dag_and_soft_grammar_disambiguation(self) -> None:
+        # `公开` is NOT in protected_words, yet contains aspect slot char `开`.
+        # The unified DAG + 2D Viterbi should preserve `公开` while still splitting `写开` -> `写 / 开`.
+        self.assertNotIn("公开", self.profile.protected_words)
+        self.assertEqual(self.seg.segment_clause("公开透明"), ["公开", "透明"])
+        self.assertEqual(self.seg.segment_clause("写开下来"), ["写", "开", "下来"])
+
+        # Verify PrefixDict DAG directly
+        pd = PrefixDict()
+        pd.add_word("高峰", 100.0)
+        pd.add_word("高峰镇", 200.0)
+        pd.finalize()
+        dag = pd.get_dag("高峰镇")
+        self.assertEqual(dag[0], [1, 2])
+
+    def test_productive_morphology_edges(self) -> None:
+        self.assertEqual(self.seg.segment_clause("慢慢儿行"), ["慢慢儿", "行"])
+        self.assertEqual(self.seg.segment_clause("闪闪儿"), ["闪闪儿"])
+        self.assertEqual(self.seg.segment_clause("三棵梨树"), ["三棵", "梨树"])
+
+    def test_char_bmes_hmm_oov_recovery(self) -> None:
+        hmm = CharBMESModel()
+        hmm.fit_from_weights({"山坡": 500, "山地": 500, "高地": 500, "草地": 500, "田": 500})
+        self.assertTrue(hmm.trained)
+        # `高坡` is OOV, but `高` has strong B-prob and `坡` has strong E-prob
+        self.assertEqual(hmm.viterbi_cut("高坡"), ["高坡"])
+
+    def test_explain_clause_and_cli_explain(self) -> None:
+        steps = self.seg.explain_clause("吾穰我个实现思路写开下来")
+        self.assertIs(GrammarGuidedSegmenter, DialectSegmenter)
+        self.assertEqual([s.token.text for s in steps], ["吾", "穰", "我个", "实现", "思路", "写", "开", "下来"])
+        # Verify aspect marker `开` received positive grammar transition bonus after `写`
+        kai_step = [s for s in steps if s.token.text == "开"][0]
+        self.assertEqual(kai_step.token.tag, "slot:aspect_complement")
+        self.assertGreater(kai_step.transition, 0.0)
+
+        script = str(TOOLS_DIR / "dialect_segmenter.py")
+        res = subprocess.run(
+            [sys.executable, script, "explain", "吾吂曾食饭"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(res.returncode, 0, msg=res.stderr)
+        self.assertIn("吾 / 吂曾 / 食饭", res.stdout)
 
 
 if __name__ == "__main__":
