@@ -1329,40 +1329,13 @@ public class Rime {
   }
 
   /**
-   * 全量候選枚舉（不受 menu/page_size 限制，走 RimeCandidateListBegin/Next/End）。
-   *
-   * @param maxCount 上限（建議 600；單鍵最多可達 2000+ 條）
-   * @return 扁平數組 [text0, comment0, text1, comment1, ...]；未組字或無候選返回空數組。
-   *     下標 i 即 {@link #select_candidate(int)} 使用的全量下標（與本數組順序一致）。
-   */
-  public static String[] enumerateCandidates(int maxCount) {
-    synchronized (ENGINE_LOCK) {
-      if (!isEngineReady()) return new String[0];
-      String[] arr = enumerate_candidates(maxCount);
-      return arr == null ? new String[0] : arr;
-    }
-  }
-
-  /**
    * 使用 packed native 返回 text/comment/start/end/sourceComment/index，保留篩選前全局下標。
-   * 兼容舊庫兩字段與五字段記錄。
-   * packed 符號不可用時回退逐項枚舉。
    */
   public static List<String[]> candidatesSnapshot(int maxCount) {
     final String packed;
     synchronized (ENGINE_LOCK) {
       if (!isEngineReady()) return java.util.Collections.emptyList();
-      try {
-        packed = enumerate_candidates_packed(maxCount);
-      } catch (UnsatisfiedLinkError e) {
-        // 舊 .so（未帶 packed 符號）時退回逐條接口，避免直接崩潰。
-        String[] flat = enumerateCandidates(maxCount);
-        List<String[]> out = new ArrayList<>(flat.length / 2);
-        for (int i = 0; i + 1 < flat.length; i += 2) {
-          out.add(new String[] {flat[i], flat[i + 1]});
-        }
-        return out;
-      }
+      packed = enumerate_candidates_packed(maxCount);
     }
     return PackedCandidates.parse(packed);
   }
@@ -1475,24 +1448,11 @@ public class Rime {
 
   public static native boolean start_maintenance(boolean full_check);
 
-  /**
-   * 診斷用：直接問詞典「這個音節序列（空格分隔，如 "li nak si"）建表時收進去了嗎、
-   * prism 認不認這些拼寫」。只在 debug 排查用（對應 librime ProbeDictEntry）。
-   */
-
   public static native boolean is_maintenance_mode();
 
   public static native void join_maintenance_thread();
 
   // deployment
-  public static native void deployer_initialize(String shared_data_dir, String user_data_dir);
-
-  public static native boolean prebuild();
-
-  public static native boolean deploy();
-
-  public static native boolean deploy_schema(String schema_file);
-
   public static native boolean deploy_config_file(String file_name, String version_key);
 
   /**
@@ -1527,10 +1487,6 @@ public class Rime {
 
   public static native boolean destroy_session();
 
-  public static native void cleanup_stale_sessions();
-
-  public static native void cleanup_all_sessions();
-
   // input
   public static native boolean process_key(int keycode, int mask);
 
@@ -1561,31 +1517,6 @@ public class Rime {
   public static native boolean select_schema(String schema_id);
 
   // configuration
-  public static native Boolean config_get_bool(String name, String key);
-
-  public static native boolean config_set_bool(String name, String key, boolean value);
-
-  public static native Integer config_get_int(String name, String key);
-
-  public static native boolean config_set_int(String name, String key, int value);
-
-  public static native Double config_get_double(String name, String key);
-
-  public static native boolean config_set_double(String name, String key, double value);
-
-  public static native String config_get_string(String name, String key);
-
-  public static native boolean config_set_string(String name, String key, String value);
-
-  public static native int config_list_size(String name, String key);
-
-  public static native List config_get_list(String name, String key);
-
-  @Nullable
-  public static native Map<String, Map<String, ?>> config_get_map(String name, String key);
-
-  public static native Object config_get_value(String name, String key);
-
   public static native Object schema_get_value(String name, String key);
 
   // testing
@@ -1596,9 +1527,6 @@ public class Rime {
   public static native int get_caret_pos();
 
   public static native int[] getCompositionSegments();
-
-  /** @see #enumerateCandidates(int) */
-  public static native String[] enumerate_candidates(int maxCount);
 
   /** packed 版：`text\u0001comment\u0002…`，见 {@link #candidatesSnapshot(int)}。 */
   public static native String enumerate_candidates_packed(int maxCount);
@@ -1618,8 +1546,6 @@ public class Rime {
   /** [hkrime] 原生多鍵 TokenSet 輸入原語。 */
   public static native boolean push_token_key(String[] tokens);
 
-  public static native boolean narrow_token_atom(int index, String[] tokens);
-
   public static native boolean set_token_input(String handles);
 
   public static native String get_token_bindings();
@@ -1628,10 +1554,6 @@ public class Rime {
 
   /** [hkrime] 端側輕量雙語神經精排模型（INT8 GRU + Fusion MLP，個人模型本地熱加載）。 */
   public static native boolean neural_lm_load(String modelPath);
-
-  public static native void neural_lm_unload();
-
-  public static native boolean neural_lm_is_loaded();
 
   public static native void neural_lm_record_commit(int langId, String prefix, String committedWord);
 
@@ -1644,17 +1566,11 @@ public class Rime {
 
   public static native boolean select_candidate_on_current_page(int index);
 
-  public static native boolean delete_candidate(int index);
-
   public static native boolean delete_candidate_on_current_page(int index);
-
-  public static native String get_version();
 
   public static native String get_librime_version();
 
   // module
-  public static native boolean run_task(String task_name);
-
   public static native String get_shared_data_dir();
 
   public static native String get_user_data_dir();
@@ -1664,22 +1580,12 @@ public class Rime {
   /** 診斷：本次枚舉看到的 session / begin 結果 / 候選數（排查「後台枚舉 0 條」）。 */
   public static native String debug_enumerate_info();
 
-  public static native String get_user_id();
-
   // key_table
   public static native int get_modifier_by_name(String name);
 
   public static native int get_keycode_by_name(String name);
 
   // customize setting
-  public static native boolean customize_bool(String name, String key, boolean value);
-
-  public static native boolean customize_int(String name, String key, int value);
-
-  public static native boolean customize_double(String name, String key, double value);
-
-  public static native boolean customize_string(String name, String key, String value);
-
   public static native List<Map<String, String>> get_available_schema_list();
 
   public static native List<Map<String, String>> get_selected_schema_list();
@@ -1690,9 +1596,4 @@ public class Rime {
   public static native String get_opencc_version();
 
   public static native String opencc_convert(String line, String name);
-
-  public static native void opencc_convert_dictionary(
-      String inputFileName, String outputFileName, String formatFrom, String formatTo);
-
-  public static native String get_trime_version();
 }
