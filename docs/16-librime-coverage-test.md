@@ -61,9 +61,7 @@ userdb key 是音节拼写，覆盖必须使用引擎实际 token 路径，不�
 固化语料用于 preedit、选择/撤销和面板回归；当前引擎的候选覆盖另行运行原生测试。每次报告必须写实际分母、通过率、
 数据源、源码版本、是否启用兜底与 bench 指标，不能沿用固定条数/百分比。
 
-当前 coverage_test_nofallback 只对测试主程序定义宏，仍链接同一 rime-static，
-不能用作已关闭 table.cc 兜底的有效对照；run-host-test.sh 未实现 --patch-check 分支。
-需要对照时应分别编译实际启用/禁用兜底的引擎库，并隔离数据目录。
+需要对照测试兜底逻辑时，应分别编译实际启用/禁用对应宏的 `rime-static`，并隔离数据目录。
 
 ## App 回归
 
@@ -83,8 +81,7 @@ RealCorpusTest 读 `HKRIME_REAL_DATA`、`HKRIME_CORPUS` 和 `HKRIME_CORPUS_USERD
 不能把语料的键帽紧凑码当成会话句柄，或把显示读音重新编码后要求等于首选紧凑码：
 `t+h` 与 `th`、`n+g` 与 `ng` 可有不同按键跨度。逐键显示守恒按实际 token 集独立匹配，
 原生候选的消费与撤销按实际 start/end 验证，读音不缩短原生跨度。
-不能用手写样例代替。PanelGoldenTest 另用随包 assets 检验 Python/Kotlin 规则一致，
-两种数据口径都需要。单测通过后仍需真机确认 UI、输入框提交与性能。
+不能用手写样例代替。单测通过后仍需真机确认 UI、输入框提交与性能。
 
 ## 面板脚本自检的范围
 
@@ -94,15 +91,12 @@ RealCorpusTest 读 `HKRIME_REAL_DATA`、`HKRIME_CORPUS` 和 `HKRIME_CORPUS_USERD
 报告必须注明数据目录、是否重新拉取、断言数量和失败项，不能仅写“真实数据自检通过”
 并将其等同于完整语料或真机验收。0 失败只覆盖本脚本已写出的断言。
 
-## 逐步流程工具
+## C++ 单元与逐步流程工具
 
-原生造句诊断使用 `host-test/build-host/sentence_probe WRITABLE_DATA CODE`，逐键枚举并输出
-原始跨度、造句词元、字典权重和 grammar 分数。数据目录必须是固化库的可写副本。
-`--replay CODE` 额外执行剩余码切换与整串恢复，验证候选不依赖逐键历史，不选词、不学习。
-`--transition CONTEXT WORD` 查询非句尾/句尾分数。词元明细按相邻词输出分数；
-不能把诊断中的句尾分数当成连接证据。
-`sentence_quality_test` 与 `octagram_evidence_test` 使用受控图/小模型验证算法边界，
-不代替真实词典覆盖或语言质量评估。
+`rime-jni/host-test/CMakeLists.txt` 当前维护以下 PC 原生测试目标：
+- `coverage_test`：真实词典/userdb 覆盖率与语料生成（由 `run-host-test.sh` 驱动）；
+- `multischema_engine_test`：多方案（`hakka` 12/26 键、`rime_ice` 26/9 键）整句解码、KenLM 与 NeuralLM 精排基准；
+- `sentence_quality_test`、`octagram_evidence_test`、`onct_decoder_test`、`user_db_value_test`：引擎算法与权重解析受控单测。
 
 `tools/preedit_flow.py` 使用 host-test 的 `--script -` 交互模式复现选择日志、提交许可、
 退格还原与剩余码处理，可输入 type、bar、pick、left、right、back、commit、clear、state 命令。

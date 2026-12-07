@@ -5,7 +5,7 @@
 `hkrime` 已独立演进，不再同步上游 `tumuyan/trime-without-CMake`；原旧 Trime 基线已备份在
 tag `legacy-trime-baseline`。`main` 与 `dev` 保持进度一致（发布时同步推进）。
 操作前先核对 `git branch -av`、`git status` 与目标提交。
-JNI 工程与其 librime 源码为独立仓库，跨仓库变更要分别记录提交，并同步可重放补丁。
+JNI 工程（`rime-jni/`，已直接合入 `librime/` 本体维护，不再维护 `00*.patch` 队列；仅 `patches/octagram/` 保留插件补丁）与 App（`hkrime/`）为独立仓库，跨仓库变更要分别记录提交。
 依赖源码不由 App 仓库跟踪，不能只提交 App 的 `.so` 就声称变更已完整保存。
 
 提交信息使用中文和范围前缀，如 `fix(preedit): …`、`feat(12鍵/面板): …`、`perf(librime): …`。

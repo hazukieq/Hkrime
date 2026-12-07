@@ -4,7 +4,7 @@
 
 1. 主题发送 12 键码，Rime 在 ENGINE_LOCK 内处理并更新上下文。
 2. TextInputManager 先处理 commit buffer，再更新 composition，通知统一候选刷新入口。
-3. TwelveKeyController 在后台读取 local 状态、命中缓存或构建快照，Main 线程发布。
+3. `MultiKeyController`（`core/multikey/`）在后台读取 local 状态、命中缓存或构建快照，Main 线程发布。
 4. 候选条、面板与输入法 preedit 消费同一份快照；旧 generation 结果被丢弃。
 5. 点击按候选的 index/segment 分发，保留全局引擎下标并更新本地学习。
 
@@ -24,31 +24,23 @@
 引擎意外 commit 由 `consumeTwelveKeyEngineCommit` 拦截并恢复待选码。
 DEL 在任意界面撤回最后一次选择并恢复该次选择前的完整原码，可逐次回退重选。
 切换输入框或退出取消未完成组合；回车只选择一次首候选。
-十二键待选文本不写入宿主 composing 区，防止焦点切换自动保留尚未完成选择的文字。
+嵌入式 preedit（`InlineModeType`：`INLINE_PREVIEW` 首选词 / `INLINE_COMPOSITION` 拼音 / `INLINE_NONE` 不显示，已移除 `INLINE_INPUT`）现已支持全方案（含 12 键与笔画）；仅在 `INLINE_NONE` 时不向宿主写入 composing 文本。
 
 ## 候选与学习
 
-候选条按引擎顺序加少量 SelectionMemory 调整，混入 PhraseMemory 合成词并按文字去重。
-词与单字同池竞争。SegmentMemory 为面板字频和邻字偏好提供评分。
-PhraseMemory 的读音索引也并入面板，运行时不解析 sync userdb 快照。
+候选条与面板候选按引擎原生顺序（+ 可选端侧 `NeuralLmReranker`）生成；常规态 App 侧不再维护独立的 `SelectionMemory` / `PhraseMemory` / `SegmentMemory`，用户造词、邻字转移与常用词频率统一归属 librime 原生 `userdb`、`UserBigramGrammar`（`*.bigram.tsv`）与端侧神经精排 Continuous Cache（`userdb/neural_cache.bin`），详见 [21](21-recommendation-architecture.md)。
 
-学习粒度：一次组合内 ≥2 次点选、且每次点选都有读音时记一条词；此外**逐段上屏**
-（先打一个音节点字上屏，再打下一段点词）在 8 秒窗口内、同一输入框、总长不超过 8 字时
-会把码串与读音拼起来再记一条，因此「ji 选已 → ha zai 选下载」也能形成 `8iia8ai 已下载`。
-超过窗口、换输入框或真取消组合即断开；一次组合内连点多段本身已是整词，不接续（否则会记成「已下载已下载」）。
-全局条目上限 400，淘汰按分数升序，最近 60 秒用过的词不参与本轮淘汰（否则满库时新词刚写入就被删）。
-
-固定条只从前 64 条窗口产生 12 项；面板最多枚举 600 项，六个 App 源和引擎组统一合并。
+固定候选条从前 64 条引擎窗口产生最多 `PanelTuning.BAR_ITEMS = 48` 项（首屏参考 12 项，支持横向滚动）；展开面板最多枚举 600 项，采用左右解耦架构（左列确认行 + 右列 `RecommendationLayer` 推荐编排）。
 面板关闭时 groups 为空，判断可选项必须用 hasCandidates。引擎空时先用字典段组兜底，
 字典也空才显示原字母。fallback/空快照不写入缓存。
 
 ## 必须维持的不变量
 
-- 快照不可变，候选条/预览/面板同源；打开面板不改变候选条顺序。
+- 快照不可变，候选条/预览/面板同源；打开面板不改变候选条前 12 项顺序。
 - 部分选择不上屏、退格整段撤回，最终提交不得重复或遗漏前缀。
-- 面板显示具体音节，联想标题为两个完整音节；同读音只保留一行。
+- 面板左列只列当前待确认码的合法音节与首拼单元；悬浮 preedit 中已确认音节带下划线。
 - 全量枚举和分组不加入主线程热路径，session 访问共用 ENGINE_LOCK。
-- 改规则同步脚本、golden、真实语料测试和文档，再做真机与性能验证。
+- 改规则同步脚本、真实语料测试和文档，再做真机与性能验证。
 
 代码定位见 [01](01-architecture.md)，preedit 细节见 [14](14-preedit.md)，
 面板规则见 [17](17-candidate-panel.md)，验证见 [16](16-librime-coverage-test.md)。

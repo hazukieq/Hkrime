@@ -7,10 +7,11 @@
 
 | 内容 | 位置与用途 |
 |---|---|
-| 随包资源 | `app/src/main/assets/rime/`：方案、字典、主题、Lua、辅助字表及 OpenCC |
-| 源数据 | 实际 shared/user 目录里的 yaml、txt 与 opencc 配置 |
+| 随包引擎资产 | `app/src/main/assets/rime/`：`default.yaml`、`schemas/`、`dicts/`、`models/`、`opencc/`、`build/`（纯 Rime 引擎资产，无 Lua 与 `.trime.yaml`） |
+| 随包 App 资产 | `app/src/main/assets/app/`：`hakka_syllables.txt`、`symbols/*.txt`、`theme.sample.json`（与引擎物理隔离） |
+| 源数据 | 实际 shared/user 目录里的 yaml、txt、klm 与 opencc 配置 |
 | 部署结果 | `build/` 下的方案配置与 table/prism/reverse 等二进制 |
-| 学习 | librime userdb 与 App 的 SelectionMemory/SegmentMemory/PhraseMemory |
+| 学习 | librime 原生 `userdb`、`UserBigramGrammar`（`*.bigram.tsv`）与端侧神经精排 Continuous Cache（`userdb/neural_cache.bin`） |
 | 同步导出 | `sync/<installation_id>/*.userdb.txt`，由 librime sync 生成 |
 | 日志 | `<userDataDir>/logs/` |
 
@@ -20,8 +21,7 @@
 
 ## 复制与部署
 
-`Config.prepareRime`：版本变化覆盖复制 assets；目录不存在时完整复制；同版本已有目录时只补默认主题。
-默认主题为 `hakka_theme.trime.yaml`。同版本安装不能当作资源同步命令。
+`Config.prepareRime`：版本变化覆盖复制 `assets/rime/`；目录不存在时完整复制；同版本已有目录时以 `default.yaml` 为哨兵补复制并确保空 `default.custom.yaml` 存在。同版本安装不能当作资源同步命令。
 
 `RimeUtils.deploy(context, full=false)` 默认增量，只重建变更；
 `com.hazukieq.hkrime.deploy` 广播强制全量。部署异步，不能只凭广播返回判断完成。
@@ -34,7 +34,7 @@
 
 ## OpenCC
 
-`opencc/` 随包提供 18 份 txt 和 16 份 json。txt 是字典源数据，json 描述转换链，
+`opencc/` 随包提供 7 份 txt 和 4 份 json。txt 是字典源数据，json 描述转换链，
 `OpenCCDictManager` 在部署时将 txt 编译成 ocd2，转换时加载 json 与其依赖。
 不要只复制 json 而漏掉所需字典；以真实部署结果判断可用性。
 

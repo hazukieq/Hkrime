@@ -17,8 +17,8 @@ python3 tools/perf-gate.py --log /tmp/hkrime.log --no-trigger
 |---|---|---|
 | op=decode | 0.2ms | 编码解码 |
 | op=segment | 1.5ms | 第一待选段音节桶 |
-| op=assoc | 2.0ms | 联想行查询 |
-| op=merge | 1.0ms | 合并/分档/截断 |
+| op=assoc | 2.0ms | 历史保留项（当前仅测空索引占位） |
+| op=merge | 1.0ms | `CandidateRanking.groupCandidates()` + `foldGroupsForDisplay()` 分组与折叠 |
 | op=engine | 60ms | 当前组合候选枚举 |
 | build_p90 / build_max | 40 / 120ms | 缓存 miss 的真实快照构建 |
 | build_full_p90 / build_full_max | 90 / 200ms | 展开面板的完整快照构建 |
@@ -45,8 +45,7 @@ cd ../hkrime
 ./script/verify-jni-symbols.sh --so app/libs/x86_64/librime_jni.so --abi x86_64
 ```
 
-长码回归可运行 `rime-jni/host-test/build-host/long_input_bench DATA_DIR MENU_OUTPUT`。
-它逐键覆盖客语长串、完整长句与普通话九键，分别枚举 64/600 项；输出每键耗时和可逐项比较的
-原生候选窗口。App 侧另测真实触屏事件、展开面板、退格和最终提交；主机耗时不能代替 Android 延迟。
+多方案原生回归与长句基准可运行 `rime-jni/host-test/build-host/multischema_engine_test` 与 `coverage_test`。
+App 侧另测真实触屏事件、展开面板、退格和最终提交；主机耗时不能代替 Android 延迟。
 日誌时间戳在 `LogTimestampFormatter` 中按秒缓存，毫秒仍来自每条事件的发生时间，
 避免 DEBUG 日志在按键线程反复执行 ICU 日期格式化。同一帧候选的音节前缀匹配由 InputPlan 复用。

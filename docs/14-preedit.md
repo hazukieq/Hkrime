@@ -14,13 +14,11 @@
 切换设置只更新候选显示，不消费原码、不提交、不丢失已选前缀或撤销记录。
 已选文字（`CompositionSession.selectedText`）与引擎已选前缀只能各带一次，不能把光标标记当成已选文字。
 
-十二键待选内容仅在输入法自己的 preedit 中显示，不调用宿主的 `setComposingText`，
-嵌入式编辑模式只用于其他输入模式。Android 切换焦点时可能自行结束 composing 并保留文字，
-事后清理旧 InputConnection 不能可靠撤回；因此只有全部选完后的 `commitText` 才能写入宿主。
+嵌入式 preedit（`InlineModeType`：`INLINE_PREVIEW` 首选词 / `INLINE_COMPOSITION` 拼音 / `INLINE_NONE` 不显示，已移除 `INLINE_INPUT`）由 `EditorInstance.updateComposingText()` 统一驱动，**适用于全部方案（含 12 键与笔画）**；开启首选词时 12 键取 `PreeditPresentation.currentPreviewOrNull()` 防止异步快照期间闪烁，笔画等码表方案经 `TableDisplayXlit` 映射显示。仅当设置为 `INLINE_NONE` 时不调用宿主 `setComposingText`。
 触屏模式的悬浮 preedit 由 `TouchPreeditPopupWindow` 集中管理 Android `PopupWindow` 生命周期、固定位置与纯数据/UI 分离渲染（与外设键盘模式 `ime/hardware/` 的 `Hardware*Overlay` 彻底隔离）：
 不再读取主题中的 `layout/*`、`window`、`preedit_text_size`、`preedit_disable_touch` 等自定义参数；
 展示容器由 `PreeditScrollView` 锁定系统最大宽度（`280dp`），单行裁切溢出并支持用户触摸左右滚动查看；
-输入新编码时自动滚至尾端，主动滑看前缀时不强行复位。
+输入新编码时自动滚至尾端，主动滑看前缀时不强行复位。多键模式下已确认音节区间由 `PreeditPresentation.confirmedUnderlineRange` 计算，在 `Composition.java` 中通过 `UnderlineSpan` 渲染下划线以便区分确认态与未确认态。
 连续组字编码上限设为 `48`（`CompositionInput.MAX_CODE_LENGTH`），达到上限后忽略追加编码键，
 退格或选词释放空位后恢复输入，避免超长编码引发 UI 测量与候选布局开销退化。
 
@@ -60,7 +58,7 @@ python3 tools/preedit_flow.py --scenario tools/flow-scenarios/lingji-partial.flo
 
 候选条、展开面板、空格和回车使用同一个选择入口与 CompositionSession 状态机。
 每次选择先确认快照仍对应当前引擎输入，再确认实际消费的码位；无法确认消费范围时保留原码，
-不把“无法解析剩余码”当作“全部选完”。单字组使用其明确的剩余码，孤单联想选字只消费首键。
+不把“无法解析剩余码”当作“全部选完”。单字组与确认态首段字使用其明确的剩余码。
 标点/符号等非码串输入没有可证实的音节码位，不进选择日誌，直接交引擎选中并提交。
 
 每次选择均记录文字、读音和选择前原码；部分选择只暂存，重喂未选尾码。
@@ -107,24 +105,12 @@ python3 tools/preedit_flow.py --scenario tools/flow-scenarios/userdb-learned.flo
 命令：`type <码>`、`bar <n>`、`pick <文字>`、`left <音節>`、`right <文字>`、
 `initial k` / `initial l` / `initial`（解除）、`back`/`del`、`commit`、`clear`、`state`、
 `panel`、`assert committed|pending|input|remaining|composing|bar_first <值>`、
-`assert panel_has <音节>`、`assert no_isolated 1`；`bar` 无参数时打印当前候选条。
+`assert panel_has <音节>`；`bar` 无参数时打印当前候选条。
 `left` 只切换展示组，不选字、不改选择记录；`right` 才选择该组的字词。
 PC 工具的 `initial` 是底层单段过滤探针；Android 的逐段拼音确认尚未镜像到此模拟器，
 不能用该命令验证新版首拼推进和撤销交互。
 
-学习记忆（与 Kotlin 同口径）：
-
-- `PhraseMemory`：读 `--prefs-dir`（默认 `tools/flow-data/`）下的
-  `twelvekey_phrases.xml`；可见条件、score、`learnPick/bumpPicked` 与 Kotlin 一致，
-  学习词以合成候选参与候选条混排（score 与引擎顺序分 `1-i/n` 取大，同分引擎在前）。
-- `SelectionMemory`：读 `twelvekey_selection.xml`；选词前按 `次数*1000+最近序` 排序，
-  选中后 bump（模拟器只在内存里记，除非另行导回装置）。
-- `--pull-prefs <serial>`：一次性从装置 `run-as` 拉两份 xml 到 `--prefs-dir`（默认
-  `tools/flow-data/`，已 gitignore），作为本地模擬的初始记忆。
-- 学习写入默认落盘：每次运行结束把 PhraseMemory/SelectionMemory 写回 `--prefs-dir`，
-  下一次模拟直接续用（不需要灌回装置）；`--no-save` 关闭。
-- `--no-learning`：不加载 App 学习记忆，仍使用完整匹配首位优先与单字补位。
-- `--engine-order`：对应关闭“候选算法排序”，候选条和面板仅使用原始引擎候选，保留顺序与重复项。
+> 注：模拟器仍保留可选的 `--prefs-dir` / `--no-learning` / `--engine-order` 参数供历史场景脚本回归；生产 Kotlin 侧已移除 `PhraseMemory` / `SelectionMemory`，用户学习统一归属 librime 原生 `userdb`、`UserBigramGrammar` 与神经精排 Continuous Cache。
 
 候选条与面板窗口：`bar`/`pick` 只在前 64 条引擎候选中做学习排序与学习词混排、展示 12 项；
 `left`/`right` 合并 App 字典行与全量引擎候选（host-test 最多印 600 条），对应展开面板路径。

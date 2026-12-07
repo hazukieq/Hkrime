@@ -3,7 +3,7 @@
 ## 环境
 
 App：JDK 17、Gradle Wrapper 7.5、AGP 7.4.2、Kotlin 插件 1.8.20；
-compile/targetSdk 33、minSdk 21，ABI 为 arm64-v8a。
+compile/targetSdk 33、minSdk 21，Release 打包 `arm64-v8a`（Debug 同时打包 `arm64-v8a` 与 `x86_64`）。
 本机 JDK 17 为 `$HOME/openjdk/openjdk17`，SDK 为 `$HOME/Android/Sdk`。
 `local.properties` 的 `sdk.dir` 指向实际 SDK；不要提交本机配置或签名秘密。
 
@@ -53,7 +53,7 @@ adb -s <serial> shell dumpsys window
 默认共享和用户目录均为 `/sdcard/hkrime`。同版本覆盖安装可能保留目录内资源，开发时明确 push：
 
 ```bash
-adb -s <serial> push app/src/main/assets/rime/hakka_theme.trime.yaml /sdcard/hkrime/
+adb -s <serial> push app/src/main/assets/rime/schemas/hakka.schema.yaml /sdcard/hkrime/schemas/
 adb -s <serial> shell am force-stop com.hazukieq.hkrime
 adb -s <serial> shell ime set com.hazukieq.hkrime/.TrimeImeService
 ```

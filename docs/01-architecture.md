@@ -8,7 +8,7 @@
 |---|---|
 | `TrimeApplication` | 偏好、日志、崩溃处理和进程初始化 |
 | `TrimeImeService` | 系统绑定的 IME 壳类，实际行为在 `ime/core/Trime.java` |
-| `setup/`、`settings/` | 首次权限引导、输入法启用、配置、方案与关于页 |
+| `setup/`、`settings/` | 首次权限引导、输入法启用、精简 6 项主设置页、方案配置与关于页 |
 | `ime/keyboard/` | 布局、绘制、触摸、按键事件 |
 | `ime/text/TextInputManager.kt` | 输入状态、候选点击、部分选词、提交、学习 |
 | `core/Rime.java` | JNI 门面、session、上下文、候选枚举、端侧神经精排接口、维护 |
@@ -48,9 +48,8 @@ KeyboardView / Event → Trime / TextInputManager → Rime.onKey → librime
 
 ## 初始化、维护与部署
 
-`Config.prepareRime` 按目录是否存在及版本变化复制资源，确保 `hakka_theme.trime.yaml`
-存在，然后初始化 Rime。shared/user 默认同为 `/sdcard/hkrime`，可分别配置。
-App 侧字表与词表从 `RimeDictSource` 读用户目录，缺失时回退 assets。
+`Config.prepareRime` 按目录是否存在及版本变化以 `default.yaml` 为哨兵复制 `assets/rime/` 资源（并确保空 `default.custom.yaml` 存在），然后初始化 Rime。shared/user 默认同为 `/sdcard/hkrime`，可分别配置。
+App 侧字表与词表从 `RimeDictSource` 读用户目录，缺失时回退 `assets/app/` 与 `assets/rime/`。
 
 主线程调用 `Rime.check` 不得 join 维护线程；维护待完成期间引擎不就绪，按键保护直接返回。
 后台完成维护后建立 session 并更新界面。部署默认增量；deploy 广播触发全量。

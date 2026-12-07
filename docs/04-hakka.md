@@ -2,36 +2,30 @@
 
 ## 方案
 
-`default.custom.yaml` 的 schema_list 启用：
+`assets/rime/default.yaml` 的 `schema_list` 默认启用两套 v2 声明式方案（源码位于 `assets/rime/schemas/`）：
 
 | ID | 名称 | 用途 |
 |---|---|---|
-| `hakka_jiugong` | 客语12键 | 12 键拼写、简拼、App 侧分组与学习 |
-| `hakka_qwerty` | 客语26键 | 全字母客家话输入 |
-| `ipa_yunlong` | 雲龍国际音标 | 音标输入 |
+| `hakka` | 客语拼音 | 统一客语方案，支持 12 键 / 26 键与物理键盘自由切换 |
+| `rime_ice` | 雾凇拼音 | 普通话拼音方案，支持 26 键 / 9 键与物理键盘自由切换 |
 
-`luna_pinyin.schema.yaml` / `.dict.yaml` 随包提供反查依赖，不属于默认启用的三个方案。
-运行时可以启用用户目录中的其它方案，`SchemaCompat` 为全字母方案补充精确读音 comment 等适配。
+运行时可以在用户目录添加并启用其它 v2 声明式方案；所有方案的 `translator/spelling_hints`、`always_show_comments` 等能力均由引擎内置的 v2 方案编译器（`schema_compiler.h`）自动编译生成，不再使用遗留 `*.custom.yaml` patch。
 
-## 十二键编码
+## 客语 v2 声明式编码
 
-`hakka_jiugong.schema.yaml` 使用原生多键 `multi_key: true`（0011 补丁），直接将按键语义音素集送入 prism 切分，不再依赖 `xlit`/`xform` 键位替换 hack 或冗余 `derive` 规则；`alphabet`/`initials` 严格限定为客语实际字母表 `abcdefghijklmnopqrstuvz`（不含 `w/x/y`），`abbrev` 仅覆盖客语 20 个标准声母（3 个双字母 `th/nz/ng` + 17 个单字母 `b c d f g h j k l m n p q s t v z`，`r` 为末段儿化后缀）。
+`assets/rime/schemas/hakka.schema.yaml` 采用 v2 声明式规范（`keyboard:` + `phonology:` + `lexicon:`），直接将按键语义音素集（`atoms`）送入 ONCT 音位槽解码器与 prism 切分，不手写旧式 `speller`/`translator` 或 `xlit`/`xform` hack：
 
-方案使用 `script_translator`，`enable_sentence: true`、`max_homophones: 7`、`spelling_hints: 100`；
-全拼长句由 0012 补丁走完整音节子图组句（最长 20 音节 / 64 键），并由双层马尔可夫语言模型（静态 `hakka-zh-hans.gram` + 动态 `hakka.bigram.tsv`，满 2 次自动升格整词进 `hakka.userdb`）引导排序。
-`custom_phrase` 通过 tabledb 提供自定义编码短语。`ywz`、`emoji` 开关对应 OpenCC 扩展（`lenth` 联想过滤已移除）；
-普通话反查使用反引号前缀（依赖 `rime_ice_qwerty`）。
+- 音系字母表严格限定为客语实际字母表 `abcdefghijklmnopqrstuvz`（不含 `w/x/y`）；
+- 简拼覆盖客语 20 个标准声母（3 个双字母 `th/nz/ng` + 17 个单字母 `b c d f g h j k l m n p q s t v z`，`r` 为末段儿化后缀）；
+- `lexicon:` 配置 `max_homophones: 24`，全拼长句由完整音节子图组句（最长 20 音节 / 64 键），并由内置 KenLM 语法模型（`assets/rime/models/hakka.klm` / `zh-hans.klm`，亦兼容 `.gram` 自动发现）与动态 `UserBigramGrammar`（`hakka.bigram.tsv`，满 2 次自动升格整词进 `hakka.userdb`）引导排序；
+- `custom_phrase` 通过 tabledb 提供自定义编码短语；`ywz`、`emoji` 开关对应 OpenCC 扩展。
 
 ## 词典
 
-`hakka.dict.yaml` 是主词典（`w` 韵母已全部并入 `u`，不再区分 `cw/zw` 与 `cu/zu`）；App 运行时音节集合只取主词典字表。
-扩展词表按其 `import_tables` 递归读取，不能把其它方案词典混入 12 键索引。
-带读音行只取第二列作为读音；任一音节不属于运行时集合则整条过滤。
-无读音词表可通过字表反推联想读音，整串码索引仅收录自带读音的词条。
+`assets/rime/dicts/hakka.dict.yaml` 是主词典（`w` 韵母已全部并入 `u`，不再区分 `cw/zw` 与 `cu/zu`），扩展词表（如 `hakka_zon.dict.yaml`、`cn_dicts/rime_ice_words.dict.yaml`）按其 `import_tables` 递归读取。
+标准音节集（838 个）唯一真源位于 `assets/app/hakka_syllables.txt`；App 运行时单字表仅并入主词典与 `import_tables` 中属于标准集的合法音节。
 
-添加词条：在实际使用的词典或 import 表写 `文字<TAB>音节序列<TAB>可选权重`，
-确认音节合法，再静态校验、同步设备、部署并重启输入法加载 App 索引。
-不要预置个人 userdb。学习词通过 `PhraseMemory` 与候选条、面板共享；
-用户词库 sync 导出用于测试语料，不作为运行时面板的额外数据源。
+添加词条：在实际使用的词典或 import 表写 `文字<TAB>音节序列<TAB>可选权重`，确认音节合法，再静态校验、同步设备、部署并重启输入法加载 App 索引。
+不要预置个人 userdb；用户造词与频率学习完全归属 librime 原生 `userdb`、`UserBigramGrammar` 与端侧神经精排 Continuous Cache。userdb sync 导出仅用于测试语料，不作为运行时面板的额外数据源。
 
 音节约束见 [18](18-syllables.md)，部署见 [07](07-opencc-and-rime-data.md)。

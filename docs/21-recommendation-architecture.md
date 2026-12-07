@@ -16,9 +16,9 @@ flowchart TD
         D1["静态词典<br/>hakka.table.bin (主词典 + hakka_zon)"]
         D2["原生用户词库<br/>hakka.userdb (0007 / 0017)"]
         D3["动态用户 Bigram<br/>hakka.bigram.tsv (0012 / 0013, 满 2 升格)"]
-        D4["离线 N-gram 模型<br/>hakka-zh-hans.gram (200 万跨词语法)"]
-        D5["文件驱动方言先验<br/>hakka_sentence_prior.yaml (0019)"]
-        D6["ONCT 12 键/模糊音解码<br/>+ 0006 确认态 hkrime_initial"]
+        D4["离线语言模型<br/>KenLM (hakka.klm / zh-hans.klm)<br/>+ 可选 .gram 自动发现"]
+        D5["端侧整句神经精排<br/>NeuralSentenceRescorer (INT8 GRU + Cache)"]
+        D6["ONCT 多键/模糊音解码<br/>+ 确认态 hkrime_initial"]
         D1 & D2 & D3 & D4 & D5 & D6 --> FLAT["Rime.candidatesSnapshot()<br/>统一输出 flat（全局下标 + 实际跨度 + 读音）"]
     end
 
@@ -38,9 +38,9 @@ flowchart TD
 1. **静态词典**（`hakka.table.bin` ← `hakka.dict.yaml` + `hakka_zon.dict.yaml` 等 `import_tables`）：基础单字与客语词条及烘焙字频。
 2. **原生用户词库**（`hakka.userdb`，补丁 0007 / 0017）：用户历史选词、自造词与时间衰减权重。
 3. **动态用户 Bigram**（`hakka.bigram.tsv`，补丁 0012 / 0013）：实时记录连续选词转移频次与近因加分，同一搭配满 2 次自动升格为整词写入 `userdb`。
-4. **静态 N-gram 语言模型**（`hakka-zh-hans.gram`，Octagram）：200 万条跨词语法搭配，驱动长句上下文预测。
-5. **文件驱动方言先验**（`hakka_sentence_prior.yaml` + `NativeDialectLexicon`，补丁 0019）：声明式客语高频词/虚词先验，配合双层 `Poet::MakeSentences`（Pass 1 严格连通 Beam + Pass 2 1-best 全覆盖零噪音重排）。
-6. **ONCT 12 键/模糊音解码器与确认态过滤**（补丁 0006 / 0014 / 0016 / 0018）：原生支持 12 键多字母键位、自定义模糊音规则，以及确认态 `hkrime_initial` 在窗口前收窄并保留简拼分支。
+4. **静态 N-gram 语言模型**（`assets/rime/models/hakka.klm` / `zh-hans.klm` KenLM，亦兼容 `.gram` Octagram 自动发现）：驱动长句上下文预测。
+5. **统一 `Poet::MakeSentences` + 引擎级神经精排**（`NeuralSentenceRescorer`）：全方案单一职责纯 Viterbi/Beam N-best 解码器（`1.0 * entry->weight + edge_score`、未连通边禁止借用句尾加分、末词多样性限额 `kMaxPerLastWord = 3`）；加载本地个人 GRU 模型时扩展 N-best 至 12 并按 `poet_weight + alpha * neural_sum_lp` 融合精排（8ms 预算保护）。
+6. **ONCT 多键/模糊音解码器与确认态过滤**：原生支持多键音素集、自定义模糊音规则，以及确认态 `hkrime_initial` 在窗口前收窄并保留简拼分支。
 
 > **关键现状**：App 侧已完全移除历史上的 `SelectionMemory` / `PhraseMemory` 常规态二次重排（[TwelveKeySnapshotBuilder.kt](../../app/src/main/java/com/hazukieq/hkrime/core/twelvekey/TwelveKeySnapshotBuilder.kt) 中直接 `val ordered = flat`），常规态排序权 100% 归属 `librime`。
 
@@ -66,7 +66,7 @@ flowchart TD
 | **轻辅助 2** | `injectPrefixSentences()` + `recordPrefixBest()` | 候选条 + 推荐 `#1` 起 | 内存全记本轮已出现过的真实全码成句里程碑（含部分选字后、缓存命中与快打取消前）；注入时重绑 `inputSpan.code = remaining` 确保可点击截断。**候选条**最多插 2 项（最长截断点 + 间隔 ≥2 字跳级退路），**展开面板**最多插 4 项完整里程碑 |
 | **轻辅助 3** | `dictionaryFallbackChars()` → `Fallback` | 仅引擎 0 候选时 | 引擎彻底无候选时，按第一待选段查 App 词典单字兜底；仍无则显示原字母 `Fallback` |
 
-*(注：方案分流由三個獨立快照構建器各司其職，共用通用 UI 與 `RecommendationLayer`：客語 12 鍵走 [TwelveKeySnapshotBuilder.kt](../../app/src/main/java/com/hazukieq/hkrime/core/twelvekey/TwelveKeySnapshotBuilder.kt)；普通話 9 鍵等非客語多鍵方案走 [MultiKeySnapshotBuilder.kt](../../app/src/main/java/com/hazukieq/hkrime/core/twelvekey/MultiKeySnapshotBuilder.kt)（左列同段恆定順序，杜絕選中後重排）；26 鍵等直出方案走 [DirectPanelSnapshotBuilder.kt](../../app/src/main/java/com/hazukieq/hkrime/core/twelvekey/DirectPanelSnapshotBuilder.kt)。)*
+*(注：方案分流由三個獨立快照構建器各司其職，共用通用 UI 與 `RecommendationLayer`：客語 12 鍵走 [TwelveKeySnapshotBuilder.kt](../../app/src/main/java/com/hazukieq/hkrime/core/twelvekey/TwelveKeySnapshotBuilder.kt)；普通話 9 鍵等非客語多鍵方案走 [MultiKeySnapshotBuilder.kt](../../app/src/main/java/com/hazukieq/hkrime/core/multikey/MultiKeySnapshotBuilder.kt)（左列同段恆定順序，杜絕選中後重排）；26 鍵等直出方案走 [DirectPanelSnapshotBuilder.kt](../../app/src/main/java/com/hazukieq/hkrime/core/panel/DirectPanelSnapshotBuilder.kt)。)*
 
 ### 路径 C：非 26 键多键音码确认态（`phonetics.isNotEmpty()`）
 用户在展开面板左列主动点击音节或声母（由模糊推进至确切）时，由 **Native `librime`（补丁 0020 同步剪枝 `g->indices` 与 `g->edges`）原生重算整句**（直接调动全量词典 + `.gram` + `userdb` + `bigram` + `Poet::MakeSentences`），App 侧经 [RecommendationLayer.kt](../../app/src/main/java/com/hazukieq/hkrime/core/panel/RecommendationLayer.kt) 的 `confirmed()` 做清晰混排，**绝不自造假词**：
@@ -86,8 +86,8 @@ flowchart TD
 以下旧版代码已从代码库彻底清除，不再参与任何路径：
 
 - **旧 6 源构造**：`assocRows`、`initialComboRows`、`wholeWordRows`、`isolatedRows`、`engineRows`、`buildPanelRows`、`computePanel`、`debugPanelSources`、`debugSegmentGroups`。
-- **旧合并流水线**：`RowSource`、`PanelRow`、`mergeRows`、`collapsePrefixRows`、`tierAndSort`、`capRows`（`PanelRow.kt` 现仅保留展示层 `PanelDisplayGroup` 与 `foldGroupsForDisplay`）。
+- **旧合并流水线与孤单联想**：`RowSource`、`PanelRow`、`mergeRows`、`collapsePrefixRows`、`tierAndSort`、`capRows` 及 `ISOLATED_SEGMENT` 孤单联想钻取链路已完全清除（展示层折叠已迁至 `core/twelvekey/HakkaDisplayFold.kt`，`PanelDisplayGroup` 在 `core/panel/PanelModels.kt`）。
 - **旧逐键假词合成**：`synthesizeLongCode`、`synthesizePrefixTailCompletion`（防 preedit 裸码职责已解耦至 `PreeditPresentation.renderReadableCode()`）。
-- **旧 App 侧确认态 Beam DP**：`confirmedComboRecommendations`、`singleConfirmedFreshWords`（补丁 0020 修复 `librime` `g->edges` 剪枝后，确认态整句重算已完全收归 Native 引擎 + 200 万 `.gram`）。
-- **旧 App 学习重排**：`SelectionMemory`、`PhraseMemory`（均已收归 `librime` 原生 `userdb` + `hakka.bigram.tsv`）。
+- **旧 App 侧确认态 Beam DP 与排序方法**：`confirmedComboRecommendations`、`singleConfirmedFreshWords`、`CandidateRanking` 7 个旧排序方法及 `TwelveKeyTuning` 12 个旧联想常量已清除。
+- **旧 App 学习重排与自动 patch**：`SelectionMemory`、`PhraseMemory`、`SegmentMemory`、`SchemaCompat`（均已收归 `librime` 原生 `userdb`、`UserBigramGrammar` 与 v2 方案编译器）。
 - **旧面板测试**：`ComboWordTest`、`IsolatedComboTest`、`PanelCapTest`、`PanelGoldenTest` 及 `AssociatedWordsTest` / `TwelveKeyCoverageTest` / `RealCorpusTest` 中针对旧 6 源流水线的用例。

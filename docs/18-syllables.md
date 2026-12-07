@@ -5,14 +5,13 @@
 | 集合 | 来源 | 用途 |
 |---|---|---|
 | 运行时集合 | 主词典 + 進口詞典（`import_tables`，尤其 `hakka_zon`）的單字讀音，经標準集過濾 | App 认可有字的音节（含方言字 `渠 gia`） |
-| 标准集 | `assets/rime/hakka_syllables.txt` | 约束诊断脚本与测试，须覆盖主词典音节 |
+| 标准集 | `app/src/main/assets/app/hakka_syllables.txt`（唯一真源） | 约束进口词典过滤、完整音节判定与诊断脚本 |
 
 标准集为 838 个（`w` 韵母已并入 `u`，移除 `cw/sw/zw`），
 运行时集合再并入进口词典的单字读音，但只保留标准集里有的音节
 （`hakka_zon` 的 `gia` 要收，方案外拼写 `bon/hop` 不要）。
 生成源为 Hkdict 的 `neo-frontend/src/data/hakkaSyllables.js` 与主词典集合的并集，可带显式补遗。
-App 加载标准集仅用于：進口詞典讀音過濾、完整音節判定（孤單聯想互斥）、孤單聯想的通配音節列表；
-不扩大小节搜索的其它口徑。实际设备的主词典可不同，计数以实际数据为准。
+App 加载标准集仅用于进口词典读音过滤与完整音节判定；实际设备的主词典可不同，计数以实际数据为准。
 
 ## 规则
 
@@ -37,6 +36,5 @@ selftest 默认读取 `/tmp/hkrime-real-data` 中已有的本地词库快照，�
 它运行 69 个固定断言，检查音节、索引和面板参考算法；不是全词库穷举，也不执行 Android 界面。
 其中多个断言预设词库含 `Linux\tli nak si`。使用不含该词的数据集会失败，不能直接归因于算法回归。
 随包 hakka_zon.dict.yaml 包含 Linux/linux 的 li nak si 读音，可直接用 assets 运行这些断言。
-验证前仍须明确数据集与样例前提。资源引用由 verify-rime-assets.py 检查，
-规则镜像由 PanelGoldenTest 验证，完整真实语料测试见 [16](16-librime-coverage-test.md)。
-改规则需同步 App、脚本、golden 和真实语料测试，不通过修改标准集掩盖运行时词典问题。
+验证前仍须明确数据集与样例前提。完整真实语料测试见 [16](16-librime-coverage-test.md)。
+改规则需同步 App、脚本和真实语料测试，不通过修改标准集掩盖运行时词典问题。

@@ -1,6 +1,6 @@
 # 20 · 语法模型（`.gram`）训练与个人语料收集
 
-本文档说明如何使用 `tools/build_hakka_gram.py` 结合开源中文句子语料、客语词典及本地个人数据，训练适用于 `librime-octagram` 的 `.gram` 语法模型。
+本文档说明如何使用 `tools/build_hakka_gram.py` 结合开源中文句子语料、客语词典及本地个人数据，训练适用于 `librime-octagram` 的 `.gram` 语法模型（注：当前 APK `assets/rime/models/` 默认随包的是 KenLM 模型 `hakka.klm` / `zh-hans.klm`；`.gram` 模型仍受引擎自动发现支持，可作为可选/桌面端 ibus-rime 配套模型使用）。
 
 > **隐私约定**：个人 `*.userdb`、`hakka.bigram.tsv`、`corpus/sentences.tsv` 以及含个人数据训练出的 `.gram` 二进制仅用于本地与个人设备，**不提交至公开仓库**。
 

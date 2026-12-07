@@ -25,19 +25,20 @@
 | [05 分支与发布](05-branches-release.md) | 分支使用、提交规范、发布检查 |
 | [06 排障](06-troubleshooting.md) | 定位顺序、日志、当前限制 |
 | [07 Rime 数据与 OpenCC](07-opencc-and-rime-data.md) | 目录、复制、部署、同步、转换 |
-| [08 主题](08-theme-trime-yaml.md) | 配置结构、尺寸、按键、布局、预览 |
-| [09 候选界面](09-candidate-ui.md) | 候选条、面板、推荐、点击语义 |
-| [10 十二键输入](10-twelve-key-input-design.md) | 当前输入状态机与不变量 |
-| [11 Native 构建与性能](11-native-build-performance.md) | 独立构建、依赖、本地补丁、性能定位 |
-| [12 候选排序](12-candidate-ranking.md) | 引擎顺序、学习、面板组内与组间排序 |
+| [08 主题与布局](08-theme-trime-yaml.md) | v6 JSON 配色主题、内置 8 套色板与 Kotlin DSL 键盘布局 |
+| [09 候选界面](09-candidate-ui.md) | 候选条、面板、推荐、点击语义与嵌入式 preedit |
+| [10 十二键输入](10-twelve-key-input-design.md) | 当前多键输入状态机与不变量 |
+| [11 Native 构建与性能](11-native-build-performance.md) | 独立构建、依赖、合入源码维护与性能定位 |
+| [12 候选排序](12-candidate-ranking.md) | 引擎顺序、端侧神经精排、面板分组与推荐编排 |
 | [13 性能门禁](13-perf-gate.md) | 指标、阈值、命令与结果解释 |
-| [14 preedit](14-preedit.md) | 解码、读音对齐、剩余码、部分选词 |
-| [15 librime 本地补丁](15-librime-local-mods.md) | 生效补丁、诊断补丁、排查入口 |
+| [14 preedit](14-preedit.md) | 解码、读音对齐、下划线确认态、剩余码与嵌入式显示 |
+| [15 librime 本地定制](15-librime-local-mods.md) | 合入 librime 的本地定制能力、octagram 补丁与排查入口 |
 | [16 真实数据测试](16-librime-coverage-test.md) | PC 覆盖、用户词库、语料和 JVM 回归 |
 | [17 候选面板](17-candidate-panel.md) | 面板数据入口、确认态交互、配额、日志与验收 |
 | [18 音节集合](18-syllables.md) | 运行时集合、标准集、校验与生成 |
 | [19 面板实现约定](19-panel-maintenance.md) | 文件边界、确认态语义、调参与一致性维护 |
-| [20 语法模型训练](20-gram-training.md) | `.gram` 语料配比、训练脚本、评测与个人句库收集 |
+| [20 语法模型训练](20-gram-training.md) | 语法模型语料配比、训练脚本、评测与个人句库收集 |
+| [20b 高峰客语语法体系](20-gaofeng-hakka-grammar-system.md) | 客语语法结构参考文档 |
 | [21 推荐架构总览](21-recommendation-architecture.md) | Native + App 双层推荐全貌、三条路径来源与已清理遗留 |
 
 常见任务：App 改动读 01/03；推荐与面板架构先读 21，细节读 12/14/17/18/19；Native 改动读 02/11/15/16；
