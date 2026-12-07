@@ -105,6 +105,9 @@
 | `bopomofo` | `bopomofo_kbd` | 注音大千键位 |
 | `english` / `number` | `english` / `number` | 内置工具键盘（自动锁定英文/数字直出模式） |
 
+> [!TIP]
+> 需要自定义新键位（如 14 键方言多键或 5 行带数字行 26 键）？请阅读 [自定义键盘布局指南（Kotlin DSL）](keyboard-guide.md)，并使用可视化配置工坊 `tools/config-studio/index.html` 拖拽构建并一键导出 Kotlin DSL。
+
 ### 2. 自定义符号 / 表情 / 颜文字分类
 
 在 `/sdcard/hkrime/symbols/` 目录新建 `<序号>_<分类名>.txt`（例如 `09_常用短语.txt`），每行写一个符号或短语，重新打开键盘符号面板就会自动出现新标签页；也可以在 **设置 → 符号表情** 中管理符号分类。

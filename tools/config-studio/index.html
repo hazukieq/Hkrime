@@ -765,6 +765,43 @@
     line-height: 1.45;
     color: var(--ink-2);
   }
+  .kbd-sidebar-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border: 1px dashed rgba(26, 115, 232, 0.55);
+    background: rgba(26, 115, 232, 0.10);
+    color: var(--accent);
+    font-size: 10.5px;
+    font-weight: 600;
+    user-select: none;
+    pointer-events: none;
+    flex-shrink: 0;
+  }
+  .dsl-mode-tabs {
+    display: inline-flex;
+    background: var(--bg);
+    padding: 3px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    gap: 2px;
+  }
+  .dsl-mode-btn {
+    border: none;
+    background: transparent;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  .dsl-mode-btn.active {
+    background: var(--surface);
+    color: var(--accent);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  }
 
 </style>
 </head>
@@ -775,15 +812,15 @@
     <div class="brand-badge">客</div>
     <div>
       <h1>hkrime 配置工坊</h1>
-      <p>零代码可视化编辑、实时预览与一键导出（Theme v6 JSON · Layout JSON · Schema v2）</p>
+      <p>零代码可视化编辑、实时预览与一键导出（Theme v6 JSON · Keyboard Kotlin DSL · Schema v2）</p>
     </div>
   </div>
   <div class="tabs">
     <button class="tab-btn active" id="tab-theme-btn" onclick="switchTab('theme')">主题与配色</button>
-    <button class="tab-btn" id="tab-layout-btn" onclick="switchTab('layout')">键盘布局制作</button>
+    <button class="tab-btn" id="tab-layout-btn" onclick="switchTab('layout')">键盘构建 (DSL)</button>
     <button class="tab-btn" id="tab-schema-btn" onclick="switchTab('schema')">输入方案 (v2)</button>
   </div>
-  <div class="spec-pill">v6 纯 JSON · SF 矢量图标</div>
+  <div class="spec-pill">v6 JSON · Kotlin DSL · Schema v2</div>
 </header>
 
 <main>
@@ -802,6 +839,8 @@
           <button class="chip" onclick="loadColorPreset('classic', this)">暖纸护眼</button>
           <button class="chip" onclick="loadColorPreset('sakura', this)">樱花浅粉</button>
           <button class="chip" onclick="loadColorPreset('matcha', this)">抹茶青绿</button>
+          <button class="chip" onclick="loadColorPreset('classic_blue', this)">经典白蓝</button>
+          <button class="chip" onclick="loadColorPreset('github', this)">GitHub</button>
           <button class="chip" onclick="loadColorPreset('md3', this)">MD3 主题色</button>
         </div>
         <div class="grid-2">
@@ -985,14 +1024,18 @@
 
       <div class="panel">
         <h2 class="panel-title">
-          <span>生成的行式布局文件：<code id="custom-kbd-filename">keyboards/custom_hakka_12key.json</code></span>
-          <span class="panel-sub">放置于 /sdcard/hkrime/keyboards/</span>
+          <span>生成的 Kotlin DSL：<code id="custom-kbd-filename">BuiltinKeyboardSpecs.kt</code></span>
+          <div class="dsl-mode-tabs">
+            <button type="button" class="dsl-mode-btn active" id="dsl-tab-spec" onclick="setDslOutputTab('spec')">KeyboardSpec DSL</button>
+            <button type="button" class="dsl-mode-btn" id="dsl-tab-register" onclick="setDslOutputTab('register')">接入注册代码</button>
+          </div>
         </h2>
         <div class="action-bar">
-          <button class="btn btn-primary" onclick="copyText('custom-kbd-json')">复制布局 JSON</button>
-          <button class="btn" onclick="downloadCustomKeyboardJson()">下载布局 JSON</button>
+          <button class="btn btn-primary" onclick="copyText('custom-kbd-dsl')">复制当前代码</button>
+          <button class="btn" onclick="downloadCustomKeyboardDsl()">下载 .kt 片段</button>
+          <button class="btn" onclick="copyDslAndRegister()">复制完整 DSL + 注册代码</button>
         </div>
-        <pre class="code-box" id="custom-kbd-json"></pre>
+        <pre class="code-box" id="custom-kbd-dsl"></pre>
       </div>
     </div>
 
@@ -1011,7 +1054,7 @@
       <div class="panel">
         <h2 class="panel-title">
           <span>布局属性</span>
-          <span class="panel-sub">v6 行式 JSON</span>
+          <span class="panel-sub">Kotlin DSL (KeyboardSpec)</span>
         </h2>
         <div class="field">
           <label>键盘 ID <span class="hint">不可为 english/number</span></label>
@@ -1021,7 +1064,7 @@
           <label>显示名称</label>
           <input type="text" id="ck-name" value="客语 · 自定义十二键" oninput="renderLayoutStudio()" />
         </div>
-        <div class="field" style="margin-bottom:0;">
+        <div class="field">
           <label>键盘类型 (type)</label>
           <select id="ck-type" onchange="onCustomKbdTypeChange()">
             <option value="12key">12key（12键多键）</option>
@@ -1032,7 +1075,46 @@
             <option value="bopomofo">bopomofo（注音大千）</option>
             <option value="english">english（自建英文·自动ascii）</option>
             <option value="number">number（自建数字·自动ascii）</option>
+            <option value="custom">自定义 type（如 14key / 16key）</option>
           </select>
+        </div>
+        <div class="field hidden" id="ck-custom-type-wrap">
+          <label>自定义 type 标识 <span class="hint">与方案 keyboard/type 对应</span></label>
+          <input type="text" id="ck-custom-type" value="14key" placeholder="如 14key" oninput="renderLayoutStudio()" />
+        </div>
+        <div class="grid-3">
+          <div class="field">
+            <label>水平间距</label>
+            <input type="number" id="ck-hgap" min="0" max="16" value="5" oninput="renderLayoutStudio()" />
+          </div>
+          <div class="field">
+            <label>垂直间距</label>
+            <input type="number" id="ck-vgap" min="0" max="20" value="8" oninput="renderLayoutStudio()" />
+          </div>
+          <div class="field">
+            <label>圆角覆盖</label>
+            <input type="number" id="ck-round" min="0" max="22" step="0.5" placeholder="主题" oninput="renderLayoutStudio()" />
+          </div>
+        </div>
+        <div class="toggle-card" style="margin-bottom:0;padding:10px;">
+          <label class="check-item" style="font-weight:600;font-size:12.5px;margin-bottom:6px;">
+            <input type="checkbox" id="ck-sidebar-enabled" checked onchange="renderLayoutStudio()" />
+            左侧系统保留列（SyllableSidebarSpec）
+          </label>
+          <div id="ck-sidebar-fields" class="grid-3">
+            <div class="field" style="margin-bottom:0;">
+              <label>起始行</label>
+              <input type="number" id="ck-sidebar-start" min="0" max="6" value="0" oninput="renderLayoutStudio()" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>结束行</label>
+              <input type="number" id="ck-sidebar-end" min="0" max="6" value="2" oninput="renderLayoutStudio()" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>宽度 %</label>
+              <input type="number" id="ck-sidebar-width" min="10" max="24" step="0.5" value="15" oninput="renderLayoutStudio()" />
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1080,11 +1162,25 @@
               <label>长按 (long)</label>
               <input type="text" id="ke-long" list="builtin-keys-list" oninput="applyKeyEdit()" />
             </div>
-            <div class="field" style="margin-bottom:0;">
+            <div class="field" style="margin-bottom:8px;">
               <label>输入中 (composing)</label>
               <input type="text" id="ke-comp" placeholder="delimiter" oninput="applyKeyEdit()" />
             </div>
           </div>
+          <div class="grid-2">
+            <div class="field" style="margin-bottom:8px;">
+              <label>角标提示 (hint)</label>
+              <input type="text" id="ke-hint" placeholder="可选" oninput="applyKeyEdit()" />
+            </div>
+            <div class="field" style="margin-bottom:8px;">
+              <label>字号覆盖 (textSize)</label>
+              <input type="number" id="ke-textsize" min="8" max="36" placeholder="默认" oninput="applyKeyEdit()" />
+            </div>
+          </div>
+          <label class="check-item" style="font-size:12px;">
+            <input type="checkbox" id="ke-sendbindings" checked onchange="applyKeyEdit()" />
+            启用组合键绑定（sendBindings，Shift 建议取消）
+          </label>
         </div>
       </div>
     </div>
@@ -1379,7 +1475,11 @@ function copyText(id) {
   navigator.clipboard.writeText(text).then(() => showToast('已复制到剪贴板！'));
 }
 function downloadFile(filename, content) {
-  const mime = filename.endsWith('.json') ? 'application/json;charset=utf-8' : 'text/yaml;charset=utf-8';
+  const mime = filename.endsWith('.json')
+    ? 'application/json;charset=utf-8'
+    : filename.endsWith('.kt')
+      ? 'text/plain;charset=utf-8'
+      : 'text/yaml;charset=utf-8';
   const blob = new Blob([content], { type: mime });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -1388,9 +1488,23 @@ function downloadFile(filename, content) {
   URL.revokeObjectURL(a.href);
   showToast('已开始下载 ' + filename);
 }
-function downloadCustomKeyboardJson() {
+let dslOutputTab = 'spec';
+let lastGeneratedDsl = { spec: '', register: '' };
+function setDslOutputTab(tab) {
+  dslOutputTab = tab;
+  document.getElementById('dsl-tab-spec').classList.toggle('active', tab === 'spec');
+  document.getElementById('dsl-tab-register').classList.toggle('active', tab === 'register');
+  const box = document.getElementById('custom-kbd-dsl');
+  if (box) box.textContent = lastGeneratedDsl[tab] || '';
+}
+function downloadCustomKeyboardDsl() {
   const ckId = (document.getElementById('ck-id').value.trim() || 'custom_12key').replace(/[^a-zA-Z0-9_]/g, '_');
-  downloadFile(ckId + '.json', document.getElementById('custom-kbd-json').textContent);
+  const full = lastGeneratedDsl.spec + '\n\n// ' + '='.repeat(68) + '\n' + lastGeneratedDsl.register;
+  downloadFile(ckId + '_spec.kt', full);
+}
+function copyDslAndRegister() {
+  const full = lastGeneratedDsl.spec + '\n\n// ' + '='.repeat(68) + '\n' + lastGeneratedDsl.register;
+  navigator.clipboard.writeText(full).then(() => showToast('已复制完整 DSL + 注册代码！'));
 }
 function clamp4(str) {
   return Array.from((str || '').trim()).slice(0, 4).join('');
@@ -1513,17 +1627,17 @@ const COLOR_PRESETS = {
   default: {
     id: 'default', name: '苹果浅色', light: 'default', dark: 'dark',
     c: {
-      canvas: '#D1D5DB', bar: '#DCDFE5', preedit: '#F7F8FA', border: '#C3C7CF',
-      key: '#FFFFFF', functional: '#ACB3BF', accent: '#007AFF', accentInk: '#FFFFFF',
-      ink: '#000000', secondaryInk: '#6E6E73',
+      canvas: '#D2D5DC', bar: '#F2F3F7', preedit: '#FFFFFF', border: '#D8DCE3',
+      key: '#FFFFFF', functional: '#B6BCC8', accent: '#007AFF', accentInk: '#FFFFFF',
+      ink: '#141519', secondaryInk: '#727680',
     }
   },
   dark: {
     id: 'dark', name: '苹果深色', light: 'default', dark: 'dark',
     c: {
-      canvas: '#1C1C1E', bar: '#232326', preedit: '#2C2C2E', border: '#38383A',
-      key: '#545458', functional: '#363639', accent: '#0A84FF', accentInk: '#FFFFFF',
-      ink: '#FFFFFF', secondaryInk: '#98989D',
+      canvas: '#1A1A1E', bar: '#232328', preedit: '#2C2C32', border: '#34343B',
+      key: '#4C4C52', functional: '#313137', accent: '#0A84FF', accentInk: '#FFFFFF',
+      ink: '#F5F5F7', secondaryInk: '#9898A0',
     }
   },
   classic: {
@@ -1550,6 +1664,22 @@ const COLOR_PRESETS = {
       ink: '#1F3322', secondaryInk: '#5F7A63',
     }
   },
+  classic_blue: {
+    id: 'classic_blue', name: '经典白蓝', light: 'classic_blue', dark: '',
+    c: {
+      canvas: '#EFF3F8', bar: '#F7F9FC', preedit: '#FFFFFF', border: '#DCE3EE',
+      key: '#FFFFFF', functional: '#D3E3FD', accent: '#1A73E8', accentInk: '#FFFFFF',
+      ink: '#1F1F1F', secondaryInk: '#5F6368',
+    }
+  },
+  github: {
+    id: 'github', name: 'GitHub', light: 'github', dark: '',
+    c: {
+      canvas: '#F6F8FA', bar: '#FFFFFF', preedit: '#FFFFFF', border: '#D0D7DE',
+      key: '#FFFFFF', functional: '#EAEEF2', accent: '#1F883D', accentInk: '#FFFFFF',
+      ink: '#1F2328', secondaryInk: '#656D76',
+    }
+  },
   md3: {
     id: 'md3', name: 'MD3 主题色', light: 'md3', dark: '',
     c: {
@@ -1565,67 +1695,72 @@ let previewLayoutMode = '12key';
 let previewStateMode = 'composing'; // 'composing' | 'idle' | 'panel'
 let testTypedBuffer = '';
 
+const LAYOUT_META_DEFAULTS = {
+  '12key':    { hgap: 5, vgap: 8, sidebar: { enabled: true,  startRow: 0, endRow: 2, widthPercent: 15 } },
+  '9key':     { hgap: 5, vgap: 7, sidebar: { enabled: true,  startRow: 0, endRow: 2, widthPercent: 15 } },
+  'qwerty':   { hgap: 4, vgap: 7, sidebar: { enabled: false, startRow: 0, endRow: 2, widthPercent: 15 } },
+  'wubi':     { hgap: 4, vgap: 7, sidebar: { enabled: false, startRow: 0, endRow: 2, widthPercent: 15 } },
+  'stroke':   { hgap: 5, vgap: 7, sidebar: { enabled: true,  startRow: 0, endRow: 2, widthPercent: 15 } },
+  'bopomofo': { hgap: 3, vgap: 6, sidebar: { enabled: false, startRow: 0, endRow: 2, widthPercent: 15 } },
+  'english':  { hgap: 4, vgap: 7, sidebar: { enabled: false, startRow: 0, endRow: 2, widthPercent: 15 } },
+  'number':   { hgap: 5, vgap: 7, sidebar: { enabled: false, startRow: 0, endRow: 2, widthPercent: 15 } },
+};
+
 const LAYOUT_TEMPLATES = {
   '12key': [
     [
-      { label: '，', click: '，', long_click: '-', width: 14, role: 'functional' },
-      { label: 'nz', atoms: ['nz'], long_click: '@', width: 18, role: 'primary' },
-      { label: 'qt', atoms: ['q', 't'], long_click: '`', width: 18, role: 'primary' },
-      { label: 'abc', atoms: ['a', 'b', 'c'], long_click: 'Keyboard_edit', width: 18, role: 'primary' },
-      { label: 'def', atoms: ['d', 'e', 'f'], long_click: '~', width: 18, role: 'primary' },
-      { label: '退格', click: 'BackSpace', width: 14, role: 'functional' },
+      { label: 'nz', atoms: ['nz'], long_click: '@', width: 17.5, role: 'primary' },
+      { label: 'qt', atoms: ['q', 't'], long_click: '`', width: 17.5, role: 'primary' },
+      { label: 'abc', atoms: ['a', 'b', 'c'], long_click: 'Keyboard_edit', width: 17.5, role: 'primary' },
+      { label: 'def', atoms: ['d', 'e', 'f'], long_click: '~', width: 17.5, role: 'primary' },
+      { label: '退格', click: 'BackSpace', width: 15, role: 'functional' },
     ],
     [
-      { label: '。', click: '。', long_click: '#', width: 14, role: 'functional' },
-      { label: 'ng', atoms: ['ng'], long_click: "'", width: 18, role: 'primary' },
-      { label: 'ghi', atoms: ['g', 'h', 'i'], long_click: '=', width: 18, role: 'primary' },
-      { label: 'kl', atoms: ['k', 'l'], long_click: '_', width: 18, role: 'primary' },
-      { label: 'mno', atoms: ['m', 'n', 'o'], long_click: '*', width: 18, role: 'primary' },
-      { label: '！', click: '！', long_click: '/', width: 14, role: 'functional' },
+      { label: 'ng', atoms: ['ng'], long_click: "'", width: 17.5, role: 'primary' },
+      { label: 'ghi', atoms: ['g', 'h', 'i'], long_click: '=', width: 17.5, role: 'primary' },
+      { label: 'kl', atoms: ['k', 'l'], long_click: '_', width: 17.5, role: 'primary' },
+      { label: 'mno', atoms: ['m', 'n', 'o'], long_click: '*', width: 17.5, role: 'primary' },
+      { label: '！', click: '！', long_click: '/', width: 15, role: 'functional' },
     ],
     [
-      { label: '？', click: '？', long_click: '：', width: 14, role: 'functional' },
-      { label: 'th', atoms: ['th'], long_click: 'copy', width: 18, role: 'primary' },
-      { label: 'ps', atoms: ['p', 's'], long_click: 'paste', width: 18, role: 'primary' },
-      { label: 'vur', atoms: ['v', 'u', 'r'], long_click: 'cut', width: 18, role: 'primary' },
-      { label: 'zj', atoms: ['z', 'j'], long_click: '[]{Left}', width: 18, role: 'primary' },
-      { label: '、', click: '、', long_click: 'Escape', width: 14, role: 'functional' },
+      { label: 'th', atoms: ['th'], long_click: 'copy', width: 17.5, role: 'primary' },
+      { label: 'ps', atoms: ['p', 's'], long_click: 'paste', width: 17.5, role: 'primary' },
+      { label: 'vur', atoms: ['v', 'u', 'r'], long_click: 'cut', width: 17.5, role: 'primary' },
+      { label: 'zj', atoms: ['z', 'j'], long_click: '[]{Left}', width: 17.5, role: 'primary' },
+      { label: '、', click: '、', long_click: 'Escape', width: 15, role: 'functional' },
     ],
     [
-      { label: '符', click: 'Keyboard_bqrw', long_click: 'Menu', width: 14, role: 'functional' },
-      { label: '123', click: 'Keyboard_number', width: 16, role: 'functional' },
-      { label: '客语拼音', click: 'space', width: 36, role: 'primary' },
-      { label: '分词', click: 'Keyboard_en', composing: 'delimiter', long_click: 'IME_switch', width: 16, role: 'functional', isCnEn: true },
-      { label: '回车', click: 'Return', width: 18, role: 'accent' },
+      { label: '符', click: 'Keyboard_bqrw', long_click: 'Menu', width: 15, role: 'functional' },
+      { label: '123', click: 'Keyboard_number', width: 17.5, role: 'functional' },
+      { label: '客语拼音', click: 'space', width: 35, role: 'primary' },
+      { label: '中英', click: 'Keyboard_en', composing: 'delimiter', long_click: 'IME_switch', width: 17.5, role: 'functional', isCnEn: true },
+      { label: '回车', click: 'Return', width: 15, role: 'accent' },
     ]
   ],
   '9key': [
     [
-      { label: '，', click: '，', long_click: '-', width: 15, role: 'functional' },
       { label: '@分词', click: 't9_1', composing: 'delimiter', long_click: '1', width: 23, role: 'primary' },
-      { label: 'ABC', atoms: ['a', 'b', 'c'], long_click: '2', width: 23, role: 'primary' },
-      { label: 'DEF', atoms: ['d', 'e', 'f'], long_click: '3', width: 23, role: 'primary' },
+      { label: 'ABC', click: 't9_2', long_click: '2', width: 23, role: 'primary' },
+      { label: 'DEF', click: 't9_3', long_click: '3', width: 23, role: 'primary' },
       { label: '退格', click: 'BackSpace', width: 16, role: 'functional' },
     ],
     [
-      { label: '。', click: '。', long_click: '#', width: 15, role: 'functional' },
-      { label: 'GHI', atoms: ['g', 'h', 'i'], long_click: '4', width: 23, role: 'primary' },
-      { label: 'JKL', atoms: ['j', 'k', 'l'], long_click: 'Keyboard_edit', width: 23, role: 'primary' },
-      { label: 'MNO', atoms: ['m', 'n', 'o'], long_click: '6', width: 23, role: 'primary' },
+      { label: 'GHI', click: 't9_4', long_click: '4', width: 23, role: 'primary' },
+      { label: 'JKL', click: 't9_5', long_click: 'Keyboard_edit', width: 23, role: 'primary' },
+      { label: 'MNO', click: 't9_6', long_click: '6', width: 23, role: 'primary' },
       { label: '重输', click: 'Escape', width: 16, role: 'functional' },
     ],
     [
-      { label: '？', click: '？', long_click: '！', width: 15, role: 'functional' },
-      { label: 'PQRS', atoms: ['p', 'q', 'r', 's'], long_click: '7', width: 23, role: 'primary' },
-      { label: 'TUV', atoms: ['t', 'u', 'v'], long_click: '8', width: 23, role: 'primary' },
-      { label: 'WXYZ', atoms: ['w', 'x', 'y', 'z'], long_click: '9', width: 23, role: 'primary' },
+      { label: 'PQRS', click: 't9_7', long_click: '7', width: 23, role: 'primary' },
+      { label: 'TUV', click: 't9_8', long_click: '8', width: 23, role: 'primary' },
+      { label: 'WXYZ', click: 't9_9', long_click: '9', width: 23, role: 'primary' },
       { label: '、', click: '、', width: 16, role: 'functional' },
     ],
     [
-      { label: '符', click: 'Keyboard_bcfh', long_click: 'Menu', width: 15, role: 'functional' },
+      { label: '符', click: 'Keyboard_symbols', long_click: 'Menu', width: 15, role: 'functional' },
       { label: '123', click: 'Keyboard_number', width: 17, role: 'functional' },
       { label: '雾凇拼音', click: 'space', width: 35, role: 'primary' },
-      { label: '中英', click: 'Keyboard_cn_en', long_click: 'IME_switch', width: 17, role: 'functional', isCnEn: true },
+      { label: '中英', click: 'Keyboard_en', long_click: 'IME_switch', width: 17, role: 'functional', isCnEn: true },
       { label: '回车', click: 'Return', width: 16, role: 'accent' },
     ]
   ],
@@ -1657,31 +1792,28 @@ const LAYOUT_TEMPLATES = {
   ],
   'stroke': [
     [
-      { label: '，', click: '，', long_click: '-', width: 15, role: 'functional' },
       { label: '一', click: 'stroke_h', long_click: '1', width: 23, role: 'primary' },
       { label: '丨', click: 'stroke_s', long_click: '2', width: 23, role: 'primary' },
       { label: '丿', click: 'stroke_p', long_click: '3', width: 23, role: 'primary' },
       { label: '退格', click: 'BackSpace', width: 16, role: 'functional' },
     ],
     [
-      { label: '。', click: '。', long_click: '#', width: 15, role: 'functional' },
       { label: '丶', click: 'stroke_n', long_click: '4', width: 23, role: 'primary' },
       { label: '乙', click: 'stroke_z', long_click: '5', width: 23, role: 'primary' },
       { label: '通配', click: 'stroke_wild', long_click: 'Keyboard_edit', width: 23, role: 'primary' },
       { label: '重输', click: 'Escape', width: 16, role: 'functional' },
     ],
     [
-      { label: '？', click: '？', long_click: '！', width: 15, role: 'functional' },
       { label: '分词', click: 'delimiter', width: 23, role: 'primary' },
       { label: '：', click: '：', width: 23, role: 'primary' },
       { label: '！', click: '！', width: 23, role: 'primary' },
       { label: '、', click: '、', width: 16, role: 'functional' },
     ],
     [
-      { label: '符', click: 'Keyboard_bcfh', long_click: 'Menu', width: 15, role: 'functional' },
+      { label: '符', click: 'Keyboard_symbols', long_click: 'Menu', width: 15, role: 'functional' },
       { label: '123', click: 'Keyboard_number', width: 17, role: 'functional' },
       { label: '五笔画', click: 'space', width: 35, role: 'primary' },
-      { label: '中英', click: 'Keyboard_cn_en', long_click: 'IME_switch', width: 17, role: 'functional', isCnEn: true },
+      { label: '中英', click: 'Keyboard_en', long_click: 'IME_switch', width: 17, role: 'functional', isCnEn: true },
       { label: '回车', click: 'Return', width: 16, role: 'accent' },
     ]
   ],
@@ -2011,19 +2143,38 @@ function renderTheme() {
     kbdBody.style.padding = '7px 5px 8px';
     kbdBody.style.gap = Math.round(vgap * 0.75) + 'px';
     const rows = LAYOUT_TEMPLATES[previewLayoutMode];
+    const pvMeta = LAYOUT_META_DEFAULTS[previewLayoutMode] || { sidebar: { enabled: false } };
+    const pvSidebar = pvMeta.sidebar || { enabled: false };
+    const sidebarLabels = previewStateMode === 'composing' ? ['pin', 'sin', 'ban'] : ['，', '。', '？'];
     kbdBody.innerHTML = '';
-    rows.forEach((row) => {
+    rows.forEach((row, rIdx) => {
+      const hasSidebar = pvSidebar.enabled && rIdx >= pvSidebar.startRow && rIdx <= pvSidebar.endRow;
+      const sbPct = hasSidebar ? pvSidebar.widthPercent : 0;
+      const remPct = 100 - sbPct;
       const totalWeight = row.reduce((acc, k) => acc + (k.width || 1), 0) || 100;
       const rowEl = document.createElement('div');
       rowEl.className = 'kbd-row';
       rowEl.style.gap = Math.round(hgap * 0.8) + 'px';
       rowEl.style.flex = '1';
+      const itemCount = row.length + (hasSidebar ? 1 : 0);
+      const gapDeduction = Math.round(hgap * 0.8 * (itemCount - 1) / itemCount);
+      if (hasSidebar) {
+        const sb = document.createElement('div');
+        sb.className = 'kbd-key';
+        sb.style.flex = `0 0 calc(${sbPct.toFixed(3)}% - ${gapDeduction}px)`;
+        sb.style.borderRadius = round + 'px';
+        sb.style.background = pal.functional;
+        sb.style.color = previewStateMode === 'composing' ? pal.accent : pal.ink;
+        sb.style.boxShadow = lipShadow;
+        sb.innerHTML = `<span class="lbl" style="font-size:${previewStateMode === 'composing' ? 12 : 15}px;font-weight:${previewStateMode === 'composing' ? 600 : 500};">${sidebarLabels[rIdx - pvSidebar.startRow] || '…'}</span>`;
+        rowEl.appendChild(sb);
+      }
       row.forEach((k) => {
         const role = inferKeyRole(k);
         const btn = document.createElement('div');
         btn.className = 'kbd-key';
-        const pct = ((k.width || 1) / totalWeight) * 100;
-        btn.style.flex = `0 0 calc(${pct.toFixed(3)}% - ${Math.round(hgap * 0.8 * (row.length - 1) / row.length)}px)`;
+        const pct = ((k.width || 1) / totalWeight) * remPct;
+        btn.style.flex = `0 0 calc(${pct.toFixed(3)}% - ${gapDeduction}px)`;
         btn.style.borderRadius = round + 'px';
 
         if (role === 'spacer') {
@@ -2267,14 +2418,27 @@ function selectLayoutTemplate(typeId) {
   onCustomKbdTypeChange();
 }
 
+function syncLayoutMetaFromType(t) {
+  const meta = LAYOUT_META_DEFAULTS[t] || LAYOUT_META_DEFAULTS['12key'];
+  document.getElementById('ck-hgap').value = meta.hgap;
+  document.getElementById('ck-vgap').value = meta.vgap;
+  document.getElementById('ck-round').value = '';
+  document.getElementById('ck-sidebar-enabled').checked = !!meta.sidebar.enabled;
+  document.getElementById('ck-sidebar-start').value = meta.sidebar.startRow;
+  document.getElementById('ck-sidebar-end').value = meta.sidebar.endRow;
+  document.getElementById('ck-sidebar-width').value = meta.sidebar.widthPercent;
+}
+
 function onCustomKbdTypeChange() {
   const t = document.getElementById('ck-type').value;
+  document.getElementById('ck-custom-type-wrap').classList.toggle('hidden', t !== 'custom');
   document.querySelectorAll('#layout-template-pills .chip').forEach(b => b.classList.remove('active'));
   const pill = document.getElementById('lt-pill-' + t);
   if (pill) pill.classList.add('active');
   if (LAYOUT_TEMPLATES[t]) {
     pushLayoutUndo();
     customRows = JSON.parse(JSON.stringify(LAYOUT_TEMPLATES[t]));
+    syncLayoutMetaFromType(t);
     selectedKeyPos = null;
     updateKeyEditorVisibility();
   }
@@ -2294,12 +2458,14 @@ function addCustomRow() {
 
 function resetCustomRowsToType() {
   const t = document.getElementById('ck-type').value;
+  const tplKey = LAYOUT_TEMPLATES[t] ? t : '12key';
   pushLayoutUndo();
-  customRows = JSON.parse(JSON.stringify(LAYOUT_TEMPLATES[t] || LAYOUT_TEMPLATES['12key']));
+  customRows = JSON.parse(JSON.stringify(LAYOUT_TEMPLATES[tplKey]));
+  syncLayoutMetaFromType(tplKey);
   selectedKeyPos = null;
   updateKeyEditorVisibility();
   renderLayoutStudio();
-  showToast('已重置为 ' + t + ' 默认模板');
+  showToast('已重置为 ' + tplKey + ' 默认模板');
 }
 
 function updateKeyEditorVisibility() {
@@ -2378,6 +2544,9 @@ function openKeyEditor(rIdx, cIdx) {
   document.getElementById('ke-click').value = ck.click || '';
   document.getElementById('ke-long').value = ck.long_click || '';
   document.getElementById('ke-comp').value = ck.composing || '';
+  document.getElementById('ke-hint').value = ck.hint || '';
+  document.getElementById('ke-textsize').value = ck.textSize != null ? ck.textSize : '';
+  document.getElementById('ke-sendbindings').checked = ck.sendBindings !== false;
   updateKeyEditorVisibility();
   renderLayoutStudio();
 }
@@ -2394,6 +2563,10 @@ function applyKeyEdit() {
   k.click = document.getElementById('ke-click').value.trim() || undefined;
   k.long_click = document.getElementById('ke-long').value.trim() || undefined;
   k.composing = document.getElementById('ke-comp').value.trim() || undefined;
+  k.hint = document.getElementById('ke-hint').value.trim() || undefined;
+  const tsRaw = document.getElementById('ke-textsize').value.trim();
+  k.textSize = tsRaw ? parseInt(tsRaw, 10) : undefined;
+  k.sendBindings = document.getElementById('ke-sendbindings').checked ? undefined : false;
   renderLayoutStudio();
 }
 
@@ -2486,13 +2659,127 @@ function handleDropOnRowEnd(targetR) {
   dragPayload = null;
 }
 
+function ktStr(s) {
+  return '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\$/g, '\\$') + '"';
+}
+function ktFloat(n) {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return '1f';
+  return (Number.isInteger(v) ? String(v) : String(v)) + 'f';
+}
+function toCamelId(id) {
+  return (id || 'customKeyboard')
+    .replace(/[^a-zA-Z0-9_]/g, '_')
+    .replace(/_+([a-zA-Z0-9])/g, (_, c) => c.toUpperCase())
+    .replace(/^[^a-zA-Z]+/, '') || 'customKeyboard';
+}
+function ktTypeExpr(typeVal) {
+  const map = {
+    '12key': 'KeyboardLayoutResolver.TYPE_12KEY',
+    '9key': 'KeyboardLayoutResolver.TYPE_9KEY',
+    'qwerty': 'KeyboardLayoutResolver.TYPE_QWERTY',
+    'wubi': 'KeyboardLayoutResolver.TYPE_WUBI',
+    'stroke': 'KeyboardLayoutResolver.TYPE_STROKE',
+    'bopomofo': 'KeyboardLayoutResolver.TYPE_BOPOMOFO',
+    'english': 'KeyboardLayoutResolver.TYPE_ENGLISH',
+    'number': 'KeyboardLayoutResolver.TYPE_NUMBER',
+  };
+  return map[typeVal] || ktStr(typeVal);
+}
+
+function generateKotlinKeyboardDsl(cfg) {
+  const propName = toCamelId(cfg.id);
+  const lines = [];
+  lines.push(`/** ${cfg.name}（由 hkrime 配置工坊生成的 Kotlin DSL） */`);
+  lines.push(`val ${propName}: KeyboardSpec by lazy {`);
+  lines.push(`    keyboard(id = ${ktStr(cfg.id)}, name = ${ktStr(cfg.name)}, type = ${ktTypeExpr(cfg.type)}) {`);
+  if (cfg.isUtilType) {
+    lines.push(`        asciiMode = 1`);
+    lines.push(`        asciiKeyboard = null`);
+  }
+  if (cfg.hgap !== null) lines.push(`        horizontalGap = ${cfg.hgap}`);
+  if (cfg.vgap !== null) lines.push(`        verticalGap = ${cfg.vgap}`);
+  if (cfg.round !== null) lines.push(`        roundCorner = ${ktFloat(cfg.round)}`);
+  if (cfg.sidebar.enabled) {
+    lines.push(`        syllableSidebar = SyllableSidebarSpec(enabled = true, startRow = ${cfg.sidebar.startRow}, endRow = ${cfg.sidebar.endRow}, widthPercent = ${ktFloat(cfg.sidebar.widthPercent)})`);
+  }
+  cfg.rows.forEach((row) => {
+    lines.push(`        row {`);
+    row.forEach((k) => {
+      const role = inferKeyRole(k);
+      const wArg = k.width != null && k.width !== 1 ? `weight = ${ktFloat(k.width)}` : null;
+      if (role === 'spacer') {
+        lines.push(`            spacer(${ktFloat(k.width || 0.5)})`);
+        return;
+      }
+      if (k.atoms && k.atoms.length) {
+        const args = [ktStr(k.label || k.atoms.join('')), ktStr(k.atoms.join(','))];
+        if (k.long_click) args.push(`long = ${ktStr(k.long_click)}`);
+        if (wArg) args.push(wArg);
+        if (role !== 'primary') args.push(`role = KeyRole.${role.toUpperCase()}`);
+        lines.push(`            atoms(${args.join(', ')})`);
+        return;
+      }
+      const clickVal = k.click || k.label || '';
+      if (clickVal === 'space' && role === 'primary' && !k.long_click && !k.composing && !k.hint && k.textSize == null && k.sendBindings !== false) {
+        lines.push(`            space(${wArg || 'weight = 2f'})`);
+        return;
+      }
+      const fnName = role === 'functional' ? 'func' : role === 'accent' ? 'accent' : role === 'ghost' ? 'ghost' : 'key';
+      const args = [ktStr(clickVal)];
+      if (k.composing && fnName !== 'ghost') args.push(`composing = ${ktStr(k.composing)}`);
+      if (k.long_click) args.push(`long = ${ktStr(k.long_click)}`);
+      if (k.hint && (fnName === 'key' || fnName === 'func')) args.push(`hint = ${ktStr(k.hint)}`);
+      if (wArg) args.push(wArg);
+      if (k.textSize != null && fnName === 'key') args.push(`textSize = ${k.textSize}`);
+      if (k.sendBindings === false && (fnName === 'key' || fnName === 'func')) args.push(`sendBindings = false`);
+      lines.push(`            ${fnName}(${args.join(', ')})`);
+    });
+    lines.push(`        }`);
+  });
+  lines.push(`    }`);
+  lines.push(`}`);
+  return lines.join('\n');
+}
+
+function generateKotlinRegisterSnippet(cfg) {
+  const propName = toCamelId(cfg.id);
+  return [
+    `// 1) 在 BuiltinKeyboardSpecs.kt 的 byId(canonicalId) 中新增映射：`,
+    `//    app/src/main/java/com/hazukieq/hkrime/ui/keyboard/BuiltinKeyboardSpecs.kt`,
+    `        ${ktStr(cfg.id)} -> ${propName}`,
+    ``,
+    `// 2) 在 BuiltinKeyboards.kt 的 typingCatalog 中注册元数据：`,
+    `//    app/src/main/java/com/hazukieq/hkrime/ime/keyboard/BuiltinKeyboards.kt`,
+    `        KeyboardLayoutResolver.LayoutInfo(${ktStr(cfg.id)}, ${ktStr(cfg.name)}, ${ktTypeExpr(cfg.type)}),`,
+    ``,
+    `// 3) 在你的方案 *.schema.yaml 中声明 keyboard 绑定：`,
+    `// keyboard:`,
+    `//   type: ${cfg.type}`,
+    `//   default_layout: ${cfg.id}`,
+    `//   compatible_types: [${cfg.type}, qwerty]`,
+    ``,
+    `// 4) 编译安装验证：`,
+    `// cd hkrime && JAVA_HOME=$HOME/openjdk/openjdk17 ./gradlew assembleDebug`,
+  ].join('\n');
+}
+
 function renderLayoutStudio() {
   const pal = currentColors;
   const isDark = relLuminance(pal.canvas) < 0.4;
   const lipShadow = isDark ? '0 1px 0 rgba(0,0,0,0.65)' : '0 1px 0 rgba(0,0,0,0.28)';
-  const round = +document.getElementById('t-round').value || 7;
-  const hgap = +document.getElementById('t-hgap').value || 4;
-  const vgap = +document.getElementById('t-vgap').value || 7;
+  const roundOverrideRaw = document.getElementById('ck-round').value.trim();
+  const roundOverride = roundOverrideRaw !== '' ? parseFloat(roundOverrideRaw) : null;
+  const round = roundOverride != null && Number.isFinite(roundOverride) ? roundOverride : (+document.getElementById('t-round').value || 7);
+  const hgap = Math.max(0, parseInt(document.getElementById('ck-hgap').value, 10) || 0);
+  const vgap = Math.max(0, parseInt(document.getElementById('ck-vgap').value, 10) || 0);
+
+  const sidebarEnabled = document.getElementById('ck-sidebar-enabled').checked;
+  document.getElementById('ck-sidebar-fields').classList.toggle('hidden', !sidebarEnabled);
+  const sbStart = Math.max(0, parseInt(document.getElementById('ck-sidebar-start').value, 10) || 0);
+  const sbEnd = Math.max(sbStart, parseInt(document.getElementById('ck-sidebar-end').value, 10) || 0);
+  const sbWidth = Math.max(10, Math.min(24, parseFloat(document.getElementById('ck-sidebar-width').value) || 15));
+  const sidebarSlots = ['，', '。', '？', '！', '；', '：'];
 
   const host = document.getElementById('layout-kbd-canvas');
   host.style.background = pal.canvas;
@@ -2521,7 +2808,22 @@ function renderLayoutStudio() {
     const keysRow = document.createElement('div');
     keysRow.className = 'kbd-row';
     keysRow.style.cssText = `flex:1;gap:${Math.round(hgap * 0.8)}px;`;
+    const hasSidebar = sidebarEnabled && rIdx >= sbStart && rIdx <= sbEnd;
+    const remPct = hasSidebar ? (100 - sbWidth) : 100;
+    const itemCount = row.length + (hasSidebar ? 1 : 0);
+    const gapDeduction = itemCount > 1 ? (Math.round(hgap * 0.8) * (itemCount - 1) / itemCount) : 0;
     const totalW = row.reduce((acc, k) => acc + (k.width || 1), 0) || 1;
+
+    if (hasSidebar) {
+      const sb = document.createElement('div');
+      sb.className = 'kbd-sidebar-slot';
+      sb.style.flex = `0 0 calc(${sbWidth.toFixed(2)}% - ${gapDeduction.toFixed(2)}px)`;
+      sb.style.height = customRows.length >= 5 ? '38px' : '44px';
+      sb.style.borderRadius = round + 'px';
+      sb.title = '系统保留侧边栏（SyllableSidebarSpec：空闲标点 / 输入态音节推进）';
+      sb.innerHTML = `<span>${sidebarSlots[rIdx - sbStart] || '侧栏'}</span>`;
+      keysRow.appendChild(sb);
+    }
 
     row.forEach((k, cIdx) => {
       const role = inferKeyRole(k);
@@ -2529,8 +2831,8 @@ function renderLayoutStudio() {
       const isSel = selectedKeyPos && selectedKeyPos.rIdx === rIdx && selectedKeyPos.cIdx === cIdx;
       btn.className = 'kbd-key' + (isSel ? ' ide-selected' : '');
       btn.draggable = true;
-      const pct = ((k.width || 1) / totalW) * 100;
-      btn.style.flex = `0 0 calc(${pct.toFixed(3)}% - ${(Math.round(hgap * 0.8) * (row.length - 1) / row.length).toFixed(2)}px)`;
+      const pct = ((k.width || 1) / totalW) * remPct;
+      btn.style.flex = `0 0 calc(${pct.toFixed(3)}% - ${gapDeduction.toFixed(2)}px)`;
       btn.style.height = customRows.length >= 5 ? '38px' : '44px';
       btn.style.borderRadius = round + 'px';
       btn.style.cursor = 'grab';
@@ -2613,8 +2915,14 @@ function renderLayoutStudio() {
   // Validation
   const errors = [];
   const ckId = document.getElementById('ck-id').value.trim();
-  const ckType = document.getElementById('ck-type').value;
+  const ckTypeSel = document.getElementById('ck-type').value;
+  const ckType = ckTypeSel === 'custom'
+    ? (document.getElementById('ck-custom-type').value.trim().toLowerCase() || 'custom')
+    : ckTypeSel;
   if (!ckId || !/^[a-z0-9_]+$/i.test(ckId)) errors.push('键盘 ID 只能包含英文字母、数字和下划线。');
+  if (ckTypeSel === 'custom' && !/^[a-z0-9_]+$/.test(ckType)) {
+    errors.push('自定义 type 只能包含小写英文字母、数字和下划线（如 14key）。');
+  }
   if (['english', 'number', 'qwerty_cn2en'].includes(ckId.toLowerCase())) {
     errors.push(`禁止覆写内置工具键盘 "${ckId}"！请改用新名称（如 my_num / my_en），再通过 Keyboard_${ckId} 调用。`);
   }
@@ -2628,40 +2936,24 @@ function renderLayoutStudio() {
   const valBox = document.getElementById('layout-validation-box');
   valBox.innerHTML = errors.length
     ? `<div class="alert alert-err"><b>规范校验未通过：</b><br>${errors.join('<br>')}</div>`
-    : `<div class="alert alert-ok">✓ 符合 hkrime v6 行式 JSON 与 Token-Set (atoms) 规范</div>`;
+    : `<div class="alert alert-ok">✓ 符合 hkrime Kotlin DSL (KeyboardSpec) 与 Token-Set (atoms) 规范</div>`;
 
-  document.getElementById('custom-kbd-filename').textContent = `keyboards/${ckId || 'custom'}.json`;
   const isUtilType = ckType === 'english' || ckType === 'number';
-  const kbObj = {
+  const cfg = {
     id: ckId || 'custom_layout',
     name: document.getElementById('ck-name').value.trim() || ckId || '自定义键盘',
     type: ckType,
-    asciiMode: isUtilType ? 1 : 0,
-    resetAsciiMode: true,
-    ...(isUtilType ? {} : { asciiKeyboard: 'english' }),
-    horizontalGap: hgap,
-    verticalGap: vgap,
-    rows: customRows.map(row => row.map(k => {
-      const role = inferKeyRole(k);
-      if (role === 'spacer') return { role: 'spacer', weight: k.width || 5 };
-      const item = {};
-      if (k.atoms && k.atoms.length) {
-        item.label = k.label || k.atoms.join('');
-        item.atoms = k.atoms;
-      } else if (k.click) {
-        item.click = k.click;
-        if (k.label && k.label !== k.click && !k.isCnEn && !['BackSpace','space','Return','Keyboard_bcfh','Keyboard_number'].includes(k.click)) {
-          item.label = k.label;
-        }
-      }
-      if (k.composing) item.composing = k.composing;
-      if (k.long_click) item.long = k.long_click;
-      if (role !== 'primary') item.role = role;
-      if (k.width) item.weight = k.width;
-      return item;
-    })),
+    isUtilType,
+    hgap,
+    vgap,
+    round: roundOverride != null && Number.isFinite(roundOverride) ? roundOverride : null,
+    sidebar: { enabled: sidebarEnabled, startRow: sbStart, endRow: sbEnd, widthPercent: sbWidth },
+    rows: customRows,
   };
-  document.getElementById('custom-kbd-json').textContent = JSON.stringify(kbObj, null, 2);
+  document.getElementById('custom-kbd-filename').textContent = `BuiltinKeyboardSpecs.kt · val ${toCamelId(cfg.id)}`;
+  lastGeneratedDsl.spec = generateKotlinKeyboardDsl(cfg);
+  lastGeneratedDsl.register = generateKotlinRegisterSnippet(cfg);
+  document.getElementById('custom-kbd-dsl').textContent = lastGeneratedDsl[dslOutputTab] || lastGeneratedDsl.spec;
 }
 
 // ==================== SCHEMA STUDIO STATE ====================
