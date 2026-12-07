@@ -19,7 +19,7 @@
 
 ### 方法 A：加少量常用词 / 邮箱 / 地址（推荐，最简单）
 
-1. 用文本编辑器打开 `/sdcard/hkrime/custom_phrase.txt`。
+1. 用文本编辑器打开 `/sdcard/hkrime/dicts/custom_phrase.txt`。
 2. 在文件末尾另起一行，按 **「文字」+「Tab 键」+「编码」+「Tab 键」+「权重数字」** 的格式添加：
    ```text
    我的邮箱@example.com	yx	100
@@ -30,7 +30,7 @@
 
 ### 方法 B：批量给方言/拼音词典加字加词
 
-1. 打开对应的词典文件，比如客语主词典 `/sdcard/hkrime/hakka.dict.yaml`。
+1. 打开对应的词典文件，比如客语主词典 `/sdcard/hkrime/dicts/hakka.dict.yaml`。
 2. 拉到文件末尾，照着上面的格式另起一行添加（注意**词、读音、词频之间用 Tab 键分隔**，音节之间用**空格**分隔）：
    ```text
    食朝	sit zau	500
@@ -62,7 +62,7 @@ lexicon:       # 4. 词典与智能功能（挂哪本词典、简繁、整句、
 ```yaml
 keyboard:
   type: 12key                      # 默认打开哪种触屏键盘
-  default: jiugong_simp            # （可选）默认键盘布局名
+  default: hakka_12key             # （可选）默认键盘布局名
   compatible_types: [12key, qwerty] # 允许用户在快捷面板自由切换 12 键 / 26 键
 ```
 
@@ -75,7 +75,7 @@ keyboard:
 
 ### 模板 1：音码/方言方案（客语、粤语、闽南语、普通话通用）
 
-下面是一个真实可用的客语方案示例（与内置 [hakka.schema.yaml](../../app/src/main/assets/rime/hakka.schema.yaml) 相同）：
+下面是一个真实可用的客语方案示例（参考内置 [hakka.schema.yaml](../../app/src/main/assets/rime/schemas/hakka.schema.yaml)）：
 
 ```yaml
 # encoding: utf-8
@@ -90,7 +90,7 @@ schema:
 
 keyboard:
   type: 12key                  # 默认键盘：12key / 9key / qwerty
-  default: jiugong_simp        # 默认布局：12键用 jiugong_simp，9键用 pinyin_9key，26键用 letter
+  default: hakka_12key         # 默认布局：12键用 hakka_12key，9键用 pinyin_9key，26键用 letter
   compatible_types: [12key, qwerty]
 
 phonology:
@@ -127,8 +127,8 @@ lexicon:
   script: hans                 # 词典底字是简体填 hans，繁体填 hant（简繁转换会自动适配）
   user_dict: true              # 开启个人用词习惯学习
   sentence: true               # 开启整句联想
-  max_homophones: 7            # 单个音节参与造句的同音字数上限（建议 5~7）
-  # grammar: hakka-zh-hans     # （可选）挂载语法模型文件 hakka-zh-hans.gram
+  max_homophones: 24           # 单个音节参与造句的同音字数上限（建议 12~24）
+  # 语法模型由引擎自动发现 models/*.klm（KenLM）或 *.gram（Octagram）
 ```
 
 #### 如果你的方言需要「可选声调」或「拼写别名」怎么填？
@@ -277,8 +277,8 @@ use_preset_vocabulary: false
 
 ## 五、把新方案放进输入法并启用（4 步搞定）
 
-1. 把写好的 `my_hakka.schema.yaml` 和 `my_hakka.dict.yaml` 放进 `/sdcard/hkrime/`。
-2. 打开 **hkrime 设置 → 方案管理**（或在键盘快捷面板点「管理方案」）。
+1. 把写好的 `my_hakka.schema.yaml` 放进 `/sdcard/hkrime/schemas/`，把 `my_hakka.dict.yaml` 放进 `/sdcard/hkrime/dicts/`。
+2. 打开 **hkrime 设置 → 输入方案**（或在键盘快捷面板点「管理方案」）。
 3. 勾选你刚放进去的新方案，点击保存（系统会自动校验格式并部署）。
 4. 在键盘左下角/快捷面板切换到你的新方案即可开始打字！
 
