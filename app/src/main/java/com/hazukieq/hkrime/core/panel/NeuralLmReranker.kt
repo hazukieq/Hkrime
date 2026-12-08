@@ -55,8 +55,9 @@ object NeuralLmReranker {
     @JvmStatic
     fun ensureLoadedAsync(userDataDir: String? = null) {
         if (!isEnabled()) return
-        val dir = userDataDir?.takeIf { it.isNotBlank() }
-            ?: runCatching { Rime.get_user_data_dir() }.getOrNull()?.takeIf { it.isNotBlank() }
+        val dir = userDataDir?.takeIf { it.isNotBlank() && it != "." }
+            ?: runCatching { Rime.get_user_data_dir() }.getOrNull()
+                ?.takeIf { it.isNotBlank() && it != "." && File(it).isDirectory }
             ?: "/sdcard/hkrime"
         val file = File(dir, MODEL_REL_PATH)
         val path = file.absolutePath

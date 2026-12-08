@@ -751,10 +751,10 @@ public class Trime extends LifecycleInputMethodService {
           com.hazukieq.hkrime.core.RimeEngineExecutor.post(
               () -> {
                 Rime.get(appCtx, false);
+                com.hazukieq.hkrime.core.panel.NeuralLmReranker.ensureLoadedAsync(null);
                 new android.os.Handler(android.os.Looper.getMainLooper())
                     .post(Trime::onAsyncEngineReady);
               });
-          com.hazukieq.hkrime.core.panel.NeuralLmReranker.ensureLoadedAsync(null);
           com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.INSTANCE.initAsync(appCtx);
         };
     final View anchor = mainKeyboardView;
