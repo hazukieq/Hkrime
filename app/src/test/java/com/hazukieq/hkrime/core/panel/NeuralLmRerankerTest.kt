@@ -41,7 +41,7 @@ class NeuralLmRerankerTest {
     }
 
     @Test
-    fun `long sentence anchor only competes with same-span long sentences`() {
+    fun `long sentence delegates to engine rescorer instead of app bar rerank`() {
         val code = "A".repeat(22)
         val bar = listOf(
             cand("中国成功发射空间站", spanEnd = 22, code = code, index = 0),
@@ -50,6 +50,18 @@ class NeuralLmRerankerTest {
             cand("中", spanEnd = 4, code = code, index = 3),
         )
         val slots = NeuralLmReranker.selectEligibleSlots(bar, cleanLen = 22)
-        assertEquals(listOf(0, 1), slots)
+        assertEquals(emptyList<Int>(), slots)
+    }
+
+    @Test
+    fun `extractCjkRuns splits punctuated commits into clauses for continuous cache`() {
+        assertEquals(
+            listOf("非正对数", "概率分布"),
+            NeuralLmReranker.extractCjkRuns("非正对数，概率分布！"),
+        )
+        assertEquals(
+            listOf("非正对数"),
+            NeuralLmReranker.extractCjkRuns("a 非正对数 123"),
+        )
     }
 }

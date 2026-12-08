@@ -91,14 +91,41 @@ object NeuralLmReranker {
                 contextBuf.delete(0, contextBuf.length - MAX_CONTEXT_CHARS)
             }
         }
-        // 將本次上屏詞/句（1..12 字）與上屏前的上下文隱狀態寫入 C++ 128 槽持久化 Neural Continuous Cache（異步不阻塞 UI）
-        if (loaded && isEnabled() && s.length in 1..12 && s.all(::isCjkChar)) {
-            clearScoreCache()
-            val langId = activeLanguageSlot()
-            loaderExec.execute {
-                runCatching { Rime.neural_lm_record_commit(langId, prefixBefore, s) }
+        // 將本次上屏文本切分為連續 CJK 子句寫入 C++ 256 槽持久化 Neural Continuous Cache（異步不阻塞 UI）
+        if (loaded && isEnabled()) {
+            val runs = extractCjkRuns(s)
+            if (runs.isNotEmpty()) {
+                clearScoreCache()
+                val langId = activeLanguageSlot()
+                loaderExec.execute {
+                    var ctx = prefixBefore
+                    for (run in runs) {
+                        val entry = if (run.length <= 12) run else run.substring(0, 8)
+                        runCatching { Rime.neural_lm_record_commit(langId, ctx, entry) }
+                        // 長句同時記錄前 4 字句首短語，便於後續以同詞開頭造句時命中短時記憶
+                        if (run.length in 6..12) {
+                            runCatching { Rime.neural_lm_record_commit(langId, ctx, run.substring(0, 4)) }
+                        }
+                        ctx = (ctx + run).takeLast(MAX_CONTEXT_CHARS)
+                    }
+                }
             }
         }
+    }
+
+    internal fun extractCjkRuns(text: String): List<String> {
+        val runs = ArrayList<String>()
+        val sb = StringBuilder()
+        for (ch in text) {
+            if (isCjkChar(ch)) {
+                sb.append(ch)
+            } else {
+                if (sb.length >= 2) runs.add(sb.toString())
+                sb.setLength(0)
+            }
+        }
+        if (sb.length >= 2) runs.add(sb.toString())
+        return runs
     }
 
     @JvmStatic
