@@ -192,9 +192,13 @@ object NeuralLmReranker {
             isUserFlags.add(if (item.isUserPhrase) 1 else 0)
         }
 
+        val prefix = currentPrefix()
+        // 無上文（句首/孤立詞）時字級 GRU 缺乏上下文，僅靠假排名特徵反而會打亂 librime 真實詞頻；
+        // 僅在已有上文語境時啟用短中碼精排，整句則完全交由引擎級 NeuralSentenceRescorer（真實 Poet 分差）。
+        if (prefix.isEmpty()) return barEntries
+
         val langId = activeLanguageSlot()
         val keyAmbiguity = activeKeyAmbiguity()
-        val prefix = currentPrefix()
 
         val cacheKey = buildString(128) {
             append(langId).append('|').append(prefix).append('|').append(keyAmbiguity.toBits())
