@@ -328,6 +328,8 @@ object TwelveKeySnapshotBuilder {
             codeLength = code.length,
             exactCount = exactRun.size,
             wantGroups = wantGroups,
+            remaining = code,
+            inputBinder = binder,
         )
         val recommend = rec.recommend
         val hasMore = wantGroups && !degraded &&

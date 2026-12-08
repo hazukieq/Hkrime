@@ -307,7 +307,7 @@ frozen_compounds:
 
 # 2. 按语法槽位分类的功能字（非凝固词/非保护现代词时，强制剥离为独立单字单元）
 functional_slots:
-  aspect_complement: "开紧倒过忒噻"
+  aspect_complement: "开紧倒过忒噻稳"
   structural_final: "个矣才哇吆哟噜喔噢咯啦呢哦嘛啰呀啊吧哈咧嘞呗呐咩啵喽诶吁呜么哜哕捏挪せセ"
   focus_negation_prep: "著着正无冇吂唔莫毋弥靡佟分捞喊穰"
   modal_core_verb: "爱孬嫽惗睥"

@@ -109,29 +109,47 @@ internal object RecommendationLayer {
         codeLength: Int,
         exactCount: Int,
         wantGroups: Boolean,
+        remaining: String = "",
+        inputBinder: CandidateSelection.InputBinder? = null,
     ): Result {
-        // 先由端側 NeuralLM 對同跨度同長整句精排，再收束 >=5 字長句為唯一最優 1 條。
-        val rerankedEngine = if (exactCount >= 3 && engineWords.size >= 2) {
-            NeuralLmReranker.rerankBar(engineWords, "", codeLenOverride = codeLength)
+        // 1) 短中碼（2..8 鍵）走端側 NeuralLM 精排（selectEligibleSlots 已守衛長句不二次重排）。
+        val rerankedEngine = if (engineWords.size >= 2) {
+            NeuralLmReranker.rerankBar(engineWords, remaining, codeLenOverride = codeLength)
         } else {
             engineWords
         }
-        val rerankedBar = if (exactCount >= 3 && barEngineWords.size >= 2) {
-            NeuralLmReranker.rerankBar(barEngineWords, "", codeLenOverride = codeLength)
+        val rerankedBar = if (barEngineWords.size >= 2) {
+            NeuralLmReranker.rerankBar(barEngineWords, remaining, codeLenOverride = codeLength)
         } else {
             barEngineWords
         }
+        // 2) 先收束 >=5 字長句為唯一最優 1 條，再做三區分檔，避免 4 個槽位被重複長句佔滿並在事後刪空。
+        val compactedEngine = limitLongSentences(rerankedEngine, maxLongSentences = 1)
+        val compactedBar = limitLongSentences(rerankedBar, maxLongSentences = 1)
+
+        fun injectConfirmedStaggered(tiered: List<CandidateItem>, maxCuts: Int): List<CandidateItem> {
+            if (remaining.isEmpty() || inputBinder == null) return tiered
+            val best = tiered.firstOrNull { it.text.length >= 5 } ?: return tiered
+            val cuts = buildStaggeredPrefixes(best, remaining, inputBinder, maxCuts = maxCuts)
+            if (cuts.isEmpty()) return tiered
+            val bestIdx = tiered.indexOfFirst { it.text == best.text }
+            if (bestIdx < 0) return tiered
+            val head = tiered.subList(0, bestIdx + 1)
+            val tail = tiered.subList(bestIdx + 1, tiered.size)
+            return (head + cuts + tail).distinctBy { it.text }
+        }
+
         val recommend = if (wantGroups) {
-            limitLongSentences(
-                tierConfirmed(rerankedEngine, firstChars, confirmedExactEnd, codeLength, exactCount),
-                maxLongSentences = 1,
+            injectConfirmedStaggered(
+                tierConfirmed(compactedEngine, firstChars, confirmedExactEnd, codeLength, exactCount),
+                maxCuts = 3,
             )
         } else {
             emptyList()
         }
-        val bar = limitLongSentences(
-            tierConfirmed(rerankedBar, firstChars, confirmedExactEnd, codeLength, exactCount),
-            maxLongSentences = 1,
+        val bar = injectConfirmedStaggered(
+            tierConfirmed(compactedBar, firstChars, confirmedExactEnd, codeLength, exactCount),
+            maxCuts = 2,
         ).take(BAR_ITEMS)
         return Result(barEntries = bar, recommend = recommend)
     }

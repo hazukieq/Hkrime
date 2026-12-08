@@ -498,4 +498,29 @@ class InitialDisambiguationTest {
         val firstSingleInBar = snap12.barItems.indexOfFirst { it.text.length == 1 }
         assertTrue("12 鍵確認 ge 時首段單字必須出現在候選條前 5 格內（actual=$firstSingleInBar, bar=${snap12.barItems.map { it.text }}）", firstSingleInBar in 0..4)
     }
+
+    @Test fun singleSyllableConfirmCompactsLongSentencesBeforeFillingWordZone() {
+        // 真機回歸：確認首音節 jok 時引擎前 4 條全是 5 字長句，後面緊接 2~4 字短詞（药膏/约稿/药膏侠侣）。
+        // 先收束 5 字長句為 1 條再填前 4 格，確保「药膏」「约稿」不會被 16 個單字擠到第 17 位以後。
+        val code = "845ia3ia75i4e4"
+        val engine = listOf(
+            CandidateItem("药膏盒里面", "jok gau hap li men", 0, engineSpan = EngineCandidateSpan(0, code.length, "jok gau hap li men")),
+            CandidateItem("药膏盒内面", "jok gau hap nui men", 1, engineSpan = EngineCandidateSpan(0, code.length, "jok gau hap nui men")),
+            CandidateItem("约稿盒里面", "jok gau hap li men", 2, engineSpan = EngineCandidateSpan(0, code.length, "jok gau hap li men")),
+            CandidateItem("药膏盒里边", "jok gau hap li ben", 3, engineSpan = EngineCandidateSpan(0, code.length, "jok gau hap li ben")),
+            CandidateItem("药膏", "jok gau", 4, engineSpan = EngineCandidateSpan(0, 6, "jok gau")),
+            CandidateItem("约稿", "jok gau", 5, engineSpan = EngineCandidateSpan(0, 6, "jok gau")),
+            CandidateItem("药膏侠侣", "jok gau hap li", 6, engineSpan = EngineCandidateSpan(0, 11, "jok gau hap li")),
+        )
+        val snap = TwelveKeySnapshotBuilder.build(
+            local = TwelveKeySnapshotBuilder.Local(code, 0, code, "", code),
+            wantGroups = true,
+            candidatesOverride = engine,
+            phonetics = listOf(PhoneticSelection("jok", "845", false)),
+        )
+        val top4 = snap.barItems.take(4).map { it.text }
+        assertEquals("首位應為唯一保留的最優 5 字長句", "药膏盒里面", top4[0])
+        assertTrue("2~4 字短詞「药膏」應緊接長句出現在前 4 格（actual=$top4）", "药膏" in top4)
+        assertTrue("2~4 字短詞「约稿」應緊接長句出現在前 4 格（actual=$top4）", "约稿" in top4)
+    }
 }

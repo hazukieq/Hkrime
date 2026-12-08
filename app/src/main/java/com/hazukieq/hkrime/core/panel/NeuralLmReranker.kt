@@ -32,6 +32,17 @@ object NeuralLmReranker {
     @Volatile
     private var attemptedPath: String? = null
 
+    private const val SCORE_CACHE_MAX = 64
+    private val scoreCacheLock = Any()
+    private val scoreCache = object : LinkedHashMap<String, FloatArray>(SCORE_CACHE_MAX + 1, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, FloatArray>?): Boolean =
+            size > SCORE_CACHE_MAX
+    }
+
+    private fun clearScoreCache() {
+        synchronized(scoreCacheLock) { scoreCache.clear() }
+    }
+
     private val ctxLock = Any()
     private val contextBuf = StringBuilder(MAX_CONTEXT_CHARS + 8)
 
@@ -56,6 +67,7 @@ object NeuralLmReranker {
             val t0 = System.nanoTime()
             val ok = runCatching { Rime.neural_lm_load(path) }.getOrDefault(false)
             loaded = ok
+            clearScoreCache()
             val ms = (System.nanoTime() - t0) / 1_000_000.0
             Timber.i("neural-lm: load ok=%s ms=%.1f path=%s", ok, ms, path)
         }
@@ -81,6 +93,7 @@ object NeuralLmReranker {
         }
         // 將本次上屏詞/句（1..12 字）與上屏前的上下文隱狀態寫入 C++ 128 槽持久化 Neural Continuous Cache（異步不阻塞 UI）
         if (loaded && isEnabled() && s.length in 1..12 && s.all(::isCjkChar)) {
+            clearScoreCache()
             val langId = activeLanguageSlot()
             loaderExec.execute {
                 runCatching { Rime.neural_lm_record_commit(langId, prefixBefore, s) }
@@ -183,8 +196,16 @@ object NeuralLmReranker {
         val keyAmbiguity = activeKeyAmbiguity()
         val prefix = currentPrefix()
 
+        val cacheKey = buildString(128) {
+            append(langId).append('|').append(prefix).append('|').append(keyAmbiguity.toBits())
+            for (i in texts.indices) {
+                append('|').append(texts[i]).append(':').append(matchTypes[i]).append(':').append(isUserFlags[i])
+            }
+        }
+
         val t0 = System.nanoTime()
-        val scores = runCatching {
+        val cached = synchronized(scoreCacheLock) { scoreCache[cacheKey] }
+        val scores = cached ?: runCatching {
             Rime.neural_lm_score_candidates(
                 langId,
                 prefix,
@@ -193,7 +214,11 @@ object NeuralLmReranker {
                 isUserFlags.toIntArray(),
                 keyAmbiguity,
             )
-        }.getOrNull() ?: return barEntries
+        }.getOrNull()?.also { fresh ->
+            if (fresh.size == eligibleSlots.size) {
+                synchronized(scoreCacheLock) { scoreCache[cacheKey] = fresh }
+            }
+        } ?: return barEntries
         if (scores.size != eligibleSlots.size) return barEntries
 
         val rankedOrder = eligibleSlots.indices.sortedWith(

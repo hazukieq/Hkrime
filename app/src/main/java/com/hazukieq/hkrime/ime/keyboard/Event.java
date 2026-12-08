@@ -400,9 +400,11 @@ public class Event {
     if (hasModifier(mask, KeyEvent.META_SYM_ON)) m |= Rime.META_SYM_ON;
     if (hasModifier(mask, KeyEvent.META_META_ON)) m |= Rime.META_META_ON;
     if (mask == Rime.META_RELEASE_ON) m |= Rime.META_RELEASE_ON;
-    Timber.d(
-        "<Event> getRimeEvent()\tcode=%d, mask=%d, name=%s\toutput key=%d, meta=%d",
-        code, mask, Keycode.keyNameOf(code), i, m);
+    if (i != 0xffffff) {
+      Timber.d(
+          "<Event> getRimeEvent()\tcode=%d, mask=%d, name=%s\toutput key=%d, meta=%d",
+          code, mask, Keycode.keyNameOf(code), i, m);
+    }
     return new int[] {i, m};
   }
 

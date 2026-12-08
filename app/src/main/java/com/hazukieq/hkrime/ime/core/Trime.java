@@ -1067,9 +1067,21 @@ public class Trime extends LifecycleInputMethodService {
     return textInputManager.isComposable() && !Rime.isVoidKeycode(keyCode);
   }
 
+  private static boolean isSystemPassThroughKey(int keyCode) {
+    return keyCode == KeyEvent.KEYCODE_VOLUME_UP
+        || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
+        || keyCode == KeyEvent.KEYCODE_VOLUME_MUTE
+        || keyCode == KeyEvent.KEYCODE_POWER
+        || keyCode == KeyEvent.KEYCODE_CAMERA
+        || keyCode == KeyEvent.KEYCODE_HEADSETHOOK;
+  }
+
   @Override
   public boolean onKeyDown(int keyCode, KeyEvent event) {
-    Timber.i("\t<TrimeInput>\tonKeyDown()\tkeycode=%d, event=%s", keyCode, event.toString());
+    if (isSystemPassThroughKey(keyCode)) {
+      return super.onKeyDown(keyCode, event);
+    }
+    Timber.d("\t<TrimeInput>\tonKeyDown()\tkeycode=%d", keyCode);
     // 物理鍵盤接手模式：完全由獨立控制器直連 librime 引擎處理，徹底隔離軟鍵盤邏輯
     if (isHardwareKeyboardModeActive()) {
       ensureHardwareCanvasIfActive();
@@ -1088,7 +1100,10 @@ public class Trime extends LifecycleInputMethodService {
 
   @Override
   public boolean onKeyUp(int keyCode, KeyEvent event) {
-    Timber.i("\t<TrimeInput>\tonKeyUp()\tkeycode=%d, event=%s", keyCode, event.toString());
+    if (isSystemPassThroughKey(keyCode)) {
+      return super.onKeyUp(keyCode, event);
+    }
+    Timber.d("\t<TrimeInput>\tonKeyUp()\tkeycode=%d", keyCode);
     if (isHardwareKeyboardModeActive()) {
       return getHardwareController().onKeyUp(event) || super.onKeyUp(keyCode, event);
     }
@@ -1107,7 +1122,7 @@ public class Trime extends LifecycleInputMethodService {
    */
   // KeyEvent 处理实体键盘事件
   private boolean onKeyEvent(@NonNull KeyEvent event) {
-    Timber.i("\t<TrimeInput>\tonKeyEvent()\tRealKeyboard event=%s", event.toString());
+    Timber.d("\t<TrimeInput>\tonKeyEvent()\tRealKeyboard keycode=%d", event.getKeyCode());
     int keyCode = event.getKeyCode();
     textInputManager.setNeedSendUpRimeKey(Rime.isComposing());
     if (!isComposing() && !textInputManager.hasTwelveKeySession()) {

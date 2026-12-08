@@ -403,6 +403,11 @@ class SourceAnalyzer:
                 tokens.append(SourceToken(w[0], "d"))
                 tokens.append(SourceToken(w[1], "a"))
                 continue
+            # Split `让 + 人/我/你/他/她/大家` when jieba glues `让人` into a 2-char token
+            if w == "让人":
+                tokens.append(SourceToken("让", "v"))
+                tokens.append(SourceToken("人", "n"))
+                continue
             # Split 3-char glued `真是太 / 真是好 / 只是太` (jieba sometimes tags `真是太` as `nr`)
             if len(w) == 3 and w[1] == "是" and w[0] in "真只总都也还":
                 tokens.append(SourceToken(w[:2], "d"))
@@ -724,9 +729,12 @@ class LexicalTransferDecider:
                 i += 1
                 continue
 
-            # L3-7b: Causative `让` before pronoun/person in colloquial -> `爱` (or `分` if preceded by `要/爱/想` to avoid `爱爱`)
-            if w == "让" and register == "colloquial" and next_w and tokens[i + 1].pos.startswith(("r", "n")):
-                caus = "分" if prev_w in ("要", "爱", "想", "想要") else "爱"
+            # L3-7b: Causative `让` before pronoun/person across ALL registers (语法体系 §15.2 `分/爱 + O + VP`)
+            if w == "让" and next_w and tokens[i + 1].pos.startswith(("r", "n")):
+                if register == "colloquial" and prev_w not in ("要", "爱", "想", "想要") and next_w != "人":
+                    caus = "爱"
+                else:
+                    caus = "分"
                 decisions.append(TransferDecision(w, caus, "L3_DISAMBIG", f"causative_rang->{caus}", tok.pos))
                 i += 1
                 continue

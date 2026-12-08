@@ -258,7 +258,10 @@ class MultiKeyController(
             val (local, built, _) = result
             withContext(Dispatchers.Main.immediate) {
                 if (gen != generation) return@withContext
-                if (full && built.barEntries.isNotEmpty() && snapshot.contextKey == contextKey(local)) {
+                if (full && snapshot.groups.isEmpty() && built.barEntries.isNotEmpty() &&
+                    snapshot.contextKey == contextKey(local) &&
+                    snapshot.phonetics == built.phonetics
+                ) {
                     val prev = snapshot.barEntries.take(12).map { it.text }
                     val now = built.barEntries.take(12).map { it.text }
                     if (prev != now) {
