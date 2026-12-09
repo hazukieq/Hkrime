@@ -20,7 +20,6 @@ internal object RecommendationLayer {
     private const val FIRST_SEGMENT_CHARS = PanelTuning.FIRST_SEGMENT_CHARS
     private const val CONFIRM_ZONE1_WORD_LIMIT = 12
     private const val CONFIRM_SINGLE_SYLLABLE_WORD_LIMIT = 4
-    private const val CONFIRM_ZONE2_CHAR_LIMIT = 16
     private const val PANEL_FIRST_SCREEN_CHARS = 8
 
     data class Result(
@@ -164,9 +163,6 @@ internal object RecommendationLayer {
         codeLength: Int,
         exactCount: Int,
     ): List<CandidateItem> {
-        val headChars = firstChars.take(CONFIRM_ZONE2_CHAR_LIMIT)
-        val tailChars = firstChars.drop(CONFIRM_ZONE2_CHAR_LIMIT)
-
         if (exactCount >= 2 && confirmedExactEnd > 0) {
             val overFull = ArrayList<CandidateItem>()
             val overLong = ArrayList<CandidateItem>()
@@ -217,16 +213,13 @@ internal object RecommendationLayer {
                 if (addZone1(item)) prefixAdded++
             }
 
-            val quickChars = headChars.take(PANEL_FIRST_SCREEN_CHARS)
-            val restChars = headChars.drop(PANEL_FIRST_SCREEN_CHARS)
-            return (zone1 + quickChars + sortedPrefixMulti + exactWords + overAll + restChars + tailChars + tailNonWords)
+            return (zone1 + firstChars + sortedPrefixMulti + exactWords + overAll + tailNonWords)
                 .distinctBy { it.text }
         }
 
-        // 1 確切音節（如 de / ge）或純聲母確認態：
-        // 1) 若引擎原生已將高頻單字（如「的」「个」）排在首部，直接保留其原生高順位，不強行壓到多字詞後面；
-        // 2) 其餘多字詞只佔前 4 格，緊接著立刻展示首段常用單字（確保候選條第一屏一眼可選到高頻單字）；
-        // 3) OpenCC 顏文字/帶釋義條目仍保留在最末長尾區。
+        // 1 確切音節（如 zu / dun / de）或純聲母確認態：
+        // - 若單音節已覆蓋全部剩餘碼（用戶明確在該音節下找單字），直接連續按字頻列出全部單字；
+        // - 若後方仍有剩餘碼或純聲母確認態，前排留少量高頻真詞後連續列出全部單字（不再攔腰截斷）。
         val isCleanSingleChar: (CandidateItem) -> Boolean = {
             !it.openccModified && CandidateRanking.isSingleCjkChar(it.text)
         }
@@ -243,14 +236,15 @@ internal object RecommendationLayer {
             }
         }
         val mergedChars = (engineSingleChars + firstChars).distinctBy { it.text }
-        val mergedHeadChars = mergedChars.take(CONFIRM_ZONE2_CHAR_LIMIT)
-        val mergedTailChars = mergedChars.drop(CONFIRM_ZONE2_CHAR_LIMIT)
+        if (exactCount == 1 && confirmedExactEnd >= codeLength && codeLength > 0) {
+            return (leadingEngineChars + mergedChars + engineMulti + engineOthers)
+                .distinctBy { it.text }
+        }
         return (
             leadingEngineChars +
                 engineMulti.take(CONFIRM_SINGLE_SYLLABLE_WORD_LIMIT) +
-                mergedHeadChars +
+                mergedChars +
                 engineMulti.drop(CONFIRM_SINGLE_SYLLABLE_WORD_LIMIT) +
-                mergedTailChars +
                 engineOthers
             ).distinctBy { it.text }
     }
@@ -483,7 +477,9 @@ internal object RecommendationLayer {
             words.add(overflow[extra++])
         }
         fallbackChars.forEach(::addChar)
-        return words + chars
+        val headWords = words.take(PanelTuning.RECOMMEND_HEAD_WORDS)
+        val tailWords = words.drop(PanelTuning.RECOMMEND_HEAD_WORDS)
+        return headWords + chars + tailWords
     }
 
     /** 長句前綴成句保底：不搶佔 #0，重綁 inputSpan 確保可點擊截斷；候選條與面板分層配額。 */

@@ -527,7 +527,13 @@ object TwelveKeySnapshotBuilder {
             }
             for ((rankIdx, ch) in list.withIndex()) {
                 if (!seen.add(ch)) continue
-                val baseScore = if (nativeChars.isNotEmpty()) {
+                val baseScore = if (first.initialOnly) {
+                    // 單字母聲母確認跨多個音節合併時，以通用字頻百分位為主序、輔以引擎前排加成，
+                    // 消除不同音節首字平分後退化為 Unicode 碼位亂排的問題。
+                    val gen = TwelveKeyPreedit.generalScore(ch)
+                    val nativeBonus = if (nativeChars.isNotEmpty() && rankIdx < 4) (4 - rankIdx) * 400 else 0
+                    gen * 10 + nativeBonus - rankIdx
+                } else if (nativeChars.isNotEmpty()) {
                     100_000 - rankIdx
                 } else {
                     TwelveKeyPreedit.generalScore(ch)
@@ -536,7 +542,7 @@ object TwelveKeySnapshotBuilder {
                 val score = if (first.initialOnly && unit.length == 1 &&
                     ch.length == 1 && ch[0].lowercaseChar() == unit[0]
                 ) {
-                    maxOf(baseScore, 100_000)
+                    maxOf(baseScore, 200_000)
                 } else {
                     baseScore
                 }

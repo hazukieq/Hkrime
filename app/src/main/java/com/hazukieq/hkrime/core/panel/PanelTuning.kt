@@ -42,8 +42,11 @@ object PanelTuning {
     const val RECOMMEND_WORDS =
         RECOMMEND_WORDS_TWO + RECOMMEND_WORDS_THREE + RECOMMEND_WORDS_FOUR_PLUS
 
-    /** 推薦組最多 10 個單字。 */
-    const val RECOMMEND_CHARS = 10
+    /** 推薦組單字展示前保留的前排高頻詞數，其餘長尾詞排在單字之後，避免單字被壓出首屏外。 */
+    const val RECOMMEND_HEAD_WORDS = 8
+
+    /** 推薦組最多 120 個單字（不再硬截斷為 10 個）。 */
+    const val RECOMMEND_CHARS = 120
 
     /** 面板左列分組總數上限。 */
     const val MAX_GROUPS = 200
