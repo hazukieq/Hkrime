@@ -58,36 +58,36 @@ object BuiltinKeyboardSpecs {
         )
     }
 
-    /** 3. 9 键 · 标准拼音 */
+    /** 3. 9 键 · 标准拼音（全盘垂直对齐网格：17.5 - 22.5×3 - 15，左栏遵循 M3 ≥48dp 触控宽度） */
     val pinyin9Key: KeyboardSpec by lazy {
         keyboard(id = "pinyin_9key", name = "9键·标准拼音", type = KeyboardLayoutResolver.TYPE_9KEY) {
             horizontalGap = 5
-            verticalGap = 7
-            syllableSidebar = SyllableSidebarSpec(enabled = true, startRow = 0, endRow = 2, widthPercent = 15f)
+            verticalGap = 8
+            syllableSidebar = SyllableSidebarSpec(enabled = true, startRow = 0, endRow = 2, widthPercent = 17.5f)
             row {
-                key("t9_1", composing = "delimiter", long = "1", weight = 23f)
-                key("t9_2", long = "2", weight = 23f)
-                key("t9_3", long = "3", weight = 23f)
-                func("BackSpace", weight = 16f)
+                key("t9_1", composing = "delimiter", long = "1", weight = 22.5f)
+                key("t9_2", long = "2", weight = 22.5f)
+                key("t9_3", long = "3", weight = 22.5f)
+                func("BackSpace", weight = 15f)
             }
             row {
-                key("t9_4", long = "4", weight = 23f)
-                key("t9_5", long = "Keyboard_edit", weight = 23f)
-                key("t9_6", long = "6", weight = 23f)
-                func("Escape", weight = 16f)
+                key("t9_4", long = "4", weight = 22.5f)
+                key("t9_5", long = "Keyboard_edit", weight = 22.5f)
+                key("t9_6", long = "6", weight = 22.5f)
+                func("Escape", weight = 15f)
             }
             row {
-                key("t9_7", long = "7", weight = 23f)
-                key("t9_8", long = "8", weight = 23f)
-                key("t9_9", long = "9", weight = 23f)
-                func("、", weight = 16f)
+                key("t9_7", long = "7", weight = 22.5f)
+                key("t9_8", long = "8", weight = 22.5f)
+                key("t9_9", long = "9", weight = 22.5f)
+                func("、", weight = 15f)
             }
             row {
-                func("Keyboard_symbols", long = "Menu", weight = 15f)
-                func("Keyboard_number", weight = 17f)
+                func("Keyboard_symbols", long = "Menu", weight = 17.5f)
+                func("Keyboard_number", weight = 16.25f)
                 space(weight = 35f)
-                func("Keyboard_en", long = "IME_switch", weight = 17f)
-                accent("Return", weight = 16f)
+                func("Keyboard_en", long = "IME_switch", weight = 16.25f)
+                accent("Return", weight = 15f)
             }
         }
     }
@@ -103,36 +103,36 @@ object BuiltinKeyboardSpecs {
         )
     }
 
-    /** 5. 笔画 · 五笔划 */
+    /** 5. 笔画 · 五笔划（与 9 键/12 键统一的垂直对齐网格：17.5 - 22.5×3 - 15） */
     val stroke9Key: KeyboardSpec by lazy {
         keyboard(id = "stroke_9key", name = "笔画·五笔划", type = KeyboardLayoutResolver.TYPE_STROKE) {
             horizontalGap = 5
-            verticalGap = 7
-            syllableSidebar = SyllableSidebarSpec(enabled = true, startRow = 0, endRow = 2, widthPercent = 15f)
+            verticalGap = 8
+            syllableSidebar = SyllableSidebarSpec(enabled = true, startRow = 0, endRow = 2, widthPercent = 17.5f)
             row {
-                key("stroke_h", long = "1", weight = 23f)
-                key("stroke_s", long = "2", weight = 23f)
-                key("stroke_p", long = "3", weight = 23f)
-                func("BackSpace", weight = 16f)
+                key("stroke_h", long = "1", weight = 22.5f)
+                key("stroke_s", long = "2", weight = 22.5f)
+                key("stroke_p", long = "3", weight = 22.5f)
+                func("BackSpace", weight = 15f)
             }
             row {
-                key("stroke_n", long = "4", weight = 23f)
-                key("stroke_z", long = "5", weight = 23f)
-                key("stroke_wild", long = "Keyboard_edit", weight = 23f)
-                func("Escape", weight = 16f)
+                key("stroke_n", long = "4", weight = 22.5f)
+                key("stroke_z", long = "5", weight = 22.5f)
+                key("stroke_wild", long = "Keyboard_edit", weight = 22.5f)
+                func("Escape", weight = 15f)
             }
             row {
-                key("delimiter", weight = 23f)
-                key("：", weight = 23f)
-                key("！", weight = 23f)
-                func("、", weight = 16f)
+                key("delimiter", weight = 22.5f)
+                key("：", weight = 22.5f)
+                key("！", weight = 22.5f)
+                func("、", weight = 15f)
             }
             row {
-                func("Keyboard_symbols", long = "Menu", weight = 15f)
-                func("Keyboard_number", weight = 17f)
+                func("Keyboard_symbols", long = "Menu", weight = 17.5f)
+                func("Keyboard_number", weight = 16.25f)
                 space(weight = 35f)
-                func("Keyboard_en", long = "IME_switch", weight = 17f)
-                accent("Return", weight = 16f)
+                func("Keyboard_en", long = "IME_switch", weight = 16.25f)
+                accent("Return", weight = 15f)
             }
         }
     }

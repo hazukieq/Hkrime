@@ -39,6 +39,9 @@ phonology:
     exclude: []
   constraints:
     initial_only_tokens: auto
+  display_xlit:
+    from: "v"
+    to: "ü"
 
 lexicon:
   dictionary: rime_ice

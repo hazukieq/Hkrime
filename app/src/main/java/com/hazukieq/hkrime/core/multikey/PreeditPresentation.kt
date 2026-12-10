@@ -100,7 +100,8 @@ object PreeditPresentation {
             val joined = (current.phonetics.map { it.reading } + listOf(tail).filter { it.isNotEmpty() }).joinToString("'")
             if (pending.isEmpty() && rawTail.contains('\'')) "$joined'" else joined
         }
-        val rendered = (current.selected + text).takeIf { it.isNotEmpty() }
+        val displayText = com.hazukieq.hkrime.core.panel.PhoneticDisplayXlit.applyActive(text)
+        val rendered = (current.selected + displayText).takeIf { it.isNotEmpty() }
         cached = Cached(key, rendered)
         return rendered
     }

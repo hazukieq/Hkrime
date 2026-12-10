@@ -85,12 +85,20 @@ enum class TableRailMode {
  */
 object TableDisplayXlit {
     @JvmStatic
-    fun apply(schemaId: String?, text: String): String {
+    fun apply(schemaId: String?, text: String): String =
+        applyKey(schemaId, text, "table/display_xlit/from", "table/display_xlit/to")
+
+    internal fun applyKey(
+        schemaId: String?,
+        text: String,
+        fromKey: String,
+        toKey: String,
+    ): String {
         if (text.isEmpty()) return text
         val id = schemaId?.trim().orEmpty()
         if (id.isEmpty() || id == ".default") return text
-        val from = Rime.getSchemaValueCached(id, "table/display_xlit/from")?.toString().orEmpty()
-        val to = Rime.getSchemaValueCached(id, "table/display_xlit/to")?.toString().orEmpty()
+        val from = Rime.getSchemaValueCached(id, fromKey)?.toString().orEmpty()
+        val to = Rime.getSchemaValueCached(id, toKey)?.toString().orEmpty()
         if (from.isEmpty() || to.isEmpty()) return text
         val fromCps = codePointsOf(from)
         val toCps = codePointsOf(to)
@@ -126,6 +134,24 @@ object TableDisplayXlit {
             i += Character.charCount(cp)
         }
         return out
+    }
+}
+
+/**
+ * 音碼方案 `phonology/display_xlit` 展示映射（數據驅動，如普通話拼音 `v → ü`，
+ * 使 `lv`/`lve`/`nv`/`nve` 在左欄音節與 preedit 中標準顯示為 `lü`/`lüe`/`nü`/`nüe`；
+ * 未聲明該字段的方案如客家話 `hakka` 原樣透傳，不影響內部音節碼與引擎交互）。
+ */
+object PhoneticDisplayXlit {
+    @JvmStatic
+    fun apply(schemaId: String?, text: String): String =
+        TableDisplayXlit.applyKey(schemaId, text, "phonology/display_xlit/from", "phonology/display_xlit/to")
+
+    @JvmStatic
+    fun applyActive(text: String): String {
+        if (text.isEmpty()) return text
+        val schemaId = runCatching { Rime.getSchemaId() }.getOrNull() ?: return text
+        return apply(schemaId, text)
     }
 }
 

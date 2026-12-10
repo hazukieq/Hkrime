@@ -235,7 +235,11 @@ internal object RecommendationLayer {
                 else -> engineOthers.add(item)
             }
         }
-        val mergedChars = (engineSingleChars + firstChars).distinctBy { it.text }
+        // 以引擎 QuerySyllableChars 的權威字頻序（firstChars）為主序，同字優先保留 engineSpan，
+        // 避免長句窗口截斷或 OpenCC 濾波導致某個高頻單字缺席 engineSingleChars 後被甩到列表最底。
+        val engineCharByText = engineSingleChars.associateBy { it.text }
+        val mergedChars = (firstChars.map { engineCharByText[it.text] ?: it } + engineSingleChars)
+            .distinctBy { it.text }
         if (exactCount == 1 && confirmedExactEnd >= codeLength && codeLength > 0) {
             return (leadingEngineChars + mergedChars + engineMulti + engineOthers)
                 .distinctBy { it.text }

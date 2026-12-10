@@ -339,7 +339,7 @@ class CandidatePanelController(
         if (filter != null && filter != snapshot.activeRailFilter) {
             // 26 鍵音碼原生左列過濾：先即時高亮左列並交由引擎原地 O(1) 重算活躍段。
             render(scrollGrid = true, scrollGroups = false)
-            onDirectRailFilter?.invoke(filter, group.reading)
+            onDirectRailFilter?.invoke(filter, target.reading)
             return
         }
         // 直出方案切組：只把右格滾到頂，左列保持當前滾動位置。
@@ -386,7 +386,7 @@ class CandidatePanelController(
             }
             CandidateGroupAdapter.GroupItem(
                 index = index,
-                reading = group.reading,
+                reading = PhoneticDisplayXlit.applyActive(group.reading),
                 selected = isSelected,
                 count = group.items.size,
                 contextKey = snapshot.contextKey,

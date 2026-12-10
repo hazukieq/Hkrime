@@ -231,7 +231,7 @@ class KeyboardSyllableSidebarController(
                         group.reading == selectedInitial
                 CandidateGroupAdapter.GroupItem(
                     index = idx,
-                    reading = group.reading,
+                    reading = PhoneticDisplayXlit.applyActive(group.reading),
                     selected = selected,
                     count = 0,
                     contextKey = snapshot.contextKey,
