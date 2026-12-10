@@ -22,6 +22,8 @@ fun View.tunePreferenceList() {
         else -> null
     } ?: return
     while (rv.itemDecorationCount > 0) rv.removeItemDecorationAt(0)
+    rv.isVerticalScrollBarEnabled = false
+    rv.isHorizontalScrollBarEnabled = false
     rv.clipToPadding = false
     val bottom = (24 * rv.resources.displayMetrics.density + 0.5f).toInt()
     rv.setPadding(rv.paddingLeft, rv.paddingTop, rv.paddingRight, bottom)
