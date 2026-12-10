@@ -156,18 +156,6 @@ class KeyRowBuilder {
         role = KeyRole.ACCENT,
     )
 
-    /** 透明无底色键（GHOST）。 */
-    fun ghost(
-        click: String,
-        long: String? = null,
-        weight: Float = 1f,
-    ) = key(
-        click = click,
-        long = long,
-        weight = weight,
-        role = KeyRole.GHOST,
-    )
-
     /** 空格键（PRIMARY）。 */
     fun space(weight: Float = 2f) = key(click = "space", weight = weight, role = KeyRole.PRIMARY)
 

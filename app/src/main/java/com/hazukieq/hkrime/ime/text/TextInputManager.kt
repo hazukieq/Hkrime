@@ -14,7 +14,6 @@ import com.hazukieq.hkrime.core.multikey.PreeditPresentation
 import com.hazukieq.hkrime.core.panel.CandidateBarBinder
 import com.hazukieq.hkrime.core.panel.CandidateItem
 import com.hazukieq.hkrime.core.panel.Fallback
-import com.hazukieq.hkrime.core.panel.SYNTHETIC_SEGMENT
 import com.hazukieq.hkrime.core.panel.CandidatePanelController
 import com.hazukieq.hkrime.core.panel.KeyboardSyllableSidebarController
 import com.hazukieq.hkrime.core.panel.DirectPanelSnapshotBuilder

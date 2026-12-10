@@ -8,7 +8,6 @@ import androidx.appcompat.app.AlertDialog
 import androidx.preference.Preference
 import androidx.preference.PreferenceManager
 import com.hazukieq.hkrime.R
-import com.hazukieq.hkrime.databinding.SeekBarDialogBinding
 
 /**
  * Custom preference which represents a seek bar which shows the current value in the summary. The

@@ -27,34 +27,6 @@ class AssociatedWordsTest {
     }
 
     @Test
-    fun songFollowedByGInitialHasWords() {
-        val words = preedit.associatedWords("song", 'g')
-        assertTrue("song g** 應該有聯想詞，實際 ${words.size}", words.isNotEmpty())
-        assertTrue("每行最多 6 條，實際 ${words.size}", words.size <= 6)
-        assertTrue("必須是 2~4 字詞：$words", words.all { it.length in 2..4 })
-    }
-
-    @Test
-    fun songFollowedByHInitialHasWords() {
-        val words = preedit.associatedWords("song", 'h')
-        assertTrue("song h** 應該有聯想詞，實際 ${words.size}", words.isNotEmpty())
-        assertTrue("每行最多 6 條", words.size <= 6)
-    }
-
-    @Test
-    fun limitIsRespected() {
-        assertEquals(2, preedit.associatedWords("song", 'g', limit = 2).size.coerceAtMost(2))
-        assertTrue(preedit.associatedWords("song", 'g', limit = 1).size <= 1)
-    }
-
-    @Test
-    fun unknownCombinationReturnsEmpty() {
-        assertTrue(preedit.associatedWords("", 'g').isEmpty())
-        // 本詞典沒有 x 開頭的音節，所以「song + x**」必然是空
-        assertTrue(preedit.associatedWords("song", 'x').isEmpty())
-    }
-
-    @Test
     fun initialsForPrefixEnumeratesDistinctInitials() {
         // 多字母鍵必須覆蓋 g/h 等全部合法首字母。
         val initials = preedit.initialsForPrefix("i", limit = 2)
@@ -64,40 +36,12 @@ class AssociatedWordsTest {
     }
 
     @Test
-    fun wordsByCodePrefixRequiresFirstSyllableFullyTyped() {
-        // 整串詞前綴要求第一音節已打全。
-        val word = "网易云"
-        val firstCode = TwelveKeyPreedit.codeOf("mong")
-        val fullCode = listOf("mong", "ji", "jun").joinToString("") { TwelveKeyPreedit.codeOf(it) }
-        assertTrue("[mong] 應命中 $word", preedit.wordsByCodePrefix(firstCode).any { it.second.contains(word) })
-        assertTrue("[$fullCode] 應命中 $word", preedit.wordsByCodePrefix(fullCode).any { it.second.contains(word) })
-        // 第一段沒打全（少了最後一個碼）→ 不得當成詞行
-        assertFalse(
-            "[${firstCode.dropLast(1)}] 第一段未打全時不應命中 $word",
-            preedit.wordsByCodePrefix(firstCode.dropLast(1)).any { it.second.contains(word) },
-        )
-    }
-
-    @Test
     fun suffixOnlySyllableRAppearsOnlyAtWordEnd() {
         // r 僅允許作末段後綴。
         val rCode = TwelveKeyPreedit.codeOf("r")
         assertTrue("r 的碼不應為空", rCode.isNotEmpty())
         // 本地解碼同一規則：r 夾在中間就整串不切（寧可保留原碼）
         assertNull("r 不在結尾時本地解碼應失敗", TwelveKeyPreedit.decodeSingle(rCode + "5i"))
-    }
-
-    @Test
-    fun associatedBySegmentCodeUsesExactSyllables() {
-        // 聯想選行遵守分桶和字典序規則。
-        val rows = preedit.associatedBySegmentCode("kiung", "w", perRow = 6, maxRows = 2)
-        assertTrue("應有行，實際 $rows", rows.isNotEmpty())
-        for ((reading, words) in rows) {
-            val second = reading.substringAfter(' ')
-            assertTrue("第二段必須是完整音節（不是單字母）：$reading", second.length >= 2)
-            assertTrue("詞數應 ≤6，實際 ${words.size}", words.size <= 6)
-        }
-        assertTrue("行數應 ≤2，實際 ${rows.size}", rows.size <= 2)
     }
 
     @Test
@@ -227,29 +171,6 @@ class AssociatedWordsTest {
         assertEquals("q q q q q q 9", preedit.rewrite("9999999\u2038", "哈哈", comment))
         assertEquals("q q q q q q", preedit.rewrite("999999\u2038", "哈哈", comment))
     }
-
-    /** 帶權重詞條僅第二欄作讀音。 */
-
-    @Test
-    fun weightColumnInReadingDoesNotBreakLookup() {
-        TwelveKeyPreedit.loadWordLines(sequenceOf("Linux\tli nak si\t1000"))
-        TwelveKeyPreedit.finishWordIndex()
-        val rows = TwelveKeyPreedit.wordsByCodePrefix("5i4a57", 4, 6)
-        assertTrue("帶權重欄的詞條也要能查到：$rows",
-            rows.any { it.first == "li nak si" && "Linux" in it.second })
-    }
-
-    @Test
-    fun wordsByCodePrefixFindsThreeSyllableWord() {
-        // assets 的 zon 詞表裡有 `网易云 / mong ji jun`（三音節）；`Linux / li nak si` 只在
-        // 真機 `hakka_zon.dict.yaml`（用戶自己加的），所以單測用前者，真機另驗後者。
-        val code = TwelveKeyPreedit.codeOf("mong") + TwelveKeyPreedit.codeOf("ji") +
-            TwelveKeyPreedit.codeOf("jun").take(1)
-        val rows = TwelveKeyPreedit.wordsByCodePrefix(code, 4, 6)
-        assertTrue("整串碼前綴應查到 `mong ji jun` 行：code=$code rows=$rows",
-            rows.any { it.first == "mong ji jun" && it.second.isNotEmpty() })
-    }
-
 
     /** 未完成尾碼保留於詞候選讀音之後。 */
     @Test

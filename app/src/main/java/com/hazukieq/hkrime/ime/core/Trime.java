@@ -132,9 +132,6 @@ public class Trime extends LifecycleInputMethodService {
   private int lastOrientation = Configuration.ORIENTATION_UNDEFINED;
 
   private boolean isAutoCaps; // 句首自動大寫
-  private final Locale[] locales = new Locale[2];
-
-  private int oneHandMode = 0; // 单手键盘模式
   public EditorInstance activeEditorInstance;
   public TextInputManager textInputManager; // 文字输入管理器
 
@@ -360,7 +357,7 @@ public class Trime extends LifecycleInputMethodService {
     if (inputRootBinding == null) return;
 
     int[] padding =
-        mConfig.getKeyboardPadding(oneHandMode, orientation == Configuration.ORIENTATION_LANDSCAPE);
+        mConfig.getKeyboardPadding(0, orientation == Configuration.ORIENTATION_LANDSCAPE);
     Timber.i(
         "update KeyboardPadding: Trime.loadBackground, padding= %s %s %s, orientation=%s",
         padding[0], padding[1], padding[2], orientation);
@@ -1528,15 +1525,5 @@ public class Trime extends LifecycleInputMethodService {
     default void onDestroy() {}
 
     default void onStartInputView(@NonNull EditorInstance instance, boolean restarting) {}
-  }
-
-  private boolean candidateExPage = false;
-
-  public boolean hasCandidateExPage() {
-    return candidateExPage;
-  }
-
-  public void setCandidateExPage(boolean candidateExPage) {
-    this.candidateExPage = candidateExPage;
   }
 }

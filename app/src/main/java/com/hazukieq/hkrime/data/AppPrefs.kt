@@ -7,7 +7,6 @@ import androidx.core.os.UserManagerCompat
 import androidx.preference.PreferenceManager
 import com.hazukieq.hkrime.R
 import com.hazukieq.hkrime.ime.enums.InlineModeType
-import com.hazukieq.hkrime.util.appContext
 import java.lang.ref.WeakReference
 
 /**

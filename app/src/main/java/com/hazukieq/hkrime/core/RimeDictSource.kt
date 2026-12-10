@@ -242,13 +242,4 @@ object RimeDictSource {
         dictFile(base)?.let { return "file:${it.path}" }
         return "assets:rime/$base$DICT_SUFFIX"
     }
-
-    /** 一次性把「用的是哪份字典」記進日誌（每個進程只記一次，避免刷屏）。 */
-    fun logSourceOnce(context: Context, mainName: String) {
-        Timber.i(
-            "RimeDictSource: main=%s imports=%s",
-            describe(context, mainName),
-            namesWithImports(context, mainName).joinToString(","),
-        )
-    }
 }

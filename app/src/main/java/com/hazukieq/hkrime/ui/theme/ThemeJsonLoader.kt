@@ -49,12 +49,6 @@ object ThemeJsonLoader {
             }
             return base
         }
-
-        fun compileTokens(
-            schemeId: String?,
-            darkMode: Boolean,
-            context: android.content.Context? = null,
-        ): ThemeTokens = ThemeTokens.compile(resolveScheme(schemeId, darkMode, context), metrics)
     }
 
     @JvmStatic

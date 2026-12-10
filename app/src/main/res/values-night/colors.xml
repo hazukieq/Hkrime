@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="toolbarForegroundColor">#FFFFFF</color>  <!-- 工具栏前景色 -->
-    <color name="windowBackground">#202020</color>
-
     <color name="modern_bg">#000000</color>
     <color name="modern_surface">#1C1C1E</color>
     <color name="modern_ink">#F2F2F7</color>

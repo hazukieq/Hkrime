@@ -22,8 +22,6 @@ object KeyboardLayoutResolver {
     const val TYPE_ENGLISH = "english"
     const val TYPE_NUMBER = "number"
 
-    private val UTILITY_TYPES = setOf(TYPE_ENGLISH, TYPE_NUMBER)
-
     /** 單個可選主鍵盤布局的輕量描述。 */
     data class LayoutInfo(
         val id: String,

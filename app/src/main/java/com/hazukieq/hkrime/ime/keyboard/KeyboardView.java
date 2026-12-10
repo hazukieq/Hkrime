@@ -19,30 +19,22 @@
 package com.hazukieq.hkrime.ime.keyboard;
 
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Paint.Align;
 import android.graphics.Rect;
 import android.graphics.RectF;
-import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.StateListDrawable;
-import android.os.Build;
 import android.os.Message;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.util.AttributeSet;
-import android.view.Gravity;
 import android.view.KeyEvent;
-import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.inputmethod.EditorInfo;
-import android.widget.PopupWindow;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -53,28 +45,18 @@ import com.hazukieq.hkrime.core.Rime;
 import com.hazukieq.hkrime.data.AppPrefs;
 import com.hazukieq.hkrime.data.Config;
 import com.hazukieq.hkrime.ime.enums.KeyEventType;
-import com.hazukieq.hkrime.ime.lifecycle.CoroutineScopeJava;
 import com.hazukieq.hkrime.ui.keyboard.KeyRole;
 import com.hazukieq.hkrime.ui.theme.ThemeMetrics;
 import com.hazukieq.hkrime.ui.theme.ThemePalette;
 import com.hazukieq.hkrime.ui.theme.ThemeTokens;
 import com.hazukieq.hkrime.util.LeakGuardHandlerWrapper;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import kotlin.coroutines.CoroutineContext;
-import kotlinx.coroutines.CoroutineScope;
 import timber.log.Timber;
 
 /** 顯示{@link Keyboard 鍵盤}及{@link Key 按鍵} */
-public class KeyboardView extends View implements View.OnClickListener, CoroutineScope {
-
-  @NonNull
-  @Override
-  public CoroutineContext getCoroutineContext() {
-    return CoroutineScopeJava.getMainScopeJava().getCoroutineContext();
-  }
+public class KeyboardView extends View {
 
   /** 處理按鍵、觸摸等輸入事件 */
   public interface OnKeyboardActionListener {
@@ -125,25 +107,10 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
   private int mCurrentKeyIndex = NOT_A_KEY;
   private int mLabelTextSize;
   private int mKeyTextSize;
-  private ColorStateList mKeyTextColor;
-  private StateListDrawable mKeyBackColor;
   private int key_symbol_color, hilited_key_symbol_color;
   private int mSymbolSize;
   private final Paint mPaintSymbol;
-  private float mShadowRadius;
-  private int mShadowColor;
-  private float mBackgroundDimAmount;
-  // private Drawable mBackground;
 
-  // Working variable
-  private final int[] mCoordinates = new int[2];
-
-  private final PopupWindow mPopupKeyboard;
-  private boolean mMiniKeyboardOnScreen;
-  private View mPopupParent;
-  private int mMiniKeyboardOffsetX;
-  private int mMiniKeyboardOffsetY;
-  private final Map<Key, View> mMiniKeyboardCache;
   private Key[] mKeys;
 
   /** Listener for {@link OnKeyboardActionListener}. */
@@ -173,14 +140,10 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
   private int mLastCodeX;
   private int mLastCodeY;
   private int mCurrentKey = NOT_A_KEY;
-  private int mDownKey = NOT_A_KEY;
   private long mLastKeyTime;
   private long mCurrentKeyTime;
-  private final int[] mKeyIndices = new int[12];
   private int mRepeatKeyIndex = NOT_A_KEY;
-  private final int mPopupLayout;
   private boolean mAbortKey;
-  private Key mInvalidatedKey;
   private final Rect mClipRegion = new Rect(0, 0, 0, 0);
 
   // Variables for dealing with multiple pointers
@@ -203,15 +166,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
 
   /** 複用 FontMetrics：官方文檔註明 `getFontMetrics()` 每次都 Allocates a new FontMetrics。 */
   private final Paint.FontMetrics mSymbolFontMetrics = new Paint.FontMetrics();
-  // The accessibility manager for accessibility support */
-  // private AccessibilityManager mAccessibilityManager;
-  // The audio manager for accessibility support */
-  // private AudioManager mAudioManager;
-  /**
-   * Whether the requirement of a headset to hear passwords if accessibility is enabled is
-   * announced.
-   */
-  private boolean mHeadsetRequiredToHearPasswordsAnnounced;
 
   private boolean mShowHint = true, mShowSymbol = true;
 
@@ -332,7 +286,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
     final Config config = Config.get(context);
     key_symbol_color = config.getColor("key_symbol_color");
     hilited_key_symbol_color = config.getColor("hilited_key_symbol_color");
-    mShadowColor = config.getColor("shadow_color");
 
     mSymbolSize = config.getPixel("symbol_text_size", 10);
     mKeyTextSize = config.getPixel("key_text_size", 22);
@@ -340,32 +293,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
     setProximityCorrectionEnabled(config.getBoolean("proximity_correction"));
     mLabelTextSize = config.getPixel("key_long_text_size");
     if (mLabelTextSize == 0) mLabelTextSize = mKeyTextSize;
-
-    mBackgroundDimAmount = config.getFloat("background_dim_amount");
-    mShadowRadius = config.getFloat("shadow_radius");
-
-    mKeyBackColor = new StateListDrawable();
-    mKeyBackColor.addState(
-        Key.KEY_STATE_PRESSED_ON, config.getColorDrawable("hilited_on_key_back_color"));
-    mKeyBackColor.addState(
-        Key.KEY_STATE_PRESSED_OFF, config.getColorDrawable("hilited_off_key_back_color"));
-    mKeyBackColor.addState(Key.KEY_STATE_NORMAL_ON, config.getColorDrawable("on_key_back_color"));
-    mKeyBackColor.addState(Key.KEY_STATE_NORMAL_OFF, config.getColorDrawable("off_key_back_color"));
-    mKeyBackColor.addState(
-        Key.KEY_STATE_PRESSED, config.getColorDrawable("hilited_key_back_color"));
-    mKeyBackColor.addState(Key.KEY_STATE_NORMAL, config.getColorDrawable("key_back_color"));
-
-    mKeyTextColor =
-        new ColorStateList(
-            Key.KEY_STATES,
-            new int[] {
-              config.getColor("hilited_on_key_text_color"),
-              config.getColor("hilited_off_key_text_color"),
-              config.getColor("on_key_text_color"),
-              config.getColor("off_key_text_color"),
-              config.getColor("hilited_key_text_color"),
-              config.getColor("key_text_color")
-            });
 
     mPaint.setTypeface(config.getFont("key_font"));
     mPaintSymbol.setTypeface(config.getFont("symbol_font"));
@@ -420,30 +347,14 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
     mPaintSymbol = new Paint();
     mPaintSymbol.setAntiAlias(true);
     mPaintSymbol.setTextAlign(Align.CENTER);
-    // reset(context);
 
-    mPopupLayout = R.layout.keyboard_popup_keyboard;
-    mPopupKeyboard = new PopupWindow(context);
-    mPopupKeyboard.setBackgroundDrawable(null);
-
-    mPopupParent = this;
     mPadding = new Rect(0, 0, 0, 0);
-    mMiniKeyboardCache = new HashMap<>();
 
     resetMultiTap();
   }
 
   public void setOnKeyboardActionListener(OnKeyboardActionListener listener) {
     mKeyboardActionListener = listener;
-  }
-
-  /**
-   * Returns the {@link OnKeyboardActionListener} object.
-   *
-   * @return the listener attached to this keyboard
-   */
-  protected OnKeyboardActionListener getOnKeyboardActionListener() {
-    return mKeyboardActionListener;
   }
 
   private void setKeyboardBackground() {
@@ -474,7 +385,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
     mLastComposingForKeys = Rime.isComposing();
     invalidateAllKeys();
     computeProximityThreshold(keyboard);
-    mMiniKeyboardCache.clear(); // Not really necessary to do every time, but will free up views
     // Switching to a different keyboard should abort any pending keys so that the key up
     // doesn't get delivered to the old or new keyboard
     mAbortKey = true; // Until the next ACTION_DOWN
@@ -595,43 +505,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
     return false;
   }
 
-  public boolean isShiftOn() {
-    if (mKeyboard != null && mKeyboard.getmShiftKey() != null)
-      return mKeyboard.getmShiftKey().isOn();
-    return false;
-  }
-
-  public boolean isAltOn() {
-    if (mKeyboard != null && mKeyboard.getmAltKey() != null) return mKeyboard.getmAltKey().isOn();
-    return false;
-  }
-
-  public boolean isSysOn() {
-    if (mKeyboard != null && mKeyboard.getmSymKey() != null) return mKeyboard.getmSymKey().isOn();
-    return false;
-  }
-
-  public boolean isCtrlOn() {
-    if (mKeyboard != null && mKeyboard.getmCtrlKey() != null) return mKeyboard.getmCtrlKey().isOn();
-    return false;
-  }
-
-  public boolean isMetaOn() {
-    if (mKeyboard != null && mKeyboard.getmMetaKey() != null) return mKeyboard.getmMetaKey().isOn();
-    return false;
-  }
-
-  // public void setVerticalCorrection(int verticalOffset) {}
-
-  private void setPopupParent(final View v) {
-    mPopupParent = v;
-  }
-
-  private void setPopupOffset(final int x, final int y) {
-    mMiniKeyboardOffsetX = x;
-    mMiniKeyboardOffsetY = y;
-  }
-
   /**
    * When enabled, calls to {@link OnKeyboardActionListener#onKey} will include key codes for
    * adjacent keys. When disabled, only the primary key code will be reported.
@@ -640,25 +513,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
    */
   private void setProximityCorrectionEnabled(boolean enabled) {
     mProximityCorrectOn = enabled;
-  }
-
-  /**
-   * 檢查是否允許距離校正
-   *
-   * @return 是否允許距離校正
-   */
-  public boolean isProximityCorrectionEnabled() {
-    return mProximityCorrectOn;
-  }
-
-  /**
-   * 關閉彈出鍵盤
-   *
-   * @param v 鍵盤視圖
-   */
-  @Override
-  public void onClick(final View v) {
-    dismissPopupKeyboard();
   }
 
   @Override
@@ -905,13 +759,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
       }
       canvas.restoreToCount(saveCount);
     }
-    mInvalidatedKey = null;
-
-    // Overlay a dark rectangle to dim the keyboard
-    if (mMiniKeyboardOnScreen) {
-      paint.setColor((int) (mBackgroundDimAmount * 0xFF) << 24);
-      canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
-    }
 
     boolean mShowTouchPoints = true;
     if (DEBUG && mShowTouchPoints) {
@@ -924,18 +771,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
       paint.setColor(0xFF00FF00);
       canvas.drawCircle((mStartX + mLastX) / 2f, (mStartY + mLastY) / 2f, 2f, paint);
     }
-  }
-
-  private static boolean isTransparentDrawable(@Nullable final Drawable d) {
-    if (d == null) return true;
-    if (d instanceof ColorDrawable) {
-      return Color.alpha(((ColorDrawable) d).getColor()) == 0;
-    }
-    if (d instanceof GradientDrawable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-      final ColorStateList cs = ((GradientDrawable) d).getColor();
-      if (cs != null && Color.alpha(cs.getDefaultColor()) == 0) return true;
-    }
-    return false;
   }
 
   private String applyIpaKeycapLabel(String label) {
@@ -1176,8 +1011,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
     if (keyIndex < 0 || keyIndex >= mKeys.length) {
       return;
     }
-    final Key key = mKeys[keyIndex];
-    mInvalidatedKey = key;
     Timber.d("\t<TrimeInput>\tinvalidateKey()\tinvalidate");
     // 官方说明：API 21 起 invalidate(l,t,r,b) 的脏矩形会被内部计算区域取代，API 28 已 deprecated，
     // 直接 invalidate() 即可；drawKeys() 里会用 canvas clip bounds 跳过区域外的键。
@@ -1204,10 +1037,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
   }
 
   private boolean openPopupIfRequired(final MotionEvent me) {
-    // Check if we have a popup layout specified first.
-    if (mPopupLayout == 0) {
-      return false;
-    }
     if (mCurrentKey < 0 || mCurrentKey >= mKeys.length) {
       return false;
     }
@@ -1222,118 +1051,22 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
     return result;
   }
 
-  /**
-   * Called when a key is long pressed. By default this will open any popup keyboard associated with
-   * this key through the attributes popupLayout and popupCharacters.
-   *
-   * @param popupKey the key that was long pressed
-   * @return true if the long press is handled, false otherwise. Subclasses should call the method
-   *     on the base class if the subclass doesn't wish to handle the call.
-   */
   private boolean onLongPress(@NonNull final Key popupKey) {
-    final int popupKeyboardId = popupKey.getPopupResId();
-
-    if (popupKeyboardId != 0) {
-      View mMiniKeyboardContainer = mMiniKeyboardCache.get(popupKey);
-      final KeyboardView mMiniKeyboard;
-      if (mMiniKeyboardContainer == null) {
-        final LayoutInflater inflater =
-            (LayoutInflater) getContext().getSystemService(Context.LAYOUT_INFLATER_SERVICE);
-        mMiniKeyboardContainer = inflater.inflate(mPopupLayout, null);
-        mMiniKeyboard = mMiniKeyboardContainer.findViewById(android.R.id.keyboardView);
-        final View closeButton = mMiniKeyboardContainer.findViewById(android.R.id.closeButton);
-        if (closeButton != null) closeButton.setOnClickListener(this);
-        mMiniKeyboard.setOnKeyboardActionListener(
-            new OnKeyboardActionListener() {
-              @Override
-              public void onEvent(final Event event) {
-                mKeyboardActionListener.onEvent(event);
-                dismissPopupKeyboard();
-              }
-
-              @Override
-              public void onKey(final int primaryCode, final int mask) {
-                mKeyboardActionListener.onKey(primaryCode, mask);
-                dismissPopupKeyboard();
-              }
-
-              @Override
-              public void onText(final CharSequence text) {
-                mKeyboardActionListener.onText(text);
-                dismissPopupKeyboard();
-              }
-
-              @Override
-              public void onPress(final int primaryCode) {
-                Timber.d("\t<TrimeInput>\tonLongPress() onPress key=" + primaryCode);
-                mKeyboardActionListener.onPress(primaryCode);
-              }
-
-              @Override
-              public void onRelease(final int primaryCode) {
-                mKeyboardActionListener.onRelease(primaryCode);
-              }
-            });
-        // mInputView.setSuggest(mSuggest);
-        final Keyboard keyboard;
-        if (popupKey.getPopupCharacters() != null) {
-          keyboard =
-              new Keyboard(
-                  getContext(),
-                  popupKey.getPopupCharacters(),
-                  -1,
-                  getPaddingLeft() + getPaddingRight());
-        } else {
-          keyboard = new Keyboard(getContext());
-        }
-        mMiniKeyboard.setKeyboard(keyboard);
-        mMiniKeyboard.setPopupParent(this);
-        mMiniKeyboardContainer.measure(
-            MeasureSpec.makeMeasureSpec(getWidth(), MeasureSpec.AT_MOST),
-            MeasureSpec.makeMeasureSpec(getHeight(), MeasureSpec.AT_MOST));
-
-        mMiniKeyboardCache.put(popupKey, mMiniKeyboardContainer);
-      } else {
-        mMiniKeyboard = mMiniKeyboardContainer.findViewById(android.R.id.keyboardView);
-      }
-      getLocationInWindow(mCoordinates);
-      int mPopupX = popupKey.getX() + getPaddingLeft();
-      int mPopupY = popupKey.getY() + getPaddingTop();
-      mPopupX = mPopupX + popupKey.getWidth() - mMiniKeyboardContainer.getMeasuredWidth();
-      mPopupY = mPopupY - mMiniKeyboardContainer.getMeasuredHeight();
-      final int x = mPopupX + mMiniKeyboardContainer.getPaddingRight() + mCoordinates[0];
-      final int y = mPopupY + mMiniKeyboardContainer.getPaddingBottom() + mCoordinates[1];
-      mMiniKeyboard.setPopupOffset(Math.max(x, 0), y);
-
-      // todo 只处理了shift
-      Timber.w("only set isShifted, no others modifierkey");
-      mMiniKeyboard.setShifted(false, isShifted());
-      mPopupKeyboard.setContentView(mMiniKeyboardContainer);
-      mPopupKeyboard.setWidth(mMiniKeyboardContainer.getMeasuredWidth());
-      mPopupKeyboard.setHeight(mMiniKeyboardContainer.getMeasuredHeight());
-      mPopupKeyboard.showAtLocation(this, Gravity.NO_GRAVITY, x, y);
-      mMiniKeyboardOnScreen = true;
-      // mMiniKeyboard.onTouchEvent(getTranslatedEvent(me));
-      mLastComposingForKeys = Rime.isComposing();
-    invalidateAllKeys();
+    if (popupKey.getLongClick() != null) {
+      removeMessages();
+      mAbortKey = true;
+      final Event e = popupKey.getLongClick();
+      mKeyboardActionListener.onEvent(e);
+      releaseKey(e.getCode());
+      resetModifer();
       return true;
-    } else {
-      if (popupKey.getLongClick() != null) {
-        removeMessages();
-        mAbortKey = true;
-        final Event e = popupKey.getLongClick();
-        mKeyboardActionListener.onEvent(e);
-        releaseKey(e.getCode());
-        resetModifer();
-        return true;
-      }
+    }
 
-      Timber.w("only set isShifted, no others modifierkey");
-      if (popupKey.isShift() && !popupKey.sendBindings(KeyEventType.LONG_CLICK.ordinal())) {
-        // todo 其他修饰键
-        setShifted(!popupKey.isOn(), !popupKey.isOn());
-        return true;
-      }
+    Timber.w("only set isShifted, no others modifierkey");
+    if (popupKey.isShift() && !popupKey.sendBindings(KeyEventType.LONG_CLICK.ordinal())) {
+      // todo 其他修饰键
+      setShifted(!popupKey.isOn(), !popupKey.isOn());
+      return true;
     }
     return false;
   }
@@ -1437,10 +1170,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
       return true;
     }
 
-    if (mMiniKeyboardOnScreen && action != MotionEvent.ACTION_CANCEL) {
-      return true;
-    }
-
     switch (action) {
       case MotionEvent.ACTION_DOWN:
       case MotionEvent.ACTION_POINTER_DOWN:
@@ -1453,7 +1182,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
         mCurrentKeyTime = 0;
         mLastKey = NOT_A_KEY;
         mCurrentKey = keyIndex;
-        mDownKey = keyIndex;
         mDownTime = me.getEventTime();
         mLastMoveTime = mDownTime;
         if (action == MotionEvent.ACTION_POINTER_DOWN) break; // 並擊鬆開前的虛擬按鍵事件
@@ -1531,10 +1259,9 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
           touchY = mLastCodeY;
         }
         showPreview(NOT_A_KEY);
-        Arrays.fill(mKeyIndices, NOT_A_KEY);
         // If we're not on a repeating key (which sends on a DOWN event)
         if (mRepeatKeyIndex != NOT_A_KEY && !mAbortKey) repeatKey();
-        if (mRepeatKeyIndex == NOT_A_KEY && !mMiniKeyboardOnScreen && !mAbortKey) {
+        if (mRepeatKeyIndex == NOT_A_KEY && !mAbortKey) {
           Timber.d("\t<TrimeInput>\tonModifiedTouchEvent()\tdetectAndSendKey");
           detectAndSendKey(
               mCurrentKey,
@@ -1549,7 +1276,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
         break;
       case MotionEvent.ACTION_CANCEL:
         removeMessages();
-        dismissPopupKeyboard();
         mAbortKey = true;
         showPreview(NOT_A_KEY);
         invalidateKey(mCurrentKey);
@@ -1569,9 +1295,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
 
   public void closing() {
     removeMessages();
-
-    dismissPopupKeyboard();
-    mMiniKeyboardCache.clear();
   }
 
   private void removeMessages() {
@@ -1583,23 +1306,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
   public void onDetachedFromWindow() {
     super.onDetachedFromWindow();
     closing();
-  }
-
-  private void dismissPopupKeyboard() {
-    if (mPopupKeyboard.isShowing()) {
-      mPopupKeyboard.dismiss();
-      mMiniKeyboardOnScreen = false;
-      mLastComposingForKeys = Rime.isComposing();
-    invalidateAllKeys();
-    }
-  }
-
-  public boolean handleBack() {
-    if (mPopupKeyboard.isShowing()) {
-      dismissPopupKeyboard();
-      return true;
-    }
-    return false;
   }
 
   private void resetMultiTap() {

@@ -175,7 +175,6 @@ public class Rime {
 
   /** Rime方案 */
   public static class RimeSchema {
-    private final String kRadioSelected = " ✓";
 
     Map<String, Object> schema = new HashMap<String, Object>();
     List<Map<String, Object>> switches = new ArrayList<Map<String, Object>>();
@@ -330,11 +329,6 @@ public class Rime {
   public static int META_META_ON = get_modifier_by_name("Meta");
 
   public static int META_RELEASE_ON = get_modifier_by_name("Release");
-  private static boolean showSwitches = true;
-
-  public static void setShowSwitches(boolean show) {
-    showSwitches = show;
-  }
 
   public static boolean hasMenu() {
     RimeContext ctx = mContext;
@@ -358,12 +352,6 @@ public class Rime {
     RimeContext ctx = mContext;
     return isComposing() && ctx != null && ctx.menu != null
         && ctx.menu.num_candidates != 0 && ctx.menu.page_no != 0;
-  }
-
-  public static boolean hasRight() {
-    RimeContext ctx = mContext;
-    return isComposing() && ctx != null && ctx.menu != null
-        && ctx.menu.num_candidates != 0 && !ctx.menu.is_last_page;
   }
 
   public static boolean isPaging() {
@@ -1454,29 +1442,6 @@ public class Rime {
 
   // deployment
   public static native boolean deploy_config_file(String file_name, String version_key);
-
-  /**
-   * 部署config文件到build目录
-   *
-   * @param name 配置名称，不含yaml后缀
-   * @param skipIfExists 启用此模式时，如build目录已经存在对应名称的文件，且大小超过10k，则不重新部署，从而节约时间
-   * @return
-   */
-  public static boolean deploy_config_file(String name, boolean skipIfExists) {
-    String file_name = name + ".yaml";
-    if (skipIfExists) {
-      File f = new File(Rime.get_user_data_dir() + File.separator + "build", file_name);
-      if (f.exists()) {
-        if (f.length() > 10000) {
-          Timber.d("deploy_config_file() skip");
-          return true;
-        }
-      } else {
-        return Rime.deploy_config_file(file_name, "config_version");
-      }
-    }
-    return Rime.deploy_config_file(file_name, "config_version");
-  }
 
   public static native boolean sync_user_data();
 

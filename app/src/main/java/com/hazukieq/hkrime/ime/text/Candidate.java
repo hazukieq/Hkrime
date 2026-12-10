@@ -100,9 +100,6 @@ public class Candidate extends View {
   /** 候選為空時的快速切換布局按鈕：點它開/關原生鍵盤布局面板 */
   public static final String LAYOUT_BUTTON = "⌨";
 
-  /** 面板展開時，▼ 反向繪製成 ▲（同一個路徑，僅方向不同），保證展開/收起圖標同尺寸。 */
-  private static final String PANEL_OPEN_ARROW = "▲";
-
   /** 左側菜單鍵（Gboard 式）：列出方案開關。 */
   public static final String MENU_BUTTON = "☰";
 
@@ -138,7 +135,6 @@ public class Candidate extends View {
   /** 展開面板是否處於打開狀態（影響 ▼ 的繪製方向）。 */
   private boolean panelOpen = false;
   private int symbolBoxSize;
-  private final Path chevronPath = new Path();
   private BarEntry[] candidates;
   /** 非 null 時候選條只讀這份外部快照（12 鍵路徑），不再回讀 Rime。 */
   private BarEntry[] externalCandidates;
@@ -147,7 +143,6 @@ public class Candidate extends View {
       new ArrayList<>(MAX_CANDIDATE_COUNT);
   private int numCandidates;
   private int startNum = 0;
-  private long timeDown = 0, timeMove = 0;
 
   private PaintDrawable candidateHighlight;
   private final Paint separatorPaint;
@@ -256,10 +251,6 @@ public class Candidate extends View {
     // reset(context);
 
     setWillNotDraw(false);
-  }
-
-  public static int getMaxCandidateCount() {
-    return MAX_CANDIDATE_COUNT;
   }
 
   public void setCandidateListener(@Nullable EventListener listener) {
@@ -377,18 +368,6 @@ public class Candidate extends View {
 
   private boolean isHighlighted(int i) {
     return candidateUseCursor && i == highlightIndex;
-  }
-
-  public int getHighlightLeft() {
-    if (highlightIndex < computedCandidates.size() && highlightIndex >= 0)
-      return computedCandidates.get(highlightIndex).getGeometry().left;
-    return 0;
-  }
-
-  public int getHighlightRight() {
-    if (highlightIndex < computedCandidates.size() && highlightIndex >= 0)
-      return computedCandidates.get(highlightIndex).getGeometry().right;
-    return 0;
   }
 
   private int resolveBarBackgroundColor(Config config) {
@@ -623,7 +602,6 @@ public class Candidate extends View {
   }
 
   /** 圖標統一：線寬 2dp、圓頭、光學尺寸 ~16dp，顏色跟候選文字一致。 */
-  private static final float ICON_STROKE_DP = 2.2f;
 
   private float dp() {
     return getResources().getDisplayMetrics().density;
@@ -717,7 +695,6 @@ public class Candidate extends View {
               new ComputedCandidate.Symbol(
                   HIDE_KEYBOARD_BUTTON, symbolRect(rightMost, symbolBoxSize)));
           ensureBarHeight();
-          Trime.getService().setCandidateExPage(false);
           return;
         }
         // 非碼表直出方案組字中但引擎無候選：候選條展示當前編碼供直接上屏，右側保持展開箭頭。
@@ -740,7 +717,6 @@ public class Candidate extends View {
         computedCandidates.add(
             new ComputedCandidate.Symbol(PAGE_EX_BUTTON, symbolRect(arrowLeft, symbolBoxSize)));
         ensureBarHeight();
-        Trime.getService().setCandidateExPage(true);
         return;
       }
       final int rightMost = avail - edge - symbolBoxSize;
@@ -754,7 +730,6 @@ public class Candidate extends View {
       computedCandidates.add(
           new ComputedCandidate.Symbol(HIDE_KEYBOARD_BUTTON, symbolRect(rightMost, symbolBoxSize)));
       ensureBarHeight();
-      Trime.getService().setCandidateExPage(false);
       return;
     }
 
@@ -797,7 +772,6 @@ public class Candidate extends View {
         new ComputedCandidate.Symbol(PAGE_EX_BUTTON, symbolRect(arrowLeft, symbolBoxSize)));
 
     ensureBarHeight();
-    Trime.getService().setCandidateExPage(true);
   }
 
   /** 內容高度（是否預留註釋行）變了才請求重新測量；高度由 onMeasure 決定。 */
@@ -833,7 +807,6 @@ public class Candidate extends View {
           velocityTracker.clear();
         }
         velocityTracker.addMovement(me);
-        timeDown = System.currentTimeMillis();
         touchDownX = me.getX();
         touchDownY = me.getY();
         lastTouchX = me.getX();
@@ -879,7 +852,6 @@ public class Candidate extends View {
         break;
       case MotionEvent.ACTION_UP:
       case MotionEvent.ACTION_CANCEL:
-        timeMove = System.currentTimeMillis();
         setPressed(false);
         if (me.getActionMasked() == MotionEvent.ACTION_UP) {
           if (scrolling && velocityTracker != null && maxContentScrollX > 0) {

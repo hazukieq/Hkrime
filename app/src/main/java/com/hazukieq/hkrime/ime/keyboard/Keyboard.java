@@ -146,56 +146,6 @@ public class Keyboard {
     mComposingKeys = new ArrayList<>();
   }
 
-  // todo 把按下按键弹出的内容改为单独设计的view，而不是keyboard
-  /**
-   * Creates a blank keyboard from the given resource file and populates it with the specified
-   * characters in left-to-right, top-to-bottom fashion, using the specified number of columns.
-   *
-   * <p>
-   *
-   * <p>If the specified number of columns is -1, then the keyboard will fit as many keys as
-   * possible in each row.
-   *
-   * @param context the application or service context
-   * @param characters the list of characters to display on the keyboard. One key will be created
-   *     for each character.
-   * @param columns the number of columns of keys to display. If this number is greater than the
-   *     number of keys that can fit in a row, it will be ignored. If this number is -1, the
-   *     keyboard will fit as many keys as possible in each row.
-   * @param horizontalPadding 按鍵水平間距
-   */
-  public Keyboard(Context context, CharSequence characters, int columns, int horizontalPadding) {
-    this(context);
-    int x = 0;
-    int y = 0;
-    int column = 0;
-    mTotalWidth = 0;
-
-    final int maxColumns = columns == -1 ? Integer.MAX_VALUE : columns;
-    for (int i = 0; i < characters.length(); i++) {
-      char c = characters.charAt(i);
-      if (column >= maxColumns || x + mDefaultWidth + horizontalPadding > mDisplayWidth) {
-        x = 0;
-        y += mDefaultVerticalGap + mDefaultHeight;
-        column = 0;
-      }
-      final Key key = new Key(this);
-      key.setX(x);
-      key.setY(y);
-      key.setWidth(mDefaultWidth);
-      key.setHeight(mDefaultHeight);
-      key.setGap(mDefaultHorizontalGap);
-      key.events[0] = new Event(this, String.valueOf(c));
-      column++;
-      x += key.getWidth() + key.getGap();
-      mKeys.add(key);
-      if (x > mTotalWidth) {
-        mTotalWidth = x;
-      }
-    }
-    mTotalHeight = y + mDefaultHeight;
-  }
-
   /** 直接由工程內置強類型 DSL [KeyboardSpec] 單遍直排鍵盤，零 Map 轉換與假 spacer 按鍵。 */
   public Keyboard(Context context, String name) {
     this(context);
@@ -404,22 +354,6 @@ public class Keyboard {
     mDefaultVerticalGap = gap;
   }
 
-  protected int getKeyHeight() {
-    return mDefaultHeight;
-  }
-
-  protected void setKeyHeight(int height) {
-    mDefaultHeight = height;
-  }
-
-  protected int getKeyWidth() {
-    return mDefaultWidth;
-  }
-
-  protected void setKeyWidth(int width) {
-    mDefaultWidth = width;
-  }
-
   /**
    * Returns the total height of the keyboard
    *
@@ -483,10 +417,6 @@ public class Keyboard {
         tag);
   }
 
-  public boolean isAlted() {
-    return hasModifier(KeyEvent.META_ALT_ON);
-  }
-
   public boolean isShifted() {
     return hasModifier(KeyEvent.META_SHIFT_ON);
   }
@@ -535,36 +465,6 @@ public class Keyboard {
     }
     return setModifier(keycode, on || keyDown);
   }
-
-  public boolean setAltOn(boolean on, boolean keyDown) {
-    on = on & keyDown;
-    if (mAltKey != null) mAltKey.setOn(on);
-    return setModifier(KeyEvent.META_ALT_ON, on || keyDown);
-  }
-
-  public boolean setCtrlOn(boolean on, boolean keyDown) {
-    on = on & keyDown;
-    if (mCtrlKey != null) mCtrlKey.setOn(on);
-    return setModifier(KeyEvent.META_CTRL_ON, on || keyDown);
-  }
-
-  public boolean setSymOn(boolean on, boolean keyDown) {
-    on = on & keyDown;
-    if (mSymKey != null) mSymKey.setOn(on);
-    return setModifier(KeyEvent.META_SYM_ON, on || keyDown);
-  }
-
-  public boolean setMetaOn(boolean on, boolean keyDown) {
-    on = on & keyDown;
-    if (mMetaKey != null) mMetaKey.setOn(on);
-    return setModifier(KeyEvent.META_META_ON, on || keyDown);
-  }
-
-  //  public boolean setFunctionOn(boolean on, boolean keyDown) {
-  //    on = on & keyDown;
-  //    if (mFunctionKey != null) mFunctionKey.setOn(on);
-  //    return setModifier(KeyEvent.META_FUNCTION_ON, on || keyDown);
-  //  }
 
   public boolean resetShifted() {
     if (mShiftKey != null && !mShiftKey.isOn()) return setModifier(KeyEvent.META_SHIFT_ON, false);

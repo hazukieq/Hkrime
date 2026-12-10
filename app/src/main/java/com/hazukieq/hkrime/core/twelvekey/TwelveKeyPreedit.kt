@@ -33,25 +33,6 @@ object TwelveKeyPreedit {
     private val assocWords = HashMap<String, LinkedHashMap<String, Int>>()
 
     /**
-     * 純詞表（無讀音）的多字詞首字母索引：`jckz -> (jen cin kung ze -> {远程控制})`。
-     *
-     * `assocWords` 只反推前兩字讀音；三字以上的組合行需要逐字反推，收在這一張輕量表裡，
-     * 由 [finishWordIndex] 併入 [initialPatternIndex]。上限只按 CJK 3~6 字，避免 17 萬條全量。
-     */
-    private val multiInitialWords = HashMap<String, LinkedHashMap<String, LinkedHashSet<String>>>()
-
-    /**
-     * 整串碼前綴索引收錄自帶完整讀音的詞條，用於多音節詞行輕量查詢。
-     */
-    private data class WordCodeEntry(
-        val tokens: List<String>,
-        val word: String,
-        val code: String,
-    )
-
-    private val wordCodeEntries = ArrayList<WordCodeEntry>()
-
-    /**
      * 引擎編譯導出的語音學規格（單一事實源：suffix_only / initial_only_tokens / multigraphs）。
      * 離線 JVM 單測未啟動引擎時默認使用 [com.hazukieq.hkrime.core.multikey.PhonologySpec.DEFAULT_HAKKA]。
      */
@@ -65,10 +46,7 @@ object TwelveKeyPreedit {
         if (next == activePhonology) return
         activePhonology = next
         tokenCodeCache.clear()
-        rawTokenCodeCache.clear()
     }
-
-    internal fun phonologySnapshot(): com.hazukieq.hkrime.core.multikey.PhonologySpec = activePhonology
 
     /**
      * 後綴音節僅允許詞尾，不能作第一段或中間段簡拼。
@@ -93,31 +71,10 @@ object TwelveKeyPreedit {
     private val standardNonSuffixCodes = HashSet<String>()
 
     /**
-     * 發布不可變整串碼索引，完成構建後整體替換；查詢不遍歷可變載入列表。
-     */
-    @Volatile
-    private var wordCodeIndex: List<WordCodeEntry> = emptyList()
-
-    /**
      * 按第一音節和第二音節建立精確聯想索引，避免每鍵全表掃描或拆分字串。
      */
     @Volatile
     private var assocByFirst: Map<String, Map<String, List<String>>> = emptyMap()
-
-    /**
-     * 「讀音首字母序列」→ [(reading, words)] 的索引（面板 `INITIAL_COMBO` 源用）。
-     *
-     * `ia8` 兩個鍵分別能起 g/h 與 z/j → 查 `gz`/`gj`/`hz`/`hj` 四組真實詞條，
-     * 行標題仍是具體讀音（`ga zi`、`han ziu`…）。索引同時收「兩音節聯想詞」與
-     * 「帶讀音的多音節詞」（三音節以上 `Linux` 這類），不依賴詞表是否有讀音列。
-     */
-    @Volatile
-    /**
-     * 首字母序列索引只約束每個音節的首字母，元音自由。
-     */
-    private var syllablesByInitial: Map<Char, List<String>> = emptyMap()
-
-    private var initialPatternIndex: Map<String, List<Pair<String, List<String>>>> = emptyMap()
 
     private class SyllableTrieNode {
         val children = arrayOfNulls<SyllableTrieNode>(26)
@@ -135,10 +92,6 @@ object TwelveKeyPreedit {
     @Volatile
     private var syllablesByInitialMap: Map<String, List<String>> = emptyMap()
 
-    @Volatile
-    private var bestCharByInitial: java.util.concurrent.ConcurrentHashMap<String, String> =
-        java.util.concurrent.ConcurrentHashMap()
-
     // [hkrime] 會話動態按鍵句柄映射（handleChar -> 鍵面音素集合，零 schema xlit 硬編碼）
     @Volatile
     private var activeTokenBindings: Map<Char, List<String>> = emptyMap()
@@ -149,9 +102,6 @@ object TwelveKeyPreedit {
     @Volatile
     private var tokenCodeCache: java.util.concurrent.ConcurrentHashMap<String, String> =
         java.util.concurrent.ConcurrentHashMap()
-    @Volatile
-    private var rawTokenCodeCache: java.util.concurrent.ConcurrentHashMap<String, String> =
-        java.util.concurrent.ConcurrentHashMap()
 
     internal fun updateTokenBindings(bindings: Map<Char, List<String>>) {
         com.hazukieq.hkrime.core.multikey.MultiKeyTokenBindings.update(bindings)
@@ -161,7 +111,6 @@ object TwelveKeyPreedit {
             sortedTokenAtoms = emptyList()
             tokenLettersByHandle = emptyMap()
             tokenCodeCache = java.util.concurrent.ConcurrentHashMap()
-            rawTokenCodeCache = java.util.concurrent.ConcurrentHashMap()
             return
         }
         val copy = LinkedHashMap<Char, List<String>>(bindings.size)
@@ -182,7 +131,6 @@ object TwelveKeyPreedit {
         sortedTokenAtoms = atomsList
         tokenLettersByHandle = lettersMap
         tokenCodeCache = java.util.concurrent.ConcurrentHashMap()
-        rawTokenCodeCache = java.util.concurrent.ConcurrentHashMap()
     }
 
     internal fun hasTokenBindings(): Boolean = activeTokenBindings.isNotEmpty()
@@ -270,41 +218,6 @@ object TwelveKeyPreedit {
         return encoded
     }
 
-    /** 通用（無客家話拼寫別名變換）的音素句柄編碼，供 9 鍵等通用多鍵方案復用快取。 */
-    internal fun encodeRawByBindings(lower: String): String {
-        if (lower.isEmpty()) return ""
-        rawTokenCodeCache[lower]?.let { return it }
-        val atoms = sortedTokenAtoms
-        val sb = StringBuilder(lower.length)
-        var pos = 0
-        while (pos < lower.length) {
-            var matchedHandle: Char? = null
-            var matchedLen = 1
-            for ((tok, handle) in atoms) {
-                if (pos > 0 && isInitialOnlyToken(tok)) continue
-                if (lower.startsWith(tok, pos)) {
-                    matchedHandle = handle
-                    matchedLen = tok.length
-                    break
-                }
-            }
-            val handle = matchedHandle ?: run {
-                rawTokenCodeCache[lower] = ""
-                return ""
-            }
-            sb.append(handle)
-            pos += matchedLen
-        }
-        val encoded = sb.toString()
-        rawTokenCodeCache[lower] = encoded
-        return encoded
-    }
-
-    /**
-     * 簡拼+完整末音節的模式索引，如 b|can；末節按完整音節匹配。
-     */
-    private var hybridPatternIndex: Map<String, List<Pair<String, List<String>>>> = emptyMap()
-
     /**
      * 碼位 → 該鍵能作音節首字母的字母（**非末鍵**版，已排除元音與後綴 `r`）。
      *
@@ -325,7 +238,6 @@ object TwelveKeyPreedit {
     fun debugCharFreqCount(): Int = charFreq.size
     fun debugCharRankCount(): Int = charRank.size
     fun debugAssocReady(): Boolean = assocReady
-    fun debugAssocCount(): Int = assocByFirst.size
 
     /** 詞表索引是否已就緒（詞表在後台線程載入，沒就緒時面板只是暫時沒有聯想詞行）。 */
     @Volatile
@@ -655,31 +567,6 @@ object TwelveKeyPreedit {
     /** App 側所有進口詞典合計最多解析條目上限，防止多張中型詞表疊加撐爆 Java 堆。 */
     internal const val MAX_APP_WORD_LINES = 30_000
 
-    /** 讀不到共享目錄基準詞典時的內置詞表清單（僅小型方言詞表）。 */
-    private val DEFAULT_WORD_LISTS = listOf("hakka_zon")
-
-    /**
-     * 從詞典行（`字<TAB>音節`）建立字表/音節表，返回「音節 → 出現次數」。
-     *
-     * 抽出來是為了單測：JVM 測試讀 assets 文件的行直接餵進來，驗證的正是 App 實際用的邏輯。
-     */
-    /**
-     * 標準音節資產僅供測試與腳本約束；App 運行時集合來自主詞典 counts.keys。
-     */
-    internal fun applySyllableSet(text: String): Int {
-        val parsed = LinkedHashSet<String>()
-        text.lineSequence().forEach { line ->
-            line.substringBefore('#').trim().split('\u0020', '\t')
-                .filter { it.isNotEmpty() && it.all(Char::isLetter) }
-                .forEach { parsed.add(it) }
-        }
-        if (parsed.isEmpty()) return 0
-        syllableSet.clear()
-        syllableSet.addAll(parsed)
-        rebuildVariantTrie()
-        return parsed.size
-    }
-
     internal fun loadDictLines(lines: Sequence<String>): HashMap<String, Int> {
         val counts = HashMap<String, Int>()
         lines.forEach { raw ->
@@ -747,27 +634,6 @@ object TwelveKeyPreedit {
             val reading = if (tab >= 0) line.substring(tab + 1).split('\t')[0].trim() else ""
             // 純詞表的多字詞（3~6 個 CJK）逐字反推首讀音，建首字母組合索引。
             // 兩字詞仍走 assocWords 的聯想索引；這裡只補組合行需要的長詞。
-            if (reading.isEmpty() && word.length in 3..6 && word.all { isCjk(it) }) {
-                val syllables = ArrayList<String>(word.length)
-                var complete = true
-                for (ch in word) {
-                    val syllable = charTable[ch.toString()]
-                    if (syllable == null || syllable.isEmpty() || !syllable.all { it in 'a'..'z' }) {
-                        complete = false
-                        break
-                    }
-                    syllables.add(syllable)
-                }
-                if (complete && (syllableSet.isEmpty() || syllables.all { it in syllableSet })) {
-                    val key = syllables.joinToString("|") { initialUnit(it) }
-                    if (key.isNotEmpty() && syllables.none { initialUnit(it).isEmpty() }) {
-                        multiInitialWords
-                            .getOrPut(key) { LinkedHashMap() }
-                            .getOrPut(syllables.joinToString(" ")) { LinkedHashSet() }
-                            .add(word)
-                    }
-                }
-            }
             val syllables = if (reading.isNotEmpty()) {
                 reading.split(' ', '\u3000')
                     .map { it.trim() }
@@ -794,13 +660,6 @@ object TwelveKeyPreedit {
             val key = "$r1|$r2"
             val bucket = assocWords.getOrPut(key) { LinkedHashMap() }
             bucket[word] = (bucket[word] ?: 0) + 1
-            // 整串碼索引只加入自帶讀音的條目；純詞表僅用於聯想，避免索引膨脹。
-            if (reading.isNotEmpty()) {
-                val fullCode = syllables.joinToString("") { codeOf(it) }
-                if (fullCode.isNotEmpty()) {
-                    wordCodeEntries.add(WordCodeEntry(syllables, word, fullCode))
-                }
-            }
         }
     }
 
@@ -821,29 +680,12 @@ object TwelveKeyPreedit {
         return sb.toString()
     }
 
-    /** 診斷：整串碼表裡到底有沒有某個詞（真機排查「面板查不到」用；數量小，開銷可忽略）。 */
-    fun debugWordCodeEntries(probeWord: String = "Linux"): String {
-        val entries = wordCodeIndex
-        val hits = entries.filter { it.word.contains(probeWord, ignoreCase = true) }
-        return "wordCodes=${entries.size} " +
-            "hits=" + hits.take(4).joinToString(";") { "${it.code}<-${it.tokens.joinToString(" ")}" }
-    }
-
     /**
-     * 單測用：清空已載入的詞表資料（聯想/整串碼/首字母索引）。
-     *
-     * 多個測試類別共用這個 object，`loadWordLines` 是累加的（會重複計數、影響
-     * 「取哪幾條」的排序）。golden 對拍要求乾淨詞表，所以測試載入前先呼叫這個。
-     * 正式執行路徑只有在初始化時載入一次，不需要它。
+     * 單測用：清空已載入的詞表資料（聯想索引）。
      */
     internal fun clearWordDataForTest() {
         assocWords.clear()
-        multiInitialWords.clear()
-        wordCodeEntries.clear()
-        wordCodeIndex = emptyList()
         assocByFirst = emptyMap()
-        initialPatternIndex = emptyMap()
-        hybridPatternIndex = emptyMap()
         assocReady = false
     }
 
@@ -870,122 +712,12 @@ object TwelveKeyPreedit {
         }
         assocByFirst = index
         assocReady = index.isNotEmpty()
-        // 整體替換（讀者看到的是舊或新的完整列表，不會看到半截）
-        wordCodeIndex = ArrayList(wordCodeEntries)
-        val baseIndex = buildInitialPatternIndex(wordCodeEntries)
-        if (multiInitialWords.isEmpty()) {
-            initialPatternIndex = baseIndex
-        } else {
-            // 詞表首字母索引 + 純詞表多字詞索引：合併後按讀音字典序固定，面板取前幾行才穩定。
-            val merged = HashMap<String, LinkedHashMap<String, List<String>>>()
-            baseIndex.forEach { (key, entries) ->
-                val byReading = merged.getOrPut(key) { LinkedHashMap() }
-                entries.forEach { (reading, words) -> byReading[reading] = words }
-            }
-            multiInitialWords.forEach { (key, byReading) ->
-                val target = merged.getOrPut(key) { LinkedHashMap() }
-                byReading.forEach { (reading, words) ->
-                    val current = target[reading]
-                    if (current == null) {
-                        target[reading] = words.toList()
-                    } else {
-                        target[reading] = (current + words).distinct()
-                    }
-                }
-            }
-            initialPatternIndex = merged.mapValues { (_, byReading) ->
-                byReading.entries.sortedBy { it.key }.map { it.key to it.value }
-            }
-        }
         assocGeneration++
     }
 
     private fun isCjk(ch: Char): Boolean {
         val code = ch.code
         return code in 0x3400..0x4DBF || code in 0x4E00..0x9FFF
-    }
-
-    /**
-     * 按第一音節與第二段條件查聯想詞。面板標題必須為兩個完整音節。
-     */
-    /**
-     * 依「輸入碼前綴」查整詞（任意音節數，容許最後一節半截）：
-     * `5i4a57` → 讀音 `li nak si` → `[Linux, linux]`。
-     *
-     * 只回傳音節數 ≥ 2 的詞（單字由段組負責）。行內按詞面字典序、行之間按行內詞數降序取前 [maxReadings]，
-     * 與其它聯想行同構，面板可照同樣方式渲染。
-     */
-    fun wordsByCodePrefix(
-        codes: String,
-        maxReadings: Int = 4,
-        perReading: Int = 6,
-        initial: String? = null,
-    ): List<Pair<String, List<String>>> {
-        val prefix = codes.replace("'", "").replace(" ", "")
-        val entries = wordCodeIndex
-        if (prefix.isEmpty() || entries.isEmpty()) return emptyList()
-        val rows = LinkedHashMap<String, LinkedHashSet<String>>()
-        if (hasTokenBindings()) {
-            val steps = prefix.map { tokensForHandle(it) }
-            for (entry in entries) {
-                if (entry.tokens.size < 2 || (initial != null && initialUnit(entry.tokens[0]) != initial)) continue
-                val firstStepsLen = (1..minOf(6, steps.size)).firstOrNull { len ->
-                    matchesStepsExact(entry.tokens[0], steps.subList(0, len))
-                } ?: continue
-                var stepPos = firstStepsLen
-                var tokIdx = 1
-                var ok = true
-                while (stepPos < steps.size && tokIdx < entry.tokens.size) {
-                    val tok = entry.tokens[tokIdx]
-                    val rem = steps.size - stepPos
-                    val fullMatch = (1..minOf(6, rem)).firstOrNull { len ->
-                        matchesStepsExact(tok, steps.subList(stepPos, stepPos + len))
-                    }
-                    if (fullMatch != null) {
-                        stepPos += fullMatch
-                        tokIdx++
-                    } else if (prefixStepNextChars(tok, steps.subList(stepPos, steps.size)).isNotEmpty()) {
-                        stepPos = steps.size
-                        tokIdx++
-                    } else {
-                        ok = false
-                        break
-                    }
-                }
-                if (!ok || stepPos < steps.size) continue
-                rows.getOrPut(entry.tokens.joinToString(" ")) { LinkedHashSet() }.add(entry.word)
-            }
-        } else {
-            for (entry in entries) {
-                if (entry.tokens.size < 2 || (initial != null && initialUnit(entry.tokens[0]) != initial)) continue
-                // 整串前綴詞查詢要求第一音節完整編碼已包含在輸入中。
-                val firstCode = codeOf(entry.tokens[0])
-                if (firstCode.isEmpty() || !prefix.startsWith(firstCode)) continue
-                if (!entry.code.startsWith(prefix)) continue
-                rows.getOrPut(entry.tokens.joinToString(" ")) { LinkedHashSet() }.add(entry.word)
-            }
-        }
-        if (rows.isEmpty()) return emptyList()
-        return rows.entries
-            .sortedWith(compareByDescending<Map.Entry<String, LinkedHashSet<String>>> { it.value.size })
-            .take(maxReadings)
-            .map { it.key to it.value.sorted().take(perReading) }
-            .sortedBy { it.first }
-    }
-
-    fun associatedWords(syllable: String, initial: Char, limit: Int = 6): List<String> {
-        if (!assocReady) return emptyList()
-        val bySecond = assocByFirst[syllable] ?: return emptyList()
-        val merged = LinkedHashSet<String>()
-        outer@ for ((second, words) in bySecond) {
-            if (second.isEmpty() || second[0] != initial) continue
-            for (word in words) {          // words 已按熱度降序
-                merged.add(word)
-                if (merged.size >= limit) break@outer    // 取哪幾條由熱度決定
-            }
-        }
-        // 詞面顯示按字典序排列。
-        return merged.sorted()
     }
 
     /**
@@ -1008,30 +740,6 @@ object TwelveKeyPreedit {
         }
         // 先按熱度截斷到 maxReadings，再按讀音字典序顯示。
         val chosen = rows.sortedByDescending { it.second.size }.take(maxReadings)
-        return chosen.sortedBy { it.first }
-    }
-
-    /**
-     * 第一音節精確匹配，第二段按 secondCode 展開為具體音節並精確查聯想索引。
-     * 行標題為兩個完整音節；先按熱度取有限行，再按讀音顯示。
-     */
-    fun associatedBySegmentCode(
-        syllable: String,
-        secondCode: String,
-        perRow: Int = 6,
-        maxRows: Int = 2,
-    ): List<Pair<String, List<String>>> {
-        if (secondCode.isEmpty() || !assocReady) return emptyList()
-        val bySecond = assocByFirst[syllable] ?: return emptyList()
-        val seconds = syllablesForSegment(secondCode, 64)
-        val rows = ArrayList<Pair<String, List<String>>>()
-        for (second in seconds) {
-            val words = bySecond[second] ?: continue
-            if (words.isEmpty()) continue
-            rows.add("$syllable $second" to words.take(perRow).sorted())
-        }
-        if (rows.isEmpty()) return emptyList()
-        val chosen = rows.sortedByDescending { it.second.size }.take(maxRows)
         return chosen.sortedBy { it.first }
     }
 
@@ -1122,11 +830,6 @@ object TwelveKeyPreedit {
         validInitialUnits = validInitials
         initialUnitsByCode = normal.mapValues { it.value.sorted() }
         initialUnitsByCodeLast = last.mapValues { it.value.sorted() }
-        // 首字母索引只收主詞典音節，按字典序固定以與腳本逐行對拍。
-        syllablesByInitial = syllableSet
-            .filter { it.isNotEmpty() }
-            .groupBy { it.first() }
-            .mapValues { (_, list) -> list.sorted() }
     }
 
     /**
@@ -1219,22 +922,6 @@ object TwelveKeyPreedit {
         return null
     }
 
-    /**
-     * 由詞面逐字首讀音反推完整碼，只供推薦排序。
-     * 任一字沒有讀音返回 null；多音字取首讀音，不改變候選文字。
-     */
-    internal fun derivedWordCode(word: String): String? {
-        if (word.isEmpty()) return null
-        val sb = StringBuilder()
-        for (ch in word) {
-            val syllable = charTable[ch.toString()] ?: return null
-            val code = codeOf(syllable)
-            if (code.isEmpty()) return null
-            sb.append(code)
-        }
-        return sb.toString()
-    }
-
     /** 首字母集合 → 這些字母打頭的全部音節（字典序、去重）。
      *
      * 面板聯想行（`ASSOC`）用：每個音節只由「該音節首字母」約束，元音不固定。
@@ -1255,24 +942,6 @@ object TwelveKeyPreedit {
             }
         }
         return out
-    }
-
-    /** 長編碼造詞兜底：首拼單元下最常用單字（按音節列表與綜合字頻快取，表重建時清空）。 */
-    internal fun bestCharForInitial(initial: String): String? {
-        bestCharByInitial[initial]?.let { return it }
-        var best: String? = null
-        var bestScore = Int.MIN_VALUE
-        for (syll in syllablesByInitialMap[initial].orEmpty()) {
-            for (ch in charsForSyllable(syll, 2)) {
-                val score = generalScore(ch)
-                if (best == null || score > bestScore) {
-                    best = ch
-                    bestScore = score
-                }
-            }
-        }
-        if (best != null) bestCharByInitial[initial] = best
-        return best
     }
 
     /**
@@ -1384,90 +1053,6 @@ object TwelveKeyPreedit {
         }
     }
 
-    /** 按模式查詞表（純簡拼走 [initialPatternIndex]，混合走 [hybridPatternIndex]）。 */
-    internal fun wordsByPattern(pattern: InitialPattern): List<Pair<String, List<String>>> {
-        val key = pattern.initials.joinToString("|")
-        return if (pattern.isHybrid) hybridPatternIndex[pattern.key] ?: emptyList()
-        else initialPatternIndex[key] ?: emptyList()
-    }
-
-    /**
-     * 按「讀音首字母序列」查詞表：`[g, b]` → `gang bung`、`gau boi`…
-     *
-     * 只回傳**音節數與 [pattern] 相同、且每個音節首字母都對上**的詞條（對應
-     * `panel_probe.py` 的 `by_initials`）。行內按讀音字典序分組，供面板取前幾條。
-     */
-    /** 由「聯想詞索引 + 整串碼索引」建 [initialPatternIndex]（[finishWordIndex] 時整體替換）。 */
-    private fun buildInitialPatternIndex(
-        entries: List<WordCodeEntry>,
-    ): Map<String, List<Pair<String, List<String>>>> {
-        // key = 各音節首字母拼接；value = reading → 詞列表（保持字典序，面板取前幾條要穩定）
-        val byPattern = HashMap<String, LinkedHashMap<String, LinkedHashSet<String>>>()
-        fun add(tokens: List<String>, word: String) {
-            if (tokens.size < 2) return
-            val units = tokens.map { initialUnit(it) }
-            if (units.any { it.isEmpty() }) return
-            val key = units.joinToString("|")
-            val reading = tokens.joinToString(" ")
-            byPattern.getOrPut(key) { LinkedHashMap() }
-                .getOrPut(reading) { LinkedHashSet() }
-                .add(word)
-        }
-        // 簡拼+完整音節索引：末音節用完整讀音、前面的音節只按首字母。
-        // 純詞表只知道前兩個音節，所以只把**兩字純詞**當作完整兩音節；帶讀音的詞表按整條入索引。
-        val byHybrid = HashMap<String, LinkedHashMap<String, LinkedHashSet<String>>>()
-        fun addHybrid(tokens: List<String>, word: String) {
-            if (tokens.size < 2) return
-            val prefix = tokens.dropLast(1).joinToString("|") { initialUnit(it) }
-            if (prefix.isEmpty()) return
-            val key = prefix + "|" + tokens.last()
-            val reading = tokens.joinToString(" ")
-            byHybrid.getOrPut(key) { LinkedHashMap() }
-                .getOrPut(reading) { LinkedHashSet() }
-                .add(word)
-        }
-        // 兩音節詞（聯想索引）——純詞表反推出來的也在這裡，是面板最常用的來源。
-        assocWords.forEach { (key, bucket) ->
-            val sep = key.indexOf('|')
-            if (sep <= 0 || sep >= key.length - 1) return@forEach
-            val tokens = listOf(key.substring(0, sep), key.substring(sep + 1))
-            bucket.keys.forEach { word ->
-                add(tokens, word)
-                if (word.length == 2) addHybrid(tokens, word)
-            }
-        }
-        // 三音節以上的詞（帶讀音的詞表才有）。
-        entries.forEach { entry ->
-            add(entry.tokens, entry.word)
-            addHybrid(entry.tokens, entry.word)
-        }
-        hybridPatternIndex = byHybrid.mapValues { (_, rows) ->
-            rows.entries.sortedBy { it.key }.map { it.key to it.value.toList() }
-        }
-        return byPattern.mapValues { (_, rows) ->
-            rows.entries.sortedBy { it.key }.map { it.key to it.value.toList() }
-        }
-    }
-
-    /**
-     * 按「讀音首字母序列」查詞表：`[g, b]` → `gang bung`、`gau boi`…
-     *
-     * 只回傳**音節數與 [pattern] 相同、且每個音節首字母都對上**的詞條
-     * （對應 `panel_probe.py` 的 `by_initials`）。行內按讀音字典序。
-     */
-    internal fun wordsByInitialPattern(pattern: List<String>): List<Pair<String, List<String>>> {
-        if (pattern.size < 2) return emptyList()
-        return initialPatternIndex[pattern.joinToString("|")] ?: emptyList()
-    }
-
-    /**
-     * 第一音節 → (第二音節 → 詞列表) 的原始聯想索引（面板 `ASSOC` 源分桶用）。
-     *
-     * 返回的是**已按熱度降序**的詞列表；沒有聯想詞回空 map。
-     */
-    internal fun assocSecondMap(first: String): Map<String, List<String>> =
-        assocByFirst[first] ?: emptyMap()
-
     /** 詞典行載入後統一收尾：音節次數 → code 表。 */
     internal fun finishLoading(counts: HashMap<String, Int>) {
         // 可重入：測試會在不同測試類別各自載入一次資源；這裡先把派生表清空再重建，
@@ -1548,7 +1133,6 @@ object TwelveKeyPreedit {
             byInit.getOrPut(initialUnit(syll)) { ArrayList() }.add(syll)
         }
         syllablesByInitialMap = byInit.mapValues { (_, list) -> list.sorted() }
-        bestCharByInitial = java.util.concurrent.ConcurrentHashMap()
     }
 
     private fun stepTrieNode(node: SyllableTrieNode, tok: String): SyllableTrieNode? {
@@ -1759,12 +1343,6 @@ object TwelveKeyPreedit {
      * 純簡拼無完整切法時回退第一碼位與剩餘碼，保留不同合法首段入口。
      */
     /** 整串碼剛好是一個音節（`we` = the、`nz` = ngin…）：這種情況不該再拆段。 */
-    /** 單字/詞的首字讀音，用於「沒有 comment」的候選組按字母序兜底排序。 */
-    fun pinyinOfText(text: String): String {
-        val first = text.firstOrNull() ?: return ""
-        return charTable[first.toString()] ?: ""
-    }
-
     internal fun isKnownSyllable(syllable: String): Boolean = syllable in syllableSet
 
     internal fun exactSyllables(code: String): List<String> =
@@ -1898,10 +1476,6 @@ object TwelveKeyPreedit {
     ): List<String> =
         syllableToChars[syllable]?.take(limit) ?: emptyList()
 
-    /** 單字的通用頻度（詞表統計；未收錄回 0）；多字詞取首字。 */
-    fun charFrequency(text: String): Int =
-        if (text.isEmpty()) 0 else charFreq[text.substring(0, 1)] ?: 0
-
     /**
      * 單字的綜合通用頻度分（0..10000）：詞表統計與權威字頻各取百分位，取較大值。
      *
@@ -1932,16 +1506,6 @@ object TwelveKeyPreedit {
             if (score > old) generalScores[cp] = score
         }
     }
-
-    /**
-     * 按「用戶關聯度 → 用戶常用字 → 通用字頻」排列同讀音的字，冷啟動時也有合理順序。
-     *
-     * @param anchor 剛上屏的前一個字（分詞逐段選字用，可為 null）
-     */
-    fun rankChars(chars: List<String>, @Suppress("UNUSED_PARAMETER") anchor: Char?): List<String> =
-        if (chars.size < 2) chars else chars.sortedWith(
-            compareByDescending { generalScore(it) },
-        )
 
     /**
      * 碼串按明確分隔符逐段解碼；切不出完整音節的段保留原碼。
@@ -2190,10 +1754,6 @@ object TwelveKeyPreedit {
         val matched = align(0, 0)
         return matched.takeIf { it.end > 0 }?.let { it.end to it.shown }
     }
-
-    /** 單測用：comment 覆蓋的碼位長度（走真正的 [resolveCovered] 規則）。 */
-    internal fun coveredCodeLengthForTest(codes: String, comment: String?): Int? =
-        resolveCovered(codes, parseComment(comment))?.first
 
     /**
      * 兩個讀音是否只是 schema 的 derive 規則造成的拼寫別名（`cw` ↔ `cu`、`gap` ↔ `gat` …），

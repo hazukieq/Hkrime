@@ -33,7 +33,6 @@
     <string name="about__privacy_policy">隐私策略</string>
     <string name="settings__configuration_title">数据与高级</string>
     <string name="settings__configuration_summary">词库同步、数据目录与维护</string>
-    <string name="looks__selected_theme_title">主题</string>
     <string name="pref_schemas">输入方案</string>
     <string name="pref_schemas_summary">管理或切换输入方案</string>
     <string name="looks__selected_color_title">配色</string>
@@ -41,7 +40,6 @@
     <string name="looks__selected_keyboard_layout_title">键盘布局</string>
     <string name="looks__symbol_tabs_title">符号表情</string>
     <string name="looks__symbol_tabs_summary">拖拽排序或编辑各分类符号</string>
-    <string name="looks__symbol_tabs_dialog_hint">勾选显示分类，点箭头排序，或新增自定义分类</string>
     <string name="looks__symbol_tabs_add">新增分类</string>
     <string name="looks__symbol_tabs_add_name_hint">分类名称（如：热词）</string>
     <string name="looks__symbol_tabs_add_content_hint">输入符号或表情，用空格或换行分隔</string>
@@ -105,24 +103,16 @@
         <item name="light">浅色</item>
         <item name="dark">深色</item>
     </string-array>
-    <string name="pref_deploy">部署</string>
-    <string name="pref_deploy_summary">修改方案或词库后重新生效</string>
     <string name="conf__synchronize_title">同步词库</string>
     <string name="conf__synchronize_summary">备份并合并个人词库</string>
     <string name="reset_success">重置成功</string>
     <string name="reset_failure">重置失败</string>
     <string name="deploy_progress">正在部署…</string>
     <string name="sync_progress">正在同步…</string>
-    <string name="themes_progress">正在应用主题…</string>
     <string name="schemas_progress">正在加载方案…</string>
-    <string name="set_ime">设置</string>
     <string name="no_schemas">请在用户文件夹中放入default.yaml、输入法方案！</string>
-    <string name="other_ime">其他输入法</string>
     <string name="other__ui_mode_title">设置界面外观</string>
-    <string name="pref_other">通用</string>
     <string name="other__destroy_on_quit_title">退出时释放内存</string>
-    <string name="pref_themes_name_tongwenfeng">同文风</string>
-    <string name="pref_themes_name_trime">默认</string>
     <string name="conf__user_data_dir_title">数据目录</string>
     <string name="pref_keyboard__effect">按键反馈</string>
     <string name="pref_keyboard_appearance">外观与配色</string>
@@ -138,12 +128,8 @@
     <string name="pref__system_default">系统默认</string>
     <string name="trime_app_slogan">击响中文之韵</string>
     <string name="external_storage_access_required">客语输入法需要存储权限以部署和读写方案、词典与自定义主题，请点击“确定”前往授权。</string>
-    <string name="permission_go_settings">前往设置</string>
-    <string name="permission_exit">退出</string>
-    <string name="permission_skip">暂不开启</string>
     <string name="external_storage_permission_not_available">存储权限不可用</string>
     <string name="external_storage_permission_granted">已授予存储权限</string>
-    <string name="external_storage_permission_denied">已拒绝授权存储权限，部署或读取方案和配置功能或不可用</string>
     <string name="alert_window_access_required">客语输入法需要“显示在其他应用上方”权限，才能在键盘上方显示悬浮编码窗。此权限可稍后在“键盘设置 → 显示悬浮窗”中开启；不开启也不影响基本输入。</string>
     <string name="about__onboarding_title">欢迎引导</string>
     <string name="setup__next">继续</string>

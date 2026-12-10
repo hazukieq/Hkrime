@@ -50,18 +50,6 @@ object TwelveKeySnapshotBuilder {
         rawPreedit: String = "",
     ): EngineLocalState = EngineLocalState(input, consumedEnd, remaining, segmentsKey, rawPreedit)
 
-    private val FALLBACK_LETTERS = mapOf(
-        '3' to "u",
-        '1' to "ng",
-        'w' to "th",
-        'y' to "nz",
-        '4' to "m",
-        '5' to "k",
-        '7' to "p",
-        '8' to "z",
-        '9' to "q",
-    )
-
     /** 只讀 input/segments/remaining，不做枚舉；調用方需持引擎鎖。 */
     fun local(): EngineLocalState = EngineLocalState.read()
 

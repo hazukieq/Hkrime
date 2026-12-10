@@ -83,7 +83,6 @@ public class Config {
   private Map<?, ?> mStyle, mDefaultStyle;
   private String themeName;
   private static final String defaultName = "hakka.trime";
-  private static final String FALLBACK_COLORS_CONFIG = "fallback_colors";
   private String schema_id, colorID;
 
   private Map<?, ?> fallbackColors;
@@ -286,14 +285,6 @@ public class Config {
     }
   }
 
-  public static String[] getThemeKeys(boolean isUser) {
-    File d = new File(isUser ? userDataDir : sharedDataDir);
-    FilenameFilter trimeFilter = (dir, filename) -> filename.endsWith("trime.yaml");
-    String[] list = d.list(trimeFilter);
-    if (list != null) return list;
-    return new String[] {};
-  }
-
   @SuppressLint("SuspiciousIndentation")
   public boolean copyFileOrDir(String path, boolean overwrite) {
     try {
@@ -336,12 +327,6 @@ public class Config {
     } catch (IOException e) {
       e.printStackTrace();
     }
-  }
-
-  private void deployTheme() {
-    if (userDataDir.contentEquals(sharedDataDir)) return; // 相同文件夾不部署主題
-    final String[] configs = getThemeKeys(false);
-    for (String config : configs) Rime.deploy_config_file(config, "config_version");
   }
 
   public void setTheme(String theme) {
@@ -420,7 +405,6 @@ public class Config {
       Map<String, Map<String, String>> mergedPresetKeys = new HashMap<>();
       BuiltinKeyboards.registerPresetKeys(mergedPresetKeys);
       Key.presetKeys = mergedPresetKeys;
-      Rime.setShowSwitches(false);
       reset();
       Timber.d("init() reset done");
       initCurrentColors();
@@ -429,15 +413,6 @@ public class Config {
     } catch (Exception e) {
       Timber.e(e, "Config.init failed");
     }
-  }
-
-  private static boolean isConfigStale(String fileName) {
-    File build = new File(Rime.get_user_data_dir() + File.separator + "build", fileName);
-    File source = new File(Rime.get_user_data_dir(), fileName);
-    if (!source.exists()) {
-      source = new File(Rime.get_shared_data_dir(), fileName);
-    }
-    return !build.exists() || (source.exists() && source.lastModified() > build.lastModified());
   }
 
   public void reset() {

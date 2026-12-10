@@ -36,27 +36,6 @@ import timber.log.Timber;
 
 /** {@link Keyboard 鍵盤}中的各個按鍵，包含單擊、長按、滑動等多種{@link Event 事件} */
 public class Key {
-  public static final int[] KEY_STATE_NORMAL_ON = {
-    android.R.attr.state_checkable, android.R.attr.state_checked
-  };
-  public static final int[] KEY_STATE_PRESSED_ON = {
-    android.R.attr.state_pressed, android.R.attr.state_checkable, android.R.attr.state_checked
-  };
-  public static final int[] KEY_STATE_NORMAL_OFF = {android.R.attr.state_checkable};
-  public static final int[] KEY_STATE_PRESSED_OFF = {
-    android.R.attr.state_pressed, android.R.attr.state_checkable
-  };
-  public static final int[] KEY_STATE_NORMAL = {};
-  public static final int[] KEY_STATE_PRESSED = {android.R.attr.state_pressed};
-  public static final int[][] KEY_STATES =
-      new int[][] {
-        KEY_STATE_PRESSED_ON, // 0
-        KEY_STATE_PRESSED_OFF, // 1
-        KEY_STATE_NORMAL_ON, // 2
-        KEY_STATE_NORMAL_OFF, // 3
-        KEY_STATE_PRESSED, // 4
-        KEY_STATE_NORMAL // 5
-      };
   public static Map<String, Map<String, String>> presetKeys;
   private static final int EVENT_NUM = KeyEventType.values().length;
   public Event[] events = new Event[EVENT_NUM];
@@ -73,29 +52,15 @@ public class Key {
   private String label;
   private String hint;
   private KeyRole role = KeyRole.PRIMARY;
-  private Drawable key_back_color;
-  private Drawable hilited_key_back_color;
-  private Integer key_text_color;
-  private Integer key_symbol_color;
-  private Integer hilited_key_text_color;
-  private Integer hilited_key_symbol_color;
   private Integer key_text_size;
   private Integer symbol_text_size;
   private Float round_corner;
-  private int key_text_offset_x;
-  private int key_text_offset_y;
-  private int key_symbol_offset_x;
-  private int key_symbol_offset_y;
-  private int key_hint_offset_x;
-  private int key_hint_offset_y;
   private int key_press_offset_x;
   private int key_press_offset_y;
   private int x;
   private int y;
   private boolean pressed;
   private boolean on;
-  private String popupCharacters;
-  private int popupResId;
   private String labelSymbol;
 
   /**
@@ -260,60 +225,28 @@ public class Key {
     this.on = on;
   }
 
-  public String getPopupCharacters() {
-    return popupCharacters;
-  }
-
-  public int getPopupResId() {
-    return popupResId;
-  }
-
   public int getKey_text_offset_x() {
-    return key_text_offset_x + getKey_offset_x();
-  }
-
-  public void setKey_text_offset_x(int key_text_offset_x) {
-    this.key_text_offset_x = key_text_offset_x;
+    return getKey_offset_x();
   }
 
   public int getKey_text_offset_y() {
-    return key_text_offset_y + getKey_offset_y();
-  }
-
-  public void setKey_text_offset_y(int key_text_offset_y) {
-    this.key_text_offset_y = key_text_offset_y;
+    return getKey_offset_y();
   }
 
   public int getKey_symbol_offset_x() {
-    return key_symbol_offset_x + getKey_offset_x();
-  }
-
-  public void setKey_symbol_offset_x(int key_symbol_offset_x) {
-    this.key_symbol_offset_x = key_symbol_offset_x;
+    return getKey_offset_x();
   }
 
   public int getKey_symbol_offset_y() {
-    return key_symbol_offset_y + getKey_offset_y();
-  }
-
-  public void setKey_symbol_offset_y(int key_symbol_offset_y) {
-    this.key_symbol_offset_y = key_symbol_offset_y;
+    return getKey_offset_y();
   }
 
   public int getKey_hint_offset_x() {
-    return key_hint_offset_x + getKey_offset_x();
-  }
-
-  public void setKey_hint_offset_x(int key_hint_offset_x) {
-    this.key_hint_offset_x = key_hint_offset_x;
+    return getKey_offset_x();
   }
 
   public int getKey_hint_offset_y() {
-    return key_hint_offset_y + getKey_offset_y();
-  }
-
-  public void setKey_hint_offset_y(int key_hint_offset_y) {
-    this.key_hint_offset_y = key_hint_offset_y;
+    return getKey_offset_y();
   }
 
   public void setKey_press_offset_x(int key_press_offset_x) {
@@ -330,27 +263,6 @@ public class Key {
 
   public int getKey_offset_y() {
     return pressed ? key_press_offset_y : 0;
-  }
-
-  private boolean isNormal(int[] drawableState) {
-    return (drawableState == KEY_STATE_NORMAL
-        || drawableState == KEY_STATE_NORMAL_ON
-        || drawableState == KEY_STATE_NORMAL_OFF);
-  }
-
-  public Drawable getBackColorForState(int[] drawableState) {
-    if (isNormal(drawableState)) return key_back_color;
-    else return hilited_key_back_color;
-  }
-
-  public Integer getTextColorForState(int[] drawableState) {
-    if (isNormal(drawableState)) return key_text_color;
-    else return hilited_key_text_color;
-  }
-
-  public Integer getSymbolColorForState(int[] drawableState) {
-    if (isNormal(drawableState)) return key_symbol_color;
-    else return hilited_key_symbol_color;
   }
 
   /**
@@ -431,38 +343,6 @@ public class Key {
           getLabel(), mKeyboard.hasModifier(getModifierKeyOnMask()), on);
   }
 
-  /**
-   * Returns the drawable state for the key, based on the current state and type of the key.
-   *
-   * @return the drawable state of the key.
-   * @see android.graphics.drawable.StateListDrawable#setState(int[])
-   */
-  public int[] getCurrentDrawableState() {
-    int[] states = KEY_STATE_NORMAL;
-    boolean isShifted = isTrimeModifierKey() && mKeyboard.hasModifier(getModifierKeyOnMask());
-
-    if (isShifted || on) {
-      if (pressed) {
-        states = KEY_STATE_PRESSED_ON;
-      } else {
-        states = KEY_STATE_NORMAL_ON;
-      }
-    } else {
-      if (getClick().isSticky() || getClick().isFunctional()) {
-        if (pressed) {
-          states = KEY_STATE_PRESSED_OFF;
-        } else {
-          states = KEY_STATE_NORMAL_OFF;
-        }
-      } else {
-        if (pressed) {
-          states = KEY_STATE_PRESSED;
-        }
-      }
-    }
-    return states;
-  }
-
   public int getModifierKeyOnMask() {
     return getModifierKeyOnMask(getCode());
   }
@@ -498,11 +378,6 @@ public class Key {
   public boolean isAlt() {
     int c = getCode();
     return (c == KeyEvent.KEYCODE_ALT_LEFT || c == KeyEvent.KEYCODE_ALT_RIGHT);
-  }
-
-  public boolean isSys() {
-    int c = getCode();
-    return (c == KeyEvent.KEYCODE_SYM);
   }
 
   // shift键在点击时是否触发锁定

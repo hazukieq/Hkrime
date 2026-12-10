@@ -7,16 +7,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.ViewTreeLifecycleOwner
-import androidx.lifecycle.coroutineScope
-import kotlinx.coroutines.CoroutineScope
 
 open class LifecycleInputMethodService :
     InputMethodService(),
     LifecycleOwner {
     private val lifecycleRegistry by lazy { LifecycleRegistry(this) }
-
-    val uiScope: CoroutineScope
-        get() = lifecycle.coroutineScope
 
     final override fun getLifecycle(): Lifecycle {
         return lifecycleRegistry

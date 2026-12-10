@@ -78,7 +78,7 @@ class WordLineParsingTest {
     fun `non cjk word with reading column is indexed`() {
         TwelveKeyPreedit.loadWordLines(sequenceOf("Linux\tli nak si", "linux\tli nak si"))
         TwelveKeyPreedit.finishWordIndex()
-        val got = TwelveKeyPreedit.associatedWords("li", 'n', 100)
+        val got = TwelveKeyPreedit.associatedByReading("li", setOf('n'), 100, 100).flatMap { it.second }
         org.junit.Assert.assertTrue("li|n 應該有 Linux/linux，實際=$got", got.contains("Linux"))
         org.junit.Assert.assertTrue(got.contains("linux"))
     }
@@ -88,7 +88,7 @@ class WordLineParsingTest {
         TwelveKeyPreedit.loadWordLines(sequenceOf("猛劥\tmang kang"))
         TwelveKeyPreedit.finishWordIndex()
         org.junit.Assert.assertTrue(
-            TwelveKeyPreedit.associatedWords("mang", 'k', 100).contains("猛劥"),
+            TwelveKeyPreedit.associatedByReading("mang", setOf('k'), 100, 100).flatMap { it.second }.contains("猛劥"),
         )
     }
 
@@ -97,6 +97,8 @@ class WordLineParsingTest {
         TwelveKeyPreedit.loadWordLines(sequenceOf("你人"))
         TwelveKeyPreedit.finishWordIndex()
         // 「你人」兩字不在 charTable 裡 → 這條被跳過（不崩、不亂配）
-        org.junit.Assert.assertFalse(TwelveKeyPreedit.associatedWords("li", 'n', 100).contains("你人"))
+        org.junit.Assert.assertFalse(
+            TwelveKeyPreedit.associatedByReading("li", setOf('n'), 100, 100).flatMap { it.second }.contains("你人"),
+        )
     }
 }
