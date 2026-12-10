@@ -21,28 +21,21 @@ class RecommendQuotaTest {
         (0 until count).map { word(len, base + it) }
 
     @Test
-    fun recommendedWordsSplitEvenlyBetweenTwoThreeAndFourPlus() {
-        val all = words(2, 15, 0) + words(3, 15, 100) + words(4, 15, 200)
+    fun recommendedWordsPreserveStrictEngineOrderAcrossLengths() {
+        val all = words(2, 5, 0) + words(3, 5, 100) + words(4, 5, 200)
         val picked = TwelveKeySnapshotBuilder.recommendWords(all, emptyList())
 
-        assertEquals(30, picked.size)
-        assertEquals(10, picked.count { it.text.length == 2 })
-        assertEquals(10, picked.count { it.text.length == 3 })
-        assertEquals(10, picked.count { it.text.length == 4 })
-        // 由長到短階梯分層：4+ 字在前 → 3 字居中 → 2 字在後
-        assertEquals(4, picked.first().text.length)
-        assertEquals(3, picked[10].text.length)
-        assertEquals(2, picked[20].text.length)
+        assertEquals(15, picked.size)
+        assertEquals(all.map { it.text }, picked.map { it.text })
     }
 
     @Test
-    fun shortBucketDeficitIsFilledByOtherBuckets() {
-        val all = words(2, 5, 0) + words(3, 15, 100) + words(4, 15, 200)
-        val picked = TwelveKeySnapshotBuilder.recommendWords(all, emptyList())
+    fun recommendedLongSentencesAreCollapsedToSingleBest() {
+        val long1 = CandidateItem(text = "今天天气真不错", comment = "", index = 0)
+        val long2 = CandidateItem(text = "今天天气真好啊", comment = "", index = 1)
+        val w2 = word(2, 0)
+        val picked = TwelveKeySnapshotBuilder.recommendWords(listOf(long1, long2, w2), emptyList())
 
-        assertEquals(30, picked.size)
-        assertEquals(5, picked.count { it.text.length == 2 })
-        assertEquals(10, picked.count { it.text.length == 3 })
-        assertEquals(15, picked.count { it.text.length == 4 })
+        assertEquals(listOf("今天天气真不错", w2.text), picked.map { it.text })
     }
 }

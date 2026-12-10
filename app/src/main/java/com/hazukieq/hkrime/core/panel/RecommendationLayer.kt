@@ -425,68 +425,36 @@ internal object RecommendationLayer {
         return out
     }
 
-    /** 展開面板常規態推薦分檔：30 詞（2 字 / 3 字 / 4+ 字各 10，不足順補）+ 10 單字；
-     *  >= 5 字長句僅保留最優 1 條，4 字詞保留成語/四字詞，與 3/2 字詞形成長短階梯。 */
+    /**
+     * 展開面板常規態推薦（嚴格保引擎 Tier-1 全拼 → Tier-2 簡拼原生順序）：
+     * - 僅將 >= 5 字重複長句收束為最優 1 條、去重並保序；
+     * - 嚴禁按字長倒掛（4+→3→2）或為湊滿 30 詞從引擎尾部硬撈 Tier-2 簡拼擠掉全拼二字詞（如 `fui fuk` 回复）。
+     */
     internal fun recommendWords(
         engineCandidates: List<CandidateItem>,
         fallbackChars: List<CandidateItem> = emptyList(),
     ): List<CandidateItem> {
         val seen = HashSet<String>()
-        val wordCandidates = ArrayList<CandidateItem>(PanelTuning.RECOMMEND_WORDS * 2)
-        val chars = ArrayList<CandidateItem>(PanelTuning.RECOMMEND_CHARS)
+        val out = ArrayList<CandidateItem>(PanelTuning.CONFIRM_RECOMMEND_LIMIT)
+        var charCount = 0
 
-        fun addWord(item: CandidateItem) {
+        fun addItem(item: CandidateItem) {
             if (item.text.isEmpty() || !seen.add(item.text)) return
-            wordCandidates.add(item)
+            val isWord = CandidateRanking.isWordLike(item.text) ||
+                (item.text.length >= 2 && item.comment.isNotBlank() && item.text.any { it.isLetter() })
+            val isChar = CandidateRanking.isSingleCjkChar(item.text)
+            if (!isWord && !isChar) return
+            if (isChar) {
+                if (charCount >= PanelTuning.RECOMMEND_CHARS) return
+                charCount++
+            }
+            out.add(item)
         }
 
-        fun addChar(item: CandidateItem) {
-            if (item.text.length != 1 || !seen.add(item.text)) return
-            if (chars.size < PanelTuning.RECOMMEND_CHARS) chars.add(item)
-        }
-
-        limitLongSentences(CandidateRanking.fullBarOrder(engineCandidates), maxLongSentences = 1).forEach { item ->
-            when {
-                CandidateRanking.isWordLike(item.text) ||
-                    (item.text.length >= 2 && item.comment.isNotBlank() && item.text.any { it.isLetter() }) -> addWord(item)
-                CandidateRanking.isSingleCjkChar(item.text) -> addChar(item)
-            }
-        }
-        val bucket4Plus = ArrayList<CandidateItem>(PanelTuning.RECOMMEND_WORDS_FOUR_PLUS)
-        val bucket3 = ArrayList<CandidateItem>(PanelTuning.RECOMMEND_WORDS_THREE)
-        val bucket2 = ArrayList<CandidateItem>(PanelTuning.RECOMMEND_WORDS_TWO)
-        val overflow = ArrayList<CandidateItem>(wordCandidates.size)
-        wordCandidates.forEach { item ->
-            when {
-                item.text.length >= 4 -> {
-                    if (bucket4Plus.size < PanelTuning.RECOMMEND_WORDS_FOUR_PLUS) bucket4Plus.add(item)
-                    else overflow.add(item)
-                }
-                item.text.length == 3 -> {
-                    if (bucket3.size < PanelTuning.RECOMMEND_WORDS_THREE) bucket3.add(item)
-                    else overflow.add(item)
-                }
-                else -> {
-                    if (bucket2.size < PanelTuning.RECOMMEND_WORDS_TWO) bucket2.add(item)
-                    else overflow.add(item)
-                }
-            }
-        }
-        val words = ArrayList<CandidateItem>(PanelTuning.RECOMMEND_WORDS)
-        words.addAll(bucket4Plus)
-        words.addAll(bucket3)
-        words.addAll(bucket2)
-        if (words.size < PanelTuning.RECOMMEND_WORDS && overflow.isNotEmpty()) {
-            // 某檔不足時，餘量亦按字長由長到短（同長保引擎原序）順補，維持清晰半組合詞階梯。
-            val sortedOverflow = overflow.sortedByDescending { it.text.length }
-            for (item in sortedOverflow) {
-                if (words.size >= PanelTuning.RECOMMEND_WORDS) break
-                words.add(item)
-            }
-            words.sortByDescending { it.text.length }
-        }
-        fallbackChars.forEach(::addChar)
-        return words + chars
+        limitLongSentences(CandidateRanking.fullBarOrder(engineCandidates), maxLongSentences = 1)
+            .forEach(::addItem)
+        fallbackChars.forEach(::addItem)
+        return out
     }
 
     /** 長句前綴成句保底：不搶佔 #0，重綁 inputSpan 確保可點擊截斷；候選條與面板分層配額。 */

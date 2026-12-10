@@ -171,18 +171,17 @@ class CandidateRankingTest {
     }
 
     @Test
-    fun `recommend puts 30 words before up to 120 single chars`() {
+    fun `recommend preserves strict engine order without promoting tail abbrevs`() {
         fun cjk(n: Int): Char = (0x4E00 + n).toChar()
-        val words = (1..35).map { i -> item("${cjk(i)}${cjk(i + 200)}", index = i) }
-        val singles = (1..25).map { i -> item("${cjk(i + 900)}", index = 100 + i) }
-        val recommend = TwelveKeySnapshotBuilder.recommendWords(words + singles, emptyList())
-        assertEquals(55, recommend.size)
-        assertEquals(30, recommend.count { CandidateRanking.isWordLike(it.text) })
-        assertEquals(25, recommend.count { CandidateRanking.isSingleCjkChar(it.text) })
-        // 30 詞完整在前（絕不打斷半組合詞），單字緊接其後且不再被硬截成 10 個
-        assertEquals(true, CandidateRanking.isWordLike(recommend[29].text))
-        assertEquals(true, CandidateRanking.isSingleCjkChar(recommend[30].text))
-        assertEquals(true, CandidateRanking.isSingleCjkChar(recommend[54].text))
+        val fullWords = (1..5).map { i -> item("${cjk(i)}${cjk(i + 200)}", index = i) }
+        val fullSingles = (1..10).map { i -> item("${cjk(i + 900)}", index = 100 + i) }
+        val tailAbbrevs = (1..5).map { i -> item("${cjk(i)}${cjk(i + 1)}${cjk(i + 2)}${cjk(i + 3)}", index = 300 + i) }
+        val recommend = TwelveKeySnapshotBuilder.recommendWords(fullWords + fullSingles + tailAbbrevs, emptyList())
+        assertEquals(20, recommend.size)
+        // 嚴格保持引擎 Tier-1 全拼詞 → Tier-1 單字 → Tier-2 簡拼原序，絕不把尾部 4 字簡拼提到全拼二字詞前
+        assertEquals(fullWords.map { it.text }, recommend.take(5).map { it.text })
+        assertEquals(fullSingles.map { it.text }, recommend.subList(5, 15).map { it.text })
+        assertEquals(tailAbbrevs.map { it.text }, recommend.subList(15, 20).map { it.text })
     }
 
     @Test
@@ -210,11 +209,11 @@ class CandidateRankingTest {
     }
 
     @Test
-    fun `recommend is capped at 30 words and 10 chars`() {
+    fun `recommend preserves all engine words in order without artificial 30-word cap`() {
         fun cjk(n: Int): Char = (0x4E00 + n).toChar()
         val words = (1..50).map { i -> item("${cjk(i)}${cjk(i + 200)}", index = i) }
         val recommend = TwelveKeySnapshotBuilder.recommendWords(words)
-        assertEquals(TwelveKeyTuning.RECOMMEND_WORDS, recommend.size)
+        assertEquals(50, recommend.size)
         assertTrue(recommend.all { CandidateRanking.isWordLike(it.text) })
     }
 
