@@ -47,7 +47,8 @@ class KeyboardFragment :
         prefs.sync()
         when (key) {
             "keyboard__key_long_press_timeout",
-            AppPrefs.Keyboard.SPACE_SCHEMA_LABEL -> {
+            AppPrefs.Keyboard.SPACE_SCHEMA_LABEL,
+            AppPrefs.Keyboard.IPA_KEYCAP_LABELS -> {
                 trime?.resetKeyboard()
             }
             "keyboard__show_window" -> {

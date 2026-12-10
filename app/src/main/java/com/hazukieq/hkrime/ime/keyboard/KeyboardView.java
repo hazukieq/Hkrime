@@ -875,6 +875,8 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
       if (label.equals("enter_labels")) label = labelEnter;
       if (isSpaceKey) {
         label = resolveSpacebarLabel();
+      } else if (role == KeyRole.PRIMARY) {
+        label = applyIpaKeycapLabel(label);
       }
       final String hint = key.getHint();
       int left = (key.getWidth() - padding.left - padding.right) / 2 + padding.left;
@@ -1008,6 +1010,22 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
       if (cs != null && Color.alpha(cs.getDefaultColor()) == 0) return true;
     }
     return false;
+  }
+
+  private String applyIpaKeycapLabel(String label) {
+    if (TextUtils.isEmpty(label) || !getPrefs().getKeyboard().getIpaKeycapLabelsEnabled()) {
+      return label;
+    }
+    switch (label.toLowerCase(java.util.Locale.ROOT)) {
+      case "nz":
+        return "ȵ";
+      case "ng":
+        return "ŋ";
+      case "th":
+        return "θ";
+      default:
+        return label;
+    }
   }
 
   private String resolveSpacebarLabel() {
@@ -1232,7 +1250,7 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
     if (keyIndex < 0 || keyIndex >= mKeys.length) return;
     final Key key = keys[keyIndex];
     mPreviewText.setCompoundDrawables(null, null, null, null);
-    mPreviewText.setText(key.getPreviewText(type));
+    mPreviewText.setText(applyIpaKeycapLabel(key.getPreviewText(type)));
     mPreviewText.measure(
         MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
         MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));

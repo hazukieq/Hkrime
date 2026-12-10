@@ -19,6 +19,12 @@
             android:title="空格键显示方案名"
             android:summary="在空格键上显示当前方案名称"
             app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="keyboard__ipa_keycap_labels"
+            android:title="键帽音标符号显示"
+            android:summary="将组合声母键帽替换为音标符号（nz→ȵ、ng→ŋ、th→θ）"
+            app:iconSpaceReserved="false" />
         <com.hazukieq.hkrime.settings.components.ModernListPreference
             android:defaultValue="none"
             android:entries="@array/keyboard__inline_entries"
