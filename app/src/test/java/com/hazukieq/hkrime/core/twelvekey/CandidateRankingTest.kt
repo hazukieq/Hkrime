@@ -171,7 +171,7 @@ class CandidateRankingTest {
     }
 
     @Test
-    fun `recommend puts head words then contiguous single chars then tail words`() {
+    fun `recommend puts 30 words before up to 120 single chars`() {
         fun cjk(n: Int): Char = (0x4E00 + n).toChar()
         val words = (1..35).map { i -> item("${cjk(i)}${cjk(i + 200)}", index = i) }
         val singles = (1..25).map { i -> item("${cjk(i + 900)}", index = 100 + i) }
@@ -179,11 +179,10 @@ class CandidateRankingTest {
         assertEquals(55, recommend.size)
         assertEquals(30, recommend.count { CandidateRanking.isWordLike(it.text) })
         assertEquals(25, recommend.count { CandidateRanking.isSingleCjkChar(it.text) })
-        // 前排 8 詞 → 全部 25 個連續單字 → 剩餘 22 個長尾詞（不再把單字硬截成 10 個或壓出 3 屏外）
-        assertEquals(true, CandidateRanking.isWordLike(recommend[7].text))
-        assertEquals(true, CandidateRanking.isSingleCjkChar(recommend[8].text))
-        assertEquals(true, CandidateRanking.isSingleCjkChar(recommend[32].text))
-        assertEquals(true, CandidateRanking.isWordLike(recommend[33].text))
+        // 30 詞完整在前（絕不打斷半組合詞），單字緊接其後且不再被硬截成 10 個
+        assertEquals(true, CandidateRanking.isWordLike(recommend[29].text))
+        assertEquals(true, CandidateRanking.isSingleCjkChar(recommend[30].text))
+        assertEquals(true, CandidateRanking.isSingleCjkChar(recommend[54].text))
     }
 
     @Test
