@@ -83,6 +83,7 @@ object TwelveKeyPreedit {
 
     /** 音節 → 主詞典詞頻（音節排序用）。 */
     private val syllableFreq = HashMap<String, Int>()
+    private val syllableWeightSum = HashMap<String, Long>()
 
     /** 標準音節集（assets/rime/hakka_syllables.txt）；只用於「整串是否完整音節」判定。 */
     private val standardSyllables = LinkedHashSet<String>()
@@ -410,7 +411,7 @@ object TwelveKeyPreedit {
 
     private const val CORE_CACHE_FILE = "twelvekey_core_v2.bin"
     private const val CORE_CACHE_MAGIC = 0x484B5043 // "HKPC"
-    private const val CORE_CACHE_VERSION = 2
+    private const val CORE_CACHE_VERSION = 3
 
     private fun coreCacheFingerprint(context: Context): String {
         val sb = StringBuilder(256)
@@ -483,6 +484,11 @@ object TwelveKeyPreedit {
                 repeat(ssSize) {
                     standardSyllables.add(dis.readUTF())
                 }
+                val swSize = dis.readInt()
+                syllableWeightSum.clear()
+                repeat(swSize) {
+                    syllableWeightSum[dis.readUTF()] = dis.readLong()
+                }
                 Timber.i(
                     "TwelveKeyPreedit: binary cache hit (%d KB) in %dms",
                     cacheFile.length() / 1024,
@@ -538,6 +544,11 @@ object TwelveKeyPreedit {
                 }
                 dos.writeInt(standardSyllables.size)
                 for (s in standardSyllables) dos.writeUTF(s)
+                dos.writeInt(syllableWeightSum.size)
+                for ((k, v) in syllableWeightSum) {
+                    dos.writeUTF(k)
+                    dos.writeLong(v)
+                }
             }
             if (!tmpFile.renameTo(cacheFile)) {
                 tmpFile.copyTo(cacheFile, overwrite = true)
@@ -676,8 +687,10 @@ object TwelveKeyPreedit {
             val tab = raw.indexOf('\t')
             if (tab < 0) return@forEach
             val ch = raw.substring(0, tab).trim()
-            // 只取讀音欄：詞條第三欄是權重（`char\tsyl\tweight`），整段拿去當音節會漏字。
-            val syllable = raw.substring(tab + 1).split('\t')[0].trim()
+            // 只取讀音欄與權重欄（`char\tsyl\tweight`），累加每個音節的詞典總權重供左列同鍵長排序。
+            val restParts = raw.substring(tab + 1).split('\t')
+            val syllable = restParts[0].trim()
+            val entryWeight = restParts.getOrNull(1)?.trim()?.toLongOrNull() ?: 1L
             if (ch.length == 1) {
                 charTable.putIfAbsent(ch, syllable)
                 val chars = syllableToChars.getOrPut(syllable) { ArrayList() }
@@ -685,6 +698,9 @@ object TwelveKeyPreedit {
             }
             if (syllable.isNotEmpty() && syllable.all { it in 'a'..'z' }) {
                 counts[syllable] = (counts[syllable] ?: 0) + 1
+                if (ch.length == 1) {
+                    syllableWeightSum[syllable] = (syllableWeightSum[syllable] ?: 0L) + entryWeight
+                }
             }
         }
         return counts
@@ -1149,15 +1165,22 @@ object TwelveKeyPreedit {
             }
         }
         if (bestKeyLen.isEmpty()) return emptyList()
-        // 左列音節推進按「消費鍵長由長到短倒序 → 同鍵長按常用度降序 → 字母序」排列（對齊搜狗九宮格與通用 9 鍵）：
-        // 完整長音節（如 fui / gan / kiung）始終排在 2 鍵短前綴（fu / ga / ku）前面，免翻頁直達。
-        return bestKeyLen.entries.sortedWith(
+        // 左列音節推進按「消費鍵長由長到短倒序」為主序；同鍵長由設置 `keyboard__left_rail_syllable_sort` 決定：
+        // - `weight`（默認）：按該音節在詞典中的單字權重總和（sum_weight）降序 → 條目數降序 → 字母序；
+        // - `alpha`：按純字母序（便於固定肌肉記憶）。
+        val sortMode = runCatching {
+            com.hazukieq.hkrime.data.AppPrefs.defaultInstance().keyboard.leftRailSyllableSort
+        }.getOrDefault("weight")
+        val comparator = if (sortMode == "alpha") {
             compareByDescending<Map.Entry<String, Int>> { it.value }
-                .thenByDescending { entry ->
-                    syllableToChars[entry.key]?.firstOrNull()?.let { generalScore(it) } ?: 0
-                }
-                .thenBy { it.key },
-        ).map { it.key }
+                .thenBy { it.key }
+        } else {
+            compareByDescending<Map.Entry<String, Int>> { it.value }
+                .thenByDescending { entry -> syllableWeightSum[entry.key] ?: 0L }
+                .thenByDescending { entry -> syllableFreq[entry.key] ?: 0 }
+                .thenBy { it.key }
+        }
+        return bestKeyLen.entries.sortedWith(comparator).map { it.key }
     }
 
     /**

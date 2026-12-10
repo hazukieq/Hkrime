@@ -57,6 +57,14 @@
             android:title="自定义短语"
             android:summary="启用个人自定义短语"
             app:iconSpaceReserved="false" />
+        <com.hazukieq.hkrime.settings.components.ModernListPreference
+            android:defaultValue="weight"
+            android:entries="@array/keyboard__left_rail_syllable_sort_entries"
+            android:entryValues="@array/keyboard__left_rail_syllable_sort_values"
+            android:key="keyboard__left_rail_syllable_sort"
+            android:title="展开面板左列同键长音节排序"
+            app:iconSpaceReserved="false"
+            app:useSimpleSummaryProvider="true" />
     </PreferenceCategory>
 
     <PreferenceCategory

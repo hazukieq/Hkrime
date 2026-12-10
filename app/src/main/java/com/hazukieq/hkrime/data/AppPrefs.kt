@@ -180,6 +180,7 @@ class AppPrefs(
             const val INLINE_PREEDIT_MODE = "keyboard__inline_preedit"
             const val FLOATING_WINDOW_ENABLED = "keyboard__show_window"
             const val SPACE_SCHEMA_LABEL = "keyboard__space_schema_label"
+            const val LEFT_RAIL_SYLLABLE_SORT = "keyboard__left_rail_syllable_sort"
             const val NEURAL_RERANKER_ENABLED = "keyboard__neural_reranker"
             const val RECORD_SENTENCES_ENABLED = "keyboard__record_sentences"
             const val GLOBAL_TRADITIONAL = "keyboard__global_traditional"
@@ -210,6 +211,9 @@ class AppPrefs(
         var spaceSchemaLabelEnabled: Boolean
             get() = prefs.getPref(SPACE_SCHEMA_LABEL, true)
             set(v) = prefs.setPref(SPACE_SCHEMA_LABEL, v)
+        var leftRailSyllableSort: String
+            get() = prefs.getPref(LEFT_RAIL_SYLLABLE_SORT, "weight")
+            set(v) = prefs.setPref(LEFT_RAIL_SYLLABLE_SORT, v)
         var neuralRerankerEnabled: Boolean
             get() = prefs.getPref(NEURAL_RERANKER_ENABLED, true)
             set(v) = prefs.setPref(NEURAL_RERANKER_ENABLED, v)

@@ -94,6 +94,14 @@
         <item>Composition</item>
         <item>None</item>
     </string-array>
+    <string-array name="keyboard__left_rail_syllable_sort_entries">
+        <item>按常用度（音节总权重）</item>
+        <item>按字母顺序</item>
+    </string-array>
+    <string-array name="keyboard__left_rail_syllable_sort_values">
+        <item>weight</item>
+        <item>alpha</item>
+    </string-array>
     <string-array name="other__ui_mode_entries">
         <item name="auto">System Default</item>
         <item name="light">Light</item>

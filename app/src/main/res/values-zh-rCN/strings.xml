@@ -92,6 +92,14 @@
         <item>拼音</item>
         <item>不显示</item>
     </string-array>
+    <string-array name="keyboard__left_rail_syllable_sort_entries">
+        <item>按常用度（音节总权重）</item>
+        <item>按字母顺序</item>
+    </string-array>
+    <string-array name="keyboard__left_rail_syllable_sort_values">
+        <item>weight</item>
+        <item>alpha</item>
+    </string-array>
     <string-array name="other__ui_mode_entries" >
         <item name="auto">跟随系统</item>
         <item name="light">浅色</item>

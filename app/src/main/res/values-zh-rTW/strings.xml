@@ -93,6 +93,14 @@
         <item>編碼</item>
         <item>無</item>
     </string-array>
+    <string-array name="keyboard__left_rail_syllable_sort_entries">
+        <item>按常用度（音節總權重）</item>
+        <item>按字母順序</item>
+    </string-array>
+    <string-array name="keyboard__left_rail_syllable_sort_values">
+        <item>weight</item>
+        <item>alpha</item>
+    </string-array>
     <string-array name="other__ui_mode_entries" >
         <item name="auto">系統預設</item>
         <item name="light">亮色</item>
