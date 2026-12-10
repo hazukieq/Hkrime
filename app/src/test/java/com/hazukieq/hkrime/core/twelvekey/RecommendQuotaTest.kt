@@ -29,6 +29,10 @@ class RecommendQuotaTest {
         assertEquals(10, picked.count { it.text.length == 2 })
         assertEquals(10, picked.count { it.text.length == 3 })
         assertEquals(10, picked.count { it.text.length == 4 })
+        // 由長到短階梯分層：4+ 字在前 → 3 字居中 → 2 字在後
+        assertEquals(4, picked.first().text.length)
+        assertEquals(3, picked[10].text.length)
+        assertEquals(2, picked[20].text.length)
     }
 
     @Test
@@ -38,7 +42,7 @@ class RecommendQuotaTest {
 
         assertEquals(30, picked.size)
         assertEquals(5, picked.count { it.text.length == 2 })
-        assertEquals(15, picked.count { it.text.length == 3 })
-        assertEquals(10, picked.count { it.text.length == 4 })
+        assertEquals(10, picked.count { it.text.length == 3 })
+        assertEquals(15, picked.count { it.text.length == 4 })
     }
 }

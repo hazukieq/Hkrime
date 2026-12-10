@@ -21,7 +21,6 @@ internal object RecommendationLayer {
     private const val CONFIRM_ZONE1_WORD_LIMIT = 12
     private const val CONFIRM_SINGLE_SYLLABLE_WORD_LIMIT = 4
     private const val CONFIRM_ZONE2_CHAR_LIMIT = 16
-    private const val PANEL_FIRST_SCREEN_CHARS = 8
 
     data class Result(
         val barEntries: List<CandidateItem>,
@@ -164,9 +163,6 @@ internal object RecommendationLayer {
         codeLength: Int,
         exactCount: Int,
     ): List<CandidateItem> {
-        val headChars = firstChars.take(CONFIRM_ZONE2_CHAR_LIMIT)
-        val tailChars = firstChars.drop(CONFIRM_ZONE2_CHAR_LIMIT)
-
         if (exactCount >= 2 && confirmedExactEnd > 0) {
             val overFull = ArrayList<CandidateItem>()
             val overLong = ArrayList<CandidateItem>()
@@ -217,9 +213,7 @@ internal object RecommendationLayer {
                 if (addZone1(item)) prefixAdded++
             }
 
-            val quickChars = headChars.take(PANEL_FIRST_SCREEN_CHARS)
-            val restChars = headChars.drop(PANEL_FIRST_SCREEN_CHARS)
-            return (zone1 + quickChars + sortedPrefixMulti + exactWords + overAll + restChars + tailChars + tailNonWords)
+            return (zone1 + sortedPrefixMulti + exactWords + overAll + firstChars + tailNonWords)
                 .distinctBy { it.text }
         }
 
@@ -405,10 +399,8 @@ internal object RecommendationLayer {
         } else {
             allChars
         }
-        val quickChars = alignedChars.take(PANEL_FIRST_SCREEN_CHARS)
         val shortWords = base.filter { it.text.length in 2..4 }
-        val restChars = alignedChars.drop(quickChars.size)
-        return (listOf(bestSentence) + staggered + quickChars + shortWords + restChars)
+        return (listOf(bestSentence) + staggered + shortWords + alignedChars)
             .distinctBy { it.text }
     }
 
@@ -460,30 +452,38 @@ internal object RecommendationLayer {
                 CandidateRanking.isSingleCjkChar(item.text) -> addChar(item)
             }
         }
-        val quotas = intArrayOf(
-            PanelTuning.RECOMMEND_WORDS_TWO,
-            PanelTuning.RECOMMEND_WORDS_THREE,
-            PanelTuning.RECOMMEND_WORDS_FOUR_PLUS,
-        )
-        val picked = IntArray(3)
-        val words = ArrayList<CandidateItem>(PanelTuning.RECOMMEND_WORDS)
+        val bucket4Plus = ArrayList<CandidateItem>(PanelTuning.RECOMMEND_WORDS_FOUR_PLUS)
+        val bucket3 = ArrayList<CandidateItem>(PanelTuning.RECOMMEND_WORDS_THREE)
+        val bucket2 = ArrayList<CandidateItem>(PanelTuning.RECOMMEND_WORDS_TWO)
         val overflow = ArrayList<CandidateItem>(wordCandidates.size)
         wordCandidates.forEach { item ->
-            val bucket = when (item.text.length) {
-                2 -> 0
-                3 -> 1
-                else -> if (item.text.length >= 4) 2 else 0
-            }
-            if (picked[bucket] < quotas[bucket]) {
-                picked[bucket]++
-                words.add(item)
-            } else {
-                overflow.add(item)
+            when {
+                item.text.length >= 4 -> {
+                    if (bucket4Plus.size < PanelTuning.RECOMMEND_WORDS_FOUR_PLUS) bucket4Plus.add(item)
+                    else overflow.add(item)
+                }
+                item.text.length == 3 -> {
+                    if (bucket3.size < PanelTuning.RECOMMEND_WORDS_THREE) bucket3.add(item)
+                    else overflow.add(item)
+                }
+                else -> {
+                    if (bucket2.size < PanelTuning.RECOMMEND_WORDS_TWO) bucket2.add(item)
+                    else overflow.add(item)
+                }
             }
         }
-        var extra = 0
-        while (words.size < PanelTuning.RECOMMEND_WORDS && extra < overflow.size) {
-            words.add(overflow[extra++])
+        val words = ArrayList<CandidateItem>(PanelTuning.RECOMMEND_WORDS)
+        words.addAll(bucket4Plus)
+        words.addAll(bucket3)
+        words.addAll(bucket2)
+        if (words.size < PanelTuning.RECOMMEND_WORDS && overflow.isNotEmpty()) {
+            // 某檔不足時，餘量亦按字長由長到短（同長保引擎原序）順補，維持清晰半組合詞階梯。
+            val sortedOverflow = overflow.sortedByDescending { it.text.length }
+            for (item in sortedOverflow) {
+                if (words.size >= PanelTuning.RECOMMEND_WORDS) break
+                words.add(item)
+            }
+            words.sortByDescending { it.text.length }
         }
         fallbackChars.forEach(::addChar)
         return words + chars

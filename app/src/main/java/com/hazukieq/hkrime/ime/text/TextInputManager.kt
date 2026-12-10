@@ -268,6 +268,7 @@ class TextInputManager private constructor() :
             groupListView = b.candidateGroupList,
             grid = b.candidatePanel,
             backspaceView = b.panelBackspace,
+            singleCharToggleView = b.panelSingleCharToggle,
             topDivider = b.panelTopDivider,
             railDivider = b.panelRailDivider,
         ).also { controller ->

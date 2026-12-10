@@ -33,6 +33,7 @@ class CandidatePanelController(
     groupListView: RecyclerView?,
     private val grid: RecyclerView?,
     private val backspaceView: View? = null,
+    private val singleCharToggleView: TextView? = null,
     private val topDivider: View? = null,
     private val railDivider: View? = null,
 ) {
@@ -64,6 +65,13 @@ class CandidatePanelController(
     private var snapshot: PanelSnapshot = PanelSnapshot.EMPTY
     private val navigation = PanelNavigation()
     private var loadingAll = false
+    private var singleCharOnly = false
+    private var toggleNormalBg: Int = 0
+    private var togglePressedBg: Int = 0
+    private var toggleBorder: Int = 0
+    private var toggleNormalInk: Int = 0
+    private var toggleActiveBg: Int = 0
+    private var toggleActiveInk: Int = 0
 
     init {
         this.groupList?.apply {
@@ -125,6 +133,11 @@ class CandidatePanelController(
                 return false
             }
         })
+        singleCharToggleView?.setOnClickListener {
+            singleCharOnly = !singleCharOnly
+            updateSingleCharToggleAppearance()
+            render(scrollGrid = true, scrollGroups = false)
+        }
         applyTheme()
     }
 
@@ -173,12 +186,37 @@ class CandidatePanelController(
             (bs as? TextView)?.setTextColor(bsInk)
             (bs as? android.widget.ImageView)?.imageTintList =
                 android.content.res.ColorStateList.valueOf(bsInk)
+            toggleNormalBg = bsBg
+            togglePressedBg = bsPressed
+            toggleBorder = bsBorder
+            toggleNormalInk = bsInk
+            val accentBg = cfg?.getColor("hilited_candidate_back_color")
+                ?: cfg?.getColor("hilited_key_back_color")
+                ?: ColorUtils.blendARGB(bsBg, ink, 0.22f)
+            val accentInk = cfg?.getColor("hilited_candidate_text_color")
+                ?: cfg?.getColor("hilited_key_text_color")
+                ?: if (ColorUtils.calculateLuminance(accentBg) < 0.45) 0xFFFFFFFF.toInt() else 0xFF1A1A1A.toInt()
+            toggleActiveBg = accentBg
+            toggleActiveInk = accentInk
+            updateSingleCharToggleAppearance()
         }
 
         groupList?.recycledViewPool?.clear()
         grid?.recycledViewPool?.clear()
         groupAdapter.applyTheme()
         gridAdapter.applyTheme()
+    }
+
+    private fun updateSingleCharToggleAppearance() {
+        val btn = singleCharToggleView ?: return
+        if (singleCharOnly) {
+            val pressed = ColorUtils.blendARGB(toggleActiveBg, toggleActiveInk, 0.14f)
+            btn.background = makeBackspaceBackground(toggleActiveBg, pressed, toggleActiveBg)
+            btn.setTextColor(toggleActiveInk)
+        } else {
+            btn.background = makeBackspaceBackground(toggleNormalBg, togglePressedBg, toggleBorder)
+            btn.setTextColor(toggleNormalInk)
+        }
     }
 
     private fun makeBackspaceBackground(normalColor: Int, pressedColor: Int, borderColor: Int): StateListDrawable {
@@ -238,6 +276,10 @@ class CandidatePanelController(
         gridAdapter.clear()
         navigation.resetSelection()
         loadingAll = false
+        if (singleCharOnly) {
+            singleCharOnly = false
+            updateSingleCharToggleAppearance()
+        }
     }
 
     private fun triggerLoadAll() {
@@ -256,6 +298,10 @@ class CandidatePanelController(
         val remainingChanged = next.remaining != prevRemaining
         val advanced = next.phonetics != snapshot.phonetics || remainingChanged
         loadingAll = false
+        if (remainingChanged && singleCharOnly) {
+            singleCharOnly = false
+            updateSingleCharToggleAppearance()
+        }
         navigation.submit(next, preserveReading)
         snapshot = next
         if (!next.hasCandidates && next.fallback == null && next.phonetics.isEmpty()) {
@@ -358,10 +404,16 @@ class CandidatePanelController(
         } else {
             RecyclerView.NO_POSITION
         }
-        val currentItems = display[gridIndex].items
-        val showLoadAll = snapshot.hasMore &&
+        val rawItems = display[gridIndex].items
+        val currentItems = if (singleCharOnly) {
+            val filtered = rawItems.filter { !it.openccModified && CandidateRanking.isSingleCjkChar(it.text) }
+            if (filtered.isNotEmpty()) filtered else rawItems
+        } else {
+            rawItems
+        }
+        val showLoadAll = !singleCharOnly && snapshot.hasMore &&
             (gridIndex == recommendIndex || !snapshot.phoneticNavigation) &&
-            currentItems.size >= PanelTuning.CONFIRM_RECOMMEND_LIMIT
+            rawItems.size >= PanelTuning.CONFIRM_RECOMMEND_LIMIT
         val gridItems = ArrayList<CandidatePanelAdapter.Item>(
             currentItems.size + (if (showLoadAll) 1 else 0),
         )
