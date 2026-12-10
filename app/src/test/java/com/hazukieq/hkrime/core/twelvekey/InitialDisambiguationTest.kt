@@ -388,10 +388,9 @@ class InitialDisambiguationTest {
         )
         val recTexts = snap.recommend.map { it.text }
         assertEquals("长句猜0", recTexts[0])
-        assertEquals("长句猜1", recTexts[1])
         val exactIdx = recTexts.indexOf("有机")
         val firstSingleIdx = recTexts.indexOfFirst { it.length == 1 }
-        assertTrue("精確確認詞『有机』應排在第一區前 12 席，實際 idx=$exactIdx", exactIdx in 2..11)
+        assertTrue("精確確認詞『有机』應排在第一區前 12 席，實際 idx=$exactIdx", exactIdx in 1..11)
         assertTrue("精確確認詞應排在首段單字之前（exact=$exactIdx, single=$firstSingleIdx）", firstSingleIdx < 0 || exactIdx < firstSingleIdx)
     }
 

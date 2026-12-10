@@ -1119,14 +1119,20 @@ object TwelveKeyPreedit {
      */
     internal fun syllablesCompletingPrefix(code: String): List<String> {
         if (code.isEmpty()) return emptyList()
-        val out = LinkedHashSet<String>()
+        val bestKeyLen = HashMap<String, Int>()
+        fun record(syllable: String, consumedKeys: Int) {
+            val prev = bestKeyLen[syllable]
+            if (prev == null || consumedKeys > prev) {
+                bestKeyLen[syllable] = consumedKeys
+            }
+        }
         if (hasTokenBindings()) {
             val steps = code.map { tokensForHandle(it) }
             val maxLen = minOf(6, steps.size)
             fun walkPrefix(idx: Int, node: SyllableTrieNode) {
                 if (idx > 0) {
                     node.exactMain?.forEach { e ->
-                        if (e.syllable in syllableSet) out.add(e.syllable)
+                        if (e.syllable in syllableSet) record(e.syllable, idx)
                     }
                 }
                 if (idx >= maxLen) return
@@ -1136,13 +1142,22 @@ object TwelveKeyPreedit {
                 }
             }
             walkPrefix(0, variantTrieRoot)
-            return out.sorted()
+        } else {
+            codeToSyllables.forEach { (syllableCode, list) ->
+                if (syllableCode.isEmpty() || !code.startsWith(syllableCode)) return@forEach
+                list.forEach { entry -> record(entry.syllable, syllableCode.length) }
+            }
         }
-        codeToSyllables.forEach { (syllableCode, list) ->
-            if (syllableCode.isEmpty() || !code.startsWith(syllableCode)) return@forEach
-            list.forEach { entry -> out.add(entry.syllable) }
-        }
-        return out.sorted()
+        if (bestKeyLen.isEmpty()) return emptyList()
+        // 左列音節推進按「消費鍵長由長到短倒序 → 同鍵長按常用度降序 → 字母序」排列（對齊搜狗九宮格與通用 9 鍵）：
+        // 完整長音節（如 fui / gan / kiung）始終排在 2 鍵短前綴（fu / ga / ku）前面，免翻頁直達。
+        return bestKeyLen.entries.sortedWith(
+            compareByDescending<Map.Entry<String, Int>> { it.value }
+                .thenByDescending { entry ->
+                    syllableToChars[entry.key]?.firstOrNull()?.let { generalScore(it) } ?: 0
+                }
+                .thenBy { it.key },
+        ).map { it.key }
     }
 
     /**
