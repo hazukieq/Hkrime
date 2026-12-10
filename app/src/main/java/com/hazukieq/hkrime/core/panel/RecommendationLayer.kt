@@ -426,35 +426,54 @@ internal object RecommendationLayer {
     }
 
     /**
-     * 展開面板常規態推薦（嚴格保引擎 Tier-1 全拼 → Tier-2 簡拼原生順序）：
-     * - 僅將 >= 5 字重複長句收束為最優 1 條、去重並保序；
-     * - 嚴禁按字長倒掛（4+→3→2）或為湊滿 30 詞從引擎尾部硬撈 Tier-2 簡拼擠掉全拼二字詞（如 `fui fuk` 回复）。
+     * 展開面板常規態推薦（詞在前、單字在後，絕不出現「詞→單字→詞」三明治，且有全拼詞時不灌入 Tier-2 簡拼刷屏）：
+     * - `TieredScriptTranslation` 在 Tier-1 全拼內按跨度 `end` 單調遞減；當 `end` 明顯回跳即進入 Tier-2 簡拼；
+     * - 有 Tier-1 全拼詞時（如 `fui fuk` 回复/恢復），詞區只保留 Tier-1 全拼詞，隨後緊接連續單字；
+     * - 僅當 Tier-1 無多字詞（純簡拼輸入）時，才將 Tier-2 簡拼詞放入詞區。
      */
     internal fun recommendWords(
         engineCandidates: List<CandidateItem>,
         fallbackChars: List<CandidateItem> = emptyList(),
     ): List<CandidateItem> {
         val seen = HashSet<String>()
-        val out = ArrayList<CandidateItem>(PanelTuning.CONFIRM_RECOMMEND_LIMIT)
-        var charCount = 0
+        val tier1Words = ArrayList<CandidateItem>(PanelTuning.RECOMMEND_WORDS)
+        val tier2Words = ArrayList<CandidateItem>(PanelTuning.RECOMMEND_WORDS)
+        val chars = ArrayList<CandidateItem>(PanelTuning.RECOMMEND_CHARS)
+        var minSeenEnd = Int.MAX_VALUE
+        var inTier2 = false
 
-        fun addItem(item: CandidateItem) {
-            if (item.text.isEmpty() || !seen.add(item.text)) return
-            val isWord = CandidateRanking.isWordLike(item.text) ||
-                (item.text.length >= 2 && item.comment.isNotBlank() && item.text.any { it.isLetter() })
-            val isChar = CandidateRanking.isSingleCjkChar(item.text)
-            if (!isWord && !isChar) return
-            if (isChar) {
-                if (charCount >= PanelTuning.RECOMMEND_CHARS) return
-                charCount++
-            }
-            out.add(item)
+        fun addChar(item: CandidateItem) {
+            if (item.text.length != 1 || !seen.add(item.text)) return
+            if (chars.size < PanelTuning.RECOMMEND_CHARS) chars.add(item)
         }
 
-        limitLongSentences(CandidateRanking.fullBarOrder(engineCandidates), maxLongSentences = 1)
-            .forEach(::addItem)
-        fallbackChars.forEach(::addItem)
-        return out
+        limitLongSentences(CandidateRanking.fullBarOrder(engineCandidates), maxLongSentences = 1).forEach { item ->
+            if (item.text.isEmpty()) return@forEach
+            val spanEnd = item.engineSpan?.end ?: item.inputSpan?.end
+            if (spanEnd != null && spanEnd > 0) {
+                if (!inTier2 && minSeenEnd != Int.MAX_VALUE && spanEnd > minSeenEnd + 1) {
+                    inTier2 = true
+                } else if (!inTier2 && spanEnd < minSeenEnd) {
+                    minSeenEnd = spanEnd
+                }
+            }
+            val isWord = CandidateRanking.isWordLike(item.text) ||
+                (item.text.length >= 2 && item.comment.isNotBlank() && item.text.any { it.isLetter() })
+            when {
+                isWord -> {
+                    if (!seen.add(item.text)) return@forEach
+                    if (!inTier2) {
+                        tier1Words.add(item)
+                    } else if (tier2Words.size < PanelTuning.RECOMMEND_WORDS) {
+                        tier2Words.add(item)
+                    }
+                }
+                CandidateRanking.isSingleCjkChar(item.text) -> addChar(item)
+            }
+        }
+        fallbackChars.forEach(::addChar)
+        val words = if (tier1Words.isNotEmpty()) tier1Words else tier2Words
+        return words + chars
     }
 
     /** 長句前綴成句保底：不搶佔 #0，重綁 inputSpan 確保可點擊截斷；候選條與面板分層配額。 */

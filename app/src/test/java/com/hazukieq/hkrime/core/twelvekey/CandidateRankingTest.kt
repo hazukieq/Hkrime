@@ -171,17 +171,25 @@ class CandidateRankingTest {
     }
 
     @Test
-    fun `recommend preserves strict engine order without promoting tail abbrevs`() {
+    fun `recommend puts tier1 words before chars and suppresses tier2 abbrevs when tier1 words exist`() {
         fun cjk(n: Int): Char = (0x4E00 + n).toChar()
-        val fullWords = (1..5).map { i -> item("${cjk(i)}${cjk(i + 200)}", index = i) }
-        val fullSingles = (1..10).map { i -> item("${cjk(i + 900)}", index = 100 + i) }
-        val tailAbbrevs = (1..5).map { i -> item("${cjk(i)}${cjk(i + 1)}${cjk(i + 2)}${cjk(i + 3)}", index = 300 + i) }
-        val recommend = TwelveKeySnapshotBuilder.recommendWords(fullWords + fullSingles + tailAbbrevs, emptyList())
-        assertEquals(20, recommend.size)
-        // 嚴格保持引擎 Tier-1 全拼詞 → Tier-1 單字 → Tier-2 簡拼原序，絕不把尾部 4 字簡拼提到全拼二字詞前
-        assertEquals(fullWords.map { it.text }, recommend.take(5).map { it.text })
-        assertEquals(fullSingles.map { it.text }, recommend.subList(5, 15).map { it.text })
-        assertEquals(tailAbbrevs.map { it.text }, recommend.subList(15, 20).map { it.text })
+        fun withSpan(text: String, end: Int, idx: Int) = CandidateItem(
+            text = text,
+            comment = "",
+            index = idx,
+            inputSpan = com.hazukieq.hkrime.core.panel.InputCodeSpan(code = "ABCABD", end = end, reading = ""),
+        )
+        val tier1Words = listOf(
+            withSpan("回复", end = 6, idx = 0),
+            withSpan("恢复", end = 6, idx = 1),
+        )
+        val tier1Singles = (1..10).map { i -> withSpan("${cjk(i + 900)}", end = 3, idx = 10 + i) }
+        // Tier-2 簡拼跨度從 3 回跳回 6，應被壓制，絕不與單字形成「詞→字→詞」三明治
+        val tier2Abbrevs = (1..5).map { i -> withSpan("${cjk(i)}${cjk(i + 1)}${cjk(i + 2)}${cjk(i + 3)}", end = 6, idx = 100 + i) }
+        val recommend = TwelveKeySnapshotBuilder.recommendWords(tier1Words + tier1Singles + tier2Abbrevs, emptyList())
+        assertEquals(12, recommend.size)
+        assertEquals(listOf("回复", "恢复"), recommend.take(2).map { it.text })
+        assertEquals(tier1Singles.map { it.text }, recommend.drop(2).map { it.text })
     }
 
     @Test
