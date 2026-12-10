@@ -22,7 +22,7 @@ class UiThemeAndKeyboardDslTest {
 
         // Row 1..3: left column is system-reserved fixed sidebar (15%); DSL declares 4 atoms (17.5%) + right functional (15%)
         assertEquals(true, spec.syllableSidebar?.enabled)
-        assertEquals(15f, spec.syllableSidebar?.widthPercent ?: 0f, 0.01f)
+        assertEquals(17.5f, spec.syllableSidebar?.widthPercent ?: 0f, 0.01f)
         for (r in 0..2) {
             val row = spec.rows[r].keys
             assertEquals(5, row.size)

@@ -97,7 +97,7 @@ class AllSchemasAndUiRegressionTest {
         val hakka = BuiltinKeyboardSpecs.hakka12Key
         assertEquals(4, hakka.rows.size)
         assertEquals(true, hakka.syllableSidebar?.enabled)
-        assertEquals(15f, hakka.syllableSidebar?.widthPercent ?: 0f, 0.01f)
+        assertEquals(17.5f, hakka.syllableSidebar?.widthPercent ?: 0f, 0.01f)
         val expectedCore = listOf(
             listOf("nz", "qt", "abc", "def"),
             listOf("ng", "ghi", "kl", "mno"),
@@ -111,14 +111,14 @@ class AllSchemasAndUiRegressionTest {
             for (c in 0..3) {
                 val key = row[c]
                 assertEquals(expectedCore[r][c], key.label)
-                assertEquals(17.5f, key.weight, 0.01f)
+                assertEquals(16.875f, key.weight, 0.01f)
                 assertEquals(KeyRole.PRIMARY, key.role)
                 assertTrue("core key ${key.label} must declare atoms", key.atoms.isNotEmpty())
             }
         }
         val bottom = hakka.rows[3].keys
         assertEquals(5, bottom.size)
-        assertEquals(listOf(15f, 17.5f, 35f, 17.5f, 15f), bottom.map { it.weight })
+        assertEquals(listOf(17.5f, 16.875f, 33.75f, 16.875f, 15f), bottom.map { it.weight })
         assertEquals("Menu", bottom[0].longClick)
         assertEquals(KeyRole.ACCENT, bottom[4].role)
     }

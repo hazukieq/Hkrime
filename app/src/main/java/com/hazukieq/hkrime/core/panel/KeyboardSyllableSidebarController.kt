@@ -8,6 +8,7 @@ import android.view.View
 import android.widget.FrameLayout
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.hazukieq.hkrime.R
@@ -196,8 +197,16 @@ class KeyboardSyllableSidebarController(
             adapter.setCompactWidthPx(targetRect.width())
             val innerH = (rect.height() - view.paddingTop - view.paddingBottom).coerceAtLeast(0)
             if (innerH > 0) {
-                adapter.setCompactItemHeightPx(innerH / 4)
+                // 遵循 Material Design 3 (48dp) / Apple HIG (44pt) 最小觸控目標高度規範：
+                // 每行不低於 48dp，同時露出第 4 項微邊緣作為自然滾動視覺暗示。
+                val minTargetPx = Math.round(48f * density)
+                adapter.setCompactItemHeightPx(maxOf(minTargetPx, innerH / 4))
             }
+            // 向 Android 10+ 系統聲明左側欄為返回手勢排除區，防止左緣點擊/滾動被系統返回攔截
+            ViewCompat.setSystemGestureExclusionRects(
+                view,
+                listOf(Rect(0, 0, targetRect.width(), targetRect.height())),
+            )
         }
 
         if (rows.isNotEmpty()) {

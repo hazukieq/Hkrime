@@ -289,8 +289,10 @@ public class Keyboard {
       final int sidebarSlotPx =
           reserveLeft ? (int) Math.round(sidebarWidthPct * mDisplayWidth / 100.0) : 0;
       if (reserveLeft && sidebarSlotPx > gap) {
-        int sLeft = gap / 2;
-        int sRight = sidebarSlotPx - gap / 2;
+        // 遵循 Material Design 3 / Apple HIG 螢幕邊緣安全留白（6dp），避開手機殼凸邊與系統左側返回手勢死區
+        int edgeInsetPx = Math.round(6f * density);
+        int sLeft = Math.max(gap / 2, edgeInsetPx);
+        int sRight = Math.max(sLeft + 1, sidebarSlotPx - gap / 2);
         if (mLeftSidebarRect == null) {
           mLeftSidebarRect = new Rect(sLeft, y, sRight, y + rowHeight);
         } else {
