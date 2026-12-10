@@ -41,10 +41,8 @@ import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
-import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.PopupWindow;
-import android.widget.TextView;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -54,7 +52,6 @@ import com.hazukieq.hkrime.R;
 import com.hazukieq.hkrime.core.Rime;
 import com.hazukieq.hkrime.data.AppPrefs;
 import com.hazukieq.hkrime.data.Config;
-import com.hazukieq.hkrime.databinding.KeyboardKeyPreviewBinding;
 import com.hazukieq.hkrime.ime.enums.KeyEventType;
 import com.hazukieq.hkrime.ime.lifecycle.CoroutineScopeJava;
 import com.hazukieq.hkrime.ui.keyboard.KeyRole;
@@ -123,7 +120,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
 
   private static final boolean DEBUG = false;
   private static final int NOT_A_KEY = -1;
-  private static final int[] LONG_PRESSABLE_STATE_SET = {android.R.attr.state_long_pressable};
 
   private Keyboard mKeyboard;
   private int mCurrentKeyIndex = NOT_A_KEY;
@@ -139,10 +135,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
   private float mBackgroundDimAmount;
   // private Drawable mBackground;
 
-  private final TextView mPreviewText;
-  private final PopupWindow mPreviewPopup;
-  private int mPreviewOffset;
-  private int mPreviewHeight;
   // Working variable
   private final int[] mCoordinates = new int[2];
 
@@ -157,19 +149,13 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
   /** Listener for {@link OnKeyboardActionListener}. */
   private OnKeyboardActionListener mKeyboardActionListener;
 
-  private static final int MSG_SHOW_PREVIEW = 1;
-  private static final int MSG_REMOVE_PREVIEW = 2;
   private static final int MSG_REPEAT = 3;
   private static final int MSG_LONGPRESS = 4;
 
-  private static final int DELAY_BEFORE_PREVIEW = 0;
-  private static final int DELAY_AFTER_PREVIEW = 70;
   private static final int DEBOUNCE_TIME = 70;
 
   private int mVerticalCorrection;
   private int mProximityThreshold;
-
-  private boolean mShowPreview = true;
 
   private int mLastX;
   private int mLastY;
@@ -214,7 +200,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
   private int mLastSentIndex;
   private long mLastTapTime;
   private static int MULTI_TAP_INTERVAL = 800; // milliseconds
-  private final StringBuilder mPreviewLabel = new StringBuilder(1);
 
   /** 複用 FontMetrics：官方文檔註明 `getFontMetrics()` 每次都 Allocates a new FontMetrics。 */
   private final Paint.FontMetrics mSymbolFontMetrics = new Paint.FontMetrics();
@@ -322,12 +307,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
       final KeyboardView mKeyboardView = getOwnerInstanceOrNull();
       if (mKeyboardView == null) return;
       switch (msg.what) {
-        case MSG_SHOW_PREVIEW:
-          mKeyboardView.showKey(msg.arg1, msg.arg2);
-          break;
-        case MSG_REMOVE_PREVIEW:
-          mKeyboardView.mPreviewText.setVisibility(INVISIBLE);
-          break;
         case MSG_REPEAT:
           if (mKeyboardView.repeatKey()) {
             Message repeat = Message.obtain(this, MSG_REPEAT);
@@ -359,14 +338,11 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
     mKeyTextSize = config.getPixel("key_text_size", 22);
     mVerticalCorrection = config.getPixel("vertical_correction");
     setProximityCorrectionEnabled(config.getBoolean("proximity_correction"));
-    mPreviewOffset = config.getPixel("preview_offset");
-    mPreviewHeight = config.getPixel("preview_height");
     mLabelTextSize = config.getPixel("key_long_text_size");
     if (mLabelTextSize == 0) mLabelTextSize = mKeyTextSize;
 
     mBackgroundDimAmount = config.getFloat("background_dim_amount");
     mShadowRadius = config.getFloat("shadow_radius");
-    final float mRoundCorner = config.getFloat("round_corner");
 
     mKeyBackColor = new StateListDrawable();
     mKeyBackColor.addState(
@@ -391,24 +367,10 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
               config.getColor("key_text_color")
             });
 
-    final Integer color = config.getColor("preview_text_color");
-    if (color != null) mPreviewText.setTextColor(color);
-    final Integer previewBackColor = config.getColor("preview_back_color");
-    if (previewBackColor != null) {
-      final GradientDrawable background = new GradientDrawable();
-      background.setColor(previewBackColor);
-      background.setCornerRadius(mRoundCorner);
-      mPreviewText.setBackground(background);
-    }
-    final int mPreviewTextSizeLarge = config.getInt("preview_text_size");
-    mPreviewText.setTextSize(mPreviewTextSizeLarge);
-    mShowPreview = false;
-
     mPaint.setTypeface(config.getFont("key_font"));
     mPaintSymbol.setTypeface(config.getFont("symbol_font"));
     mPaintSymbol.setColor(key_symbol_color);
     mPaintSymbol.setTextSize(mSymbolSize);
-    mPreviewText.setTypeface(config.getFont("preview_font"));
 
     REPEAT_INTERVAL = config.getRepeatInterval();
     REPEAT_START_DELAY = config.getLongTimeout() + 1;
@@ -452,7 +414,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
   public KeyboardView(final Context context, final AttributeSet attrs) {
     super(context, attrs);
 
-    mPreviewText = KeyboardKeyPreviewBinding.inflate(LayoutInflater.from(context)).getRoot();
     mPaint = new Paint();
     mPaint.setAntiAlias(true);
     mPaint.setTextAlign(Align.CENTER);
@@ -460,11 +421,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
     mPaintSymbol.setAntiAlias(true);
     mPaintSymbol.setTextAlign(Align.CENTER);
     // reset(context);
-
-    mPreviewPopup = new PopupWindow(context);
-    mPreviewPopup.setContentView(mPreviewText);
-    mPreviewPopup.setBackgroundDrawable(null);
-    mPreviewPopup.setTouchable(false);
 
     mPopupLayout = R.layout.keyboard_popup_keyboard;
     mPopupKeyboard = new PopupWindow(context);
@@ -492,13 +448,7 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
 
   private void setKeyboardBackground() {
     if (mKeyboard == null) return;
-    Drawable d = mPreviewText.getBackground();
-    if (d instanceof GradientDrawable) {
-      ((GradientDrawable) d).setCornerRadius(mKeyboard.getRoundCorner());
-      mPreviewText.setBackground(d);
-    }
-    d = mKeyboard.getBackground();
-    setBackground(d);
+    setBackground(mKeyboard.getBackground());
   }
 
   /**
@@ -671,27 +621,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
     return false;
   }
 
-  /**
-   * Enables or disables the key feedback popup. This is a popup that shows a magnified version of
-   * the depressed key. By default the preview is enabled.
-   *
-   * @param previewEnabled whether or not to enable the key feedback popup
-   * @see #isPreviewEnabled()
-   */
-  public void setPreviewEnabled(final boolean previewEnabled) {
-    mShowPreview = previewEnabled;
-  }
-
-  /**
-   * Returns the enabled state of the key feedback popup.
-   *
-   * @return whether or not the key feedback popup is enabled
-   * @see #setPreviewEnabled(boolean)
-   */
-  public boolean isPreviewEnabled() {
-    return mShowPreview;
-  }
-
   // public void setVerticalCorrection(int verticalOffset) {}
 
   private void setPopupParent(final View v) {
@@ -701,9 +630,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
   private void setPopupOffset(final int x, final int y) {
     mMiniKeyboardOffsetX = x;
     mMiniKeyboardOffsetY = y;
-    if (mPreviewPopup.isShowing()) {
-      mPreviewPopup.dismiss();
-    }
   }
 
   /**
@@ -1202,7 +1128,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
 
   private void showPreview(final int keyIndex, final int type) {
     final int oldKeyIndex = mCurrentKeyIndex;
-    final PopupWindow previewPopup = mPreviewPopup;
 
     mCurrentKeyIndex = keyIndex;
     // Release the old key and press the new key
@@ -1219,95 +1144,10 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
         invalidateKey(mCurrentKeyIndex);
       }
     }
-    // If key changed and preview is on ...
-    if (oldKeyIndex != mCurrentKeyIndex && mShowPreview) {
-      mHandler.removeMessages(MSG_SHOW_PREVIEW);
-      if (previewPopup.isShowing()) {
-        if (keyIndex == NOT_A_KEY) {
-          mHandler.sendMessageDelayed(
-              mHandler.obtainMessage(MSG_REMOVE_PREVIEW), DELAY_AFTER_PREVIEW);
-        }
-      }
-      if (keyIndex != NOT_A_KEY) {
-        if (previewPopup.isShowing() && mPreviewText.getVisibility() == VISIBLE) {
-          // Show right away, if it's already visible and finger is moving around
-          showKey(keyIndex, type);
-        } else {
-          mHandler.sendMessageDelayed(
-              mHandler.obtainMessage(MSG_SHOW_PREVIEW, keyIndex, type), DELAY_BEFORE_PREVIEW);
-        }
-      }
-    }
   }
 
   private void showPreview(final int keyIndex) {
     showPreview(keyIndex, 0);
-  }
-
-  private void showKey(final int keyIndex, final int type) {
-    final PopupWindow previewPopup = mPreviewPopup;
-    final Key[] keys = mKeys;
-    if (keyIndex < 0 || keyIndex >= mKeys.length) return;
-    final Key key = keys[keyIndex];
-    mPreviewText.setCompoundDrawables(null, null, null, null);
-    mPreviewText.setText(applyIpaKeycapLabel(key.getPreviewText(type)));
-    mPreviewText.measure(
-        MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
-        MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-    final int popupWidth =
-        Math.max(
-            mPreviewText.getMeasuredWidth(),
-            key.getWidth() + mPreviewText.getPaddingLeft() + mPreviewText.getPaddingRight());
-    final int popupHeight = mPreviewHeight;
-    final ViewGroup.LayoutParams lp = mPreviewText.getLayoutParams();
-    if (lp != null) {
-      lp.width = popupWidth;
-      lp.height = popupHeight;
-    }
-    int mPopupPreviewY;
-    int mPopupPreviewX;
-    boolean mPreviewCentered = false;
-    if (!mPreviewCentered) {
-      mPopupPreviewX = key.getX() - mPreviewText.getPaddingLeft() + getPaddingLeft();
-      mPopupPreviewY = key.getY() - popupHeight + mPreviewOffset;
-    } else {
-      // TODO: Fix this if centering is brought back
-      mPopupPreviewX = 160 - mPreviewText.getMeasuredWidth() / 2;
-      mPopupPreviewY = -mPreviewText.getMeasuredHeight();
-    }
-    mHandler.removeMessages(MSG_REMOVE_PREVIEW);
-    getLocationInWindow(mCoordinates);
-    mCoordinates[0] += mMiniKeyboardOffsetX; // Offset may be zero
-    mCoordinates[1] += mMiniKeyboardOffsetY; // Offset may be zero
-
-    // Set the preview background state
-    mPreviewText
-        .getBackground()
-        .setState(key.getPopupResId() != 0 ? LONG_PRESSABLE_STATE_SET : EMPTY_STATE_SET);
-    mPopupPreviewX += mCoordinates[0];
-    mPopupPreviewY += mCoordinates[1];
-
-    // If the popup cannot be shown above the key, put it on the side
-    getLocationOnScreen(mCoordinates);
-    if (mPopupPreviewY + mCoordinates[1] < 0) {
-      // If the key you're pressing is on the left side of the keyboard, show the popup on
-      // the right, offset by enough to see at least one key to the left/right.
-      if (key.getX() + key.getWidth() <= getWidth() / 2) {
-        mPopupPreviewX += (int) (key.getWidth() * 2.5);
-      } else {
-        mPopupPreviewX -= (int) (key.getWidth() * 2.5);
-      }
-      mPopupPreviewY += popupHeight;
-    }
-
-    if (previewPopup.isShowing()) {
-      // previewPopup.update(mPopupPreviewX, mPopupPreviewY, popupWidth, popupHeight);
-      previewPopup.dismiss(); // 禁止窗口動畫
-    }
-    previewPopup.setWidth(popupWidth);
-    previewPopup.setHeight(popupHeight);
-    previewPopup.showAtLocation(mPopupParent, Gravity.NO_GRAVITY, mPopupPreviewX, mPopupPreviewY);
-    mPreviewText.setVisibility(VISIBLE);
   }
 
   /**
@@ -1728,9 +1568,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
   }
 
   public void closing() {
-    if (mPreviewPopup.isShowing()) {
-      mPreviewPopup.dismiss();
-    }
     removeMessages();
 
     dismissPopupKeyboard();
@@ -1740,7 +1577,6 @@ public class KeyboardView extends View implements View.OnClickListener, Coroutin
   private void removeMessages() {
     mHandler.removeMessages(MSG_REPEAT);
     mHandler.removeMessages(MSG_LONGPRESS);
-    mHandler.removeMessages(MSG_SHOW_PREVIEW);
   }
 
   @Override
