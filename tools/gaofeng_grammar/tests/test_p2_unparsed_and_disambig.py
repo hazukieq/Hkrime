@@ -65,3 +65,46 @@ def test_p2_former_unparsed_constructions(engine, paper_rows):
     # #457 & #458 paired 一...著... construction
     assert engine.parse(paper_rows[457])["expression"] == "主谓(其, 一就(一, 讲, 著, 冇时停))"
     assert engine.parse(paper_rows[458])["expression"] == "一就(一, 看, 著, 晓)"
+
+
+def test_low_level_lexical_cost_and_topic_invariants(engine):
+    # 1-5: Verified V_COMP not split at 得, intact OPEN words not shredded into 1+1,
+    # multi-POS ADV preserved by Pass 3b, 4-char modal IME phrase decomposed,
+    # and comma-separated subjectless clause recovers revocable topic subject.
+    s = "吾觉得今那训练出来个模型效果系比较得利矣个，希望后续通过微调可以得到一只理想个方言模型"
+    res = engine.parse(s)
+    assert res["complete"]
+    expr = res["expression"]
+    assert "宾语从句(觉得," in expr
+    assert "得补(觉, 得" not in expr
+    assert "主谓(理, 想)" not in expr
+    assert "时间限定(后, 续)" not in expr
+    assert "复合名词(方言, 模型)" in expr
+    assert "定中(理想, 个, 复合名词(方言, 模型))" in expr
+    assert "可以得到" not in expr
+
+    # Pass 3b preserves ADV on multi-POS d|v words before PART_POT
+    doc = engine.analyze(s)
+    cmp_cohort = next(c for cl in doc.clauses for c in cl.cohorts if c.surface == "比较")
+    assert any(r.pos == "ADV" for r in cmp_cohort.readings)
+
+    # Comma-separated subjectless clause recovers revocable inferred topic subject `吾`
+    assert any(
+        r["role"] == "主项" and r["source"] == [0, 1] and r.get("inferred")
+        for r in res["references"]
+    )
+    assert any(
+        arg["role"] == "主项"
+        and arg["realization"] == "topic"
+        and arg["certainty"] == "inferred"
+        for ev in res["events"]
+        for arg in ev["arguments"]
+    )
+
+    # Sentence-final boundary (`。`) must isolate independent sentences (no topic leakage)
+    s_split = "吾转屋家矣。希望明日好天。"
+    res_split = engine.parse(s_split)
+    assert not any(
+        r["role"] == "主项" and r["source"] == [0, 1] and r.get("inferred")
+        for r in res_split["references"]
+    )

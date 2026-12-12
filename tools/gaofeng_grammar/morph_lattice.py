@@ -448,6 +448,20 @@ class MorphemeLatticeBuilder:
                     continue
                 if len(w) == 4 and freq < 5_000:
                     continue
+                # Compositional guard for unverified 3-4 char IME phrases (e.g. `可以得到`, `应该注意`, `已经开始`):
+                # never swallow a phrase whose 2-char prefix or suffix is an attested modal/adverb/conjunction/preposition/negator.
+                if len(w) >= 3 and w not in self.static_pos:
+                    _comp_func_pos = {"V_MOD", "ADV", "ADV_DEG", "ADV_FOCUS", "ADV_SCOPE", "ADV_ADD", "PREP", "CONJ", "CONJ_COND", "CONJ_ADVERS", "CONJ_CAUSE", "NEG", "V_COP", "PRON"}
+                    _comp_modals = {"可以", "能够", "应该", "必须", "需要", "愿意", "可能", "已经", "正在", "一直", "继续", "开始", "准备", "打算"}
+                    _pre2, _suf2 = w[:2], w[-2:]
+                    if (
+                        _pre2 in _comp_modals
+                        or any(r.pos in _comp_func_pos for r in self.lexicon.get(_pre2, ()))
+                        or any(r.pos in _comp_func_pos for r in self.lexicon.get(_suf2, ()))
+                        or self.static_pos.get(_pre2, "") in ("d", "p", "c", "r")
+                        or self.static_pos.get(_suf2, "") in ("d", "p", "c", "r")
+                    ):
+                        continue
                 cn_mass = float(freq)
                 if w in self.lexicon:
                     if cn_mass > self.word_mass.get(w, 0.0):

@@ -520,19 +520,26 @@ class GaofengGrammarEngine:
             r = c.primary
             if r is None or r.provenance == "grammar_18ch":
                 continue
-            if r.pos in ("V", "N_LOC", "LOC", "N_TIME", "PRON", "SFP"):
+            # Only promote open-class content words (OPEN/N/ADJ/LEX_CHAR/N_STD);
+            # never overwrite or strip functional/adverbial/prepositional POS (e.g. ADV in `d|v`).
+            if r.pos not in ("OPEN", "N", "ADJ", "LEX_CHAR", "N_STD"):
                 continue
             if r.features.get("SEMTYPE") in CONCRETE_NOUN_TYPES:
                 continue
             prev_trig = i > 0 and cohorts[i - 1].surface in VP_PRE_TRIGGERS
             next_trig = i + 1 < n and cohorts[i + 1].primary is not None and cohorts[i + 1].primary.pos in VP_POST_POS
             if prev_trig or next_trig:
-                promoted = MorphemeReading(
-                    surface=r.surface, lemma=r.lemma, pos="V",
-                    features=r.features, pinyin=r.pinyin, gloss=r.gloss,
-                    provenance=r.provenance, chapter_ref=r.chapter_ref, confidence=r.confidence,
-                )
-                c.readings = [promoted] + [x for x in c.readings if x != r]
+                existing_v = next((x for x in c.readings if x.pos == "V"), None)
+                if existing_v is not None:
+                    c.readings = [existing_v] + [x for x in c.readings if x != existing_v]
+                else:
+                    promoted = MorphemeReading(
+                        surface=r.surface, lemma=r.lemma, pos="V",
+                        features=r.features, pinyin=r.pinyin, gloss=r.gloss,
+                        provenance=r.provenance, chapter_ref=r.chapter_ref, confidence=r.confidence,
+                    )
+                    # Preserve original reading(s) as fallback for global chart disambiguation
+                    c.readings = [promoted] + list(c.readings)
                 c.trace.append("PASS3B_CTX_POS->V")
         return cohorts
 

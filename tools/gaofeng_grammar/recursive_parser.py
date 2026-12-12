@@ -125,7 +125,7 @@ def _grammar():
     add("V", "异文词", "V:词1 SLASH:分隔 V:词2")
     add("VP", "一就", "ONCE:前标 VP:前项 THEN:后标 VP:后项")
     add("VP", "一就", "ONCE:前标 VP:前项 THEN:后标 MOD:后项", 1)
-    add("NP", "复合名词", "N:前项 N:后项", 3)
+    add("NP", "复合名词", "N:前项 N:后项", 2)
     add("NP", "复合名词", "N:前项 N_TAIL:后项")
     add("NP", "派生词", "ADJ:词干 SFX_HUMAN:后缀")
     add("NP", "派生词", "V:词干 SFX_HUMAN:后缀", 1)
@@ -156,7 +156,7 @@ def _grammar():
     add("OP", "尝试", "H:谓核 TRY:标记")
     add("VP", "动宾", "H:谓核 NP:对象")
     add("VP", "动宾", "OP:谓核 NP:对象")
-    add("VP", "宾语从句", "V_COMP:谓核 S:从句", 2)
+    add("VP", "宾语从句", "V_COMP:谓核 S:从句", 0)
     add("VP", "宾语从句", "OP_COMP:谓核 S:从句", 2)
     add("OP_COMP", "完成", "V_COMP:谓核 PERF:标记")
     add("OP_COMP", "持续", "V_COMP:谓核 DUR:标记")
@@ -444,9 +444,13 @@ def categories(r: MorphemeReading):
     if pos == "WORD_STD":
         yield "N", 2
     if pos == "OPEN":
-        yield "N", 2
+        yield "N", 1
+        yield "ADJ", 2
         yield "V", 3
-        yield "ADJ", 4
+    if pos == "V" and r.surface in (
+        "可以", "能够", "应该", "必须", "需要", "愿意", "敢", "肯", "能", "会",
+    ):
+        yield "MOD", 0
     if pos == "V" and r.surface in (
         "讲", "说", "知", "知道", "惗", "想", "希望", "觉得", "认为", "相信",
         "认可", "发现", "记得", "忘记", "担心", "害怕", "怕", "念", "听", "看",
@@ -646,7 +650,7 @@ class Chart:
                 ),
             )
 
-    def frames(self, surface, start, *, origin="frame"):
+    def frames(self, surface, start, cost=0, *, origin="frame"):
         for cat, ref in RECURSIVE_FRAMES.get(surface, ()):
             if self.trace:
                 self.diagnostics["seed"]["lex_edges"].append(
@@ -658,13 +662,13 @@ class Chart:
                         "pinyin": "",
                         "gloss": "",
                         "source": ref,
-                        "base_cost": 0,
+                        "base_cost": cost,
                         "category_penalty": 0,
-                        "total_cost": 0,
+                        "total_cost": cost,
                         "origin": origin,
                     }
                 )
-            self.put(cat, Node(cat, start, start + len(surface), source=ref))
+            self.put(cat, Node(cat, start, start + len(surface), cost, source=ref))
 
     def seed(self, clause, lexicon, pivots, conditional, *, skip_start=None):
         cohorts = clause.cohorts
@@ -753,17 +757,31 @@ class Chart:
             self.frames(c.surface, c.start)
             self.valency_frames(c.surface, c.start)
             original = lexicon.get(c.surface, ())
+            is_verified_lex_verb = (
+                len(c.surface) >= 2
+                and any(
+                    x.pos == "V" and x.confidence >= 0.70 and x.provenance != "oov_char"
+                    for x in original
+                )
+            )
             for i, r in enumerate(c.readings):
                 penalty = min(i, 2)
                 if r.pos == "V" and any(x.pos == "NUM" for x in original):
                     penalty += 5
-                if r.pos == "V" and any(
-                    x.pos == "PART_POT" for x in lexicon.get(c.surface[1:], ())
+                if (
+                    r.pos == "V"
+                    and not is_verified_lex_verb
+                    and any(
+                        x.pos == "PART_POT" for x in lexicon.get(c.surface[1:], ())
+                    )
                 ):
                     penalty += 2
                 if r.pos == "V" and r.features.get("CN_FREQ"):
                     penalty += 2
-                if r.features.get("LEXICAL_OPEN"):
+                # LEXICAL_OPEN penalty (+3) only applies to fused V+开 paper_dict entries
+                # (e.g. 行开), NOT to honest OPEN-class words which already pay their
+                # category cost in categories().
+                if r.pos != "OPEN" and r.features.get("LEXICAL_OPEN"):
                     penalty += 3
                 if (
                     r.pos == "V"
@@ -925,19 +943,50 @@ class Chart:
                         )
                     continue
                 boundary = (
-                    any(r.pos == "ASP" for r in left)
-                    and any(r.pos == "CLF" for r in right)
-                    or any(r.pos == "PART_POT" for r in right)
+                    any(r.pos == "ASP" for r in right)
+                    or (
+                        any(r.pos == "ASP" for r in left)
+                        and any(r.pos == "CLF" for r in right)
+                    )
+                    or (
+                        (
+                            any(r.pos == "V_MOD" for r in left)
+                            and not any(r.pos == "PART_POT" for r in left)
+                            or any(
+                                cat == "MOD"
+                                for cat, _ in RECURSIVE_FRAMES.get(left_text, ())
+                            )
+                        )
+                        and any(r.pos == "V" for r in right)
+                    )
+                    or (
+                        any(r.pos == "V_EXIST" for r in left)
+                        and any(r.pos == "NUM" for r in right)
+                    )
+                    or (
+                        not is_verified_lex_verb
+                        and any(r.pos == "PART_POT" for r in right)
+                    )
                     or (
                         any(r.pos == "V" for r in left)
                         and any(r.pos == "P_DAT" for r in right)
+                    )
+                    or (
+                        any(
+                            cat == "ONCE"
+                            for cat, _ in RECURSIVE_FRAMES.get(left_text, ())
+                        )
+                        and any(r.pos == "V" for r in right)
                     )
                     or (
                         any(r.pos == "ADV_FOCUS" for r in left)
                         and any(r.pos in ("V", "V_EXIST") for r in right)
                     )
                 )
-                split_cost = 0 if boundary or discourse_boundary else 1
+                # Non-grammatical splits must cost strictly more than keeping an intact
+                # OPEN word (N:+1, V/ADJ:+2), so intact words are never shredded into
+                # accidental 1+1 char parses unless needed as a fallback.
+                split_cost = 0 if boundary or discourse_boundary else 3
                 if self.trace:
                     self.diagnostics["seed"]["splits"].append(
                         {
@@ -950,8 +999,8 @@ class Chart:
                             "split_cost": split_cost,
                         }
                     )
-                self.frames(left_text, c.start, origin="split_frame_left")
-                self.frames(right_text, cut, origin="split_frame_right")
+                self.frames(left_text, c.start, split_cost, origin="split_frame_left")
+                self.frames(right_text, cut, split_cost, origin="split_frame_right")
                 self.valency_frames(
                     left_text, c.start, split_cost, origin="split_valency_left"
                 )
@@ -1460,10 +1509,58 @@ def build_events_and_references(node: Node, text: str = ""):
         a = dict(n.args)
         next_path = (*path, n.op)
 
-        # Isolate independent discourse units, alternatives, and slash variants.
-        if n.op in ("话语", "选择", "并列", "异文"):
+        # Isolate alternatives, coordinations, and slash variants completely.
+        if n.op in ("选择", "并列", "异文"):
             for _, child in n.args:
                 visit(child, None, next_path)
+            return
+
+        # For `话语`, isolate across sentence-final boundaries (`。？！?!\n/`),
+        # while allowing revocable inferred topic-subject recovery for subjectless
+        # comma-separated clauses within the same sentence.
+        if n.op == "话语":
+            topic_subj: Node | None = None
+            prev_child: Node | None = None
+            for _, child in n.args:
+                if prev_child is not None and text:
+                    sep = text[prev_child.end : child.start]
+                    if any(ch in sep for ch in "。？！?!\n/"):
+                        topic_subj = None
+                child_subj: Node | None = None
+                core_child = child
+                while core_child.op == "句尾" and core_child.args:
+                    nxt = dict(core_child.args).get("范围")
+                    if nxt is None or nxt is core_child:
+                        break
+                    core_child = nxt
+                if core_child.op == "主谓":
+                    ca = dict(core_child.args)
+                    topic_subj = ca.get("主项")
+                elif (
+                    topic_subj is not None
+                    and topic_subj.end <= child.start
+                    and core_child.op not in ("主谓", "话题", "并列", "选择", "异文", "话语")
+                    and core_child.args
+                ):
+                    c_head = _unwrap_head(core_child)
+                    if c_head is not None and c_head.op not in ("NP", "PRO", "N", "TIME", "LOC"):
+                        child_subj = topic_subj
+                        add_edge(
+                            "主项",
+                            (topic_subj.start, topic_subj.end),
+                            (core_child.start, core_child.end),
+                            inferred=True,
+                        )
+                        c_ev = get_event(c_head, next_path)
+                        c_ev.bind(
+                            "主项",
+                            (topic_subj.start, topic_subj.end),
+                            realization="topic",
+                            certainty="inferred",
+                            scope_path=next_path,
+                        )
+                visit(child, child_subj, next_path)
+                prev_child = child
             return
 
         # 0. Correlative wh-manner binding (each variant binds its own pair)
