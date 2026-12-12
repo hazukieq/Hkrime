@@ -173,6 +173,8 @@ def _grammar():
     add("VP", "副词修饰", "DEG:修饰 V:范围", 1)
     add("ROOT", "句尾", "TIME:范围 TAIL:尾串", 2)
     add("VP", "判断", "COP:标记 NP:表语")
+    add("VP", "否定判断", "NEG_COP:标记 NP:表语")
+    add("VP", "否定判断", "NEG_COP:标记 VP:表语", 1)
     add("VP", "处所谓语", "PREP:标记 NP:位置", 2)
     add("VP", "介词修饰", "PREP:介词 NP:介宾 VP:范围")
     add("PREP_ASP", "持续", "PREP:谓核 DUR:标记")
@@ -236,6 +238,9 @@ def _grammar():
     add("S", "连字焦点", "FOCUS_PREP:标记 NP:焦点 VP:范围")
     add("ROOT", "句际承接", "CLAUSE_CONN:连接 BODY:范围")
     add("ROOT", "句际承接", "CLAUSE_CONN:连接 ROOT:范围", 1)
+    add("VP", "连词修饰", "CLAUSE_CONN:连接 VP:范围", 1)
+    add("VP", "并列谓语", "VP:左项 CLAUSE_CONN:连接 VP:右项", 2)
+    add("VP", "选择谓语", "VP:左项 ALT:标记 VP:右项", 1)
     add("S", "时间限定", "TIME:时间 S:范围")
     add("S", "话题", "NP:话题 S:述题", 5)
     add("S", "话题", "VP:话题 NEG_PAIR:述题", 4)
@@ -273,15 +278,20 @@ POS = {
     "INTERJ": "ROOT",
     "CONFIRM": "CONFIRM",
     "DISCOURSE": "DISCOURSE",
+    "DISC": "DISCOURSE",
     "N": "N",
     "N_STD": "N",
     "N_LOC": "N",
+    "N_STAGE": "N",
     "LOC": "N",
     "PRON_LOC": "NP",
     "PRON_WH": "NP",
     "PRON_INTERROG": "NP",
+    "PRON_MANNER": "NP",
     "V": "V",
     "V_NEG": "V",
+    "V_SIM": "V",
+    "V_COP_NEG": "NEG_COP",
     "ADJ": "ADJ",
     "NUM": "NUM",
     "CLF": "CL",
@@ -292,10 +302,14 @@ POS = {
     "V_MOD": "MOD",
     "V_MOD_NEG": "NEG_MOD",
     "V_MOD_COND": "EVAL_VP",
+    "CONJ": "CLAUSE_CONN",
     "CONJ_COND": "IF",
     "CONJ_ADVERS": "CLAUSE_CONN",
     "CONJ_CAUSE": "CLAUSE_CONN",
+    "CONJ_RHET": "CLAUSE_CONN",
     "PREP_FOCUS": "FOCUS_PREP",
+    "PREP_SIM": "PREP",
+    "PREP_EXCL": "PREP",
     "V_COP": "COP",
     "V_EXIST": "EXIST",
     "ADV_POST": "POST",
@@ -346,8 +360,11 @@ def categories(r: MorphemeReading):
         yield "NP", 2
     elif pos == "ADV_ADD":
         yield "ADD", 0
-    elif pos == "CONJ_ALT" and f.get("REL") == "ALTERNATIVE":
+    elif pos == "CONJ_ALT" and (
+        f.get("REL") == "ALTERNATIVE" or f.get("Q_TYPE") == "ALTERNATIVE"
+    ):
         yield "ALT", 0
+        yield "CLAUSE_CONN", 1
     elif pos == "CONJ_ALT" and f.get("REL") == "OTHERWISE":
         yield "CLAUSE_CONN", 0
     elif pos == "ADV_DEG":
@@ -363,12 +380,18 @@ def categories(r: MorphemeReading):
         if pos == "PRON_INTERROG":
             yield "WH", 0
             yield "DEM", 0
+        if pos == "PRON_MANNER":
+            yield "ADV", 1
+        if pos == "CONJ":
+            yield "AND", 1
         if pos == "INTERJ":
             yield "INTERJ", 0
         if pos == "V_MOD" and r.surface == "爱":
             yield "V", 1
         if pos == "DEM" and f.get("UNIVERSAL"):
             yield "EVERY", 0
+    if pos == "WORD_STD":
+        yield "N", 2
     if pos == "V_COP" and f.get("FOCUS"):
         yield "FOCUS_COP", 0
     if f.get("FOCUS") == "THEN_JUST":

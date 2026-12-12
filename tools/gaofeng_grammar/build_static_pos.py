@@ -83,17 +83,20 @@ VERIFIED_VERBS: frozenset[str] = frozenset(
         "增加", "减少", "提高", "降低", "加强", "改善", "解决", "处理", "面对", "遇到",
         "比对", "比肩", "不服", "不顾", "不解", "不理", "不论", "不免", "不怕", "不屑",
         "不知", "不敢", "不能", "不懂", "不肯", "不愿", "不会", "不行", "不对", "不够",
+        "可以", "不是",
     }
 )
 
-# High-frequency adjectives that jieba mistags as `d`.
+# High-frequency adjectives that jieba mistags as `d` or `c`.
 VERIFIED_ADJS: frozenset[str] = frozenset(
     {
         "相同", "不同", "相似", "一致", "相反", "平等", "公平", "合理", "正常", "自然",
         "不少", "不多", "不小", "不凡", "不错", "不妥", "不当", "不利", "不便", "不安",
-        "长期", "短期", "永久", "临时", "定期", "不定期",
+        "长期", "短期", "永久", "临时", "定期", "不定期", "如此",
     }
 )
+
+VERIFIED_TIMES: frozenset[str] = frozenset({"此时", "当时", "同时", "现时", "届时"})
 
 NOUN_SUFFIXES = ("处", "门", "须", "意", "分", "相", "点", "期", "速", "率", "度", "力", "权", "者", "家", "员")
 
@@ -186,6 +189,10 @@ def main() -> None:
             if pos != "a":
                 retagged_d += 1
             pos = "a"
+        elif w in VERIFIED_TIMES:
+            if pos != "t":
+                retagged_d += 1
+            pos = "t"
         elif pos == "d" and w not in VERIFIED_ADVERBS:
             # Never blindly trust jieba's corrupted `d` tag!
             if len(w) >= 2 and w.endswith(NOUN_SUFFIXES):
