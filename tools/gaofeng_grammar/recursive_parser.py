@@ -211,6 +211,7 @@ def _grammar():
     add("VP", "存现兼语", "EXIST:标记 NP:枢纽 VP:后谓")
     add("NEG_VP", "否定", "NEG:标记 VP:范围")
     add("NEG_VP", "否定", "NEG:标记 MOD:范围", 1)
+    add("NEG_VP", "无有", "NEG:标记 NP:对象", 2)
     add("NEG_PAIR", "并列否定", "NEG_VP:前项 NEG_VP:后项", 2)
     add("VP", "未然", "NOTYET:标记 VP:范围")
     add("VP", "情态", "MOD:情态项 VP:范围")
@@ -268,6 +269,10 @@ def _grammar():
     add("S", "连字焦点", "FOCUS_PREP:标记 NP:焦点 VP:范围")
     add("ROOT", "句际承接", "CLAUSE_CONN:连接 BODY:范围")
     add("ROOT", "句际承接", "CLAUSE_CONN:连接 ROOT:范围", 1)
+    add("CLAUSE_CONN", "句尾", "CLAUSE_CONN:连接 TAIL:尾串", 1)
+    add("ADV", "句尾", "ADV:修饰 TAIL:尾串", 1)
+    add("ROOT", "句尾", "COP:范围 TAIL:尾串", 1)
+    add("ROOT", "句尾", "NEG_COP:范围 TAIL:尾串", 1)
     add("VP", "连词修饰", "CLAUSE_CONN:连接 VP:范围", 1)
     add("VP", "并列谓语", "VP:左项 CLAUSE_CONN:连接 VP:右项", 2)
     add("VP", "选择谓语", "VP:左项 ALT:标记 VP:右项", 1)
@@ -1110,7 +1115,7 @@ class Chart:
                 if context != "statement":
                     roots = commands + roots
                 if not roots:
-                    roots = [*get("COP"), *get("NEG_COP")]
+                    roots = [*get("COP"), *get("NEG_COP"), *get("TAIL")]
                 all_candidates = sorted(roots, key=lambda n: n.cost)
                 selected = all_candidates[: self.beam]
         if self.trace:
@@ -1241,6 +1246,8 @@ def project(node, text):
         return call("引用", arg("内容"))
     if k == "连字焦点":
         return call("连字焦点", arg("焦点"), arg("范围"))
+    if k == "无有":
+        return call("无有", arg("对象"))
     if k == "尾串":
         return text[node.start : node.end]
     return call(k, *(project(x, text) for _, x in node.args))
@@ -1632,6 +1639,7 @@ def parse(
     enum_clauses = {}  # index -> "NP" | "NUM" | "NP_TAIL"
     paused_time_clauses = set()
     paused_conn_clauses = set()
+    paused_adv_clauses = set()
     paused_topic_clauses = set()
     for link in result.clause_links:
         if link["relation"] != "CONDITIONAL":
@@ -1711,6 +1719,11 @@ def parse(
                 if conns:
                     chosen = conns
                     paused_conn_clauses.add(index)
+            if not chosen and re.fullmatch(r"[，,]\s*", gap_after):
+                advs = chart.cells[start].get("ADV", {}).get(end, ())
+                if advs:
+                    chosen = advs
+                    paused_adv_clauses.add(index)
             if not chosen and re.fullmatch(r"[，,]\s*", gap_after):
                 times = chart.cells[start].get("TIME", {}).get(end, ())
                 if times:
@@ -1846,6 +1859,8 @@ def parse(
                 n = combine("承接", (("标记", units.pop()), ("范围", n)))
             if units and i - 1 in paused_conn_clauses:
                 n = combine("句际承接", (("连接", units.pop()), ("范围", n)))
+            if units and i - 1 in paused_adv_clauses:
+                n = combine("副词修饰", (("修饰", units.pop()), ("范围", n)))
             if units and i - 1 in paused_time_clauses:
                 n = combine("时间限定", (("时间", units.pop()), ("范围", n)))
             elif units and len(units) >= 1 and units[-1].op == "TIME":

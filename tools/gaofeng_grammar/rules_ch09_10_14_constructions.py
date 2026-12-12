@@ -95,8 +95,9 @@ CH09_10_14_CG_RULES: list[CGRule] = [
         action="SELECT",
         target=ReadingMatcher(surface="着", pos="P_PASS"),
         contexts=(
-            ContextTest(offset=1, matcher=ReadingMatcher(pos=frozenset({"N", "PRON", "PRON_WH", "DEM_CLF", "OOV_CHAR", "OOV_JIEBA"}))),
-            ContextTest(offset=2, scan=True, max_dist=4, matcher=ReadingMatcher(pos=frozenset({"V", "ASP", "COMP_RES"})), barrier=ReadingMatcher(pos="SFP")),
+            ContextTest(offset=-1, matcher=ReadingMatcher(pos="V", negate=True)),
+            ContextTest(offset=1, matcher=ReadingMatcher(pos=frozenset({"N", "PRON", "PRON_WH", "DEM_CLF", "OOV_CHAR", "OPEN"}))),
+            ContextTest(offset=2, scan=True, max_dist=4, matcher=ReadingMatcher(pos=frozenset({"V", "ASP", "COMP_RES", "OPEN"})), barrier=ReadingMatcher(pos="SFP")),
         ),
         description="`着 + (施事 NP/PRON) + ... + V` 选为高峰原生被动介词 P_PASS（如 着其食矣、着野猫食开矣）",
     ),
