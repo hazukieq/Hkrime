@@ -25,6 +25,7 @@ sys.path.insert(0, str(TOOLS))
 from gaofeng_grammar.morph_lattice import DEFAULT_KB_PATH
 
 OUT_PATH = Path(__file__).resolve().parent / "gaofeng_static_pos.txt"
+HANLP_STD_PATH = Path(__file__).resolve().parent / "hanlp_std_pos.txt"
 
 # ── Curated core single-char & common multi-POS entries (100% human-auditable) ──
 CORE_MULTI_POS: dict[str, str] = {
@@ -1223,10 +1224,32 @@ def main() -> None:
                 kb_morph += 1
         con.close()
 
+    # 3. Enrich remaining modern Chinese content words from offline HanLP contextual
+    #    multi-POS harvest (lowest priority: NEVER overrides curated core or dialect KB).
+    hanlp_added = 0
+    if HANLP_STD_PATH.exists():
+        for ln in HANLP_STD_PATH.read_text(encoding="utf-8").splitlines():
+            parts = ln.split()
+            if len(parts) < 3:
+                continue
+            w, cnt_s, pos = parts[0], parts[1], parts[2]
+            if w in rows:
+                continue
+            try:
+                cnt = int(cnt_s)
+            except ValueError:
+                cnt = 10
+            # Treat offline HanLP tags as soft priors: primary contextual POS tags
+            # get zero-cost preference, while trailing `|open` preserves low-priority
+            # fallback for Hakka category flexibility (zero coverage regressions).
+            soft_pos = pos if pos.endswith("|open") else f"{pos}|open"
+            rows[w] = (min(5000, max(500, cnt * 10)), soft_pos)
+            hanlp_added += 1
+
     lines = [f"{w} {freq} {pos}" for w, (freq, pos) in sorted(rows.items())]
     OUT_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"Wrote {len(lines)} 100%-jieba-free dialect POS entries to {OUT_PATH}")
-    print(f"  curated_core={len(CORE_MULTI_POS)}, kb_explicit={kb_explicit}, kb_morph={kb_morph}")
+    print(f"  curated_core={len(CORE_MULTI_POS)}, kb_explicit={kb_explicit}, kb_morph={kb_morph}, hanlp_std={hanlp_added}")
 
 
 if __name__ == "__main__":

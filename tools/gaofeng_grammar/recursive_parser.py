@@ -1114,6 +1114,15 @@ class Chart:
                                 cost += 3
                                 if self.trace:
                                     adjustments.append(["result_from_grammar_18ch", 3])
+                            if (
+                                rule.op == "结果"
+                                and args[1][1].op == "ADJ"
+                                and (args[0][1].end - args[0][1].start) >= 2
+                                and (args[1][1].end - args[1][1].start) >= 2
+                            ):
+                                cost += 4
+                                if self.trace:
+                                    adjustments.append(["disyllabic_resultative", 4])
                             if rule.op == "给付目的":
                                 # Prefer transfer+purpose when the matrix verb has a lexical transfer valency.
                                 ditrans_head = dict(args[0][1].args).get("谓核")
