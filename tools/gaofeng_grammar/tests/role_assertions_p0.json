@@ -1,0 +1,1305 @@
+[
+  {
+    "id": 82,
+    "text": "尔讲分人家听。",
+    "text_sha256": "498a77fdd0da39c82d6ad58489c39c9a181debe9a8377578f247deb923bb74ca",
+    "clauses": [
+      0
+    ],
+    "shared_required": [
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          1,
+          2
+        ],
+        "predicate_text": "讲",
+        "role": "信息来源",
+        "argument_span": [
+          0,
+          1
+        ],
+        "argument_text": "尔",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "主谓"
+        ]
+      },
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          5,
+          6
+        ],
+        "predicate_text": "听",
+        "role": "施事",
+        "argument_span": [
+          3,
+          5
+        ],
+        "argument_text": "人家",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "主谓"
+        ]
+      },
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          1,
+          2
+        ],
+        "predicate_text": "讲",
+        "role": "信息受领者",
+        "argument_span": [
+          3,
+          5
+        ],
+        "argument_text": "人家",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "主谓"
+        ]
+      }
+    ],
+    "acceptable_analyses": [],
+    "forbidden": [
+      {
+        "clause_index": 0,
+        "kind": "fused_predicate",
+        "span": [
+          1,
+          3
+        ],
+        "text": "讲分",
+        "reason": "把讲分当作单一谓核"
+      },
+      {
+        "clause_index": 0,
+        "kind": "node_op",
+        "op": "完成",
+        "span": [
+          5,
+          6
+        ],
+        "reason": "断言已听到"
+      }
+    ],
+    "equivalence_group": null
+  },
+  {
+    "id": 107,
+    "text": "吾在埕，尔在介埕，看稳喔，莫分其走开矣喔。",
+    "text_sha256": "aae1f116e7e4a9cf8b2622be5279ecf863b5105973d0606ed37c4294a4e9ee10",
+    "clauses": [
+      3
+    ],
+    "shared_required": [
+      {
+        "kind": "role",
+        "clause_index": 3,
+        "predicate_span": [
+          16,
+          17
+        ],
+        "predicate_text": "走",
+        "role": "主项",
+        "argument_span": [
+          15,
+          16
+        ],
+        "argument_text": "其",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "句尾",
+          "禁止",
+          "使役",
+          "完成"
+        ]
+      }
+    ],
+    "acceptable_analyses": [],
+    "forbidden": [
+      {
+        "clause_index": 3,
+        "kind": "scope_order",
+        "outer": "完成",
+        "inner": "禁止",
+        "reason": "把完成体提升到禁止之外"
+      }
+    ],
+    "equivalence_group": null
+  },
+  {
+    "id": 239,
+    "text": "尔愿嫁分其冇啰？ 吾愿。",
+    "text_sha256": "6392516ef51b3c7d658342046c83a68aec2e31b7c98e0b905b3c239438e8f465",
+    "clauses": [
+      0
+    ],
+    "shared_required": [
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          2,
+          3
+        ],
+        "predicate_text": "嫁",
+        "role": "施事",
+        "argument_span": [
+          0,
+          1
+        ],
+        "argument_text": "尔",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "句尾",
+          "极性问",
+          "主谓",
+          "情态"
+        ]
+      },
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          2,
+          3
+        ],
+        "predicate_text": "嫁",
+        "role": "婚配对象",
+        "argument_span": [
+          4,
+          5
+        ],
+        "argument_text": "其",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "句尾",
+          "极性问",
+          "主谓",
+          "情态"
+        ]
+      }
+    ],
+    "acceptable_analyses": [],
+    "forbidden": [
+      {
+        "clause_index": 0,
+        "kind": "node_op",
+        "op": "结果",
+        "span": [
+          2,
+          4
+        ],
+        "reason": "将分作为嫁的结果(嫁,分)"
+      },
+      {
+        "clause_index": 0,
+        "kind": "role",
+        "predicate_span": [
+          2,
+          3
+        ],
+        "role": "物",
+        "argument_span": [
+          4,
+          5
+        ],
+        "reason": "生成被转移的物"
+      },
+      {
+        "clause_index": 0,
+        "kind": "scope_order",
+        "outer": "极性问",
+        "inner": "句尾",
+        "reason": "啰应在极性问之外"
+      }
+    ],
+    "equivalence_group": null
+  },
+  {
+    "id": 245,
+    "text": "村边个大树着大风吹断开矣。",
+    "text_sha256": "ea4cd2d83ae085212529a8b93e9ed3cc73c91b773f2e722f2247c81dc3e356f7",
+    "clauses": [
+      0
+    ],
+    "shared_required": [
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          8,
+          9
+        ],
+        "predicate_text": "吹",
+        "role": "施事",
+        "argument_span": [
+          6,
+          8
+        ],
+        "argument_text": "大风",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "句尾",
+          "主谓",
+          "被动",
+          "完成",
+          "结果"
+        ]
+      },
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          8,
+          9
+        ],
+        "predicate_text": "吹",
+        "role": "受事",
+        "argument_span": [
+          0,
+          5
+        ],
+        "argument_text": "村边个大树",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "句尾",
+          "主谓",
+          "被动",
+          "完成",
+          "结果"
+        ]
+      }
+    ],
+    "acceptable_analyses": [],
+    "forbidden": [
+      {
+        "clause_index": 0,
+        "kind": "role",
+        "predicate_span": [
+          8,
+          9
+        ],
+        "role": "施事",
+        "argument_span": [
+          0,
+          5
+        ],
+        "reason": "误将受事村边个大树当作施事"
+      }
+    ],
+    "equivalence_group": null
+  },
+  {
+    "id": 247,
+    "text": "落开场大水，衫裤佟着淋湿开矣。",
+    "text_sha256": "f1e165e1bae278fa82979f59451d4162f6ed288a236f9abe3054443bec15196a",
+    "clauses": [
+      1
+    ],
+    "shared_required": [
+      {
+        "kind": "role",
+        "clause_index": 1,
+        "predicate_span": [
+          10,
+          12
+        ],
+        "predicate_text": "淋湿",
+        "role": "主项",
+        "argument_span": [
+          10,
+          10
+        ],
+        "argument_text": "Ø",
+        "realization": "implicit",
+        "certainty": "certain",
+        "scope_path": [
+          "句尾",
+          "主谓",
+          "副词修饰",
+          "被动",
+          "完成"
+        ]
+      },
+      {
+        "kind": "role",
+        "clause_index": 1,
+        "predicate_span": [
+          10,
+          12
+        ],
+        "predicate_text": "淋湿",
+        "role": "受事",
+        "argument_span": [
+          6,
+          8
+        ],
+        "argument_text": "衫裤",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "句尾",
+          "主谓",
+          "副词修饰",
+          "被动",
+          "完成"
+        ]
+      }
+    ],
+    "acceptable_analyses": [],
+    "forbidden": [
+      {
+        "clause_index": 1,
+        "kind": "role",
+        "predicate_span": [
+          10,
+          12
+        ],
+        "role": "施事",
+        "argument_span": [
+          6,
+          8
+        ],
+        "reason": "误将受事衫裤当作施事"
+      }
+    ],
+    "equivalence_group": null
+  },
+  {
+    "id": 320,
+    "text": "一啲东西一下分尔开去。",
+    "text_sha256": "4be557e921097c9f0cc6e36b1e2c92c18008c8a8aabefb501ad1f0e4c4c3bad5",
+    "clauses": [
+      0
+    ],
+    "shared_required": [
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          6,
+          7
+        ],
+        "predicate_text": "分",
+        "role": "物",
+        "argument_span": [
+          0,
+          4
+        ],
+        "argument_text": "一啲东西",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "给付物前置",
+          "给付"
+        ]
+      },
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          6,
+          7
+        ],
+        "predicate_text": "分",
+        "role": "受领者",
+        "argument_span": [
+          7,
+          8
+        ],
+        "argument_text": "尔",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "给付物前置",
+          "给付"
+        ]
+      }
+    ],
+    "acceptable_analyses": [],
+    "forbidden": [
+      {
+        "clause_index": 0,
+        "kind": "role",
+        "predicate_span": [
+          8,
+          10
+        ],
+        "role": "施事",
+        "argument_span": [
+          7,
+          8
+        ],
+        "reason": "把尔当作开去的施事"
+      },
+      {
+        "clause_index": 0,
+        "kind": "node_op",
+        "op": "使役",
+        "reason": "分在此为实义给付动词"
+      }
+    ],
+    "equivalence_group": null
+  },
+  {
+    "id": 390,
+    "text": "渠㜷喊其舀碗粥分老弟食。",
+    "text_sha256": "bf3b5c1342e2e59c0ad08e8fd2a46ed4e0e77a2295c8b4231ba78dd2dd5ecfd9",
+    "clauses": [
+      0
+    ],
+    "shared_required": [
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          4,
+          5
+        ],
+        "predicate_text": "舀",
+        "role": "主项",
+        "argument_span": [
+          3,
+          4
+        ],
+        "argument_text": "其",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "主谓",
+          "使役"
+        ]
+      },
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          4,
+          5
+        ],
+        "predicate_text": "舀",
+        "role": "对象",
+        "argument_span": [
+          5,
+          7
+        ],
+        "argument_text": "碗粥",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "主谓",
+          "使役"
+        ]
+      },
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          10,
+          11
+        ],
+        "predicate_text": "食",
+        "role": "主项",
+        "argument_span": [
+          8,
+          10
+        ],
+        "argument_text": "老弟",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "主谓",
+          "使役"
+        ]
+      },
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          10,
+          11
+        ],
+        "predicate_text": "食",
+        "role": "对象",
+        "argument_span": [
+          5,
+          7
+        ],
+        "argument_text": "碗粥",
+        "realization": "explicit",
+        "certainty": "inferred",
+        "scope_path": [
+          "主谓",
+          "使役"
+        ]
+      }
+    ],
+    "acceptable_analyses": [
+      {
+        "name": "使役内层",
+        "required": [
+          {
+            "kind": "op_scope",
+            "clause_index": 0,
+            "op": "使役",
+            "span": [
+              7,
+              11
+            ],
+            "scope_path": [
+              "主谓",
+              "使役",
+              "连动",
+              "使役"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "受领加目的",
+        "required": [
+          {
+            "kind": "role",
+            "clause_index": 0,
+            "predicate_span": [
+              4,
+              5
+            ],
+            "predicate_text": "舀",
+            "role": "受领者",
+            "argument_span": [
+              8,
+              10
+            ],
+            "argument_text": "老弟",
+            "realization": "explicit",
+            "certainty": "certain",
+            "scope_path": [
+              "主谓",
+              "使役"
+            ]
+          }
+        ]
+      }
+    ],
+    "forbidden": [
+      {
+        "clause_index": 0,
+        "kind": "role",
+        "predicate_span": [
+          10,
+          11
+        ],
+        "role": "主项",
+        "argument_span": [
+          3,
+          4
+        ],
+        "reason": "其越过老弟控制食"
+      },
+      {
+        "clause_index": 0,
+        "kind": "node_op",
+        "op": "完成",
+        "span": [
+          10,
+          11
+        ],
+        "reason": "把目的视作已实现"
+      }
+    ],
+    "equivalence_group": null
+  },
+  {
+    "id": 391,
+    "text": "吾分本书其。",
+    "text_sha256": "8d87ec6bfcfb398503f3ba4293e5cc9dc0b01e169f3e35b34d35e51e0eee5ec9",
+    "clauses": [
+      0
+    ],
+    "shared_required": [
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          1,
+          2
+        ],
+        "predicate_text": "分",
+        "role": "给付者",
+        "argument_span": [
+          0,
+          1
+        ],
+        "argument_text": "吾",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "主谓"
+        ]
+      },
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          1,
+          2
+        ],
+        "predicate_text": "分",
+        "role": "物",
+        "argument_span": [
+          2,
+          4
+        ],
+        "argument_text": "本书",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "主谓",
+          "授直"
+        ]
+      },
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          1,
+          2
+        ],
+        "predicate_text": "分",
+        "role": "受领者",
+        "argument_span": [
+          4,
+          5
+        ],
+        "argument_text": "其",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "主谓",
+          "授直"
+        ]
+      }
+    ],
+    "acceptable_analyses": [],
+    "forbidden": [
+      {
+        "clause_index": 0,
+        "kind": "role",
+        "predicate_span": [
+          1,
+          2
+        ],
+        "role": "受领者",
+        "argument_span": [
+          2,
+          4
+        ],
+        "reason": "按字序交换受领者和物"
+      }
+    ],
+    "equivalence_group": null
+  },
+  {
+    "id": 392,
+    "text": "渠人卖分吾人三百斤苞粟种。",
+    "text_sha256": "ce07700f61d1c37d51421548cfc0743c961f0c322ff0cbb607c9f8bb8f679158",
+    "clauses": [
+      0
+    ],
+    "shared_required": [
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          2,
+          3
+        ],
+        "predicate_text": "卖",
+        "role": "给付者",
+        "argument_span": [
+          0,
+          2
+        ],
+        "argument_text": "渠人",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "主谓"
+        ]
+      },
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          2,
+          3
+        ],
+        "predicate_text": "卖",
+        "role": "受领者",
+        "argument_span": [
+          4,
+          6
+        ],
+        "argument_text": "吾人",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "主谓",
+          "授前"
+        ]
+      },
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          2,
+          3
+        ],
+        "predicate_text": "卖",
+        "role": "物",
+        "argument_span": [
+          6,
+          12
+        ],
+        "argument_text": "三百斤苞粟种",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "主谓",
+          "授前"
+        ]
+      }
+    ],
+    "acceptable_analyses": [],
+    "forbidden": [
+      {
+        "clause_index": 0,
+        "kind": "role",
+        "predicate_span": [
+          2,
+          3
+        ],
+        "role": "受领者",
+        "argument_span": [
+          6,
+          12
+        ],
+        "reason": "按字序交换受领者和物"
+      }
+    ],
+    "equivalence_group": "give_sell_392_393"
+  },
+  {
+    "id": 393,
+    "text": "渠人卖三百斤苞粟种分吾人。",
+    "text_sha256": "d57ab77e1e6b8429d2ea71ac2e0ee85e93da8c3bfe299944bf158fa981ed1ef7",
+    "clauses": [
+      0
+    ],
+    "shared_required": [
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          2,
+          3
+        ],
+        "predicate_text": "卖",
+        "role": "给付者",
+        "argument_span": [
+          0,
+          2
+        ],
+        "argument_text": "渠人",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "主谓"
+        ]
+      },
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          2,
+          3
+        ],
+        "predicate_text": "卖",
+        "role": "物",
+        "argument_span": [
+          3,
+          9
+        ],
+        "argument_text": "三百斤苞粟种",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "主谓",
+          "授后"
+        ]
+      },
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          2,
+          3
+        ],
+        "predicate_text": "卖",
+        "role": "受领者",
+        "argument_span": [
+          10,
+          12
+        ],
+        "argument_text": "吾人",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "主谓",
+          "授后"
+        ]
+      }
+    ],
+    "acceptable_analyses": [],
+    "forbidden": [
+      {
+        "clause_index": 0,
+        "kind": "role",
+        "predicate_span": [
+          2,
+          3
+        ],
+        "role": "受领者",
+        "argument_span": [
+          3,
+          9
+        ],
+        "reason": "按字序交换受领者和物"
+      }
+    ],
+    "equivalence_group": "give_sell_392_393"
+  },
+  {
+    "id": 394,
+    "text": "银行借分其两百文。",
+    "text_sha256": "a6dea13924396296b496d96631227209d68cc23367311ec58ebe3d5d8deb0683",
+    "clauses": [
+      0
+    ],
+    "shared_required": [
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          2,
+          3
+        ],
+        "predicate_text": "借",
+        "role": "给付者",
+        "argument_span": [
+          0,
+          2
+        ],
+        "argument_text": "银行",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "主谓"
+        ]
+      },
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          2,
+          3
+        ],
+        "predicate_text": "借",
+        "role": "受领者",
+        "argument_span": [
+          4,
+          5
+        ],
+        "argument_text": "其",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "主谓",
+          "授前"
+        ]
+      },
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          2,
+          3
+        ],
+        "predicate_text": "借",
+        "role": "物",
+        "argument_span": [
+          5,
+          8
+        ],
+        "argument_text": "两百文",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "主谓",
+          "授前"
+        ]
+      }
+    ],
+    "acceptable_analyses": [],
+    "forbidden": [
+      {
+        "clause_index": 0,
+        "kind": "role",
+        "predicate_span": [
+          2,
+          3
+        ],
+        "role": "受领者",
+        "argument_span": [
+          5,
+          8
+        ],
+        "reason": "按字序交换受领者和物"
+      }
+    ],
+    "equivalence_group": "give_lend_394_395"
+  },
+  {
+    "id": 395,
+    "text": "银行借两百文分其。",
+    "text_sha256": "d05d119cc9335b3823b70016f4e6c154bb86182715157cafb851ffcd6d34e5de",
+    "clauses": [
+      0
+    ],
+    "shared_required": [
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          2,
+          3
+        ],
+        "predicate_text": "借",
+        "role": "给付者",
+        "argument_span": [
+          0,
+          2
+        ],
+        "argument_text": "银行",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "主谓"
+        ]
+      },
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          2,
+          3
+        ],
+        "predicate_text": "借",
+        "role": "物",
+        "argument_span": [
+          3,
+          6
+        ],
+        "argument_text": "两百文",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "主谓",
+          "授后"
+        ]
+      },
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          2,
+          3
+        ],
+        "predicate_text": "借",
+        "role": "受领者",
+        "argument_span": [
+          7,
+          8
+        ],
+        "argument_text": "其",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "主谓",
+          "授后"
+        ]
+      }
+    ],
+    "acceptable_analyses": [],
+    "forbidden": [
+      {
+        "clause_index": 0,
+        "kind": "role",
+        "predicate_span": [
+          2,
+          3
+        ],
+        "role": "受领者",
+        "argument_span": [
+          3,
+          6
+        ],
+        "reason": "按字序交换受领者和物"
+      }
+    ],
+    "equivalence_group": "give_lend_394_395"
+  },
+  {
+    "id": 426,
+    "text": "借汝担边分吾使下儿！",
+    "text_sha256": "a59c58f1d357d5671f1f56fffc011cfbd53c975f6d2db9ae3febf30edb151800",
+    "clauses": [
+      0
+    ],
+    "shared_required": [
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          2,
+          4
+        ],
+        "predicate_text": "担边",
+        "role": "领者",
+        "argument_span": [
+          1,
+          2
+        ],
+        "argument_text": "汝",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "领属"
+        ]
+      },
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          0,
+          1
+        ],
+        "predicate_text": "借",
+        "role": "借入者",
+        "argument_span": [
+          5,
+          6
+        ],
+        "argument_text": "吾",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": []
+      },
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          6,
+          7
+        ],
+        "predicate_text": "使",
+        "role": "施事",
+        "argument_span": [
+          5,
+          6
+        ],
+        "argument_text": "吾",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": []
+      },
+      {
+        "kind": "role",
+        "clause_index": 0,
+        "predicate_span": [
+          6,
+          7
+        ],
+        "predicate_text": "使",
+        "role": "修饰",
+        "argument_span": [
+          7,
+          9
+        ],
+        "argument_text": "下儿",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "尝试"
+        ]
+      }
+    ],
+    "acceptable_analyses": [],
+    "forbidden": [
+      {
+        "clause_index": 0,
+        "kind": "role",
+        "predicate_span": [
+          0,
+          1
+        ],
+        "role": "借入者",
+        "argument_span": [
+          1,
+          2
+        ],
+        "reason": "把汝当借入者"
+      },
+      {
+        "clause_index": 0,
+        "kind": "role",
+        "predicate_span": [
+          6,
+          7
+        ],
+        "role": "被使者",
+        "argument_span": [
+          7,
+          9
+        ],
+        "reason": "把使当使役标记"
+      },
+      {
+        "clause_index": 0,
+        "kind": "scope_order",
+        "outer": "尝试",
+        "inner": "授后",
+        "reason": "下儿只修饰使"
+      }
+    ],
+    "equivalence_group": null
+  },
+  {
+    "id": 442,
+    "text": "路咁狭，车㖷冇过得。",
+    "text_sha256": "e23e35e93bbd603a9042f35833ae47731c8102d4068ca72559f3b91b03407d2b",
+    "clauses": [
+      1
+    ],
+    "shared_required": [
+      {
+        "kind": "role",
+        "clause_index": 1,
+        "predicate_span": [
+          7,
+          8
+        ],
+        "predicate_text": "过",
+        "role": "施事",
+        "argument_span": [
+          4,
+          5
+        ],
+        "argument_text": "车",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "主谓",
+          "副词修饰",
+          "否定",
+          "可能"
+        ]
+      }
+    ],
+    "acceptable_analyses": [],
+    "forbidden": [
+      {
+        "clause_index": 1,
+        "kind": "scope_order",
+        "outer": "可能",
+        "inner": "否定",
+        "reason": "否定应管辖可能"
+      }
+    ],
+    "equivalence_group": null
+  },
+  {
+    "id": 445,
+    "text": "係落水大个，尔今日著莫转矣。",
+    "text_sha256": "0f30d2511ff3ad0ad459e92ca4ae596c57715bb2f5169da2e1f38fb8049ab841",
+    "clauses": [
+      1
+    ],
+    "shared_required": [
+      {
+        "kind": "role",
+        "clause_index": 1,
+        "predicate_span": [
+          11,
+          12
+        ],
+        "predicate_text": "转",
+        "role": "施事",
+        "argument_span": [
+          6,
+          7
+        ],
+        "argument_text": "尔",
+        "realization": "explicit",
+        "certainty": "certain",
+        "scope_path": [
+          "句尾",
+          "主谓",
+          "时间限定",
+          "副词修饰",
+          "禁止"
+        ]
+      },
+      {
+        "kind": "op_scope",
+        "clause_index": null,
+        "op": "禁止",
+        "scope_path": [
+          "条件",
+          "句尾",
+          "主谓",
+          "时间限定",
+          "副词修饰",
+          "禁止"
+        ]
+      }
+    ],
+    "acceptable_analyses": [],
+    "forbidden": [
+      {
+        "clause_index": 0,
+        "kind": "scope_order",
+        "outer": "条件前件",
+        "inner": "禁止",
+        "reason": "禁止仅作用于条件后件，不得出现在前件"
+      }
+    ],
+    "equivalence_group": null
+  }
+]
