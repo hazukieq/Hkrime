@@ -416,7 +416,7 @@ class MorphemeLatticeBuilder:
                 if any(b in w for b in ch07_16.NON_GAOFENG_INTRUSIONS):
                     continue
                 # Never allow Mandarin IME phrases to fuse across Hakka grammatical markers
-                if any(ch in w for ch in ("个", "您", "吾", "尔", "汝", "冇", "吂", "係", "矣", "亟", "把", "被", "了", "紧", "稳", "倒", "齐", "噻")):
+                if any(ch in w for ch in ("个", "您", "吾", "尔", "汝", "冇", "吂", "係", "矣", "亟", "把", "被", "了", "紧", "稳", "倒", "齐", "噻", "过")):
                     continue
                 # For words not in our verified dialect static_pos table, never allow
                 # Mandarin IME shortcuts that fuse closed-class pronouns/adverbs/prepositions

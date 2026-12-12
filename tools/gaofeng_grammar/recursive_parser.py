@@ -117,6 +117,7 @@ def _grammar():
     add("VP", "拟声修饰", "INTERJ:拟声 V:谓核")
     add("ADJ", "状态重叠", "ADJ:性质 REDUPL:叠尾")
     add("NP", "分数", "NUM:分母 GIVE:标记 NUM:分子")
+    add("NP", "异文词", "NP:词1 SLASH:分隔 NP:词2")
     add("V", "异文词", "V:词1 SLASH:分隔 V:词2")
     add("VP", "一就", "ONCE:前标 VP:前项 THEN:后标 VP:后项")
     add("VP", "一就", "ONCE:前标 VP:前项 THEN:后标 MOD:后项", 1)
@@ -158,6 +159,9 @@ def _grammar():
     add("VP", "完成", "VP:谓核 PERF:标记", 2)
     add("VP", "数量补语", "OP:谓核 Q:量值")
     add("VP", "数量补语", "V:谓核 Q:量值")
+    add("VP", "动量动宾", "OP:谓核 Q:动量 NP:对象")
+    add("VP", "动量动宾", "H:谓核 Q:动量 NP:对象", 1)
+    add("VP", "动量动宾", "OP:谓核 CL:动量 NP:对象", 1)
     # V-得 can stand alone or take a measure of capacity.
     add("VP", "可能", "V:谓核 DE:标记 Q:量值")
     add("ROOT", "正反问", "ABILITY:正项 NEG:反标 ABILITY:复现")
@@ -183,6 +187,9 @@ def _grammar():
     add("VP", "副词修饰", "DEG:修饰 V:范围", 1)
     add("ROOT", "句尾", "TIME:范围 TAIL:尾串", 2)
     add("VP", "判断", "COP:标记 NP:表语")
+    add("VP", "判断问", "COP_Q:标记 NP:表语")
+    add("VP", "判断问", "COP_Q:标记 VP:表语", 1)
+    add("VP", "判断问", "COP_Q:标记 S:表语", 2)
     add("VP", "焦点判断", "COP:标记 VP:内容", 1)
     add("VP", "焦点判断", "COP:标记 S:内容", 2)
     add("VP", "焦点判断", "FOCUS_COP:标记 VP:内容", 1)
@@ -212,7 +219,9 @@ def _grammar():
     add("VP", "比字比较", "BI:标记 NP:基准 ADJ:性质")
     add("VP", "混合比较", "BI:前标 NP:基准 THAN:后标 ADJ:性质")
     add("ADJ", "差量", "ADJ:性质 Q:差值")
+    add("ADJ", "后置程度", "ADJ:性质 CL:程度", 1)
     add("ADJ", "程度", "DEG:程度 ADJ:被修饰项")
+    add("VP", "状中修饰", "ADJ:修饰 VP:范围", 3)
     # §§10,15. Attach to the complete VP, not only its first verb.
     add("VP", "使役", "CAUSE:标记 NP:施事 VP:事件")
     add("VP", "使役", "BUN:标记 NP:施事 VP:事件")
@@ -303,6 +312,10 @@ POS = {
     "PRON_WH": "NP",
     "PRON_INTERROG": "NP",
     "PRON_MANNER": "NP",
+    "QUANT": "NP",
+    "NUM_APPROX": "Q",
+    "SFX_GENDER": "SFX_HUMAN",
+    "V_COP_Q": "COP_Q",
     "V": "V",
     "V_NEG": "V",
     "V_SIM": "V",
@@ -392,6 +405,8 @@ def categories(r: MorphemeReading):
         yield POS[pos], 0
         if pos == "PRON_WH":
             yield "WH", 0
+            if r.surface == "几多":
+                yield "NUM", 0
         if pos == "PRON_INTERROG":
             yield "WH", 0
             yield "DEM", 0
@@ -746,6 +761,7 @@ class Chart:
                     in (
                         "P_DAT",
                         "P_CAUS_PASS",
+                        "CLF_V",
                         "NUM",
                         "P_COMP",
                         "ADV_CERT",
@@ -1080,6 +1096,8 @@ class Chart:
             else:
                 if context != "statement":
                     roots = commands + roots
+                if not roots:
+                    roots = [*get("COP"), *get("NEG_COP")]
                 all_candidates = sorted(roots, key=lambda n: n.cost)
                 selected = all_candidates[: self.beam]
         if self.trace:
@@ -1598,9 +1616,10 @@ def parse(
     roots = []
     conditions = set()
     slash_variants = set()
-    enum_clauses = {}  # index -> "NP" | "NUM"
+    enum_clauses = {}  # index -> "NP" | "NUM" | "NP_TAIL"
     paused_time_clauses = set()
     paused_conn_clauses = set()
+    paused_topic_clauses = set()
     for link in result.clause_links:
         if link["relation"] != "CONDITIONAL":
             continue
@@ -1700,6 +1719,17 @@ def parse(
                 if np_items:
                     chosen = np_items
                     enum_clauses[index] = "NP"
+            elif re.fullmatch(r"[、]\s*", gap_before):
+                np_items = chart.cells[start].get("NP", {}).get(end, ())
+                if np_items:
+                    chosen = np_items
+                    enum_clauses[index] = "NP_TAIL"
+        # Standalone paused topic NP before comma (e.g. 两只人，只高，只矮 / 一榤树，吾自家揹得上).
+        if not chosen and index + 1 < len(result.clauses) and re.fullmatch(r"[，,]\s*", gap_after):
+            np_topics = chart.cells[start].get("NP", {}).get(end, ())
+            if np_topics:
+                chosen = np_topics
+                paused_topic_clauses.add(index)
         out["pruned"] = chart.pruned
         if trace:
             out["trace"] = chart.diagnostics
@@ -1755,40 +1785,46 @@ def parse(
     }
     if complete:
         units = []
-        np_enum_buf: list[Node] = []
-        num_enum_buf: list[Node] = []
+        enum_buf: list[Node] = []
+        enum_kind: str | None = None  # "NP" | "NUM" | "MIXED"
 
-        def flush_num_enum():
-            nonlocal num_enum_buf
-            if num_enum_buf:
+        def flush_enum():
+            nonlocal enum_buf, enum_kind
+            if enum_buf:
                 units.append(
                     combine(
                         "列举",
-                        [(f"项{k}", item) for k, item in enumerate(num_enum_buf, 1)],
+                        [(f"项{k}", item) for k, item in enumerate(enum_buf, 1)],
                     )
                 )
-                num_enum_buf = []
+                enum_buf = []
+                enum_kind = None
 
         for i, n in enumerate(roots):
-            if enum_clauses.get(i) == "NUM":
-                num_enum_buf.append(n)
+            ek = enum_clauses.get(i)
+            if ek == "NUM":
+                enum_kind = "NUM" if enum_kind in (None, "NUM") else "MIXED"
+                enum_buf.append(n)
                 continue
-            flush_num_enum()
-            if enum_clauses.get(i) == "NP":
-                np_enum_buf.append(n)
+            if ek == "NP":
+                enum_kind = "NP" if enum_kind in (None, "NP") else "MIXED"
+                enum_buf.append(n)
                 continue
-            if np_enum_buf:
-                merged = _inject_enum_subject(n, np_enum_buf)
-                if merged is not None:
-                    n = merged
+            if ek == "NP_TAIL":
+                enum_buf.append(n)
+                flush_enum()
+                continue
+            if enum_buf:
+                if enum_kind == "NP":
+                    merged = _inject_enum_subject(n, enum_buf)
+                    if merged is not None:
+                        n = merged
+                        enum_buf = []
+                        enum_kind = None
+                    else:
+                        flush_enum()
                 else:
-                    units.append(
-                        combine(
-                            "列举",
-                            [(f"项{k}", item) for k, item in enumerate(np_enum_buf, 1)],
-                        )
-                    )
-                np_enum_buf = []
+                    flush_enum()
             if i in slash_variants and units:
                 n = combine("异文", (("异文1", units.pop()), ("异文2", n)))
             if units and units[-1].op == "让步前件":
@@ -1801,17 +1837,12 @@ def parse(
                 n = combine("时间限定", (("时间", units.pop()), ("范围", n)))
             elif units and len(units) >= 1 and units[-1].op == "TIME":
                 n = combine("时间限定", (("时间", units.pop()), ("范围", n)))
+            if units and i - 1 in paused_topic_clauses:
+                n = combine("话题", (("话题", units.pop()), ("述题", n)))
             if units and units[-1].op == "条件前件":
                 n = combine("条件", (("条件", units.pop()), ("结论", n)))
             units.append(n)
-        flush_num_enum()
-        if np_enum_buf:
-            units.append(
-                combine(
-                    "列举",
-                    [(f"项{k}", item) for k, item in enumerate(np_enum_buf, 1)],
-                )
-            )
+        flush_enum()
         root = (
             units[0]
             if len(units) == 1
