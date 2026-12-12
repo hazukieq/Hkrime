@@ -115,7 +115,9 @@ def _grammar():
     add("VP", "状中", "NP:修饰 GE:标记 VP:中心", 5)
     add("VP", "状中", "ADJ:修饰 GE:标记 VP:中心", 5)
     add("VP", "拟声修饰", "INTERJ:拟声 V:谓核")
+    add("VP", "拟声补语", "V:谓核 INTERJ:拟声")
     add("ADJ", "状态重叠", "ADJ:性质 REDUPL:叠尾")
+    add("ADJ", "状态重叠", "ADJ:性质 INTERJ:叠尾", 1)
     add("NP", "分数", "NUM:分母 GIVE:标记 NUM:分子")
     add("NP", "异文词", "NP:词1 SLASH:分隔 NP:词2")
     add("V", "异文词", "V:词1 SLASH:分隔 V:词2")
@@ -126,11 +128,14 @@ def _grammar():
     add("NP", "派生词", "ADJ:词干 SFX_HUMAN:后缀")
     add("NP", "派生词", "V:词干 SFX_HUMAN:后缀", 1)
     add("NP", "派生词", "N:词干 SFX_HUMAN:后缀", 1)
+    add("NP", "儿化名词", "N:词干 SUFFIX:儿尾")
+    add("ADJ", "儿化形容词", "ADJ:性质 SUFFIX:儿尾")
     add("Q", "数量", "NUM:数 CL:量")
     add("Q", "数量", "NUM:数 NUM:量", 1)
     add("CL", "儿化量词", "CL:量词 SUFFIX:儿尾")
     add("ELLIPSIS", "省略号", "ELLIPSIS_CHAR:前 ELLIPSIS_CHAR:后")
     add("NUM_RANGE", "省略范围", "NUM:起项 ELLIPSIS:省略 NUM:止项")
+    add("NP", "省略范围", "NP:起项 ELLIPSIS:省略 NP:止项")
     add("NP", "数量限定", "CL:数量 NP:中心", 1)
     add("NP", "数量限定", "NUM:数量 NP:中心", 1)
     add("NP", "数量限定", "Q:数量 NP:中心")
@@ -178,6 +183,7 @@ def _grammar():
     add("VP", "副词修饰", "CONFIRM:修饰 NEG_POT:范围")
     add("VP", "可能", "V:谓核 DE:标记 V:补项")
     add("VP", "可能", "V:谓核 DE:标记 RES:补项")
+    add("VP", "可能", "V:谓核 DE:标记 END:补项")
     add("VP", "可能", "V:谓核 DE:标记 NP:对象", 1)
     add("VP", "得补", "V:中心 DE:标记 ADJ:补项")
     add("VP", "得补", "V:中心 DE:标记 S:补项")
@@ -253,6 +259,7 @@ def _grammar():
     add("S", "主谓", "NP:主项 VP:谓项")
     add("S", "主谓", "NP:主项 ADJ:谓项")
     add("S", "主谓", "NP:主项 Q:谓项", 2)
+    add("S", "主谓", "NP:主项 MOD:谓项", 3)
     add("ROOT", "句尾", "NP:范围 TAIL:尾串", 2)
     add("EVAL_VP", "副词修饰", "ADV:修饰 ABILITY:范围")
     add("S", "许可", "S:主项 EVAL_VP:许可")
@@ -774,6 +781,12 @@ class Chart:
                     or r.features.get("GIVE")
                     or r.features.get("FIXED")
                     or (r.pos == "SFP" and c.end == clause.cohorts[-1].end)
+                    or (r.pos == "PART_GE" and c.end < clause.cohorts[-1].end)
+                    or (
+                        r.pos == "CLF"
+                        and idx > 0
+                        and any(x.pos == "ASP" for x in cohorts[idx - 1].readings)
+                    )
                 ):
                     self.lex(c.start, r, 0, origin="reopen")
                 elif r.pos == "V_MOD" and not any(x.pos == "V_MOD" for x in c.readings):
