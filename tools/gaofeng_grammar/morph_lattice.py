@@ -57,8 +57,7 @@ def grammar_resources() -> dict[str, Path]:
 
 
 def static_pos_path() -> Path:
-    import jieba
-    return Path(jieba.__file__).parent / "dict.txt"
+    return Path(__file__).resolve().parent / "gaofeng_static_pos.txt"
 
 
 CODE_OR_MATH_RE = re.compile(r"```[\s\S]*?```|\$\$[\s\S]*?\$\$|`[^`\n]+`")

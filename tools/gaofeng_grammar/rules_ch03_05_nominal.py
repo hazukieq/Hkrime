@@ -124,6 +124,7 @@ LOCALIZER_LEXICON: list[MorphemeReading] = [
     _r("间阆", "LOC", {"SEMTYPE": "PLACE"}, "gan1 nong5", "房间/卧室", "§4"),
     _r("埕", "LOC_MK", {"SEMTYPE": "PLACE", "BLEACHED_TIME_DET": True}, "tang2", "处所化标记/近指时间", "§2,§13.1,§14.2"),
     _r("埕边", "LOC_MK", {"SEMTYPE": "PLACE"}, "tang2 ben1", "处所旁", "§14.2"),
+    _r("每", "DEM", {"UNIVERSAL": True}, "mui1", "每(全称限定)", "§5"),
 ]
 
 # ── §5 & §14.2 Complete Temporal System ──

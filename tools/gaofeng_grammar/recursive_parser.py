@@ -97,6 +97,14 @@ def _grammar():
     add("NP", "定中", "NP:修饰 GE:标记 NP:中心", 1)
     add("NP", "定中", "VP:修饰 GE:标记 NP:中心", 2)
     add("NP", "定中", "S:修饰 GE:标记 NP:中心", 3)
+    add("TIME", "时间定中", "VP:修饰 GE:标记 TIME:中心", 1)
+    add("TIME", "时间定中", "S:修饰 GE:标记 TIME:中心", 1)
+    add("TIME", "频度限定", "EVERY:限定 CL:量", 1)
+    add("TIME", "频度限定", "EVERY:限定 TIME:量", 1)
+    add("TIME", "频度限定", "EVERY:限定 NUM:量", 2)
+    add("TIME", "频度限定", "EVERY:限定 N:量", 2)
+    add("NP", "引用", "QUOTE_L:左引 BODY:内容 QUOTE_R:右引")
+    add("NP", "引用", "QUOTE_L:左引 NP:内容 QUOTE_R:右引")
     add("NP", "名物化", "GEN:基底 GE:标记")
     add("NP", "名物化", "VP:基底 GE:标记", 4)
     add("NP", "复指", "PRO:锚 SELF:反身")
@@ -177,6 +185,7 @@ def _grammar():
     add("NEG_PAIR", "并列否定", "NEG_VP:前项 NEG_VP:后项", 2)
     add("VP", "未然", "NOTYET:标记 VP:范围")
     add("VP", "情态", "MOD:情态项 VP:范围")
+    add("VP", "否定情态", "NEG_MOD:标记 VP:范围")
     add("VP", "副词修饰", "ADV:修饰 VP:范围")
     add("VP", "时间限定", "TIME:时间 VP:范围")
     add("VP", "后置修饰", "VP:范围 POST:修饰")
@@ -222,7 +231,11 @@ def _grammar():
     add("ROOT", "句尾", "NP:范围 TAIL:尾串", 2)
     add("EVAL_VP", "副词修饰", "ADV:修饰 ABILITY:范围")
     add("S", "许可", "S:主项 EVAL_VP:许可")
+    add("S", "许可", "VP:主项 EVAL_VP:许可", 1)
     add("S", "许可", "S:主项 ABILITY:许可", 1)
+    add("S", "连字焦点", "FOCUS_PREP:标记 NP:焦点 VP:范围")
+    add("ROOT", "句际承接", "CLAUSE_CONN:连接 BODY:范围")
+    add("ROOT", "句际承接", "CLAUSE_CONN:连接 ROOT:范围", 1)
     add("S", "时间限定", "TIME:时间 S:范围")
     add("S", "话题", "NP:话题 S:述题", 5)
     add("S", "话题", "VP:话题 NEG_PAIR:述题", 4)
@@ -272,10 +285,17 @@ POS = {
     "ADJ": "ADJ",
     "NUM": "NUM",
     "CLF": "CL",
+    "CLF_V": "CL",
     "DEM_CLF": "DEM",
     "DEM": "DEM",
     "NEG_PROHIB": "PROHIB",
     "V_MOD": "MOD",
+    "V_MOD_NEG": "NEG_MOD",
+    "V_MOD_COND": "EVAL_VP",
+    "CONJ_COND": "IF",
+    "CONJ_ADVERS": "CLAUSE_CONN",
+    "CONJ_CAUSE": "CLAUSE_CONN",
+    "PREP_FOCUS": "FOCUS_PREP",
     "V_COP": "COP",
     "V_EXIST": "EXIST",
     "ADV_POST": "POST",
@@ -328,6 +348,8 @@ def categories(r: MorphemeReading):
         yield "ADD", 0
     elif pos == "CONJ_ALT" and f.get("REL") == "ALTERNATIVE":
         yield "ALT", 0
+    elif pos == "CONJ_ALT" and f.get("REL") == "OTHERWISE":
+        yield "CLAUSE_CONN", 0
     elif pos == "ADV_DEG":
         yield "DEG", 0
     elif pos.startswith("ADV") and pos != "ADV_POST":
@@ -345,6 +367,8 @@ def categories(r: MorphemeReading):
             yield "INTERJ", 0
         if pos == "V_MOD" and r.surface == "爱":
             yield "V", 1
+        if pos == "DEM" and f.get("UNIVERSAL"):
+            yield "EVERY", 0
     if pos == "V_COP" and f.get("FOCUS"):
         yield "FOCUS_COP", 0
     if f.get("FOCUS") == "THEN_JUST":
@@ -566,6 +590,12 @@ class Chart:
             if c.surface == "/":
                 self.put("SLASH", Node("SLASH", c.start, c.end, source="slash_variant"))
                 continue
+            if c.surface in ("「", "『", "“"):
+                self.put("QUOTE_L", Node("QUOTE_L", c.start, c.end, source="quote_open"))
+                continue
+            if c.surface in ("」", "』", "”"):
+                self.put("QUOTE_R", Node("QUOTE_R", c.start, c.end, source="quote_close"))
+                continue
             if c.surface == "…":
                 self.put("ELLIPSIS_CHAR", Node("ELLIPSIS_CHAR", c.start, c.end, source="ellipsis"))
                 continue
@@ -741,7 +771,7 @@ class Chart:
                             }
                         )
                     continue
-                if any(r.pos in ("PRON", "NEG", "SFP") for r in original):
+                if any(r.pos in ("PRON", "NEG", "SFP", "LOC_MK") for r in original):
                     if self.trace:
                         self.diagnostics["seed"]["splits"].append(
                             {
@@ -756,7 +786,7 @@ class Chart:
                         )
                     continue
                 verb_object = any(r.pos == "V" for r in left) and any(
-                    r.pos == "N" for r in right
+                    r.pos in ("N", "N_LOC", "N_STD", "LOC") for r in right
                 )
                 verb_verb = (
                     any(r.pos == "V" for r in left)
@@ -1128,6 +1158,10 @@ def project(node, text):
         return call("方式呼应", arg("前谓"), arg("前变"), arg("后变"))
     if k == "省略范围":
         return call("省略范围", arg("起项"), arg("止项"))
+    if k == "引用":
+        return call("引用", arg("内容"))
+    if k == "连字焦点":
+        return call("连字焦点", arg("焦点"), arg("范围"))
     if k == "尾串":
         return text[node.start : node.end]
     return call(k, *(project(x, text) for _, x in node.args))
@@ -1518,6 +1552,7 @@ def parse(
     slash_variants = set()
     enum_clauses = {}  # index -> "NP" | "NUM"
     paused_time_clauses = set()
+    paused_conn_clauses = set()
     for link in result.clause_links:
         if link["relation"] != "CONDITIONAL":
             continue
@@ -1587,6 +1622,15 @@ def parse(
                 markers = chart.cells[start].get("DISCOURSE", {}).get(end, ())
                 if markers:
                     chosen = markers
+            if not chosen and re.fullmatch(r"[，,]\s*", gap_after):
+                ants = chart.cells[start].get("ANT", {}).get(end, ())
+                if ants:
+                    chosen = ants
+            if not chosen and re.fullmatch(r"[，,]\s*", gap_after):
+                conns = chart.cells[start].get("CLAUSE_CONN", {}).get(end, ())
+                if conns:
+                    chosen = conns
+                    paused_conn_clauses.add(index)
             if not chosen and re.fullmatch(r"[，,]\s*", gap_after):
                 times = chart.cells[start].get("TIME", {}).get(end, ())
                 if times:
@@ -1703,11 +1747,13 @@ def parse(
                 n = combine("让步", (("前件", units.pop()), ("后件", n)))
             if units and units[-1].op == "DISCOURSE":
                 n = combine("承接", (("标记", units.pop()), ("范围", n)))
+            if units and i - 1 in paused_conn_clauses:
+                n = combine("句际承接", (("连接", units.pop()), ("范围", n)))
             if units and i - 1 in paused_time_clauses:
                 n = combine("时间限定", (("时间", units.pop()), ("范围", n)))
             elif units and len(units) >= 1 and units[-1].op == "TIME":
                 n = combine("时间限定", (("时间", units.pop()), ("范围", n)))
-            if i - 1 in conditions and units and units[-1].op == "条件前件":
+            if units and units[-1].op == "条件前件":
                 n = combine("条件", (("条件", units.pop()), ("结论", n)))
             units.append(n)
         flush_num_enum()
