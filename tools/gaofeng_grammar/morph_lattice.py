@@ -438,6 +438,7 @@ class MorphemeLatticeBuilder:
                 # Hakka native words favor monosyllabic stems + standalone classifiers (`论 / 只`, `论 / 斤`).
                 if (
                     len(w) == 2
+                    and self.static_pos.get(w, "") != "d"
                     and w[0] in "一二两三四五六七八九十每各按论逐"
                     and w[1] in "岁棵只条块件本张把间座倍寸尺斤两克米升斗担日年月点分秒次摆帮幅榤家口群堆批组套双对副碗杯瓶袋箱盒包桶"
                 ):

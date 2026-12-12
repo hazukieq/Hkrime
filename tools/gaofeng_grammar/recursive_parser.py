@@ -114,6 +114,8 @@ def _grammar():
     add("NP", "定中", "ADJ:修饰 NP:中心", 2)
     add("VP", "状中", "NP:修饰 GE:标记 VP:中心", 5)
     add("VP", "状中", "ADJ:修饰 GE:标记 VP:中心", 5)
+    add("VP", "状中", "ADV:修饰 GE:标记 VP:中心", 3)
+    add("NP", "定中", "ADV:修饰 GE:标记 NP:中心", 3)
     add("VP", "拟声修饰", "INTERJ:拟声 V:谓核")
     add("VP", "拟声补语", "V:谓核 INTERJ:拟声")
     add("ADJ", "状态重叠", "ADJ:性质 REDUPL:叠尾")
@@ -191,6 +193,7 @@ def _grammar():
     add("VP", "程度", "DEG:程度 ADJ:被修饰项")
     add("VP", "程度量化", "ADJ:性质 EXIST:标记 Q:量值")
     add("VP", "副词修饰", "DEG:修饰 V:范围", 1)
+    add("VP", "副词修饰", "DEG:修饰 VP:范围", 2)
     add("ROOT", "句尾", "TIME:范围 TAIL:尾串", 2)
     add("VP", "判断", "COP:标记 NP:表语")
     add("VP", "判断问", "COP_Q:标记 NP:表语")
@@ -200,9 +203,11 @@ def _grammar():
     add("VP", "焦点判断", "COP:标记 S:内容", 2)
     add("VP", "焦点判断", "FOCUS_COP:标记 VP:内容", 1)
     add("VP", "焦点判断", "FOCUS_COP:标记 S:内容", 2)
+    add("VP", "原因判断", "COP:标记 CLAUSE_CONN:连接 NP:范围", 1)
     add("VP", "否定判断", "NEG_COP:标记 NP:表语")
     add("VP", "否定判断", "NEG_COP:标记 VP:表语", 1)
     add("VP", "处所谓语", "PREP:标记 NP:位置", 2)
+    add("VP", "进行", "PREP:标记 VP:范围", 2)
     add("VP", "介词修饰", "PREP:介词 NP:介宾 VP:范围")
     add("PREP_ASP", "持续", "PREP:谓核 DUR:标记")
     add("VP", "介词修饰", "PREP_ASP:介词 NP:介宾 VP:范围")
@@ -269,6 +274,7 @@ def _grammar():
     add("S", "连字焦点", "FOCUS_PREP:标记 NP:焦点 VP:范围")
     add("ROOT", "句际承接", "CLAUSE_CONN:连接 BODY:范围")
     add("ROOT", "句际承接", "CLAUSE_CONN:连接 ROOT:范围", 1)
+    add("ROOT", "句际承接", "CLAUSE_CONN:连接 NP:范围", 2)
     add("CLAUSE_CONN", "句尾", "CLAUSE_CONN:连接 TAIL:尾串", 1)
     add("ADV", "句尾", "ADV:修饰 TAIL:尾串", 1)
     add("ROOT", "句尾", "COP:范围 TAIL:尾串", 1)
@@ -417,8 +423,11 @@ def categories(r: MorphemeReading):
         yield POS[pos], 0
         if pos == "PRON_WH":
             yield "WH", 0
+            yield "DEM", 1
             if r.surface == "几多":
                 yield "NUM", 0
+        if pos in ("DEM", "DEM_CLF") and not f.get("UNIVERSAL"):
+            yield "NP", 2
         if pos == "PRON_INTERROG":
             yield "WH", 0
             yield "DEM", 0
