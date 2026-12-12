@@ -21,7 +21,6 @@ class TestGaofengGrammar18Chapters(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.eng_pure = GaofengGrammarEngine(oov_mode="pure")
-        cls.eng_jb = GaofengGrammarEngine(oov_mode="jieba_fallback")
 
     def test_ch01_pronoun_case_minimal_pairs(self):
         # Valid strict case (§1, incl. 1st-person GEN `我 (nga) + NP` & §13.1 `别二`)

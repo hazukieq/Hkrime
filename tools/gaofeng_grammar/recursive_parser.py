@@ -122,6 +122,9 @@ def _grammar():
     add("VP", "一就", "ONCE:前标 VP:前项 THEN:后标 MOD:后项", 1)
     add("NP", "复合名词", "N:前项 N:后项", 3)
     add("NP", "复合名词", "N:前项 N_TAIL:后项")
+    add("NP", "派生词", "ADJ:词干 SFX_HUMAN:后缀")
+    add("NP", "派生词", "V:词干 SFX_HUMAN:后缀", 1)
+    add("NP", "派生词", "N:词干 SFX_HUMAN:后缀", 1)
     add("Q", "数量", "NUM:数 CL:量")
     add("Q", "数量", "NUM:数 NUM:量", 1)
     add("CL", "儿化量词", "CL:量词 SUFFIX:儿尾")
@@ -145,6 +148,13 @@ def _grammar():
     add("OP", "尝试", "H:谓核 TRY:标记")
     add("VP", "动宾", "H:谓核 NP:对象")
     add("VP", "动宾", "OP:谓核 NP:对象")
+    add("VP", "宾语从句", "V_COMP:谓核 S:从句", 2)
+    add("VP", "宾语从句", "OP_COMP:谓核 S:从句", 2)
+    add("OP_COMP", "完成", "V_COMP:谓核 PERF:标记")
+    add("OP_COMP", "持续", "V_COMP:谓核 DUR:标记")
+    add("OP_COMP", "经历", "V_COMP:谓核 EXP:标记")
+    add("OP_COMP", "结果", "V_COMP:谓核 RES:结果")
+    add("OP_COMP", "经历", "OP_COMP:谓核 EXP:标记")
     add("VP", "完成", "VP:谓核 PERF:标记", 2)
     add("VP", "数量补语", "OP:谓核 Q:量值")
     add("VP", "数量补语", "V:谓核 Q:量值")
@@ -173,6 +183,10 @@ def _grammar():
     add("VP", "副词修饰", "DEG:修饰 V:范围", 1)
     add("ROOT", "句尾", "TIME:范围 TAIL:尾串", 2)
     add("VP", "判断", "COP:标记 NP:表语")
+    add("VP", "焦点判断", "COP:标记 VP:内容", 1)
+    add("VP", "焦点判断", "COP:标记 S:内容", 2)
+    add("VP", "焦点判断", "FOCUS_COP:标记 VP:内容", 1)
+    add("VP", "焦点判断", "FOCUS_COP:标记 S:内容", 2)
     add("VP", "否定判断", "NEG_COP:标记 NP:表语")
     add("VP", "否定判断", "NEG_COP:标记 VP:表语", 1)
     add("VP", "处所谓语", "PREP:标记 NP:位置", 2)
@@ -275,6 +289,7 @@ VIEWS = {
 POS = {
     "POSTVERBAL": "POSTVERBAL",
     "SFX_DIM": "SUFFIX",
+    "SFX_HUMAN": "SFX_HUMAN",
     "INTERJ": "ROOT",
     "CONFIRM": "CONFIRM",
     "DISCOURSE": "DISCOURSE",
@@ -392,6 +407,16 @@ def categories(r: MorphemeReading):
             yield "EVERY", 0
     if pos == "WORD_STD":
         yield "N", 2
+    if pos == "OPEN":
+        yield "N", 2
+        yield "V", 3
+        yield "ADJ", 4
+    if pos == "V" and r.surface in (
+        "讲", "说", "知", "知道", "惗", "想", "希望", "觉得", "认为", "相信",
+        "认可", "发现", "记得", "忘记", "担心", "害怕", "怕", "念", "听", "看",
+        "问", "答", "承认", "否认", "同意", "反对", "决定", "打算", "表示", "证明",
+    ):
+        yield "V_COMP", 0
     if pos == "V_COP" and f.get("FOCUS"):
         yield "FOCUS_COP", 0
     if f.get("FOCUS") == "THEN_JUST":
@@ -809,7 +834,7 @@ class Chart:
                         )
                     continue
                 verb_object = any(r.pos == "V" for r in left) and any(
-                    r.pos in ("N", "N_LOC", "N_STD", "LOC") for r in right
+                    r.pos in ("N", "N_LOC", "N_STD", "LOC", "OPEN") for r in right
                 )
                 verb_verb = (
                     any(r.pos == "V" for r in left)

@@ -180,8 +180,8 @@ CH09_10_14_CG_RULES: list[CGRule] = [
         action="SELECT",
         target=ReadingMatcher(surface="让", pos="V_MANDARIN"),
         contexts=(
-            ContextTest(offset=1, matcher=ReadingMatcher(pos=frozenset({"N", "N_STD", "PRON", "DEM", "DEM_CLF", "OOV_CHAR", "WORD_STD"}))),
-            ContextTest(offset=2, scan=True, max_dist=4, matcher=ReadingMatcher(pos=frozenset({"V", "V_COP", "V_MOD", "ADJ", "ASP"})), barrier=ReadingMatcher(pos="SFP")),
+            ContextTest(offset=1, matcher=ReadingMatcher(pos=frozenset({"N", "N_STD", "PRON", "DEM", "DEM_CLF", "OOV_CHAR", "WORD_STD", "OPEN"}))),
+            ContextTest(offset=2, scan=True, max_dist=4, matcher=ReadingMatcher(pos=frozenset({"V", "V_COP", "V_MOD", "ADJ", "ASP", "OPEN"})), barrier=ReadingMatcher(pos="SFP")),
         ),
         description="普通话使役结构 `让 + 宾语 + 谓词`（如 让全局做出变化/让吾去）选为 V_MANDARIN 报错（应用 分/喊/爱）",
     ),

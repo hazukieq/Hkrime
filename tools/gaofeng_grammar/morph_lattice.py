@@ -65,36 +65,53 @@ CLAUSE_SPLIT_RE = re.compile(r"[，。！？；：、,.!?;:\n]+")
 CJK_RE = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf]")
 
 
-def _map_static_pos(raw: str, default: str = "LEX_CHAR") -> str:
+def _map_static_pos(raw: str, default: str = "OPEN") -> str:
     if not raw:
         return default
-    if raw.startswith("v"):
+    first = raw.split("|", 1)[0]
+    if first.startswith("v"):
         return "V"
-    if raw == "t":
+    if first == "t":
         return "N_TIME"
-    if raw == "s":
+    if first == "s":
         return "LOC"
-    if raw.startswith("n"):
+    if first == "f":
+        return "LOC_MK"
+    if first.startswith("n"):
         return "N"
-    if raw.startswith("a"):
+    if first.startswith("a"):
         return "ADJ"
-    if raw == "d":
+    if first == "d":
         return "ADV"
-    if raw == "p":
+    if first == "p":
         return "PREP"
-    if raw == "c":
+    if first == "c":
         return "CONJ"
-    if raw == "m":
+    if first == "m":
         return "NUM"
-    if raw == "q":
+    if first == "q":
         return "CLF"
-    if raw in ("e", "o"):
+    if first == "r":
+        return "PRON"
+    if first in ("e", "o"):
         return "INTERJ"
     return default
 
 
+def _map_static_pos_list(raw: str, default: str = "OPEN") -> list[str]:
+    """Expand multi-POS tags (e.g. 'v|p') into distinct POS labels."""
+    if not raw:
+        return [default]
+    out: list[str] = []
+    for part in raw.split("|"):
+        p = _map_static_pos(part, default)
+        if p not in out:
+            out.append(p)
+    return out or [default]
+
+
 def _load_static_pos_table() -> dict[str, str]:
-    """Read static `word -> raw_pos` table (pure file read, ZERO jieba.cut / ZERO HMM)."""
+    """Read repo-owned, 100%-jieba-free dialect static POS table."""
     out: dict[str, str] = {}
     for ln in static_pos_path().read_text(encoding="utf-8").splitlines():
         parts = ln.split()
@@ -108,15 +125,15 @@ def _load_static_pos_table() -> dict[str, str]:
 class MorphemeLatticeBuilder:
     """
     Unified `-ln P(w)` Probabilistic Word/Morpheme Lattice Builder.
-    Supports `oov_mode="pure"` (static POS only) and `oov_mode="jieba_fallback"` (A/B control).
+    Pure zero-jieba dialect mode: curated multi-POS entries + honest `OPEN` fallback.
     """
 
     # Normalized total probability mass denominator (for smooth `-ln P(w)`)
     TOTAL_MASS: float = 1e9
 
     def __init__(self, kb_path: Path = DEFAULT_KB_PATH, oov_mode: str = "pure"):
-        if oov_mode not in ("pure", "jieba_fallback"):
-            raise ValueError(f"Unknown oov_mode: {oov_mode}")
+        if oov_mode != "pure":
+            raise ValueError(f"Only oov_mode='pure' is supported (jieba removed): {oov_mode}")
         self.oov_mode = oov_mode
         self.kb_path = Path(kb_path)
         self.static_pos: dict[str, str] = _load_static_pos_table()
@@ -129,17 +146,6 @@ class MorphemeLatticeBuilder:
         self._load_sqlite_kb()
         self._load_pmi_lexicon()
         self._load_rime_and_paper_dicts()
-
-        self._pseg = None
-        if self.oov_mode == "jieba_fallback":
-            import logging
-            import jieba
-            import jieba.posseg as pseg
-
-            jieba.setLogLevel(logging.WARNING)
-            dt = jieba.Tokenizer()
-            dt.initialize()
-            self._pseg = pseg.POSTokenizer(tokenizer=dt)
 
     def _add_reading(self, r: MorphemeReading, mass: float) -> None:
         exists = False
@@ -220,9 +226,11 @@ class MorphemeLatticeBuilder:
                 raw_p = self.static_pos.get(hk, "")
                 if raw_p == "vn":
                     lex_feats["VERBAL_NOUN"] = True
-                if not db_pos and len(hk) == 2 and self.static_pos.get(hk[0], "").startswith("v"):
+                if not db_pos and not raw_p.startswith("n") and len(hk) == 2 and self.static_pos.get(hk[0], "").startswith("v"):
                     if self.static_pos.get(hk[1], "").startswith("n") or (hk[0] in ("去", "来", "食", "做", "打", "买", "卖", "看", "讲", "行", "着") and not raw_p.startswith("n")):
                         lex_feats["VO_VERB"] = True
+                        if hk[1] == "开":
+                            lex_feats["LEXICAL_OPEN"] = True
                         pos = "V"
                 # Dialect words in `paper_dict` get moderate mass (multi-char 80k, single-char 15k) so high-freq
                 # real words (`看看` 500k + `小说` 500k) naturally beat rare dialect bigrams (`看小` 80k)!
@@ -314,20 +322,22 @@ class MorphemeLatticeBuilder:
             # Scale real Hakka corpus count into unified probability mass (domain-boosted)
             pmi_mass = min(650_000.0, cnt * 8_000.0)
             raw_p = self.static_pos.get(w, "")
-            pos = _map_static_pos(raw_p, "N")
-            feats: dict[str, object] = {"PMI_SCORE": info.get("score", 0.0), "PMI_CNT": cnt}
-            if raw_p == "vn":
-                feats["VERBAL_NOUN"] = True
-            if len(w) == 2 and self.static_pos.get(w[0], "").startswith("v") and self.static_pos.get(w[1], "").startswith("n"):
-                feats["VO_VERB"] = True
-            self._add_reading(
-                MorphemeReading(
-                    surface=w, lemma=w, pos=pos,
-                    features=FeatureSet.from_dict(feats),
-                    provenance="pmi_discovered", chapter_ref="pmi", confidence=0.85,
-                ),
-                mass=pmi_mass,
-            )
+            pos_list = _map_static_pos_list(raw_p, "OPEN")
+            for pos in pos_list:
+                feats: dict[str, object] = {"PMI_SCORE": info.get("score", 0.0), "PMI_CNT": cnt}
+                if pos == "OPEN":
+                    feats["LEXICAL_OPEN"] = True
+                if len(w) == 2 and self.static_pos.get(w[0], "").startswith("v") and self.static_pos.get(w[1], "").startswith("n"):
+                    feats["VO_VERB"] = True
+                self._add_reading(
+                    MorphemeReading(
+                        surface=w, lemma=w, pos=pos,
+                        features=FeatureSet.from_dict(feats),
+                        provenance="pmi_discovered", chapter_ref="pmi",
+                        confidence=0.85 if pos != "OPEN" else 0.50,
+                    ),
+                    mass=pmi_mass,
+                )
 
     def _load_rime_and_paper_dicts(self) -> None:
         # 1. 1-char Hakka dictionaries (`论文内的字典.txt` + `hakka.dict.yaml` + `hakka_zon.dict.yaml`)
@@ -339,11 +349,17 @@ class MorphemeLatticeBuilder:
                 if len(p) >= 2:
                     ch, py = p[0].strip(), p[1].strip()
                     if len(ch) == 1 and ch not in self.lexicon and ch not in ch07_16.NON_GAOFENG_INTRUSIONS:
-                        pos = _map_static_pos(self.static_pos.get(ch, ""), "LEX_CHAR")
-                        self._add_reading(
-                            MorphemeReading(surface=ch, lemma=ch, pos=pos, pinyin=py, provenance="paper_zidian", chapter_ref="lexicon", confidence=0.85),
-                            mass=45_000.0,
-                        )
+                        for pos in _map_static_pos_list(self.static_pos.get(ch, ""), "OPEN"):
+                            feats = {"LEXICAL_OPEN": True} if pos == "OPEN" else {}
+                            self._add_reading(
+                                MorphemeReading(
+                                    surface=ch, lemma=ch, pos=pos, pinyin=py,
+                                    features=FeatureSet.from_dict(feats),
+                                    provenance="paper_zidian", chapter_ref="lexicon",
+                                    confidence=0.85 if pos != "OPEN" else 0.50,
+                                ),
+                                mass=45_000.0,
+                            )
         for fn, prov in RIME_CHAR_DICTS:
             fp = RIME_DICTS_DIR / fn
             if not fp.exists():
@@ -360,11 +376,17 @@ class MorphemeLatticeBuilder:
                 py = p[1].strip() if len(p) >= 2 else ""
                 if len(w) != 1 or w in ch07_16.NON_GAOFENG_INTRUSIONS or w in self.lexicon:
                     continue
-                pos = _map_static_pos(self.static_pos.get(w, ""), "LEX_CHAR")
-                self._add_reading(
-                    MorphemeReading(surface=w, lemma=w, pos=pos, pinyin=py, provenance=prov, chapter_ref="lexicon", confidence=0.85),
-                    mass=35_000.0,
-                )
+                for pos in _map_static_pos_list(self.static_pos.get(w, ""), "OPEN"):
+                    feats = {"LEXICAL_OPEN": True} if pos == "OPEN" else {}
+                    self._add_reading(
+                        MorphemeReading(
+                            surface=w, lemma=w, pos=pos, pinyin=py,
+                            features=FeatureSet.from_dict(feats),
+                            provenance=prov, chapter_ref="lexicon",
+                            confidence=0.85 if pos != "OPEN" else 0.50,
+                        ),
+                        mass=35_000.0,
+                    )
 
         # 2. Unified modern Chinese corpus frequencies (`cn_dicts/base.dict.yaml`) — pure `-ln P(w)` competition!
         #    ONLY exclude words containing Hakka structural/forbidden markers so Mandarin IME phrases
@@ -382,18 +404,27 @@ class MorphemeLatticeBuilder:
                 if len(p) < 3:
                     continue
                 w = p[0].strip()
-                if not (2 <= len(w) <= 4) or w not in self.static_pos:
+                if not (2 <= len(w) <= 4):
                     continue
                 try:
                     freq = int(p[2].strip())
                 except ValueError:
                     continue
-                if freq < 2_500:
+                min_freq = 2_500 if w in self.static_pos else 10_000
+                if freq < min_freq:
                     continue
                 if any(b in w for b in ch07_16.NON_GAOFENG_INTRUSIONS):
                     continue
                 # Never allow Mandarin IME phrases to fuse across Hakka grammatical markers
                 if any(ch in w for ch in ("个", "您", "吾", "尔", "汝", "冇", "吂", "係", "矣", "亟", "把", "被", "了", "紧", "稳", "倒", "齐", "噻")):
+                    continue
+                # For words not in our verified dialect static_pos table, never allow
+                # Mandarin IME shortcuts that fuse closed-class pronouns/adverbs/prepositions
+                # (e.g. 对于我, 我用, 又走, 行开).
+                if w not in self.static_pos and any(
+                    ch in w
+                    for ch in "我你他她它又也都就才很太不没来去开在对从向往为给和与或但而因所如若让"
+                ):
                     continue
                 if "莫" in w and not self.static_pos.get(w, "").startswith(("a", "d", "i", "l")):
                     continue
@@ -422,20 +453,24 @@ class MorphemeLatticeBuilder:
                         self.word_mass[w] = cn_mass
                     continue
                 raw_p = self.static_pos.get(w, "")
-                pos = _map_static_pos(raw_p, "WORD_STD")
-                feats: dict[str, object] = {"CN_FREQ": freq}
-                if raw_p == "vn":
-                    feats["VERBAL_NOUN"] = True
-                if len(w) == 2 and self.static_pos.get(w[0], "").startswith("v") and self.static_pos.get(w[1], "").startswith("n"):
-                    feats["VO_VERB"] = True
-                self._add_reading(
-                    MorphemeReading(
-                        surface=w, lemma=w, pos=pos,
-                        features=FeatureSet.from_dict(feats),
-                        provenance="cn_prob_lex", chapter_ref="std", confidence=0.80,
-                    ),
-                    mass=cn_mass,
-                )
+                pos_list = _map_static_pos_list(raw_p, "OPEN")
+                for pos in pos_list:
+                    feats: dict[str, object] = {"CN_FREQ": freq}
+                    if len(w) == 2 and self.static_pos.get(w[0], "").startswith("v") and self.static_pos.get(w[1], "").startswith("n"):
+                        feats["VO_VERB"] = True
+                        if pos == "OPEN":
+                            pos = "V"
+                    if pos == "OPEN":
+                        feats["LEXICAL_OPEN"] = True
+                    self._add_reading(
+                        MorphemeReading(
+                            surface=w, lemma=w, pos=pos,
+                            features=FeatureSet.from_dict(feats),
+                            provenance="cn_prob_lex", chapter_ref="std",
+                            confidence=0.80 if pos != "OPEN" else 0.50,
+                        ),
+                        mass=cn_mass,
+                    )
 
     @staticmethod
     def preprocess_mask_code(text: str) -> str:
@@ -474,15 +509,6 @@ class MorphemeLatticeBuilder:
             return []
 
         edges: list[list[tuple[int, float, list[MorphemeReading]]]] = [[] for _ in range(n)]
-
-        jieba_spans: dict[tuple[int, int], tuple[str, str]] = {}
-        if self._pseg is not None:
-            cur = 0
-            for pair in self._pseg.cut(body):
-                w, flag = pair.word, pair.flag
-                if w.strip() and len(w) >= 2:
-                    jieba_spans[(cur, cur + len(w))] = (w, flag)
-                cur += len(w)
 
         for i in range(n):
             if body[i].isspace():
@@ -534,18 +560,7 @@ class MorphemeLatticeBuilder:
                     provenance="morph_rule", chapter_ref="§6,§15.1", confidence=0.95,
                 )]))
 
-            # 3. Optional A/B control group `jieba_fallback` edge
-            if self._pseg is not None:
-                for L in range(2, min(5, n - i) + 1):
-                    if (i, i + L) in jieba_spans and body[i : i + L] not in self.lexicon:
-                        w, flag = jieba_spans[(i, i + L)]
-                        edges[i].append((i + L, -math.log(2_000.0 / self.TOTAL_MASS), [MorphemeReading(
-                            surface=w, lemma=w, pos=_map_static_pos(flag, "N"),
-                            features=FeatureSet.from_dict({"OOV_JIEBA": True, "RAW_POS": flag}),
-                            provenance="oov_jieba", chapter_ref="oov", confidence=0.45,
-                        )]))
-
-            # 4. Fallback single-char OOV edge
+            # 3. Fallback single-char OOV edge
             if not any(e[0] == i + 1 for e in edges[i]):
                 ch = body[i]
                 is_cjk = bool(CJK_RE.match(ch))
