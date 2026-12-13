@@ -8,12 +8,11 @@ hkrime 是基于 Trime v3.2.7 的 Android 客家话输入法，包名与 namespa
 
 ## 功能
 
-- 客语统一方案 `hakka`（支持 12 键 / 26 键与物理键盘自由切换）、雾凇拼音 `rime_ice`（支持 26 键 / 9 键与物理键盘自由切换），均采用 v2 声明式方案规范。
-- 内置 KenLM 语法模型（`hakka.klm` / `zh-hans.klm`，亦兼容 `.gram` 自动发现）、动态 `UserBigramGrammar` 与可选端侧 INT8 轻量神经精排（`NeuralLmReranker` + 引擎级 `NeuralSentenceRescorer`），实现低延迟客语与普通话整句联想与预测。
-- 多键（12 键 / 9 键）与 26 键候选条、左右解耦确认面板、悬浮 preedit（已确认音节带下划线）、全方案嵌入式 preedit、半音节前缀续接与逐段选词。
-- 物理键盘桌面级悬浮候选窗（横排/竖排限宽与跑马灯）、光标旁「中 / 英」状态胶囊、统一内嵌快捷面板（方案/布局/开关/配色）、编辑面板（含 IME 侧撤销栈）。
-- 简繁转换、颜文字、词语扩展、剪贴板和草稿。
-- 主题采用 v6 JSON 配色（`ThemeTokens` 内置 8 套配色 + `theme.json` 自定义）与 Kotlin DSL 内置键盘布局；方案、词典、主题和日志默认在 `/sdcard/hkrime`。
+- **全方案 v2 声明式架构**：内置客语统一方案 `hakka`（`[12key, qwerty, physic]`）、雾凇拼音 `rime_ice`（`[qwerty, 9key, physic]`），原生支持音码 `phonology:`、双拼 `double_pinyin:` 与形码 `table:` 方案（如五笔86、小鹤双拼），码表详情页直接支持顶功、补全提示与最大码长调节。
+- **双层语言模型与端侧神经精排**：内置公开版 KenLM 模型（`hakka.klm` / `zh-hans.klm`，零个人数据），支持热加载可选端侧 INT8 双语 GRU 模型（`models/hkrime_bilingual_lm.bin`），具备在线自修复、独立记忆桶隔离（方言 / 普通话神经底座随时切换）与动态 `UserBigramGrammar`；训练脚本 `tools/lm/` 开源并支持 `--public-release` 复现。
+- **统一候选区抽象层与单页吸附滚动**：26 键、9 键、12 键与外设音码统一走 `RecommendationLayer` 抽象层（整句限流、词长配额、单字模式全量补齐、OpenCC 颜文字沉底）；固定候选条支持最多 48 项单页吸附横向滚动，多键支持左右解耦确认面板与下划线悬浮 preedit。
+- **外设物理键盘桌面级体验**：显式 `physic` 规范支持全部 26 键/全键盘方案；`Ctrl + Shift + /` 悬浮菜单实时切换方案、神经模型底座、横/竖排候选窗、每页候选数与输入框内显示；横排/竖排方向键完全对称。
+- **简繁转换与实用工具**：自定义短语图形化增删改（自动增量部署）、简繁转换、Emoji/颜文字、剪贴板、编辑面板（含 IME 侧撤销栈）与 v6 JSON 配色主题（内置 8 套配色 + `theme.json` 自定义），用户数据默认位于 `/sdcard/hkrime`。
 
 ## 用户 Wiki（零基础入门）
 
@@ -21,7 +20,7 @@ hkrime 是基于 Trime v3.2.7 的 Android 客家话输入法，包名与 namespa
 
 - **在线完整版**：[GitHub Wiki（零基础完整指南）](https://github.com/hazukieq/Hkrime/wiki)
 - **可视化配置工坊**：[tools/config-studio/index.html](tools/config-studio/index.html)（单文件静态网页，浏览器直接打开即可可视编辑预览并一键导出 Theme v5.1 / Schema v2 YAML）
-- 仓库内分章版：[用户 Wiki 首页](docs/wiki/README.md) · [方案与词典编写指南](docs/wiki/schema-guide.md) · [主题与配色自定义指南](docs/wiki/theme-guide.md)
+- 仓库内分章版：[用户 Wiki 首页](docs/wiki/README.md) · [方案与词典编写指南](docs/wiki/schema-guide.md) · [自定义键盘布局指南](docs/wiki/keyboard-guide.md) · [主题与配色自定义指南](docs/wiki/theme-guide.md)
 
 ## 构建与安装
 
@@ -55,8 +54,16 @@ python3 tools/panel_probe.py selftest
 仓库没有自动构建 workflow。不要运行 `spotlessApply`。
 发布构建、签名与设备验收见 [构建说明](docs/03-build.md)。
 
+## 学术参考与致谢
+
+本项目的方言音系词汇、整句解码与端侧神经精排参考了以下学术成果与开源项目，完整文献列表见 [CITATIONS.md](CITATIONS.md)（应用内「关于 → 学术参考与致谢」同步收录）：
+
+- **客家方言与音韵**：广西大学硕士学位论文《玉林市高峰镇客家方言研究》（数字化整理参考 [Yulin-gaofeng-hakka](https://github.com/hazukieq/Yulin-gaofeng-hakka)）、《廣韻》、Ferguson (1959) *Diglossia*。
+- **输入法解码与语言模型**：Chen & Lee (2000) 拼音统计解码、Heafield (2011 / 2013) KenLM & Modified Kneser-Ney、Cho et al. (2014) GRU、Devlin et al. (2014) Self-Normalization、Grave et al. (2017) Continuous Cache、Li et al. (2018) L2-SP。
+- **开源项目与词库**：[Rime / librime](https://github.com/rime/librime)、[Trime](https://github.com/osfans/trime)、[OpenCC](https://github.com/BYVoid/OpenCC)、[雾凇拼音 rime-ice](https://github.com/iDvel/rime-ice)、[Qwen](https://github.com/QwenLM/Qwen)。
+
 ## 许可与来源
 
 项目基于 [Trime](https://github.com/osfans/trime) 与
 [trime-without-CMake](https://github.com/tumuyan/trime-without-CMake)，感谢各项目作者、
-贡献者、词典及主题维护者。许可证见 [LICENSE](LICENSE)，隐私说明见 [PRIVACY.md](PRIVACY.md)。
+贡献者、词典及主题维护者。许可证见 [LICENSE](LICENSE)，隐私说明见 [PRIVACY.md](PRIVACY.md)，学术参考见 [CITATIONS.md](CITATIONS.md)。
