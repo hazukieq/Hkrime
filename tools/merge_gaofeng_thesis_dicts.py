@@ -221,9 +221,29 @@ def merge_chars(
     }
 
 
+def parse_paper_dict_entries(paper_dict_path: Path) -> list[tuple[str, str, str]]:
+    """从权威《论文内的词典.txt》（Tab 分隔：词汇\t高峰拼音\tIPA\t释义）读取词条。"""
+    if not paper_dict_path.exists():
+        return []
+    out: list[tuple[str, str, str]] = []
+    for line in paper_dict_path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split("\t")
+        if len(parts) < 2:
+            continue
+        w = parts[0].strip().replace("囥", "㔷")
+        py = parts[1].strip()
+        if len(w) >= 2 and "□" not in w and py:
+            out.append((w, py, "100"))
+    return out
+
+
 def merge_vocab(
     hakka_zon_path: Path,
     thesis_vocab_path: Path,
+    paper_dict_path: Path,
     std_syls: set[str],
     dry_run: bool,
 ) -> dict[str, int]:
@@ -244,8 +264,11 @@ def merge_vocab(
         existing_words.add(w)
         existing_word_code.add((w, c.strip()))
 
-    _, t_body = split_header_and_body(thesis_vocab_path)
-    t_entries = parse_rime_entries(t_body)
+    # 优先读取最新权威《论文内的词典.txt》，再补充 gaofeng_hakka_vocab.dict.yaml
+    t_entries = parse_paper_dict_entries(paper_dict_path)
+    if thesis_vocab_path.exists():
+        _, t_body = split_header_and_body(thesis_vocab_path)
+        t_entries.extend(parse_rime_entries(t_body))
 
     added_new_words: list[tuple[str, str, int]] = []
     added_coded_readings: list[tuple[str, str, int]] = []
@@ -314,24 +337,28 @@ def main() -> None:
         default=Path("hkrime/app/src/main/assets/app/hakka_syllables.txt"),
     )
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--vocab-only", action="store_true", help="仅增量合并方言词库 hakka_zon.dict.yaml，不改动单字表")
     args = parser.parse_args()
 
     std_syls = load_std_syllables(args.std_syllables)
     modern_freq = load_modern_char_freq(args.rime_dir / "cn_dicts" / "8105.dict.yaml")
     print(f"Loaded std_syllables={len(std_syls)}, modern_char_freq={len(modern_freq)}")
 
-    char_stats = merge_chars(
-        args.rime_dir / "hakka.dict.yaml",
-        args.thesis_dir / "gaofeng_hakka_chars.dict.yaml",
-        std_syls,
-        modern_freq,
-        args.dry_run,
-    )
-    print("hakka.dict.yaml merge stats:", char_stats)
+    dicts_dir = args.rime_dir / "dicts"
+    if not args.vocab_only:
+        char_stats = merge_chars(
+            dicts_dir / "hakka.dict.yaml",
+            args.thesis_dir / "gaofeng_hakka_chars.dict.yaml",
+            std_syls,
+            modern_freq,
+            args.dry_run,
+        )
+        print("hakka.dict.yaml merge stats:", char_stats)
 
     vocab_stats = merge_vocab(
-        args.rime_dir / "hakka_zon.dict.yaml",
+        dicts_dir / "hakka_zon.dict.yaml",
         args.thesis_dir / "gaofeng_hakka_vocab.dict.yaml",
+        args.thesis_dir / "论文内的词典.txt",
         std_syls,
         args.dry_run,
     )

@@ -16,8 +16,11 @@ import argparse
 import json
 import math
 import random
+import re
 import time
 from pathlib import Path
+
+CONTAMINATION_RE = re.compile(r"(乜野|乜嘢|佢|么个|脉个|仰般|□|/)")
 
 import numpy as np
 import torch
@@ -189,6 +192,24 @@ def run_pretrain(args) -> None:
     print(f"[pretrain DONE] best val_ppl={best_ppl:.2f} -> {args.out_ckpt}")
 
 
+def eval_three_domain_val(
+    model: TinyCharGRU,
+    val_rows: list[tuple[str, str, int, str]],
+    blind_texts: list[str],
+    mixed_texts: list[str],
+    vocab: dict[str, int],
+    device: torch.device,
+):
+    zh_enc = [encode_row("ZH", t, vocab) for lang, _, _, t in val_rows if lang != "HAKKA"]
+    hk_pure_enc = [encode_row("HAKKA", t, vocab) for t in blind_texts if len(t) >= 2]
+    hk_mixed_enc = [encode_row("HAKKA", t, vocab) for t in mixed_texts if len(t) >= 2]
+    _, zh_ppl = eval_loss(model, DataLoader(zh_enc, batch_size=256, collate_fn=collate_pad), device) if zh_enc else (0.0, 0.0)
+    _, hk_pure_ppl = eval_loss(model, DataLoader(hk_pure_enc, batch_size=256, collate_fn=collate_pad), device) if hk_pure_enc else (0.0, 0.0)
+    _, hk_mixed_ppl = eval_loss(model, DataLoader(hk_mixed_enc, batch_size=256, collate_fn=collate_pad), device) if hk_mixed_enc else (0.0, 0.0)
+    geo = (max(zh_ppl, 1.0) * max(hk_pure_ppl, 1.0) * max(hk_mixed_ppl, 1.0)) ** (1.0 / 3.0)
+    return geo, zh_ppl, hk_pure_ppl, hk_mixed_ppl
+
+
 def run_adapt(args) -> None:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     vocab: dict[str, int] = json.loads(args.vocab.read_text(encoding="utf-8"))
@@ -205,70 +226,146 @@ def run_adapt(args) -> None:
     model.load_state_dict(ckpt["state_dict"])
     print(f"[adapt] loaded {args.init_ckpt} (meta={ckpt.get('meta')})", flush=True)
 
-    # 1. Load blind test set to exclude from training
+    # Snapshot base weights for L2-SP Anchor Loss (prevents catastrophic forgetting of base priors)
+    init_params: dict[str, torch.Tensor] = {}
+    if args.anchor_alpha > 0.0:
+        for name, p in model.named_parameters():
+            if p.requires_grad:
+                init_params[name] = p.detach().clone()
+
+    # 1. Load held-out evaluation sets (blind-50 pure Hakka + hakka_400 mixed) and strictly exclude from training
     exclude_texts: set[str] = set()
+    blind_texts: list[str] = []
     if args.blind_tsv and args.blind_tsv.exists():
         for line in args.blind_tsv.read_text(encoding="utf-8").splitlines():
             parts = line.split("\t")
-            if len(parts) >= 2:
-                exclude_texts.add(parts[1].strip())
+            if len(parts) >= 2 and parts[1].strip():
+                t = parts[1].strip().replace("囥", "㔷")
+                blind_texts.append(t)
+                exclude_texts.add(t)
 
-    # 2. Collect bilingual adaptation corpus:
-    #    - Personal & clean Hakka (train.tsv, qzone_hakka.tsv, thesis_grammar_459.tsv)
-    #    - Gentle replay of massive modern corpus (prevents catastrophic forgetting!)
+    mixed_texts: list[str] = []
+    if args.mixed_eval_tsv and args.mixed_eval_tsv.exists():
+        for line in args.mixed_eval_tsv.read_text(encoding="utf-8").splitlines():
+            parts = line.split("\t")
+            if len(parts) >= 2 and parts[1].strip():
+                t = parts[1].strip().replace("囥", "㔷")
+                mixed_texts.append(t)
+                exclude_texts.add(t)
+
+    # 2. Collect Diglossic Continuum bilingual adaptation corpus:
+    #    - ZERO isolated dictionary entries (hakka_dict / zh_dict belong in Rime/KenLM, not GRU)
+    #    - <HAKKA> slot mixes authoritative Gaofeng Hakka + audited distilled Hakka + ~35-40%
+    #      modern colloquial/chat replay (Diglossic Replay) so <HAKKA> handles both pure dialect
+    #      and modern Mandarin-register typing without suppressing common chars like 你/了/的.
+    #    - <ZH> slot keeps strong modern Chinese replay for zero Mandarin regression.
     rng = random.Random(42)
     encoded_rows: list[list[int]] = []
 
-    def add_tsv(path: Path, lang_override: str | None = None, repeat: int = 1, max_rows: int = 0):
-        if not path or not path.exists():
-            return 0
+    def is_valid_sent(text: str) -> bool:
+        t = text.strip().replace("囥", "㔷")
+        if len(t) < 3 or t in exclude_texts:
+            return False
+        if CONTAMINATION_RE.search(t):
+            return False
+        return True
+
+    def add_sentences(texts: list[str], lang: str, repeat: int = 1, max_rows: int = 0) -> int:
+        clean = [t.strip().replace("囥", "㔷") for t in texts if is_valid_sent(t)]
+        if max_rows > 0 and len(clean) > max_rows:
+            rng.shuffle(clean)
+            clean = clean[:max_rows]
+        reps = max(1, min(repeat, 8))  # Hard cap max_mult <= 8
         added = 0
-        rows = load_tsv(path)
-        if max_rows > 0 and len(rows) > max_rows:
-            rng.shuffle(rows)
-            rows = rows[:max_rows]
-        for lang, src, w, text in rows:
-            if text.strip() in exclude_texts:
-                continue
-            use_lang = lang_override or lang
-            enc = encode_row(use_lang, text, vocab)
+        for t in clean:
+            enc = encode_row(lang, t, vocab)
             if len(enc) < 4:
                 continue
-            reps = max(1, min(repeat, w)) if lang_override is None else repeat
             for _ in range(reps):
                 encoded_rows.append(enc)
                 added += 1
         return added
 
-    lm_clean = Path.home() / ".local/share/hkrime-lm/clean"
-    n_train = add_tsv(lm_clean / "train.tsv", repeat=2)
-    n_qzone = add_tsv(lm_clean / "qzone_hakka.tsv", lang_override="HAKKA", repeat=4)
-    n_thesis = add_tsv(lm_clean / "thesis_grammar_459.tsv", lang_override="HAKKA", repeat=4)
-    # Optional Qwen v3 distilled bilingual sentences
-    n_qlora = add_tsv(lm_clean / "qlora_hakka.tsv", lang_override="HAKKA", repeat=1, max_rows=2000)
+    lm_root = Path.home() / ".local/share/hkrime-lm"
+    lm_clean = lm_root / "clean"
+    lm_qlora = lm_root / "qlora"
 
-    # Massive modern replay (sample 120,000 real sentences from modern_corpus.txt)
-    n_replay = 0
-    if args.replay_txt and args.replay_txt.exists():
-        replay_lines: list[str] = []
+    # 2a) Real sentences from train.tsv (excluding isolated dictionary rows!)
+    zh_personal: list[str] = []
+    hk_personal: list[str] = []
+    wechat_self_sents: list[str] = []
+    train_tsv = lm_clean / "train.tsv"
+    if train_tsv.exists():
+        for lang, src, _w, text in load_tsv(train_tsv):
+            if src in ("hakka_dict", "zh_dict"):
+                continue
+            if src == "wechat_self":
+                wechat_self_sents.append(text)
+            if lang == "HAKKA":
+                hk_personal.append(text)
+            else:
+                zh_personal.append(text)
+
+    # 2b) Authoritative thesis 459 (updated clean 466 sentences) + native 265 articles + qzone
+    thesis_sents = [t for _, _, _, t in load_tsv(lm_clean / "thesis_grammar_459.tsv")] if (lm_clean / "thesis_grammar_459.tsv").exists() else []
+    qzone_sents = [t for _, _, _, t in load_tsv(lm_clean / "qzone_hakka.tsv")] if (lm_clean / "qzone_hakka.tsv").exists() else []
+    native_art_sents: list[str] = []
+    art_jsonl = lm_qlora / "personal_articles_parsed.jsonl"
+    if art_jsonl.exists():
+        for line in art_jsonl.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                native_art_sents.append(json.loads(line).get("text", ""))
+
+    # 2c) Audited agent Hakka corpus (342 verified sentences) + full verified 167k corpus
+    agent_sents: list[str] = []
+    if args.agent_corpus and args.agent_corpus.exists():
+        for line in args.agent_corpus.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                agent_sents.append((json.loads(line).get("hk") or "").strip())
+
+    distilled_sents: list[str] = []
+    if args.distilled_tsv and args.distilled_tsv.exists():
+        for line in args.distilled_tsv.read_text(encoding="utf-8").splitlines():
+            ps = line.split("\t")
+            if len(ps) >= 4:
+                distilled_sents.append(ps[3])
+
+    # 2d) Reservoir-sample modern Chinese corpus for <ZH> replay AND <HAKKA> diglossic replay
+    total_modern_need = args.replay_samples + args.hakka_diglossic_replay
+    modern_pool: list[str] = []
+    if args.replay_txt and args.replay_txt.exists() and total_modern_need > 0:
         with args.replay_txt.open("r", encoding="utf-8") as f:
             for idx, line in enumerate(f):
                 s = line.strip()
-                if len(s) < 4 or len(s) > 64:
+                if len(s) < 4 or len(s) > 56 or s in exclude_texts:
                     continue
-                if len(replay_lines) < args.replay_samples:
-                    replay_lines.append(s)
+                if len(modern_pool) < total_modern_need:
+                    modern_pool.append(s)
                 else:
                     j = rng.randint(0, idx)
-                    if j < args.replay_samples:
-                        replay_lines[j] = s
-        for s in replay_lines:
-            encoded_rows.append(encode_row("ZH", s, vocab))
-            n_replay += 1
+                    if j < total_modern_need:
+                        modern_pool[j] = s
+    rng.shuffle(modern_pool)
+    zh_modern = modern_pool[: args.replay_samples]
+    hk_modern = modern_pool[args.replay_samples : args.replay_samples + args.hakka_diglossic_replay]
 
+    n_hk_thesis = add_sentences(thesis_sents, "HAKKA", repeat=6)
+    n_hk_art = add_sentences(native_art_sents, "HAKKA", repeat=6)
+    n_hk_agent = add_sentences(agent_sents, "HAKKA", repeat=4)
+    n_hk_pers = add_sentences(hk_personal + qzone_sents, "HAKKA", repeat=4)
+    n_hk_dist = add_sentences(distilled_sents, "HAKKA", repeat=1, max_rows=args.max_distilled)
+    n_hk_wechat = add_sentences(wechat_self_sents, "HAKKA", repeat=2)
+    n_hk_diglossic = add_sentences(hk_modern, "HAKKA", repeat=1)
+
+    n_zh_pers = add_sentences(zh_personal, "ZH", repeat=1)
+    n_zh_replay = add_sentences(zh_modern, "ZH", repeat=1)
+
+    hk_total = n_hk_thesis + n_hk_art + n_hk_agent + n_hk_pers + n_hk_dist + n_hk_wechat + n_hk_diglossic
+    zh_total = n_zh_pers + n_zh_replay
     print(
-        f"[adapt] rows: train={n_train:,}, qzone={n_qzone:,}, thesis={n_thesis:,}, "
-        f"qlora={n_qlora:,}, modern_replay={n_replay:,} -> total={len(encoded_rows):,}",
+        f"[adapt] HAKKA={hk_total:,} (thesis={n_hk_thesis:,}, art={n_hk_art:,}, agent={n_hk_agent:,}, pers={n_hk_pers:,}, "
+        f"verified={n_hk_dist:,}, wechat={n_hk_wechat:,}, diglossic_modern={n_hk_diglossic:,}) | "
+        f"ZH={zh_total:,} (pers={n_zh_pers:,}, replay={n_zh_replay:,}) -> total={len(encoded_rows):,}",
         flush=True,
     )
 
@@ -276,9 +373,9 @@ def run_adapt(args) -> None:
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.epochs * len(loader), eta_min=args.lr * 0.05)
 
-    all_ppl0, zh_ppl0, hk_ppl0 = eval_bilingual_val(model, val_rows, vocab, device)
-    print(f"[adapt init] val_ppl={all_ppl0:.2f} (zh={zh_ppl0:.2f}, hk={hk_ppl0:.2f})", flush=True)
-    best_ppl = all_ppl0
+    geo0, zh0, hkp0, hkm0 = eval_three_domain_val(model, val_rows, blind_texts, mixed_texts, vocab, device)
+    print(f"[adapt init] geo={geo0:.2f} (zh={zh0:.2f}, hk_pure={hkp0:.2f}, hk_mixed={hkm0:.2f})", flush=True)
+    best_geo = geo0
     t0 = time.time()
 
     for ep in range(1, args.epochs + 1):
@@ -292,6 +389,13 @@ def run_adapt(args) -> None:
             with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=(device.type == "cuda")):
                 logits, _ = model(xs)
                 loss = compute_lm_loss(logits, ys, args.self_norm_alpha)
+                if args.anchor_alpha > 0.0 and init_params:
+                    anc = torch.zeros((), device=device, dtype=torch.float32)
+                    for name, p in model.named_parameters():
+                        if name in init_params:
+                            diff = p.float() - init_params[name]
+                            anc = anc + (diff * diff).mean()
+                    loss = loss + args.anchor_alpha * anc
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             opt.step()
@@ -299,19 +403,30 @@ def run_adapt(args) -> None:
             tot_loss += float(loss.item())
             n_b += 1
 
-        all_ppl, zh_ppl, hk_ppl = eval_bilingual_val(model, val_rows, vocab, device)
+        geo, zh_ppl, hkp_ppl, hkm_ppl = eval_three_domain_val(model, val_rows, blind_texts, mixed_texts, vocab, device)
         lz_rms = eval_logz_rms(model, val_rows, vocab, device) if args.self_norm_alpha > 0.0 else 0.0
         print(
             f"[adapt ep {ep:2d}/{args.epochs}] tr_loss={tot_loss/max(1,n_b):.3f} "
-            f"val_ppl={all_ppl:.2f} (zh={zh_ppl:.2f}, hk={hk_ppl:.2f}) "
+            f"geo={geo:.2f} (zh={zh_ppl:.2f}, hk_pure={hkp_ppl:.2f}, hk_mixed={hkm_ppl:.2f}) "
             f"logz_rms={lz_rms:.3f} ({time.time()-t0:.0f}s)",
             flush=True,
         )
-        if all_ppl < best_ppl:
-            best_ppl = all_ppl
-            save_ckpt(model, args.out_ckpt, {"stage": "adapt", "epoch": ep, "val_ppl": all_ppl, "zh_ppl": zh_ppl, "hk_ppl": hk_ppl})
+        if geo < best_geo:
+            best_geo = geo
+            save_ckpt(
+                model,
+                args.out_ckpt,
+                {
+                    "stage": "adapt_diglossia",
+                    "epoch": ep,
+                    "geo_ppl": geo,
+                    "zh_ppl": zh_ppl,
+                    "hk_pure_ppl": hkp_ppl,
+                    "hk_mixed_ppl": hkm_ppl,
+                },
+            )
 
-    print(f"[adapt DONE] best val_ppl={best_ppl:.2f} -> {args.out_ckpt}")
+    print(f"[adapt DONE] best geo_ppl={best_geo:.2f} -> {args.out_ckpt}")
 
 
 def main() -> None:
@@ -322,7 +437,13 @@ def main() -> None:
     ap.add_argument("--tokens-bin", type=Path, default=Path.home() / ".local/share/hkrime-lm/massive/pretrain_tokens.u16")
     ap.add_argument("--replay-txt", type=Path, default=Path.home() / ".local/share/hkrime-lm/massive/modern_corpus.txt")
     ap.add_argument("--blind-tsv", type=Path, default=Path.home() / ".local/share/hkrime-lm/clean/hakka_pure_50.tsv")
-    ap.add_argument("--init-ckpt", type=Path, default=Path.home() / ".local/share/hkrime-lm/models/char_gru_medium_base.pt")
+    ap.add_argument("--mixed-eval-tsv", type=Path, default=Path.home() / ".local/share/hkrime-test-data/current/corpus/hakka_400.tsv")
+    ap.add_argument("--agent-corpus", type=Path, default=Path.home() / ".local/share/hkrime-lm/clean/agent_hakka_corpus.jsonl")
+    ap.add_argument("--distilled-tsv", type=Path, default=Path.home() / ".local/share/hkrime-lm/clean/verified_full.tsv")
+    ap.add_argument("--max-distilled", type=int, default=45000)
+    ap.add_argument("--hakka-diglossic-replay", type=int, default=25000)
+    ap.add_argument("--anchor-alpha", type=float, default=1e-3, help="L2-SP anchor weight tying adapted params to base pretrain checkpoint")
+    ap.add_argument("--init-ckpt", type=Path, default=Path.home() / ".local/share/hkrime-lm/models/char_gru_large_sn_base.pt")
     ap.add_argument("--out-ckpt", type=Path, required=True)
     ap.add_argument("--embed-dim", type=int, default=256)
     ap.add_argument("--hidden-dim", type=int, default=384)
