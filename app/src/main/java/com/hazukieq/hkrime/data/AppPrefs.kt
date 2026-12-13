@@ -196,6 +196,7 @@ class AppPrefs(
             const val HW_KEYBOARD_MODE = "keyboard__hw_keyboard_mode"
             const val HW_CANDIDATE_ORIENTATION = "keyboard__hw_candidate_orientation"
             const val HW_CANDIDATE_COUNT = "keyboard__hw_candidate_count"
+            const val HW_CANDIDATE_COMMENT_MODE = "keyboard__hw_candidate_comment_mode"
             const val HW_INLINE_PREEDIT = "keyboard__hw_inline_preedit"
 
 
@@ -273,6 +274,9 @@ class AppPrefs(
         var hwCandidateCount: Int
             get() = prefs.getPref(HW_CANDIDATE_COUNT, 5).coerceIn(3, 9)
             set(v) = prefs.setPref(HW_CANDIDATE_COUNT, v.coerceIn(3, 9))
+        var hwCandidateCommentMode: String
+            get() = prefs.getPref(HW_CANDIDATE_COMMENT_MODE, "auto")
+            set(v) = prefs.setPref(HW_CANDIDATE_COMMENT_MODE, v)
         var hwInlinePreedit: InlineModeType
             get() = InlineModeType.fromString(prefs.getPref(HW_INLINE_PREEDIT, "preview"))
             set(v) = prefs.setPref(HW_INLINE_PREEDIT, v)

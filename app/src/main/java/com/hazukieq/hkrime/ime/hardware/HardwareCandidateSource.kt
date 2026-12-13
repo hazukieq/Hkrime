@@ -8,7 +8,6 @@ import com.hazukieq.hkrime.core.panel.EngineLocalState
 import com.hazukieq.hkrime.core.panel.InputPipeline
 import com.hazukieq.hkrime.core.panel.NeuralLmReranker
 import com.hazukieq.hkrime.core.panel.PanelTuning
-import com.hazukieq.hkrime.core.panel.TableRailMode
 
 /**
  * 物理鍵盤候選浮窗的數據源基類：
@@ -169,7 +168,7 @@ class UnifiedHardwareCandidateSource : HardwareCandidateSource() {
             Rime.commitComposition()
             return true
         }
-        if (item.index > 0) {
+        if (globalPos > 0) {
             val topText = cachedItems.firstOrNull()?.text
             if (topText != null && topText.length == item.text.length && topText != item.text) {
                 NeuralLmReranker.onCandidatePicked(
@@ -298,19 +297,15 @@ class UnifiedHardwareCandidateSource : HardwareCandidateSource() {
         pageSize = labels.size.coerceIn(1, 9)
 
         val limit = if (forceLoadAll) PanelTuning.CONFIRM_ALL_LIMIT else PanelTuning.CONFIRM_RECOMMEND_LIMIT
-        val pipeline = InputPipeline.fromLoadedDirectSchema(schemaId)
-        val tableRailMode = TableRailMode.fromLoadedSchema(schemaId)
-        val snap = DirectPanelSnapshotBuilder.build(
+        val linear = DirectPanelSnapshotBuilder.buildLinear(
             local = local,
             maxCandidates = limit,
-            pipeline = pipeline,
-            tableRailMode = tableRailMode,
         )
         cachedContextKey = local.contextKey
         cachedSchemaId = schemaId
-        cachedItems = snap.recommend
-        hasMoreEngine = snap.hasMore
-        loadedAll = forceLoadAll || !snap.hasMore
+        cachedItems = linear.items
+        hasMoreEngine = linear.hasMore
+        loadedAll = forceLoadAll || !linear.hasMore
         if (!sameContext) {
             pageNo = 0
             highlightedSlot = 0

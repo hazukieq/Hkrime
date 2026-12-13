@@ -41,6 +41,7 @@ class HardwareKeyboardFragment : Fragment() {
     private var candidateCard: LinearLayout? = null
     private var orientationSub: TextView? = null
     private var countSub: TextView? = null
+    private var commentModeSub: TextView? = null
     private var inlineSub: TextView? = null
 
     override fun onResume() {
@@ -179,6 +180,34 @@ class HardwareKeyboardFragment : Fragment() {
         candCard.addView(countRow)
         candCard.addView(makeInsetDivider(ctx, hairline))
 
+        val commentEntries = ctx.resources.getStringArray(R.array.keyboard__hw_candidate_comment_mode_entries).toList()
+        val commentValues = ctx.resources.getStringArray(R.array.keyboard__hw_candidate_comment_mode_values).toList()
+        val commentRow = makeValueRow(
+            ctx = ctx,
+            title = getString(R.string.keyboard__hw_candidate_comment_mode_title),
+            ink = ink,
+            ink2 = ink2,
+            rippleTint = rippleTint,
+            onSubCreated = { commentModeSub = it },
+        ) {
+            if (!prefs.keyboard.hwKeyboardMode) return@makeValueRow
+            val cur = prefs.keyboard.hwCandidateCommentMode
+            val idx = commentValues.indexOf(cur).coerceAtLeast(0)
+            ModernListDialog.singleChoice(
+                ctx,
+                getString(R.string.keyboard__hw_candidate_comment_mode_title),
+                commentEntries,
+                idx,
+            ) { picked ->
+                val v = commentValues.getOrElse(picked) { "auto" }
+                prefs.keyboard.hwCandidateCommentMode = v
+                prefs.sync()
+                refreshCandidateSummaries(ctx, orientEntries, orientValues)
+            }.show()
+        }
+        candCard.addView(commentRow)
+        candCard.addView(makeInsetDivider(ctx, hairline))
+
         val inlineEntries = ctx.resources.getStringArray(R.array.keyboard__inline_entries).toList()
         val inlineValues = ctx.resources.getStringArray(R.array.keyboard__inline_values).toList()
         val inlineRow = makeValueRow(
@@ -275,6 +304,11 @@ class HardwareKeyboardFragment : Fragment() {
 
         val unit = getString(R.string.unit__candidate_count)
         countSub?.text = "${prefs.keyboard.hwCandidateCount}$unit"
+
+        val commentEntries = ctx.resources.getStringArray(R.array.keyboard__hw_candidate_comment_mode_entries)
+        val commentValues = ctx.resources.getStringArray(R.array.keyboard__hw_candidate_comment_mode_values)
+        val cIdx = commentValues.indexOf(prefs.keyboard.hwCandidateCommentMode).coerceAtLeast(0)
+        commentModeSub?.text = commentEntries.getOrElse(cIdx) { "" }
 
         val inlineEntries = ctx.resources.getStringArray(R.array.keyboard__inline_entries)
         val inlineValues = ctx.resources.getStringArray(R.array.keyboard__inline_values)

@@ -70,6 +70,7 @@
     <string name="keyboard__hw_keyboard_mode_summary">連接實體鍵盤時隱藏軟鍵盤，僅跟隨游標顯示桌面式候選窗（支援 26 鍵及 physic 方案）</string>
     <string name="keyboard__hw_candidate_orientation_title">候選窗排列方式</string>
     <string name="keyboard__hw_candidate_count_title">每頁候選數量</string>
+    <string name="keyboard__hw_candidate_comment_mode_title">候選拼音提示</string>
     <string name="keyboard__hw_inline_preedit_title">輸入框內預編輯（外設獨立）</string>
     <string name="pref_keyboard__hardware_shortcuts_section">快捷鍵說明</string>
     <string name="keyboard__hw_shortcut_symbol_summary">光標旁彈出；[ ] / - = 切分類，方向鍵選，Enter / 1-9 上屏，Esc 關閉</string>
@@ -84,6 +85,16 @@
     <string-array name="keyboard__hw_candidate_orientation_values">
         <item>horizontal</item>
         <item>vertical</item>
+    </string-array>
+    <string-array name="keyboard__hw_candidate_comment_mode_entries">
+        <item>超長自動隱藏</item>
+        <item>完全關閉</item>
+        <item>始終顯示</item>
+    </string-array>
+    <string-array name="keyboard__hw_candidate_comment_mode_values">
+        <item>auto</item>
+        <item>off</item>
+        <item>show</item>
     </string-array>
     <string name="keyboard__inline_preedit_title">嵌入式編輯模式</string>
     <string-array name="keyboard__inline_entries">

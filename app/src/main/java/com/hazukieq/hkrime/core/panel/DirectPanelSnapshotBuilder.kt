@@ -12,6 +12,68 @@ import com.hazukieq.hkrime.core.Rime
  */
 object DirectPanelSnapshotBuilder {
 
+    data class LinearResult(
+        val items: List<CandidateItem>,
+        val hasMore: Boolean,
+    )
+
+    /**
+     * 物理鍵盤線性分頁候選構建（免構建觸屏左列分組與展開網格）：
+     * 經由 [RecommendationLayer.directBar] 嚴格保留引擎 userdb 調頻序與端側神經精排，
+     * 同時過濾半截拼句、長句限流（≤1）並沉底 OpenCC 顏文字。
+     */
+    fun buildLinear(
+        local: EngineLocalState,
+        maxCandidates: Int = PanelTuning.CONFIRM_RECOMMEND_LIMIT,
+    ): LinearResult {
+        if (local.isEmpty) return LinearResult(emptyList(), false)
+        var degraded = false
+        val probeMore = maxCandidates >= PanelTuning.CONFIRM_RECOMMEND_LIMIT &&
+            maxCandidates < PanelTuning.CONFIRM_ALL_LIMIT
+        val fetchLimit = if (probeMore) maxCandidates + 1 else maxCandidates
+        val snapshot = runCatching { Rime.candidatesSnapshot(fetchLimit) }.getOrNull()
+        val hasEngineMore: Boolean
+        val flat: List<CandidateItem> = if (snapshot != null) {
+            hasEngineMore = probeMore && snapshot.size > maxCandidates
+            snapshot.take(maxCandidates).mapIndexed { index, row ->
+                CandidateItem(
+                    text = row.getOrNull(0) ?: "",
+                    comment = PanelSnapshotCommon.cleanComment(row.getOrNull(1)),
+                    index = row.getOrNull(5)?.toIntOrNull() ?: index,
+                    engineSpan = EngineCandidateSpan.fromRow(row),
+                    openccModified = row.getOrNull(6) == "1",
+                    isUserPhrase = row.getOrNull(8) == "1",
+                    sourceType = row.getOrNull(9),
+                )
+            }
+        } else {
+            degraded = true
+            hasEngineMore = false
+            singlePageFallback()
+        }
+        val effectivePreedit = DirectPreeditHelper.pendingPreeditTail(local)
+        val fallbackReading = effectivePreedit.ifEmpty { local.remaining }
+        val displayFlat = ArrayList<CandidateItem>(flat.size)
+        for (item in flat) {
+            val cardAnnotation = DirectPreeditHelper.formatCardAnnotation(
+                item = item,
+                input = local.input,
+                rawPreedit = effectivePreedit,
+                fallbackReading = fallbackReading,
+                consumedEnd = local.consumedEnd,
+            )
+            displayFlat.add(if (cardAnnotation != item.comment) item.copy(comment = cardAnnotation) else item)
+        }
+        val items = RecommendationLayer.directBar(
+            displayFlat = displayFlat,
+            remaining = local.remaining,
+            consumedEnd = local.consumedEnd,
+            limit = maxCandidates,
+        )
+        val hasMore = !degraded && hasEngineMore && maxCandidates < PanelTuning.CONFIRM_ALL_LIMIT
+        return LinearResult(items = items, hasMore = hasMore)
+    }
+
     fun build(
         local: EngineLocalState,
         maxCandidates: Int = PanelTuning.MAX_CANDIDATES,

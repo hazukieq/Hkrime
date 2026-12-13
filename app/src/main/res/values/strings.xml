@@ -69,6 +69,7 @@
     <string name="keyboard__hw_keyboard_mode_summary">Hide soft keyboard and follow cursor with a desktop-style candidate window (26-key &amp; physic schemas)</string>
     <string name="keyboard__hw_candidate_orientation_title">Candidate window layout</string>
     <string name="keyboard__hw_candidate_count_title">Candidates per page</string>
+    <string name="keyboard__hw_candidate_comment_mode_title">Candidate pinyin hint</string>
     <string name="keyboard__hw_inline_preedit_title">Inline preedit (physical keyboard)</string>
     <string name="pref_keyboard__hardware_shortcuts_section">Shortcuts</string>
     <string name="keyboard__hw_shortcut_symbol_summary">Shows near cursor; [ ] / - = switches tabs, arrows move, Enter / 1-9 commits, Esc closes</string>
@@ -83,6 +84,16 @@
     <string-array name="keyboard__hw_candidate_orientation_values">
         <item>horizontal</item>
         <item>vertical</item>
+    </string-array>
+    <string-array name="keyboard__hw_candidate_comment_mode_entries">
+        <item>Hide when overflowing</item>
+        <item>Off</item>
+        <item>Always show</item>
+    </string-array>
+    <string-array name="keyboard__hw_candidate_comment_mode_values">
+        <item>auto</item>
+        <item>off</item>
+        <item>show</item>
     </string-array>
     <string name="keyboard__inline_preedit_title">Composing text in editor</string>
     <string-array name="keyboard__inline_entries">

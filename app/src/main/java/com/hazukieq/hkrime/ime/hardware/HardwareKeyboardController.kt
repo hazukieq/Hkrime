@@ -838,6 +838,7 @@ class HardwareKeyboardController(
             preedit = preedit,
             page = page,
             vertical = prefs.hwCandidateOrientation == "vertical",
+            commentMode = prefs.hwCandidateCommentMode,
         )
         if (!candidateOverlay.isShowing) {
             handler.postDelayed(retryShowRunnable, 24L)
@@ -1150,6 +1151,16 @@ class HardwareKeyboardController(
                 synchronized(Rime.ENGINE_LOCK) {
                     Rime.applyHardwarePageSize(next)
                     Rime.getContexts()
+                }
+                service.updateComposing()
+                return
+            }
+            HardwareMenuOverlay.SWITCH_HW_COMMENT_MODE -> {
+                val values = service.resources.getStringArray(com.hazukieq.hkrime.R.array.keyboard__hw_candidate_comment_mode_values)
+                if (values.isNotEmpty()) {
+                    val idx = values.indexOf(prefs.keyboard.hwCandidateCommentMode).coerceAtLeast(0)
+                    prefs.keyboard.hwCandidateCommentMode = values[(idx + 1) % values.size]
+                    prefs.sync()
                 }
                 service.updateComposing()
                 return

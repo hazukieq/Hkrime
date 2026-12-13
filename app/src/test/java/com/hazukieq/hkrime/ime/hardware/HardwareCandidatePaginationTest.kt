@@ -1,6 +1,9 @@
 package com.hazukieq.hkrime.ime.hardware
 
+import com.hazukieq.hkrime.core.panel.CandidateItem
+import com.hazukieq.hkrime.core.panel.EngineCandidateSpan
 import com.hazukieq.hkrime.core.panel.InputPipeline
+import com.hazukieq.hkrime.core.panel.RecommendationLayer
 import com.hazukieq.hkrime.data.KeyboardLayoutResolver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -74,5 +77,65 @@ class HardwareCandidatePaginationTest {
         assertEquals(0 to 4, HardwareCandidatePagination.moveHighlight(12, 5, 1, 0, -1))
         assertEquals(0 to 0, HardwareCandidatePagination.moveHighlight(12, 5, 0, 0, -1))
         assertEquals(2 to 1, HardwareCandidatePagination.moveHighlight(12, 5, 2, 1, +1))
+    }
+
+    @Test
+    fun directBarPreservesUserPromotedSingleCharAheadOfMultiCharWords() {
+        val raw = listOf(
+            CandidateItem(text = "了", comment = "le", index = 0, engineSpan = EngineCandidateSpan(0, 2, "le"), isUserPhrase = true, sourceType = "user_phrase"),
+            CandidateItem(text = "老二", comment = "l e", index = 1, engineSpan = EngineCandidateSpan(0, 2, "l e"), sourceType = "phrase"),
+            CandidateItem(text = "(ง •̀_•́)ง", comment = "", index = 2, engineSpan = EngineCandidateSpan(0, 2, ""), openccModified = true, sourceType = "phrase"),
+            CandidateItem(text = "乐", comment = "le", index = 3, engineSpan = EngineCandidateSpan(0, 2, "le"), sourceType = "phrase"),
+            CandidateItem(text = "半截拼句测试", comment = "", index = 4, engineSpan = EngineCandidateSpan(0, 1, ""), sourceType = "sentence"),
+        )
+        val out = RecommendationLayer.directBar(raw, remaining = "le", consumedEnd = 0, limit = 64)
+        assertEquals(listOf("了", "老二", "乐", "(ง •̀_•́)ง"), out.map { it.text })
+    }
+
+    @Test
+    fun candidateCommentPolicySupportsAutoOffAndShow() {
+        // Off: always hidden even when plenty of space
+        assertEquals(
+            "",
+            HardwareCandidateCommentPolicy.resolveComment(
+                mode = HardwareCandidateCommentPolicy.MODE_OFF,
+                comment = "liau",
+                textWidth = 30f,
+                commentWidthWithGap = 25f,
+                maxUnscrolledWidth = 200f,
+            ),
+        )
+        // Show: always shown even when exceeding unscrolled width
+        assertEquals(
+            "liau",
+            HardwareCandidateCommentPolicy.resolveComment(
+                mode = HardwareCandidateCommentPolicy.MODE_SHOW,
+                comment = "liau",
+                textWidth = 190f,
+                commentWidthWithGap = 35f,
+                maxUnscrolledWidth = 200f,
+            ),
+        )
+        // Auto: shown when fitting within unscrolled width, hidden when overflowing
+        assertEquals(
+            "liau",
+            HardwareCandidateCommentPolicy.resolveComment(
+                mode = HardwareCandidateCommentPolicy.MODE_AUTO,
+                comment = "liau",
+                textWidth = 120f,
+                commentWidthWithGap = 40f,
+                maxUnscrolledWidth = 200f,
+            ),
+        )
+        assertEquals(
+            "",
+            HardwareCandidateCommentPolicy.resolveComment(
+                mode = HardwareCandidateCommentPolicy.MODE_AUTO,
+                comment = "liau",
+                textWidth = 175f,
+                commentWidthWithGap = 40f,
+                maxUnscrolledWidth = 200f,
+            ),
+        )
     }
 }

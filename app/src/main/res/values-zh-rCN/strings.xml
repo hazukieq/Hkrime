@@ -69,6 +69,7 @@
     <string name="keyboard__hw_keyboard_mode_summary">连接物理键盘时隐藏软键盘，在光标旁显示候选窗（支持 26 键及 physic 方案）</string>
     <string name="keyboard__hw_candidate_orientation_title">候选窗排列方式</string>
     <string name="keyboard__hw_candidate_count_title">每页候选数量</string>
+    <string name="keyboard__hw_candidate_comment_mode_title">候选拼音提示</string>
     <string name="keyboard__hw_inline_preedit_title">输入框内显示</string>
     <string name="pref_keyboard__hardware_shortcuts_section">快捷键说明</string>
     <string name="keyboard__hw_shortcut_symbol_summary">光标旁弹出；[ ] / - = 切分类，方向键选，Enter / 1-9 上屏，Esc 关闭</string>
@@ -83,6 +84,16 @@
     <string-array name="keyboard__hw_candidate_orientation_values">
         <item>horizontal</item>
         <item>vertical</item>
+    </string-array>
+    <string-array name="keyboard__hw_candidate_comment_mode_entries">
+        <item>超长自动隐藏</item>
+        <item>完全关闭</item>
+        <item>始终显示</item>
+    </string-array>
+    <string-array name="keyboard__hw_candidate_comment_mode_values">
+        <item>auto</item>
+        <item>off</item>
+        <item>show</item>
     </string-array>
     <string name="keyboard__inline_preedit_title">输入框内显示</string>
     <string-array name="keyboard__inline_entries">

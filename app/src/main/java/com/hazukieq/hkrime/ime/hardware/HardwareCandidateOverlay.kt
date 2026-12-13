@@ -93,6 +93,7 @@ class HardwareCandidateOverlay(
     private val fallbackOverlay = HardwareOverlayHost(context, touchable = true, dismissOnOutsideTouch = false)
 
     private var verticalMode: Boolean = false
+    private var commentMode: String = HardwareCandidateCommentPolicy.MODE_AUTO
     private var currentPreedit: HardwarePreedit = HardwarePreedit("")
     private var currentPage: HardwareEnginePage = HardwareEnginePage.EMPTY
     private var limitNoticeText: String = ""
@@ -206,12 +207,14 @@ class HardwareCandidateOverlay(
         preedit: HardwarePreedit,
         page: HardwareEnginePage,
         vertical: Boolean,
+        commentMode: String = HardwareCandidateCommentPolicy.MODE_AUTO,
     ) {
         if (preedit.text.isEmpty() && page.isEmpty) {
             dismiss()
             return
         }
         verticalMode = vertical
+        this.commentMode = commentMode
         currentPreedit = preedit
         currentPage = page
         lastAnchorView = anchorView
@@ -306,7 +309,7 @@ class HardwareCandidateOverlay(
             } else {
                 dp(560).coerceAtMost((screenW - margin * 2).coerceAtLeast(dp(180)))
             }
-            view.updateModel(currentPreedit, currentPage, verticalMode, maxCardW.toFloat(), limitNoticeText)
+            view.updateModel(currentPreedit, currentPage, verticalMode, maxCardW.toFloat(), limitNoticeText, commentMode)
         }
 
         val cardW = view.cardWidth.toInt()
@@ -610,6 +613,7 @@ class HardwareCandidateOverlay(
             isVertical: Boolean,
             maxCardW: Float,
             newLimitHint: String = "",
+            commentMode: String = HardwareCandidateCommentPolicy.MODE_AUTO,
         ) {
             preedit = newPreedit
             page = newPage
@@ -632,9 +636,14 @@ class HardwareCandidateOverlay(
 
             val limitReserve = if (limitHintWidth > 0f) limitHintWidth + dpf(8f) else 0f
             val pageReserve = if (pageTextWidth > 0f) pageTextWidth + pagePadLeft else 0f
-            val maxPreeditW = (innerMaxW - limitReserve - pageReserve).coerceAtLeast(dpf(40f))
+            val caretReserve = dpf(3f)
+            val maxPreeditW = (innerMaxW - limitReserve - pageReserve - caretReserve).coerceAtLeast(dpf(40f))
             preparePreeditText(newPreedit, maxPreeditW)
-            val preeditW = preeditPaint.measureText(preeditDisplayText)
+            val preeditW = if (preeditDisplayText.isNotEmpty()) {
+                preeditPaint.measureText(preeditDisplayText) + caretReserve
+            } else {
+                0f
+            }
             val headerContentW = preeditW + limitReserve + pageReserve
             headerHeight = preeditLineH
 
@@ -658,10 +667,18 @@ class HardwareCandidateOverlay(
                         val lblW = labelPaint.measureText(lbl)
                         slotLabels[i] = lbl
                         slotLabelWidths[i] = lblW
-                        val cmt = item.comment
-                        val cmtW = if (cmt.isNotEmpty()) commentGap + commentPaint.measureText(cmt) else 0f
-                        val availTextW = (innerMaxW - vItemPadH * 2f - lblW - labelGap - cmtW).coerceAtLeast(minItemTextW)
                         val fullW = candPaint.measureText(item.text)
+                        val rowMaxContentW = (innerMaxW - vItemPadH * 2f - lblW - labelGap).coerceAtLeast(minItemTextW)
+                        val rawCmtW = if (item.comment.isNotEmpty()) commentGap + commentPaint.measureText(item.comment) else 0f
+                        val cmt = HardwareCandidateCommentPolicy.resolveComment(
+                            mode = commentMode,
+                            comment = item.comment,
+                            textWidth = fullW,
+                            commentWidthWithGap = rawCmtW,
+                            maxUnscrolledWidth = rowMaxContentW,
+                        )
+                        val cmtW = if (cmt.isNotEmpty()) rawCmtW else 0f
+                        val availTextW = (rowMaxContentW - cmtW).coerceAtLeast(minItemTextW)
                         val overflows = fullW > availTextW + 0.5f
                         val ellipsized = if (overflows) {
                             TextUtils.ellipsize(item.text, candPaint, availTextW, TextUtils.TruncateAt.END).toString()
@@ -685,6 +702,8 @@ class HardwareCandidateOverlay(
                 } else {
                     val rowH = candLineH + hItemPadV * 2f
                     var fixedSum = (slotCount - 1).coerceAtLeast(0) * hItemGap
+                    val slotCommentWidths = FloatArray(slotCount)
+                    var totalUnscrolledWithComments = fixedSum
                     for (i in 0 until slotCount) {
                         val item = items[i]
                         val lbl = "${page.labelForSlot(i)}."
@@ -694,10 +713,33 @@ class HardwareCandidateOverlay(
                         slotRawTexts[i] = item.text
                         val fullW = candPaint.measureText(item.text)
                         slotFullWidths[i] = fullW
-                        slotComments[i] = ""
                         slotOpenccModified[i] = item.openccModified
+                        val rawCmtW = if (item.comment.isNotEmpty()) commentGap + commentPaint.measureText(item.comment) else 0f
+                        val cmt = HardwareCandidateCommentPolicy.resolveComment(
+                            mode = commentMode,
+                            comment = item.comment,
+                            textWidth = fullW,
+                            commentWidthWithGap = rawCmtW,
+                            maxUnscrolledWidth = maxHorizItemTextW,
+                        )
+                        slotComments[i] = cmt
+                        val cmtW = if (cmt.isNotEmpty()) rawCmtW else 0f
+                        slotCommentWidths[i] = cmtW
                         slotAvailWidths[i] = fullW.coerceAtMost(maxHorizItemTextW)
-                        fixedSum += hItemPadH * 2f + lblW + labelGap
+                        fixedSum += hItemPadH * 2f + lblW + labelGap + cmtW
+                        totalUnscrolledWithComments += hItemPadH * 2f + lblW + labelGap + fullW + cmtW
+                    }
+                    // 超長自動隱藏模式：若加上拼音提示後整行會超出未滾動寬度，統一收起本頁提示以保證候選完整不滾動
+                    if (HardwareCandidateCommentPolicy.isAuto(commentMode) &&
+                        totalUnscrolledWithComments > innerMaxW + 0.5f
+                    ) {
+                        for (i in 0 until slotCount) {
+                            if (slotCommentWidths[i] > 0f) {
+                                fixedSum -= slotCommentWidths[i]
+                                slotCommentWidths[i] = 0f
+                                slotComments[i] = ""
+                            }
+                        }
                     }
                     // 若橫排總寬仍超過卡片最大內寬，按比例收斂超長候選的可用寬度，絕不溢出卡片邊界
                     var textBudget = (innerMaxW - fixedSum).coerceAtLeast(slotCount * minItemTextW)
@@ -736,7 +778,7 @@ class HardwareCandidateOverlay(
                             slotRawTexts[i]
                         }
                         val drawnW = if (overflows) availW else fullW
-                        val itemW = hItemPadH * 2f + slotLabelWidths[i] + labelGap + drawnW
+                        val itemW = hItemPadH * 2f + slotLabelWidths[i] + labelGap + drawnW + slotCommentWidths[i]
                         slotHitRects[i].set(curX, bodyTop, curX + itemW, bodyTop + rowH)
                         curX += itemW + hItemGap
                     }
@@ -802,16 +844,10 @@ class HardwareCandidateOverlay(
             val e = p.selEnd.coerceIn(s, raw.length)
             val c = p.cursorPos.coerceIn(0, raw.length)
 
-            val full = StringBuilder(raw.length + 1)
-                .append(raw, 0, c)
-                .append('│')
-                .append(raw, c, raw.length)
-                .toString()
-
-            if (preeditPaint.measureText(full) <= maxW) {
-                preeditDisplayText = full
-                preeditSelStart = if (s < c) s else s + 1
-                preeditSelEnd = if (e <= c) e else e + 1
+            if (preeditPaint.measureText(raw) <= maxW) {
+                preeditDisplayText = raw
+                preeditSelStart = s
+                preeditSelEnd = e
                 preeditCaretPos = c
                 return
             }
@@ -820,18 +856,16 @@ class HardwareCandidateOverlay(
             val ellipsis = "…"
             val ellW = preeditPaint.measureText(ellipsis)
             var trimIdx = 1
-            while (trimIdx < full.length - 1 &&
-                ellW + preeditPaint.measureText(full, trimIdx, full.length) > maxW
+            while (trimIdx < raw.length &&
+                ellW + preeditPaint.measureText(raw, trimIdx, raw.length) > maxW
             ) {
                 trimIdx++
             }
-            preeditDisplayText = ellipsis + full.substring(trimIdx)
+            preeditDisplayText = ellipsis + raw.substring(trimIdx)
             val shift = trimIdx - 1
-            val rawSelStart = if (s < c) s else s + 1
-            val rawSelEnd = if (e <= c) e else e + 1
-            preeditSelStart = (rawSelStart - shift).coerceIn(1, preeditDisplayText.length)
-            preeditSelEnd = (rawSelEnd - shift).coerceIn(preeditSelStart, preeditDisplayText.length)
-            preeditCaretPos = (c - shift).coerceIn(1, preeditDisplayText.length - 1)
+            preeditSelStart = (s - shift).coerceIn(1, preeditDisplayText.length)
+            preeditSelEnd = (e - shift).coerceIn(preeditSelStart, preeditDisplayText.length)
+            preeditCaretPos = (c - shift).coerceIn(1, preeditDisplayText.length)
         }
 
         override fun onDraw(canvas: Canvas) {
@@ -942,7 +976,7 @@ class HardwareCandidateOverlay(
                     }
 
                     val cmt = slotComments[i]
-                    if (vertical && cmt.isNotEmpty()) {
+                    if (cmt.isNotEmpty()) {
                         x += txtW + commentGap
                         commentPaint.color = secondaryInk
                         val cmtBaseline = cy - (commentFm.ascent + commentFm.descent) * 0.5f
@@ -975,28 +1009,31 @@ class HardwareCandidateOverlay(
 
             // 前綴（0..s）
             if (s > 0) {
-                if (preeditCaretPos in 0 until s) {
-                    drawSeg(0, preeditCaretPos, textColor, false)
-                    drawSeg(preeditCaretPos, preeditCaretPos + 1, accentBgColor, false)
-                    drawSeg(preeditCaretPos + 1, s, textColor, false)
-                } else {
-                    drawSeg(0, s, textColor, false)
-                }
+                drawSeg(0, s, textColor, false)
             }
             // 活躍編碼段（s..e）
             if (e > s) {
-                drawSeg(s, e, accentBgColor, true)
+                drawSeg(s, e, accentBgColor, false)
             }
             // 後續段（e..length）
             if (e < txt.length) {
-                if (preeditCaretPos in e until txt.length) {
-                    drawSeg(e, preeditCaretPos, subTextColor, false)
-                    drawSeg(preeditCaretPos, preeditCaretPos + 1, accentBgColor, false)
-                    drawSeg(preeditCaretPos + 1, txt.length, subTextColor, false)
-                } else {
-                    drawSeg(e, txt.length, subTextColor, false)
-                }
+                drawSeg(e, txt.length, subTextColor, false)
             }
+            // 細長緊貼游標豎線（無全角字符左右留白）
+            val caretPos = preeditCaretPos.coerceIn(0, txt.length)
+            val caretX = startX + preeditPaint.measureText(txt, 0, caretPos) + dpf(1f)
+            val caretW = dpf(1.5f)
+            val caretTop = baseline + preeditFm.ascent + dpf(1f)
+            val caretBottom = baseline + preeditFm.descent - dpf(1f)
+            canvas.drawRoundRect(
+                caretX,
+                caretTop,
+                caretX + caretW,
+                caretBottom,
+                caretW * 0.5f,
+                caretW * 0.5f,
+                pillPaint,
+            )
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -1027,5 +1064,35 @@ class HardwareCandidateOverlay(
         private const val LIMIT_NOTICE_DURATION_MS = 1600L
         private const val MARQUEE_INITIAL_DELAY_MS = 650L
         private const val MARQUEE_LOOP_PAUSE_MS = 900L
+    }
+}
+
+/**
+ * 物理鍵盤候選拼音提示顯示策略（純邏輯，便於 JVM 單測）：
+ * - [MODE_OFF]：完全關閉提示；
+ * - [MODE_SHOW]：始終顯示提示；
+ * - [MODE_AUTO]：候選正文 + 提示超出未滾動可用寬度時自動隱藏提示，避免觸發截斷與跑馬燈滾動。
+ */
+internal object HardwareCandidateCommentPolicy {
+    const val MODE_AUTO = "auto"
+    const val MODE_OFF = "off"
+    const val MODE_SHOW = "show"
+
+    fun isAuto(mode: String): Boolean = mode != MODE_OFF && mode != MODE_SHOW
+
+    fun resolveComment(
+        mode: String,
+        comment: String,
+        textWidth: Float,
+        commentWidthWithGap: Float,
+        maxUnscrolledWidth: Float,
+    ): String {
+        if (comment.isEmpty() || mode == MODE_OFF) return ""
+        if (mode == MODE_SHOW) return comment
+        return if (textWidth + commentWidthWithGap <= maxUnscrolledWidth + 0.5f) {
+            comment
+        } else {
+            ""
+        }
     }
 }

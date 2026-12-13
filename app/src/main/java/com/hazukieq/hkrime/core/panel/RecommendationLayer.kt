@@ -140,8 +140,47 @@ internal object RecommendationLayer {
     }
 
     /**
+     * 26 鍵音碼 / 雙拼與外設鍵盤共用的線性候選條編排：
+     * - 嚴格保留引擎（userdb 調頻 + KenLM + 動態 Bigram）主序，絕不按「詞區 / 單字區」強制分區，
+     *   確保用戶多次選中單字（如 `了`）後立即按引擎調頻置前；
+     * - 淘汰未覆蓋全碼的半截拼句，對 >= 5 字長句限流至 1 條；
+     * - 接入端側 [NeuralLmReranker.rerankBar]（短中碼同跨度精排與在線糾錯自修復）；
+     * - 將 OpenCC 顏文字/非正文符號沉底，按正文去重。
+     */
+    internal fun directBar(
+        displayFlat: List<CandidateItem>,
+        remaining: String,
+        consumedEnd: Int = 0,
+        limit: Int = BAR_ITEMS,
+    ): List<CandidateItem> {
+        if (displayFlat.isEmpty() || limit <= 0) return emptyList()
+        val main = ArrayList<CandidateItem>(displayFlat.size)
+        val extras = ArrayList<CandidateItem>()
+        val seen = HashSet<String>(displayFlat.size * 2)
+        for (item in displayFlat) {
+            val text = item.text
+            if (text.isBlank()) continue
+            if (item.isSentence && !item.covers(remaining, consumedEnd)) continue
+            if (!seen.add(text)) continue
+            if (item.openccModified && CandidateRanking.hasNonTextSymbol(text)) {
+                extras.add(item)
+            } else {
+                main.add(item)
+            }
+        }
+        val compacted = limitLongSentences(main, maxLongSentences = 1)
+        val reranked = if (compacted.size >= 2) {
+            NeuralLmReranker.rerankBar(compacted, remaining)
+        } else {
+            compacted
+        }
+        val merged = if (extras.isEmpty()) reranked else reranked + extras
+        return if (merged.size > limit) merged.subList(0, limit) else merged
+    }
+
+    /**
      * 路徑 B：26 鍵音碼 / 雙拼展開區統一編排（與多鍵共用 [recommendWords]）：
-     * - 固定候選條保持引擎原序 + 長句限流（≤1），不改動候選條；
+     * - 固定候選條走 [directBar] 嚴格保留引擎調頻序 + 長句限流（≤1）+ 端側神經精排；
      * - 展開面板走 [recommendWords] 統一分流：覆蓋全碼整句（≤2，≥5 字最多 1）→ 詞典真詞（按字長配額）
      *   → 首音節對齊單字 → OpenCC 顏文字沉底；
      * - 單音節或已激活左列首音節過濾（`single = true`）時單字置頂；點擊「全部」或單字全量加載時放開單字上限。
@@ -153,7 +192,7 @@ internal object RecommendationLayer {
         single: Boolean = false,
         maxCandidates: Int = PanelTuning.CONFIRM_RECOMMEND_LIMIT,
     ): Result {
-        val bar = limitLongSentences(displayFlat, maxLongSentences = 1).take(BAR_ITEMS)
+        val bar = directBar(displayFlat, remaining, consumedEnd, BAR_ITEMS)
         if (displayFlat.isEmpty()) return Result(barEntries = bar, recommend = emptyList())
         val charLimit = if (maxCandidates > PanelTuning.CONFIRM_RECOMMEND_LIMIT) {
             maxCandidates
@@ -170,7 +209,7 @@ internal object RecommendationLayer {
             detectAbbrevSpan = false,
             charLimit = charLimit,
         )
-        val recommend = arranged.ifEmpty { limitLongSentences(displayFlat, maxLongSentences = 1) }
+        val recommend = arranged.ifEmpty { directBar(displayFlat, remaining, consumedEnd, maxCandidates) }
         return Result(barEntries = bar, recommend = recommend)
     }
 

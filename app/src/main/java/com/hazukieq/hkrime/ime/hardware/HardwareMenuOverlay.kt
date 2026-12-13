@@ -454,6 +454,20 @@ class HardwareMenuOverlay(
                     isEnabled = true,
                 ),
             )
+            val commentEntries = context.resources.getStringArray(com.hazukieq.hkrime.R.array.keyboard__hw_candidate_comment_mode_entries)
+            val commentValues = context.resources.getStringArray(com.hazukieq.hkrime.R.array.keyboard__hw_candidate_comment_mode_values)
+            val commentIdx = commentValues.indexOf(kb.hwCandidateCommentMode).coerceAtLeast(0)
+            val commentLabel = commentEntries.getOrElse(commentIdx) { kb.hwCandidateCommentMode }
+            built.add(
+                MenuRow(
+                    index = SWITCH_HW_COMMENT_MODE,
+                    schemaId = null,
+                    title = "候选拼音提示：$commentLabel",
+                    badge = "切换",
+                    isCurrent = false,
+                    isEnabled = true,
+                ),
+            )
             val inlineEntries = context.resources.getStringArray(com.hazukieq.hkrime.R.array.keyboard__inline_entries)
             val inlineValues = context.resources.getStringArray(com.hazukieq.hkrime.R.array.keyboard__inline_values)
             val inlineIdx = inlineValues.indexOf(kb.hwInlinePreeditRaw).coerceAtLeast(0)
@@ -873,6 +887,7 @@ class HardwareMenuOverlay(
         const val SWITCH_HW_ORIENTATION = -101
         const val SWITCH_HW_CANDIDATE_COUNT = -102
         const val SWITCH_HW_INLINE_PREEDIT = -103
+        const val SWITCH_HW_COMMENT_MODE = -104
         const val TAB_GUIDE = 3
         private const val TAB_COUNT = 4
         private const val CARD_WIDTH_DP = 340
