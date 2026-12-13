@@ -61,6 +61,13 @@ python3 tools/panel_probe.py selftest
 - **客家方言与音韵**：广西大学硕士学位论文《玉林市高峰镇客家方言研究》（数字化整理参考 [Yulin-gaofeng-hakka](https://github.com/hazukieq/Yulin-gaofeng-hakka)）、《廣韻》、Ferguson (1959) *Diglossia*。
 - **输入法解码与语言模型**：Chen & Lee (2000) 拼音统计解码、Heafield (2011 / 2013) KenLM & Modified Kneser-Ney、Cho et al. (2014) GRU、Devlin et al. (2014) Self-Normalization、Grave et al. (2017) Continuous Cache、Li et al. (2018) L2-SP。
 - **开源项目与词库**：[Rime / librime](https://github.com/rime/librime)、[Trime](https://github.com/osfans/trime)、[OpenCC](https://github.com/BYVoid/OpenCC)、[雾凇拼音 rime-ice](https://github.com/iDvel/rime-ice)、[Qwen](https://github.com/QwenLM/Qwen)。
+- **著作权与方案归属**：应用图标所有者与客语输入方案（`hakka`）作者为 **叶月绘梨依**。
+
+## AI 辅助
+
+本项目在开发实现、语料梳理、测试验证与文档整理过程中，使用了以下 AI 模型辅助：
+
+- **Gemini 4 Neo** · **GPT-6.3 Astra** · **DeepSeek 4.1 Flash** · **Qwen 14B**
 
 ## 许可与来源
 

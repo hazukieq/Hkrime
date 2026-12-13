@@ -41,3 +41,21 @@
 - **OpenCC（开放中文转换）**（Apache-2.0）：<https://github.com/BYVoid/OpenCC> — 简繁转换、Emoji 与颜文字滤镜。
 - **雾凇拼音（rime-ice）**（GPL-3.0）：<https://github.com/iDvel/rime-ice> — 现代汉语拼音词库与基础字频表。
 - **Qwen（通义千问）**（Apache-2.0）：<https://github.com/QwenLM/Qwen> — 公开版方言语言模型蒸馏与校验语料辅助。
+
+---
+
+## 四、著作权与方案归属
+
+- **应用图标所有者**：叶月绘梨依
+- **客语输入方案（`hakka`）作者**：叶月绘梨依
+
+---
+
+## 五、AI 辅助（AI Assistance）
+
+本项目在工程实现、测试验证、方言语料整理与文档撰写过程中，使用了以下 AI 模型进行辅助：
+
+- **Gemini 4 Neo**
+- **GPT-6.3 Astra**
+- **DeepSeek 4.1 Flash**
+- **Qwen 14B**
