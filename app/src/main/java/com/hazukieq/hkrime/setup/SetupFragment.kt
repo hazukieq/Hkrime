@@ -167,17 +167,17 @@ class SetupFragment : Fragment() {
     }
 
     // -------------------------------------------------------------------------
-    // Native Hero 1: hakka-zh-hans.gram 方言整句联想
+    // Native Hero 1: KenLM + Neural LM 方言整句解码与端侧神经精排
     // -------------------------------------------------------------------------
     private fun buildGramHero(ctx: Context): View {
         val night = isNight()
         val container = heroContainer(
             ctx,
-            if (night) intArrayOf(0xFF1A2436.toInt(), 0xFF141C2B.toInt())
-            else intArrayOf(0xFFF0F6FF.toInt(), 0xFFDCE9FD.toInt()),
+            if (night) intArrayOf(0xFF1A2436.toInt(), 0xFF1B1933.toInt())
+            else intArrayOf(0xFFF0F6FF.toInt(), 0xFFE6E4FF.toInt()),
         )
 
-        container.addView(topPill(ctx, "librime-octagram · 兴业高峰客语语言模型", 0xFF1D4ED8.toInt()))
+        container.addView(topPill(ctx, "KenLM + Neural LM · 整句解码与端侧精排", 0xFF1D4ED8.toInt()))
 
         container.addView(
             sentenceCard(ctx, "nga gam ken tin gi he", "我敢肯定其系", listOf("我敢肯定", "我敢")),
@@ -191,12 +191,13 @@ class SetupFragment : Fragment() {
         )
 
         val metrics = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        val accentPurple = if (night) 0xFFA78BFA.toInt() else 0xFF6D28D9.toInt()
         val items = listOf(
-            Triple("200万", "跨词语法搭配", true),
-            Triple("<10ms", "端侧长句解码", false),
-            Triple("双端通用", "Android · Linux", false),
+            Triple("KenLM", "内置整句模型", 0xFF007AFF.toInt()),
+            Triple("INT8 GRU", "端侧神经精排", accentPurple),
+            Triple("离线自学习", "本地隐私保护", ContextCompat.getColor(ctx, R.color.modern_ink)),
         )
-        items.forEachIndexed { idx, (value, label, blue) ->
+        items.forEachIndexed { idx, (value, label, valueColor) ->
             val tile = subCard(ctx, 14).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
@@ -205,12 +206,9 @@ class SetupFragment : Fragment() {
             tile.addView(
                 TextView(ctx).apply {
                     text = value
-                    textSize = 16.5f
+                    textSize = 15.5f
                     typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                    setTextColor(
-                        if (blue) 0xFF007AFF.toInt()
-                        else ContextCompat.getColor(ctx, R.color.modern_ink),
-                    )
+                    setTextColor(valueColor)
                     maxLines = 1
                 },
             )

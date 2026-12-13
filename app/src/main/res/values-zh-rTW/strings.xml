@@ -154,8 +154,8 @@
     <string name="setup__privacy_title">隱私與資料採集說明</string>
     <string name="setup__privacy_summary">本應用未申請聯網權限，所有按鍵、詞庫與學習記錄僅在本機裝置處理，不收集或上傳任何個人資料。儲存權限僅用於讀寫 /sdcard/hkrime 方案、詞典與主題。</string>
     <string name="setup__privacy_link">查看完整《隱私政策》與權限明細 ›</string>
-    <string name="setup__hero1_title">方言整句聯想</string>
-    <string name="setup__hero1_subtitle">內建 hakka-zh-hans.gram 語言模型與雙層無噪重排，200 萬跨詞搭配、毫秒級端側長句解碼。</string>
+    <string name="setup__hero1_title">方言整句與神經精排</string>
+    <string name="setup__hero1_subtitle">內建 KenLM 整句語言模型，支援端側 INT8 GRU 神經精排與本地自學習，長句輸入更連貫準確。</string>
     <string name="setup__hero2_title">12 鍵 · 26 鍵 · 實體鍵盤</string>
     <string name="setup__hero2_subtitle">客語統一方案與霧凇拼音自由切換，12 鍵按讀音分組選詞，實體鍵盤配備桌面級懸浮候選窗。</string>
     <string name="setup__hero3_title">優雅視覺，自由自訂</string>

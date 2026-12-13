@@ -153,8 +153,8 @@
     <string name="setup__privacy_title">Privacy &amp; Data Notice</string>
     <string name="setup__privacy_summary">100% offline with zero network permission. Keystrokes, dictionaries, and learning stay strictly on your device. Storage access is used solely for /sdcard/hkrime schemas and themes.</string>
     <string name="setup__privacy_link">Read full Privacy Policy &amp; Permissions ›</string>
-    <string name="setup__hero1_title">Hakka Sentence Prediction</string>
-    <string name="setup__hero1_subtitle">Powered by hakka-zh-hans.gram with 2M cross-word bigrams and &lt;10ms on-device decoding for fluent whole-sentence input.</string>
+    <string name="setup__hero1_title">KenLM + Neural Reranking</string>
+    <string name="setup__hero1_subtitle">Built-in KenLM whole-sentence decoding with optional on-device INT8 GRU neural reranking and local self-learning.</string>
     <string name="setup__hero2_title">12-Key · 26-Key · Hardware</string>
     <string name="setup__hero2_subtitle">Switch smoothly between Hakka and Rime Ice schemas, with syllable-grouped 12-key panels and desktop-grade floating candidates.</string>
     <string name="setup__hero3_title">Clean Design, Fully Yours</string>

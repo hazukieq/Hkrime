@@ -15,7 +15,7 @@ import java.util.concurrent.Executors
 
 /**
  * 持續記錄用戶實際提交的中文/客語自然句子到本地語料檔（`<userDataDir>/corpus/sentences.tsv`），
- * 供後續重新訓練與校正 `hakka-zh-hans.gram` 語言模型。
+ * 供後續重新訓練與校正 KenLM 與端側神經語言模型。
  *
  * 設計約束：
  * 1. **隱私保護**：自動跳過密碼、數字、電話、信箱、網址及 `IME_FLAG_NO_PERSONALIZED_LEARNING` 輸入框，

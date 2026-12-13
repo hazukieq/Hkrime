@@ -153,8 +153,8 @@
     <string name="setup__privacy_title">隐私与数据采集说明</string>
     <string name="setup__privacy_summary">本应用无联网权限，所有按键与词库仅在本机处理，不上传任何个人数据。</string>
     <string name="setup__privacy_link">查看完整《隐私政策》与权限明细 ›</string>
-    <string name="setup__hero1_title">方言整句联想</string>
-    <string name="setup__hero1_subtitle">本地整句联想与长句解码，日常输入更连贯准确。</string>
+    <string name="setup__hero1_title">方言整句与神经精排</string>
+    <string name="setup__hero1_subtitle">内置 KenLM 整句语言模型，支持端侧 INT8 GRU 神经精排与本地自学习，长句输入更连贯准确。</string>
     <string name="setup__hero2_title">12 键 · 26 键 · 实体键盘</string>
     <string name="setup__hero2_subtitle">客语与拼音自由切换，适配 12 键、9 键、26 键及外接物理键盘。</string>
     <string name="setup__hero3_title">优雅视觉，简洁好用</string>
