@@ -259,8 +259,11 @@ def build() -> None:
     }}
   }}
   * {{ box-sizing: border-box; -webkit-tap-highlight-color: transparent; }}
-  body {{
+  html, body {{
     margin: 0;
+    padding: 0;
+    max-width: 100%;
+    overflow-x: hidden;
     background: var(--bg);
     color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans CJK SC", sans-serif;
@@ -268,13 +271,16 @@ def build() -> None:
     line-height: 1.62;
   }}
   .tabs {{
-    position: sticky;
+    position: fixed;
     top: 0;
+    left: 0;
+    right: 0;
     z-index: 20;
     display: flex;
     gap: 8px;
     padding: 10px 14px;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
     background: var(--bg);
     border-bottom: 1px solid var(--border);
   }}
@@ -297,7 +303,8 @@ def build() -> None:
   main {{
     max-width: 820px;
     margin: 0 auto;
-    padding: 14px 14px 40px;
+    padding: 62px 14px 40px;
+    overflow-x: hidden;
   }}
   .page {{
     display: none;
