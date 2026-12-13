@@ -178,6 +178,8 @@ class SchemasFragment : PreferenceFragmentCompat() {
             "qwerty" -> "26 键全键盘"
             "wubi" -> "五笔键盘"
             "stroke" -> "笔画键盘"
+            "bopomofo" -> "注音键盘"
+            "physic", "physical" -> "外设物理键盘"
             else -> type
         }
     }

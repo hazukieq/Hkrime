@@ -11,7 +11,7 @@ schema:
 
 keyboard:
   type: qwerty
-  compatible_types: [qwerty, 9key]
+  compatible_types: [qwerty, 9key, physic]
 
 phonology:
   initials:

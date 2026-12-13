@@ -778,7 +778,12 @@ public class Trime extends LifecycleInputMethodService {
       com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updatePhonology(
           com.hazukieq.hkrime.core.multikey.PhonologySpec.fromJson(Rime.getPhonologySpecJson()));
     }
-    if (svc.isHardwareKeyboardModeActive()) return;
+    if (svc.isHardwareKeyboardModeActive()) {
+      svc.ensureHardwareCanvasIfActive();
+      svc.getHardwareController()
+          .refreshAfterEngineReady(svc.getCurrentInputEditorInfo(), svc.getCurrentInputConnection());
+      return;
+    }
     final String liveSchema = Rime.getSchemaId();
     final boolean hasRealSchema =
         liveSchema != null && !liveSchema.isEmpty() && !".default".equals(liveSchema);

@@ -40,7 +40,7 @@
 |---|---|---|---|
 | `id` | `String` | 必填 | 键盘唯一标识（小写字母/数字/下划线，禁止覆写 `english` / `number`） |
 | `name` | `String` | 必填 | 设置页显示的中文名称 |
-| `type` | `String` | 必填 | 键盘类型：内置常量 `TYPE_12KEY` / `TYPE_9KEY` / `TYPE_QWERTY` / `TYPE_WUBI` / `TYPE_STROKE` / `TYPE_BOPOMOFO`，或任意自定义字符串（如 `"14key"`） |
+| `type` | `String` | 必填 | 键盘类型：内置常量 `TYPE_12KEY` / `TYPE_9KEY` / `TYPE_QWERTY` / `TYPE_WUBI` / `TYPE_STROKE` / `TYPE_BOPOMOFO` / `TYPE_PHYSIC`（显式外设物理键盘标识，仅用于方案 `compatible_types` 声明），或任意自定义字符串（如 `"14key"`） |
 | `asciiMode` | `Int` | `0` | `0` = 中文/Rime 输入态，`1` = 英文/直出态 |
 | `resetAsciiMode` | `Boolean` | `true` | 切回该键盘时是否重置 `ascii_mode` |
 | `asciiKeyboard` | `String?` | `"english"` | 中英切换时对应的英文键盘 ID（`asciiMode = 1` 时设为 `null`） |

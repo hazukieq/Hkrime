@@ -21,6 +21,8 @@ object KeyboardLayoutResolver {
     const val TYPE_BOPOMOFO = "bopomofo"
     const val TYPE_ENGLISH = "english"
     const val TYPE_NUMBER = "number"
+    /** 顯式外設物理鍵盤能力標識（可在方案 `keyboard/compatible_types` 中聲明 `physic`）。 */
+    const val TYPE_PHYSIC = "physic"
 
     /** 單個可選主鍵盤布局的輕量描述。 */
     data class LayoutInfo(
@@ -59,7 +61,7 @@ object KeyboardLayoutResolver {
                 materializePreeditFromCandidate = true,
                 useTwelveKeySession = false,
             )
-            TYPE_BOPOMOFO -> KeyboardTypeCapabilities(
+            TYPE_BOPOMOFO, TYPE_ENGLISH, TYPE_PHYSIC -> KeyboardTypeCapabilities(
                 materializePreeditFromCandidate = false,
                 useTwelveKeySession = false,
             )
@@ -71,12 +73,31 @@ object KeyboardLayoutResolver {
         }
     }
 
-    /** 規範化類型名：去空白、小寫；空串時按缺省 `qwerty` 處理。 */
+    /** 規範化類型名：去空白、小寫；`physical` 歸一為 `physic`；空串時按缺省 `qwerty` 處理。 */
     @JvmStatic
     fun normalizeType(raw: String?): String {
         val clean = raw?.trim()?.lowercase().orEmpty()
-        return clean.ifEmpty { TYPE_QWERTY }
+        return when {
+            clean.isEmpty() -> TYPE_QWERTY
+            clean == "physical" -> TYPE_PHYSIC
+            else -> clean
+        }
     }
+
+    /**
+     * 判斷方案的兼容鍵盤類型列表是否支援外設物理鍵盤接手模式（單一真源）：
+     * - 顯式聲明 `physic`（或 `physical`）直接支援；
+     * - 所有 26 鍵/全鍵盤直出類型（`qwerty`、`wubi`、`bopomofo`、`english`，涵蓋音碼、雙拼、五筆、倉頡、拆字、注音、英文等）全部自動支援；
+     * - 僅拒絕純多鍵/觸屏專屬類型（`12key`、`9key`、`stroke`、`number`）。
+     */
+    @JvmStatic
+    fun supportsPhysicalKeyboard(compatibleTypes: Collection<String>): Boolean =
+        compatibleTypes.any { raw ->
+            when (normalizeType(raw)) {
+                TYPE_PHYSIC, TYPE_QWERTY, TYPE_WUBI, TYPE_BOPOMOFO, TYPE_ENGLISH -> true
+                else -> false
+            }
+        }
 
     /**
      * 解析方案對應的鍵盤類型：

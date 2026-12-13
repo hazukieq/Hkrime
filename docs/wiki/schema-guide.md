@@ -61,13 +61,16 @@ lexicon:       # 4. 词典与智能功能（挂哪本词典、简繁、整句、
 
 ```yaml
 keyboard:
-  type: 12key                      # 默认打开哪种触屏键盘
-  default: hakka_12key             # （可选）默认键盘布局名
-  compatible_types: [12key, qwerty] # 允许用户在快捷面板自由切换 12 键 / 26 键
+  type: 12key                               # 默认打开哪种触屏键盘
+  default: hakka_12key                      # （可选）默认键盘布局名
+  compatible_types: [12key, qwerty, physic] # 允许自由切换 12 键 / 26 键，并显式声明外设物理键盘支持
 ```
 
 > [!TIP]
-> 只要 `compatible_types` 里包含 `qwerty`（或 `wubi`），这个方案在平板/手机连接**蓝牙或磁吸物理键盘**时就会自动支持**桌面级外设悬浮候选窗**！
+> **外设物理键盘规范（`physic` 与全 26 键支持）**：
+> - 所有 26 键/全键盘类型（`qwerty`、`wubi`、`bopomofo`、`english`——涵盖音码、双拼、五笔、仓颉、拆字、注音、英文等）在连接蓝牙/磁吸物理键盘时**全部自动支持**桌面级外设悬浮候选窗；
+> - 也可在 `compatible_types` 中显式写入 **`physic`**（兼容 `physical`）明确标记该方案支持外设物理键盘接手模式；
+> - 仅纯触屏多键方案（`12key`、`9key`、`stroke`、`number` 且未声明 `qwerty`/`physic`）不会进入外设接手模式。
 
 ---
 
@@ -168,44 +171,46 @@ schema:
 
 keyboard:
   type: qwerty
-  compatible_types: [qwerty]
+  compatible_types: [qwerty, physic]
 
 double_pinyin:
-  # 零声母引导键（例如小鹤/自然码用原韵母首字母或固定引导键）
-  zero_initial_key: o
-  # 声母键位映射：字母 -> 实际声母
+  # 零声母规则：小鹤/自然码填 self，微软/搜狗填 o
+  zero_initial: self
+  expand_preedit: true
+  # 声母映射：真实声母 -> 按键字母
   initials:
-    u: sh
-    i: ch
-    v: zh
-  # 韵母键位映射：字母 -> 对应的韵母列表
+    zh: v
+    ch: i
+    sh: u
+  # 韵母映射：真实韵母 -> 按键字母
   finals:
-    q: [iu]
-    w: [ei]
-    e: [e]
-    r: [uan]
-    t: [ue, ve]
-    y: [un]
-    u: [u]
-    i: [i]
-    o: [o, uo]
-    p: [ie]
-    a: [a]
-    s: [ong, iong]
-    d: [ai]
-    f: [en]
-    g: [eng]
-    h: [ang]
-    j: [an]
-    k: [ing, uai]
-    l: [iang, uang]
-    z: [ou]
-    x: [ia, ua]
-    c: [ao]
-    v: [ui, v]
-    b: [in]
-    n: [iao]
-    m: [ian]
+    iu: q
+    ei: w
+    uan: r
+    ue: t
+    ve: t
+    un: y
+    uo: o
+    ie: p
+    ong: s
+    iong: s
+    ai: d
+    en: f
+    eng: g
+    ang: h
+    an: j
+    ing: k
+    uai: k
+    iang: l
+    uang: l
+    ou: z
+    ia: x
+    ua: x
+    ao: c
+    ui: v
+    in: b
+    iao: n
+    ian: m
 
 lexicon:
   dictionary: rime_ice

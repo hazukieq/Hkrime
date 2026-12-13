@@ -518,6 +518,7 @@ class QuickSheetPanelController(
         "wubi" -> "五笔"
         "stroke" -> "笔画"
         "bopomofo" -> "注音"
+        "physic", "physical" -> "外设"
         else -> type
     }
 

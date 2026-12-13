@@ -58,15 +58,15 @@
     <string name="keyboard__show_window_title">悬浮编码条</string>
     <string name="keyboard__show_window_summary">在键盘上方显示正在输入的拼音</string>
     <string name="pref_keyboard__hardware">物理键盘</string>
-    <string name="pref_keyboard__hardware_entry_summary">外接键盘悬浮候选窗与快捷键（仅 26 键）</string>
+    <string name="pref_keyboard__hardware_entry_summary">外接键盘悬浮候选窗与快捷键（支持 26 键及 physic 方案）</string>
     <string name="keyboard__hw_manual_title">使用说明</string>
     <string name="keyboard__hw_manual_summary">查看外接键盘操作与快捷键</string>
     <string name="keyboard__hw_manual_close">知道了</string>
-    <string name="keyboard__hw_manual_content">一、自动启用条件\n1. 连接物理键盘、开启接手模式且使用 26 键方案时，自动隐藏软键盘并在光标旁显示候选窗。\n2. 切回非 26 键方案或断开物理键盘时，自动恢复软键盘。\n3. 外接键盘的候选排列、每页数量与输入框内显示均独立保存。\n\n二、常用按键\n• Shift：切换中/英文。\n• 1–9：选择对应候选上屏。\n• Space / Enter：确认首选。\n• ← / →：移动编码光标；↑ / ↓：切换高亮候选。\n• - / = / PageUp / PageDown / , / .：上下翻页。\n• BackSpace / Delete：删除编码；Esc：清空编码。\n\n三、悬浮工具快捷键\n• Ctrl + Shift + , ：符号与表情（[ ] / - = 切分类，方向键选择，Enter / 1–9 上屏，Esc 关闭）。\n• Ctrl + Shift + . ：剪贴板历史（↑ / ↓ 选择，Enter / 1–9 粘贴，P 置顶，Del 删除，Esc 关闭）。\n• Ctrl + Shift + / ：快捷菜单（← / → 切分页，Enter 应用，Space 启停方案，Esc 关闭）。</string>
+    <string name="keyboard__hw_manual_content">一、自动启用条件\n1. 连接物理键盘、开启接手模式且使用 26 键/全键盘方案（音码、双拼、五笔、仓颉、注音等）或显式声明 physic 的方案时，自动隐藏软键盘并在光标旁显示候选窗。\n2. 切回纯触屏多键方案（12 键/9 键/笔画）或断开物理键盘时，自动恢复软键盘。\n3. 外接键盘的候选排列、每页数量与输入框内显示均独立保存，也可在 Ctrl + Shift + / 开关页实时切换。\n\n二、常用按键\n• Shift：切换中/英文。\n• 1–9：选择对应候选上屏。\n• Space / Enter：确认首选。\n• 横排候选窗：← / → 左右选候选，↑ / ↓ 上下翻页。\n• 竖排候选窗：↑ / ↓ 上下选候选，← / → 左右翻页。\n• - / = / [ / ] / PageUp / PageDown：上下翻页。\n• BackSpace / Delete：删除编码；Esc：清空编码。\n\n三、悬浮工具快捷键\n• Ctrl + Shift + , ：符号与表情（[ ] / - = 切分类，方向键选择，Enter / 1–9 上屏，Esc 关闭）。\n• Ctrl + Shift + . ：剪贴板历史（↑ / ↓ 选择，Enter / 1–9 粘贴，P 置顶，Del 删除，Esc 关闭）。\n• Ctrl + Shift + / ：快捷菜单（← / → 切分页，Enter 应用，Space 启停方案，开关页可实时调候选窗显示，Esc 关闭）。</string>
     <string name="pref_keyboard__hardware_mode_section">外设接手</string>
     <string name="pref_keyboard__hardware_candidate_section">候选窗与显示</string>
     <string name="keyboard__hw_keyboard_mode_title">物理键盘接手模式</string>
-    <string name="keyboard__hw_keyboard_mode_summary">连接物理键盘时隐藏软键盘，在光标旁显示候选窗（仅 26 键）</string>
+    <string name="keyboard__hw_keyboard_mode_summary">连接物理键盘时隐藏软键盘，在光标旁显示候选窗（支持 26 键及 physic 方案）</string>
     <string name="keyboard__hw_candidate_orientation_title">候选窗排列方式</string>
     <string name="keyboard__hw_candidate_count_title">每页候选数量</string>
     <string name="keyboard__hw_inline_preedit_title">输入框内显示</string>
@@ -74,7 +74,7 @@
     <string name="keyboard__hw_shortcut_symbol_summary">光标旁弹出；[ ] / - = 切分类，方向键选，Enter / 1-9 上屏，Esc 关闭</string>
     <string name="keyboard__hw_shortcut_clipboard_summary">光标旁弹出；↑↓ / 1-9 粘贴，P 置顶，Del 删除，Esc 关闭</string>
     <string name="keyboard__hw_shortcut_menu_summary">光标旁弹出；←→ / [ ] 切方案/开关/主题/说明，Enter / 1-9 切换，Space 启停方案，Esc 关闭</string>
-    <string name="keyboard__hw_shortcut_editing_summary">Shift 切中英；← / → 编辑编码光标；↑ / ↓ 选候选；- / = 翻页</string>
+    <string name="keyboard__hw_shortcut_editing_summary">Shift 切中英；横排 ←/→ 选词、↑/↓ 翻页；竖排 ↑/↓ 选词、←/→ 翻页；- / = 翻页</string>
     <string name="unit__candidate_count"> 个</string>
     <string-array name="keyboard__hw_candidate_orientation_entries">
         <item>横排</item>

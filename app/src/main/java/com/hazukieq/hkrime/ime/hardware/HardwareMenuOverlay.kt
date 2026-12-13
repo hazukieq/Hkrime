@@ -432,6 +432,42 @@ class HardwareMenuOverlay(
                     ),
                 )
             }
+            val kb = AppPrefs.defaultInstance().keyboard
+            val orientLabel = if (kb.hwCandidateOrientation == "vertical") "竖排" else "横排"
+            built.add(
+                MenuRow(
+                    index = SWITCH_HW_ORIENTATION,
+                    schemaId = null,
+                    title = "候选窗排列：$orientLabel",
+                    badge = "切换",
+                    isCurrent = false,
+                    isEnabled = true,
+                ),
+            )
+            built.add(
+                MenuRow(
+                    index = SWITCH_HW_CANDIDATE_COUNT,
+                    schemaId = null,
+                    title = "每页候选数：${kb.hwCandidateCount} 个",
+                    badge = "+1",
+                    isCurrent = false,
+                    isEnabled = true,
+                ),
+            )
+            val inlineEntries = context.resources.getStringArray(com.hazukieq.hkrime.R.array.keyboard__inline_entries)
+            val inlineValues = context.resources.getStringArray(com.hazukieq.hkrime.R.array.keyboard__inline_values)
+            val inlineIdx = inlineValues.indexOf(kb.hwInlinePreeditRaw).coerceAtLeast(0)
+            val inlineLabel = inlineEntries.getOrElse(inlineIdx) { kb.hwInlinePreeditRaw }
+            built.add(
+                MenuRow(
+                    index = SWITCH_HW_INLINE_PREEDIT,
+                    schemaId = null,
+                    title = "输入框内显示：$inlineLabel",
+                    badge = "切换",
+                    isCurrent = false,
+                    isEnabled = true,
+                ),
+            )
             selectedIndex = if (resetSelection) {
                 0
             } else {
@@ -834,6 +870,9 @@ class HardwareMenuOverlay(
         const val TAB_SCHEMA = 0
         const val TAB_SWITCH = 1
         const val TAB_THEME = 2
+        const val SWITCH_HW_ORIENTATION = -101
+        const val SWITCH_HW_CANDIDATE_COUNT = -102
+        const val SWITCH_HW_INLINE_PREEDIT = -103
         const val TAB_GUIDE = 3
         private const val TAB_COUNT = 4
         private const val CARD_WIDTH_DP = 340

@@ -501,8 +501,7 @@ public class Rime {
         }
         List<String> compatTypes = getSchemaCompatibleKeyboardTypes(schema_id);
         boolean hwSupported =
-            compatTypes.contains(com.hazukieq.hkrime.data.KeyboardLayoutResolver.TYPE_QWERTY)
-                || compatTypes.contains(com.hazukieq.hkrime.data.KeyboardLayoutResolver.TYPE_WUBI);
+            com.hazukieq.hkrime.data.KeyboardLayoutResolver.supportsPhysicalKeyboard(compatTypes);
         if (hwSupported != general.getLastActiveHardwareSupported()) {
           general.setLastActiveHardwareSupported(hwSupported);
         }

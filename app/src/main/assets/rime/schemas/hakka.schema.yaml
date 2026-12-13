@@ -13,7 +13,7 @@ schema:
 keyboard:
   type: 12key
   default: jiugong_simp
-  compatible_types: [12key, qwerty]
+  compatible_types: [12key, qwerty, physic]
 
 phonology:
   initials:

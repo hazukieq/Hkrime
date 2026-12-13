@@ -26,6 +26,7 @@ import com.hazukieq.hkrime.core.Rime
 import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.data.Config
 import com.hazukieq.hkrime.ime.core.Trime
+import com.hazukieq.hkrime.ime.dialog.ModernListDialog
 import com.hazukieq.hkrime.settings.components.KeyboardLayoutPickerDialog
 import com.hazukieq.hkrime.util.RimeUtils
 import com.hazukieq.hkrime.util.SchemaSpecValidator
@@ -312,6 +313,125 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
                     addView(neuralZhSwitch)
                 })
             }
+        } else if (hasTable) {
+            // 非音码（v2 table: 码表）方案原生声明式选项：直接更新 schema.yaml 中 table: 区块并增量部署
+            val autoSelectInit = readSchemaBool("table/auto_select")
+                ?: readSchemaBool("speller/auto_select")
+                ?: false
+            val completionInit = readSchemaBool("table/enable_completion")
+                ?: readSchemaBool("translator/enable_completion")
+                ?: true
+            var currentMaxCodeLen = (readSchemaInt("table/max_code_length")
+                ?: readSchemaInt("speller/max_code_length")
+                ?: 0).coerceAtLeast(0)
+
+            actionCard.addView(makeInsetDivider(ctx, hairline))
+            val autoSelectSwitch = SwitchCompat(ctx).apply {
+                isChecked = autoSelectInit
+                setOnCheckedChangeListener { _, isChecked ->
+                    updateTableSchemaOption(ctx, "auto_select", isChecked.toString(), "满码自动上屏（顶功）")
+                }
+            }
+            actionCard.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(ctx, 64)
+                setPadding(dp(ctx, 16), dp(ctx, 12), dp(ctx, 14), dp(ctx, 12))
+                addView(LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(TextView(ctx).apply {
+                        text = "满码自动上屏（顶功）"
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
+                        setTextColor(ink)
+                    })
+                    addView(TextView(ctx).apply {
+                        text = "满最大码长唯一时自动上屏；有重码时输入下一码自动顶上首选（适合五笔连打）"
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                        setTextColor(ink2)
+                        setPadding(0, dp(ctx, 2), 0, 0)
+                    })
+                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(autoSelectSwitch)
+            })
+
+            actionCard.addView(makeInsetDivider(ctx, hairline))
+            val completionSwitch = SwitchCompat(ctx).apply {
+                isChecked = completionInit
+                setOnCheckedChangeListener { _, isChecked ->
+                    updateTableSchemaOption(ctx, "enable_completion", isChecked.toString(), "编码补全提示")
+                }
+            }
+            actionCard.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(ctx, 64)
+                setPadding(dp(ctx, 16), dp(ctx, 12), dp(ctx, 14), dp(ctx, 12))
+                addView(LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(TextView(ctx).apply {
+                        text = "编码补全提示"
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
+                        setTextColor(ink)
+                    })
+                    addView(TextView(ctx).apply {
+                        text = "输入前几码时在候选旁显示剩余编码补全提示"
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                        setTextColor(ink2)
+                        setPadding(0, dp(ctx, 2), 0, 0)
+                    })
+                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(completionSwitch)
+            })
+
+            actionCard.addView(makeInsetDivider(ctx, hairline))
+            val maxCodeOptions = listOf(0, 2, 3, 4, 5, 6)
+            val maxCodeLabels = maxCodeOptions.map { if (it == 0) "不限" else "$it 码" }
+            val maxCodeSub = TextView(ctx).apply {
+                text = if (currentMaxCodeLen == 0) "当前：不限" else "当前：$currentMaxCodeLen 码"
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                setTextColor(ink2)
+                setPadding(0, dp(ctx, 2), 0, 0)
+            }
+            actionCard.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(ctx, 60)
+                setPadding(dp(ctx, 16), dp(ctx, 12), dp(ctx, 16), dp(ctx, 12))
+                background = makeRipple(rippleTint)
+                isClickable = true
+                isFocusable = true
+                addView(LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(TextView(ctx).apply {
+                        text = "最大码长"
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
+                        setTextColor(ink)
+                    })
+                    addView(maxCodeSub)
+                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(TextView(ctx).apply {
+                    text = "›"
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+                    setTextColor(ink2)
+                    setPadding(dp(ctx, 8), 0, 0, 0)
+                })
+                setOnClickListener {
+                    val idx = maxCodeOptions.indexOf(currentMaxCodeLen).coerceAtLeast(0)
+                    ModernListDialog.singleChoice(
+                        ctx,
+                        "最大码长",
+                        maxCodeLabels,
+                        idx,
+                    ) { picked ->
+                        val nextLen = maxCodeOptions.getOrElse(picked) { 4 }
+                        if (nextLen != currentMaxCodeLen) {
+                            currentMaxCodeLen = nextLen
+                            maxCodeSub.text = if (nextLen == 0) "当前：不限" else "当前：$nextLen 码"
+                            updateTableSchemaOption(ctx, "max_code_length", nextLen.toString(), "最大码长")
+                        }
+                    }.show()
+                }
+            })
         }
         content.addView(actionCard)
 
@@ -324,6 +444,7 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
             infoPairs.add("作者" to authors.joinToString("、"))
         }
         val engineDesc = when {
+            hasDoublePinyin -> "双拼方案（${SchemasFragment.formatKeyboardType(kbType)}）"
             hasPhonology -> "音码方案（${SchemasFragment.formatKeyboardType(kbType)}）"
             hasTable -> "码表方案（${SchemasFragment.formatKeyboardType(kbType)}）"
             else -> SchemasFragment.formatKeyboardType(kbType)
@@ -625,6 +746,46 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
         Rime.getSchemaValueCached(schemaId, key)?.toString()?.trim()?.takeIf { it.isNotEmpty() }
     }.getOrNull()
 
+    private fun readSchemaBool(key: String): Boolean? = runCatching {
+        when (val v = Rime.getSchemaValueCached(schemaId, key)) {
+            is Boolean -> v
+            is String -> v.trim().lowercase().let {
+                when (it) {
+                    "true", "yes", "1" -> true
+                    "false", "no", "0" -> false
+                    else -> null
+                }
+            }
+            else -> null
+        }
+    }.getOrNull()
+
+    private fun readSchemaInt(key: String): Int? = runCatching {
+        when (val v = Rime.getSchemaValueCached(schemaId, key)) {
+            is Number -> v.toInt()
+            is String -> v.trim().toIntOrNull()
+            else -> null
+        }
+    }.getOrNull()
+
+    /** 直接更新 v2 声明式 `<schema_id>.schema.yaml` 中 `table:` 区块对应项并异步增量部署。 */
+    private fun updateTableSchemaOption(ctx: Context, tableKey: String, value: String, label: String) {
+        val appCtx = ctx.applicationContext
+        launch(Dispatchers.IO) {
+            val saved = TableSchemaConfigUpdater.updateFile(schemaId, tableKey, value)
+            if (saved) {
+                RimeUtils.deploy(appCtx, full = false)
+            }
+            withContext(Dispatchers.Main) {
+                if (saved) {
+                    ToastUtils.showShort("已更新「$label」并重新部署")
+                } else {
+                    ToastUtils.showShort("未找到可写入的 $schemaId.schema.yaml")
+                }
+            }
+        }
+    }
+
     private fun readSchemaStringList(key: String): List<String> = runCatching {
         val raw = Rime.getSchemaValueCached(schemaId, key)
         when (raw) {
@@ -638,5 +799,69 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
         const val ARG_SCHEMA_ID = "schema_id"
         const val ARG_SCHEMA_NAME = "schema_name"
         const val ARG_ENABLED = "enabled"
+    }
+}
+
+/**
+ * 原地更新 v2 声明式 `*.schema.yaml` 中 `table:` 区块的标量配置项（不破坏其他区块与注释）。
+ */
+internal object TableSchemaConfigUpdater {
+
+    fun resolveSchemaFile(schemaId: String, userDataDir: String? = null): File? {
+        val dir = userDataDir?.takeIf { it.isNotBlank() && it != "." }
+            ?: runCatching { Rime.get_user_data_dir() }.getOrNull()
+                ?.takeIf { it.isNotBlank() && it != "." && File(it).isDirectory }
+            ?: "/sdcard/hkrime"
+        val inSchemas = File(dir, "schemas/$schemaId.schema.yaml")
+        if (inSchemas.isFile) return inSchemas
+        val inRoot = File(dir, "$schemaId.schema.yaml")
+        if (inRoot.isFile) return inRoot
+        return null
+    }
+
+    fun updateFile(schemaId: String, key: String, value: String, userDataDir: String? = null): Boolean {
+        val file = resolveSchemaFile(schemaId, userDataDir) ?: return false
+        return runCatching {
+            val raw = file.readText(Charsets.UTF_8)
+            val updated = upsertTableKey(raw, key, value)
+            val tmp = File(file.parentFile, "${file.name}.tmp")
+            tmp.writeText(updated, Charsets.UTF_8)
+            if (!tmp.renameTo(file)) {
+                file.writeText(updated, Charsets.UTF_8)
+                tmp.delete()
+            }
+            true
+        }.getOrDefault(false)
+    }
+
+    fun upsertTableKey(raw: String, key: String, value: String): String {
+        val lines = raw.replace("\r\n", "\n").split('\n').toMutableList()
+        val tableHeaderIdx = lines.indexOfFirst { it.trimEnd() == "table:" }
+        if (tableHeaderIdx < 0) {
+            if (lines.isNotEmpty() && lines.last().isNotEmpty()) lines.add("")
+            lines.add("table:")
+            lines.add("  $key: $value")
+            return lines.joinToString("\n")
+        }
+        var sectionEnd = tableHeaderIdx + 1
+        while (sectionEnd < lines.size) {
+            val line = lines[sectionEnd]
+            if (line.isNotEmpty() && !line[0].isWhitespace() && !line.startsWith("#")) break
+            sectionEnd++
+        }
+        val keyRegex = Regex("^(\\s+)${Regex.escape(key)}\\s*:.*$")
+        for (i in (tableHeaderIdx + 1) until sectionEnd) {
+            val m = keyRegex.matchEntire(lines[i])
+            if (m != null) {
+                lines[i] = "${m.groupValues[1]}$key: $value"
+                return lines.joinToString("\n")
+            }
+        }
+        var insertAt = sectionEnd
+        while (insertAt > tableHeaderIdx + 1 && lines[insertAt - 1].isBlank()) {
+            insertAt--
+        }
+        lines.add(insertAt, "  $key: $value")
+        return lines.joinToString("\n")
     }
 }
