@@ -138,6 +138,8 @@ def main() -> int:
     ap.add_argument("--agent-weight", type=int, default=6)
     ap.add_argument("--lexicon-weight", type=int, default=4)
     ap.add_argument("--grammar-weight", type=int, default=6)
+    ap.add_argument("--public-release", action="store_true",
+                    help="Strictly exclude all personal/private corpora (only thesis sentences/lexicon + Qwen corpus)")
     args = ap.parse_args()
 
     thesis_tsv = args.clean_dir / "thesis_grammar_459.tsv"
@@ -173,9 +175,9 @@ def main() -> int:
                     fout.write(spaced)
                 counts["thesis"] += 1
 
-            # 2a) Native speaker articles (265 sentences)
+            # 2a) Native speaker articles (265 sentences) — skipped in --public-release
             art_path = args.qlora_dir / "personal_articles_parsed.jsonl"
-            if art_path.exists():
+            if not args.public_release and art_path.exists():
                 for line in art_path.read_text(encoding="utf-8").splitlines():
                     if not line.strip():
                         continue
@@ -188,8 +190,8 @@ def main() -> int:
                         fout.write(spaced)
                     counts["native_art"] += 1
 
-            # 2b) Native user utterances
-            if args.user_corpus.exists():
+            # 2b) Native user utterances — skipped in --public-release
+            if not args.public_release and args.user_corpus.exists():
                 for line in args.user_corpus.read_text(encoding="utf-8").splitlines():
                     if not line.strip():
                         continue
@@ -205,8 +207,8 @@ def main() -> int:
                         fout.write(spaced)
                     counts["user_utt"] += 1
 
-            # 2c) Audited agent Hakka corpus (342 verified sentences)
-            if args.agent_corpus.exists():
+            # 2c) Audited agent Hakka corpus — skipped in --public-release
+            if not args.public_release and args.agent_corpus.exists():
                 for line in args.agent_corpus.read_text(encoding="utf-8").splitlines():
                     if not line.strip():
                         continue

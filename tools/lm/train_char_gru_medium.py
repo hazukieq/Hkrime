@@ -290,12 +290,12 @@ def run_adapt(args) -> None:
     lm_clean = lm_root / "clean"
     lm_qlora = lm_root / "qlora"
 
-    # 2a) Real sentences from train.tsv (excluding isolated dictionary rows!)
+    # 2a) Real sentences from train.tsv (excluding isolated dictionary rows!) — skipped in --public-release
     zh_personal: list[str] = []
     hk_personal: list[str] = []
     wechat_self_sents: list[str] = []
     train_tsv = lm_clean / "train.tsv"
-    if train_tsv.exists():
+    if not args.public_release and train_tsv.exists():
         for lang, src, _w, text in load_tsv(train_tsv):
             if src in ("hakka_dict", "zh_dict"):
                 continue
@@ -308,17 +308,17 @@ def run_adapt(args) -> None:
 
     # 2b) Authoritative thesis 459 (updated clean 466 sentences) + native 265 articles + qzone
     thesis_sents = [t for _, _, _, t in load_tsv(lm_clean / "thesis_grammar_459.tsv")] if (lm_clean / "thesis_grammar_459.tsv").exists() else []
-    qzone_sents = [t for _, _, _, t in load_tsv(lm_clean / "qzone_hakka.tsv")] if (lm_clean / "qzone_hakka.tsv").exists() else []
+    qzone_sents = [t for _, _, _, t in load_tsv(lm_clean / "qzone_hakka.tsv")] if (not args.public_release and (lm_clean / "qzone_hakka.tsv").exists()) else []
     native_art_sents: list[str] = []
     art_jsonl = lm_qlora / "personal_articles_parsed.jsonl"
-    if art_jsonl.exists():
+    if not args.public_release and art_jsonl.exists():
         for line in art_jsonl.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 native_art_sents.append(json.loads(line).get("text", ""))
 
-    # 2c) Audited agent Hakka corpus (342 verified sentences) + full verified 167k corpus
+    # 2c) Audited agent Hakka corpus + full verified Qwen corpus
     agent_sents: list[str] = []
-    if args.agent_corpus and args.agent_corpus.exists():
+    if not args.public_release and args.agent_corpus and args.agent_corpus.exists():
         for line in args.agent_corpus.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 agent_sents.append((json.loads(line).get("hk") or "").strip())
@@ -349,7 +349,7 @@ def run_adapt(args) -> None:
     zh_modern = modern_pool[: args.replay_samples]
     hk_modern = modern_pool[args.replay_samples : args.replay_samples + args.hakka_diglossic_replay]
 
-    n_hk_thesis = add_sentences(thesis_sents, "HAKKA", repeat=6)
+    n_hk_thesis = add_sentences(thesis_sents, "HAKKA", repeat=10 if args.public_release else 6)
     n_hk_art = add_sentences(native_art_sents, "HAKKA", repeat=6)
     n_hk_agent = add_sentences(agent_sents, "HAKKA", repeat=4)
     n_hk_pers = add_sentences(hk_personal + qzone_sents, "HAKKA", repeat=4)
@@ -456,6 +456,8 @@ def main() -> None:
     ap.add_argument("--lr", type=float, default=2e-3)
     ap.add_argument("--log-every", type=int, default=500)
     ap.add_argument("--replay-samples", type=int, default=120000)
+    ap.add_argument("--public-release", action="store_true",
+                    help="Strictly exclude all personal/private corpora (only thesis sentences + Qwen distilled + public modern replay)")
     ap.add_argument("--self-norm-alpha", type=float, default=0.0,
                     help="Self-normalization penalty alpha * (log Z)^2 for O(1) HKLM v3 output")
     args = ap.parse_args()
