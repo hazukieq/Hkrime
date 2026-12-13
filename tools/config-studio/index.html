@@ -1256,7 +1256,7 @@
           </div>
         </div>
         <div class="field">
-          <label>兼容键盘类型 (compatible_types) <span class="hint">包含 qwerty/wubi 即自动支持外设键盘</span></label>
+          <label>兼容键盘类型 (compatible_types) <span class="hint">包含 physic 或 26 键类型（qwerty/wubi/bopomofo）即支持外设物理键盘</span></label>
           <div class="check-row" id="s-compat-row">
             <label class="check-item"><input type="checkbox" value="12key" checked onchange="renderSchema()"> 12key</label>
             <label class="check-item"><input type="checkbox" value="qwerty" checked onchange="renderSchema()"> qwerty</label>
@@ -1264,6 +1264,7 @@
             <label class="check-item"><input type="checkbox" value="wubi" onchange="renderSchema()"> wubi</label>
             <label class="check-item"><input type="checkbox" value="stroke" onchange="renderSchema()"> stroke</label>
             <label class="check-item"><input type="checkbox" value="bopomofo" onchange="renderSchema()"> bopomofo</label>
+            <label class="check-item"><input type="checkbox" value="physic" checked onchange="renderSchema()"> physic（外设）</label>
           </div>
         </div>
       </div>
@@ -1324,12 +1325,15 @@
         <h2 class="panel-title"><span>3. 双拼映射（double_pinyin）</span><span class="panel-sub">自动编译双拼 preedit 与 prism</span></h2>
         <div class="grid-2">
           <div class="field">
-            <label>零声母引导键 (zero_initial_key)</label>
-            <input type="text" id="dp-zero" value="o" maxlength="1" oninput="renderSchema()" />
+            <label>零声母模式 (zero_initial)</label>
+            <select id="dp-zero" onchange="renderSchema()">
+              <option value="self" selected>self（小鹤 / 自然码）</option>
+              <option value="o">o（微软 / 搜狗）</option>
+            </select>
           </div>
           <div class="field">
-            <label>翘舌声母映射 (u / i / v)</label>
-            <input type="text" id="dp-init" value="u:sh, i:ch, v:zh" oninput="renderSchema()" />
+            <label>翘舌声母映射（真实声母:按键）</label>
+            <input type="text" id="dp-init" value="zh:v, ch:i, sh:u" oninput="renderSchema()" />
           </div>
         </div>
         <div class="field">
@@ -3055,29 +3059,31 @@ function loadSchemaPreset(name, btn) {
     document.getElementById('s-paradigm').value = 'double_pinyin';
     document.getElementById('s-kb-type').value = 'qwerty';
     document.getElementById('s-kb-default').value = '';
-    setCompatChecks(['qwerty']);
+    setCompatChecks(['qwerty', 'physic']);
+    document.getElementById('dp-zero').value = 'self';
+    document.getElementById('dp-init').value = 'zh:v, ch:i, sh:u';
     dpFinals = { ...DP_XIAOHE_FINALS };
     initDpGrid();
     document.getElementById('l-dict').value = 'rime_ice';
     document.getElementById('l-gram').value = '';
     document.getElementById('l-sentence').checked = true;
   } else if (name === 'wubi') {
-    document.getElementById('s-id').value = 'my_wubi';
+    document.getElementById('s-id').value = 'wubi86';
     document.getElementById('s-name').value = '五笔86';
     document.getElementById('s-ver').value = '2.0.0';
     document.getElementById('s-author').value = '自定义作者';
-    document.getElementById('s-desc').value = '声明式五笔形码方案';
+    document.getElementById('s-desc').value = '声明式五笔形码方案（支持外设物理键盘与顶功连打）';
     document.getElementById('s-paradigm').value = 'table';
     document.getElementById('s-kb-type').value = 'wubi';
     document.getElementById('s-kb-default').value = '';
-    setCompatChecks(['wubi']);
+    setCompatChecks(['wubi', 'physic']);
     document.getElementById('tb-alpha').value = 'abcdefghijklmnopqrstuvwxy';
     document.getElementById('tb-maxlen').value = 4;
     document.getElementById('tb-xfrom').value = '';
     document.getElementById('tb-xto').value = '';
-    document.getElementById('tb-auto').checked = false;
+    document.getElementById('tb-auto').checked = true;
     document.getElementById('tb-comp').checked = true;
-    document.getElementById('l-dict').value = 'my_wubi';
+    document.getElementById('l-dict').value = 'wubi86';
     document.getElementById('l-gram').value = '';
     document.getElementById('l-sentence').checked = false;
   } else if (name === 'stroke') {
@@ -3115,9 +3121,9 @@ function renderSchema() {
   const compat = Array.from(document.querySelectorAll('#s-compat-row input:checked')).map(c => c.value);
   if (!compat.includes(kbType)) compat.unshift(kbType);
 
-  const hwSupported = compat.includes('qwerty') || compat.includes('wubi');
+  const hwSupported = compat.some(t => ['physic', 'qwerty', 'wubi', 'bopomofo', 'english'].includes(t));
   const hwBadge = document.getElementById('hw-badge');
-  hwBadge.textContent = hwSupported ? '✓ 支持外设物理键盘' : '仅触屏模式（不含 qwerty/wubi）';
+  hwBadge.textContent = hwSupported ? '✓ 支持外设物理键盘' : '仅触屏模式（不含 physic / 26 键）';
   hwBadge.style.background = hwSupported ? 'var(--ok-soft)' : 'var(--warn-soft)';
   hwBadge.style.color = hwSupported ? 'var(--ok)' : 'var(--warn)';
 
@@ -3203,9 +3209,9 @@ schema:
     y += `  abbrev:\n    enabled: ${abbrev}\n    mode: initial\n    include_zero_vowels: ${abbrevZv}\n    exclude: [${suf.join(', ')}]\n`;
     y += `  constraints:\n    initial_only_tokens: auto\n`;
   } else if (paradigm === 'double_pinyin') {
-    const zero = document.getElementById('dp-zero').value.trim() || 'o';
+    const zero = document.getElementById('dp-zero').value.trim() || 'self';
     const inits = splitCsv(document.getElementById('dp-init').value);
-    y += `\ndouble_pinyin:\n  zero_initial_key: ${zero}\n  initials:\n`;
+    y += `\ndouble_pinyin:\n  zero_initial: ${zero}\n  expand_preedit: true\n  initials:\n`;
     inits.forEach(pair => {
       const [k, v] = pair.split(':').map(s => s.trim());
       if (k && v) y += `    ${k}: ${v}\n`;
@@ -3213,7 +3219,9 @@ schema:
     y += `  finals:\n`;
     'qwertyuiopasdfghjklzxcvbnm'.split('').forEach(ch => {
       const vals = splitCsv(dpFinals[ch]);
-      if (vals.length) y += `    ${ch}: [${vals.join(', ')}]\n`;
+      vals.forEach(fin => {
+        if (fin && fin !== ch) y += `    ${fin}: ${ch}\n`;
+      });
     });
   } else if (paradigm === 'table') {
     const alpha = document.getElementById('tb-alpha').value.trim();

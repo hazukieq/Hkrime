@@ -21,10 +21,11 @@
 打开手机「文件管理」→ 内部存储 → **`hkrime`**（完整路径通常是 `/sdcard/hkrime`）。  
 你会看到两类文件，各司其职、互不干扰：
 
-**① Rime 引擎数据（YAML / TXT，改完点「部署」生效）**
-- `schemas/*.schema.yaml`：**输入方案**（决定“按什么字母拼出什么音”）
-- `dicts/*.dict.yaml`：**词典文件**（里面是一行一行的“汉字 + 拼音”）
-- `dicts/custom_phrase.txt`：**自定义短语**（比如打 `yx` 直接出你的邮箱、打 `dz` 出地址）
+**① Rime 引擎数据（YAML / TXT / 模型，改完点「部署」生效）**
+- `schemas/*.schema.yaml`：**输入方案**（v2 声明式规范，支持音码 `phonology:`、双拼 `double_pinyin:`、形码 `table:` 与 `physic` 外设标识）
+- `dicts/*.dict.yaml`：**词典文件**（里面是一行一行的“汉字 + 拼音/编码”）
+- `dicts/custom_phrase.txt`：**自定义短语**（可在 **设置 → 键盘 → 管理自定义短语** 中直接可视化增删改并自动增量部署）
+- `models/*.klm` / `models/hkrime_bilingual_lm.bin`：**语言模型与可选端侧双语神经精排模型**（APK 已内置公开版 `hakka.klm` / `zh-hans.klm`；将 Release 附带的 `hkrime_bilingual_lm.bin` 放入 `models/` 即可热加载端侧 INT8 神经精排与独立记忆桶自学习）
 - `default.custom.yaml`：**启用方案清单**（决定菜单里显示哪些输入方案）
 
 **② App 外观与面板数据（纯 JSON / TXT，不经引擎、切配色或重启即生效）**
@@ -32,6 +33,7 @@
 - `symbols/*.txt`：**符号/表情/颜文字分类词库**（新增 `.txt` 即自动新增底部标签页）
 
 > [!TIP]
+> **外设物理键盘提示**：连接蓝牙或磁吸键盘时，支持全部 26 键/全键盘方案及显式声明 `physic` 的方案；按 `Ctrl + Shift + /` 可实时切换方案、神经模型底座、横/竖排候选窗与每页候选数（横排 `←/→` 选词、`↑/↓` 翻页；竖排 `↑/↓` 选词、`←/→` 翻页）。
 > **修改前先备份！** 不确定会不会改坏时，把原文件复制一份重命名为 `xxx.yaml.bak` 放在旁边，改坏了把名字改回来就能秒还原。
 
 ### 2. 用什么软件编辑这些文件？
