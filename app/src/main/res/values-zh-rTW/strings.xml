@@ -125,6 +125,8 @@
     <string name="about__open_source_license">開源許可</string>
     <string name="about__support">支援</string>
     <string name="about__used_libraries">第三方開源軟體庫</string>
+    <string name="about__citations">學術參考與致謝</string>
+    <string name="about__citations_summary">方言研究論文、輸入法解碼演算法與語言模型文獻</string>
     <string name="about__used_library_dialog_title">客語輸入法 | 開源軟體庫</string>
     <string name="pref__system_default">系統預設</string>
     <string name="trime_app_slogan">擊響中文之韻</string>

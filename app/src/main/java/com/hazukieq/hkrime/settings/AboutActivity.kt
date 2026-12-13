@@ -159,6 +159,13 @@ class AboutActivity : AppCompatActivity() {
                     )
                     true
                 }
+                "about__citations" -> {
+                    showWebViewDialog(
+                        getString(R.string.about__citations),
+                        "file:///android_asset/license/citations.html",
+                    )
+                    true
+                }
                 "about__licensing" -> {
                     showWebViewDialog(
                         getString(R.string.about__licensing_title),

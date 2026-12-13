@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>学术参考与致谢</title>
+    <style>
+        :root {
+            --text: #1C1C1E;
+            --sub: #6E6E73;
+            --card: #F2F2F7;
+            --blue-bg: #EAF3FF;
+            --blue-text: #0062CC;
+            --divider: #E5E5EA;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --text: #F2F2F7;
+                --sub: #98989D;
+                --card: #2C2C2E;
+                --blue-bg: #1A2D45;
+                --blue-text: #5AC8FA;
+                --divider: #38383A;
+            }
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            margin: 0;
+            padding: 2px 2px 14px;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans CJK SC", sans-serif;
+            font-size: 13px;
+            line-height: 1.55;
+            color: var(--text);
+            background: transparent;
+        }
+        .highlight {
+            background: var(--blue-bg);
+            color: var(--blue-text);
+            border-radius: 12px;
+            padding: 10px 12px;
+            margin-bottom: 12px;
+            font-size: 12.5px;
+            font-weight: 500;
+        }
+        h2 {
+            margin: 14px 0 8px;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--sub);
+        }
+        .card {
+            background: var(--card);
+            border-radius: 12px;
+            padding: 10px 12px;
+            margin-bottom: 10px;
+        }
+        .item {
+            padding: 6px 0;
+            border-bottom: 1px solid var(--divider);
+        }
+        .item:last-child { border-bottom: none; padding-bottom: 0; }
+        .item:first-child { padding-top: 0; }
+        .title { font-weight: 600; color: var(--text); }
+        .desc { font-size: 12px; color: var(--sub); margin-top: 2px; }
+    </style>
+</head>
+<body>
+    <div class="highlight">
+        hkrime 的方言音系/词汇规范、整句解码、端侧神经精排与公开版语言模型建立在以下学术论文与开源项目之上，谨致谢意。
+    </div>
+
+    <h2>一、客家方言与汉语音韵研究</h2>
+    <div class="card">
+        <div class="item">
+            <div class="title">《玉林市高峰镇客家方言研究》（广西大学硕士学位论文）</div>
+            <div class="desc">高峰客语音韵系统、同音字汇、词汇表与方言语法例句体系核心实录来源（数字化整理参考 Yulin-gaofeng-hakka）。</div>
+        </div>
+        <div class="item">
+            <div class="title">《廣韻》（宋·陈彭年等）</div>
+            <div class="desc">用于高峰客家话未收录汉字的中古音韵地位对齐与历史音韵推导补全。</div>
+        </div>
+        <div class="item">
+            <div class="title">Ferguson, C. A. (1959). Diglossia. Word, 15(2), 325–340.</div>
+            <div class="desc">双言制（Diglossic Continuum）理论框架，指导方言与现代共同语双域混合重放训练及神经底座切换。</div>
+        </div>
+    </div>
+
+    <h2>二、输入法解码与语言模型论文</h2>
+    <div class="card">
+        <div class="item">
+            <div class="title">Chen &amp; Lee (2000). A New Statistical Approach to Chinese Pinyin Input. ACL 2000.</div>
+            <div class="desc">中文音码整句统计解码与词图 Viterbi / Beam 搜索基础架构。</div>
+        </div>
+        <div class="item">
+            <div class="title">Heafield (2011) &amp; Heafield et al. (2013). KenLM &amp; Scalable Modified Kneser-Ney. WMT 2011 / ACL 2013.</div>
+            <div class="desc">端侧 4-gram 字符语言模型（hakka.klm / zh-hans.klm）量化 Trie 与零复制 mmap 查询。</div>
+        </div>
+        <div class="item">
+            <div class="title">Cho et al. (2014). Learning Phrase Representations using RNN Encoder–Decoder. EMNLP 2014.</div>
+            <div class="desc">端侧纯 C++ INT8 门控循环单元（GRU）神经精排模型结构。</div>
+        </div>
+        <div class="item">
+            <div class="title">Devlin et al. (2014). Fast and Robust Neural Network Joint Models. ACL 2014.</div>
+            <div class="desc">Self-Normalization 自归一化约束，使端侧神经精排免全词表 Softmax 即可高效打分。</div>
+        </div>
+        <div class="item">
+            <div class="title">Grave, Joulin &amp; Usunier (2017). Improving Neural Language Models with a Continuous Cache. ICLR 2017.</div>
+            <div class="desc">端侧 128 槽 Neural Continuous Cache 在线自适应、记忆桶隔离与上下文纠错机制。</div>
+        </div>
+        <div class="item">
+            <div class="title">Li, Grandvalet &amp; Davoine (2018). Explicit Inductive Bias for Transfer Learning (L2-SP). ICML 2018.</div>
+            <div class="desc">双语微调锚点正则化，防止方言适配时遗忘现代汉语通用分布。</div>
+        </div>
+    </div>
+
+    <h2>三、核心开源项目与语料致谢</h2>
+    <div class="card">
+        <div class="item">
+            <div class="title">Rime / librime（BSD-3-Clause）· Trime（GPL-3.0）· OpenCC（Apache-2.0）</div>
+            <div class="desc">核心输入法引擎、Android 客户端架构与简繁/Emoji/颜文字转换框架。</div>
+        </div>
+        <div class="item">
+            <div class="title">雾凇拼音 rime-ice（GPL-3.0）· Qwen 通义千问（Apache-2.0）</div>
+            <div class="desc">现代汉语拼音基础词库与公开版方言语言模型语料蒸馏校验辅助。</div>
+        </div>
+    </div>
+</body>
+</html>

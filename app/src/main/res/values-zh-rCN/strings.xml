@@ -124,6 +124,8 @@
     <string name="about__open_source_license">开源许可</string>
     <string name="about__support">支持</string>
     <string name="about__used_libraries">第三方开源库</string>
+    <string name="about__citations">学术参考与致谢</string>
+    <string name="about__citations_summary">方言研究论文、输入法解码算法与语言模型文献</string>
     <string name="about__used_library_dialog_title">客语输入法 | 开源软件库</string>
     <string name="pref__system_default">系统默认</string>
     <string name="trime_app_slogan">击响中文之韵</string>
