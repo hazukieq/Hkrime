@@ -1,6 +1,6 @@
 # hkrime 客家话输入法
 
-![hakka-zh-hans.gram 方言整句联想与智能预测海报](docs/images/hakka-zh-hans-gram-poster.png)
+![KenLM + Neural LM 方言整句联想与端侧神经精排海报](docs/images/hkrime-klm-neural-poster.png)
 
 hkrime 是基于 Trime v3.2.7 的 Android 客家话输入法，包名与 namespace 为
 `com.hazukieq.hkrime`。App 使用 Kotlin/Java 和 Android View；Rime 引擎由相邻的
