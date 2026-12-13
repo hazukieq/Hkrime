@@ -39,8 +39,10 @@
 | [18 音节集合](18-syllables.md) | 运行时集合、标准集、校验与生成 |
 | [19 面板实现约定](19-panel-maintenance.md) | 文件边界、确认态语义、调参与一致性维护 |
 | [20 语法模型训练](20-gram-training.md) | 语法模型语料配比、训练脚本、评测与个人句库收集 |
-| [20b 高峰客语语法体系](20-gaofeng-hakka-grammar-system.md) | 客语语法结构参考文档 |
+| [20b 高峰客语语法体系](20-gaofeng-hakka-grammar-system.md) | 18 节构式、递归作用域、给付与比较、20 组逐例复核结果（A1–C2） |
 | [21 推荐架构总览](21-recommendation-architecture.md) | Native + App 双层推荐全貌与常规态/确认态路径来源 |
+| [22 训练数据与门禁](22-training-dataset-spec-and-preflight.md) | 冻结数据契约与产物级门禁 |
+| [23 传统语法制导实现](23-traditional-syntax-directed-grammar.md) | Flex/Bison 文法、属性求值、规格索引及严格验收缺口 |
 
 常见任务：App 改动读 01/03；推荐与面板架构先读 21，细节读 12/14/17/18/19；Native 改动读 02/11/15/16；
 主题读 08；卡顿先跑 13，候选缺失按 06/15 的顺序定位。

@@ -111,7 +111,9 @@ class SnapshotDecouplingTest {
         val first = snap.barEntries.first()
         // 短碼能完整切成音節，不插入逐鍵造詞；字典首段與未覆蓋尾碼保持一致。
         assertEquals(0, first.segment)
-        assertEquals("de 5", preedit.rewrite("ee5\u2038", first.text, first.comment))
+        // 同碼音節順序由實際詞典決定，預編輯須跟隨首候選且保留尾碼。
+        assertTrue(first.comment in preedit.syllablesForSegment("ee", exactOnly = true))
+        assertEquals("${first.comment} 5", preedit.rewrite("ee5\u2038", first.text, first.comment))
     }
 
     @Test

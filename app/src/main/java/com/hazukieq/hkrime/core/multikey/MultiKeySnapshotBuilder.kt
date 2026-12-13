@@ -65,6 +65,7 @@ object MultiKeySnapshotBuilder {
                         engineSpan = EngineCandidateSpan.fromRow(row),
                         openccModified = row.getOrNull(6) == "1",
                         isUserPhrase = row.getOrNull(8) == "1",
+                        sourceType = row.getOrNull(9),
                     )
                 }
             } else {
@@ -185,7 +186,7 @@ object MultiKeySnapshotBuilder {
         val exactRun = phonetics.takeWhile { !it.initialOnly && it.reading.isNotBlank() }
         val confirmedExactEnd = exactRun.sumOf { it.code.length }
         val firstChars = words.filter {
-            !it.openccModified && com.hazukieq.hkrime.core.panel.CandidateRanking.isSingleCjkChar(it.text)
+            com.hazukieq.hkrime.core.panel.CandidateRanking.isSingleCjkChar(it.text)
         }
         val rec = RecommendationLayer.confirmed(
             engineWords = words.take(maxCandidates),
@@ -201,7 +202,6 @@ object MultiKeySnapshotBuilder {
         val recommend = rec.recommend
         val hasMore = wantGroups && !degraded &&
             hasEngineMore &&
-            recommend.size >= PanelTuning.CONFIRM_RECOMMEND_LIMIT &&
             maxCandidates < PanelTuning.CONFIRM_ALL_LIMIT
         val bar = rec.barEntries
         val sidebarConfirm = confirmGroups(code, phonetics, profile)

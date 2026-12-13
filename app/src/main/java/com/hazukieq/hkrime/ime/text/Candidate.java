@@ -35,9 +35,9 @@ import android.text.TextPaint;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
-import android.view.VelocityTracker;
 import android.view.ViewConfiguration;
 import android.view.View;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.OverScroller;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
@@ -112,13 +112,11 @@ public class Candidate extends View {
   private int highlightIndex = -1;
   private final int touchSlop =
       ViewConfiguration.get(getContext()).getScaledTouchSlop();
-  private final int minFlingVelocity =
-      ViewConfiguration.get(getContext()).getScaledMinimumFlingVelocity();
-  private final int maxFlingVelocity =
-      ViewConfiguration.get(getContext()).getScaledMaximumFlingVelocity();
-  private final OverScroller scroller = new OverScroller(getContext());
-  @Nullable private VelocityTracker velocityTracker;
+  private final OverScroller scroller =
+      new OverScroller(getContext(), new DecelerateInterpolator(1.6f));
   private float touchDownX, touchDownY, lastTouchX;
+  private int dragStartScrollX = 0;
+  private long dragStartTimeMs = 0L;
   private boolean dragged = false;
   private boolean scrolling = false;
   private boolean touchStartedOnSymbol = false;
@@ -405,6 +403,45 @@ public class Candidate extends View {
       if (!scroller.isFinished()) {
         postInvalidateOnAnimation();
       }
+    }
+  }
+
+  /** 單次翻頁目標計算：無論滑動力度多大，每次只翻 1 屏並對齊到完整候選詞左邊界。 */
+  private int computeNextPageScrollX(int startScrollX, boolean forward) {
+    final int pageW = viewportRight > 0 ? viewportRight : getWidth();
+    if (pageW <= 0 || maxContentScrollX <= 0) return contentScrollX;
+    final int leftInset = Math.round(4f * dp());
+    if (forward) {
+      final int rightEdge = startScrollX + pageW;
+      int aligned = -1;
+      for (int i = 0; i < computedCandidates.size(); i++) {
+        ComputedCandidate c = computedCandidates.get(i);
+        if (!(c instanceof ComputedCandidate.Word)) continue;
+        Rect r = c.getGeometry();
+        if (r.right > rightEdge) {
+          aligned = Math.max(0, r.left - leftInset);
+          break;
+        }
+      }
+      int target = aligned > startScrollX ? aligned : startScrollX + Math.round(pageW * 0.85f);
+      return Math.max(0, Math.min(maxContentScrollX, target));
+    } else {
+      final int rawTarget = Math.max(0, startScrollX - pageW);
+      if (rawTarget == 0) return 0;
+      int aligned = rawTarget;
+      for (int i = 0; i < computedCandidates.size(); i++) {
+        ComputedCandidate c = computedCandidates.get(i);
+        if (!(c instanceof ComputedCandidate.Word)) continue;
+        Rect r = c.getGeometry();
+        if (r.right > rawTarget) {
+          aligned = Math.max(0, r.left - leftInset);
+          break;
+        }
+      }
+      if (aligned >= startScrollX) {
+        aligned = Math.max(0, startScrollX - Math.round(pageW * 0.85f));
+      }
+      return Math.max(0, Math.min(maxContentScrollX, aligned));
     }
   }
 
@@ -788,7 +825,7 @@ public class Candidate extends View {
 
   /**
    * 候選條手勢：右側固定圖標只響應點擊；左側候選詞區域以 touchSlop 嚴格區分點擊與水平滾動，
-   * 進入橫滑即取消高亮並觸發慣性 fling，抬手絕不誤觸選字。
+   * 拖動時 1:1 跟手，抬手觸發單頁吸附翻頁（無論力度多大，每次固定翻 1 屏對齊完整詞邊界即停）。
    */
   @SuppressLint("ClickableViewAccessibility")
   @Override
@@ -801,15 +838,11 @@ public class Candidate extends View {
         if (!scroller.isFinished()) {
           scroller.abortAnimation();
         }
-        if (velocityTracker == null) {
-          velocityTracker = VelocityTracker.obtain();
-        } else {
-          velocityTracker.clear();
-        }
-        velocityTracker.addMovement(me);
         touchDownX = me.getX();
         touchDownY = me.getY();
         lastTouchX = me.getX();
+        dragStartScrollX = contentScrollX;
+        dragStartTimeMs = me.getEventTime();
         dragged = false;
         scrolling = false;
         int symIdx = getSymbolIndex(x, y);
@@ -819,7 +852,6 @@ public class Candidate extends View {
         invalidate();
         break;
       case MotionEvent.ACTION_MOVE:
-        if (velocityTracker != null) velocityTracker.addMovement(me);
         float curX = me.getX();
         float curY = me.getY();
         if (!scrolling && !dragged) {
@@ -854,21 +886,23 @@ public class Candidate extends View {
       case MotionEvent.ACTION_CANCEL:
         setPressed(false);
         if (me.getActionMasked() == MotionEvent.ACTION_UP) {
-          if (scrolling && velocityTracker != null && maxContentScrollX > 0) {
-            velocityTracker.addMovement(me);
-            velocityTracker.computeCurrentVelocity(1000, maxFlingVelocity);
-            float vx = velocityTracker.getXVelocity();
-            if (Math.abs(vx) >= minFlingVelocity) {
-              scroller.fling(contentScrollX, 0, Math.round(-vx), 0, 0, maxContentScrollX, 0, 0);
-              postInvalidateOnAnimation();
+          if (scrolling && maxContentScrollX > 0) {
+            int draggedDelta = contentScrollX - dragStartScrollX;
+            long elapsedMs = Math.max(1L, me.getEventTime() - dragStartTimeMs);
+            float avgSpeedPxPerSec = Math.abs(draggedDelta) * 1000f / elapsedMs;
+            float triggerDist = 28f * dp();
+            float triggerSpeed = 300f * dp();
+            if (draggedDelta != 0 &&
+                (Math.abs(draggedDelta) >= triggerDist || avgSpeedPxPerSec >= triggerSpeed)) {
+              int targetX = computeNextPageScrollX(dragStartScrollX, draggedDelta > 0);
+              if (targetX != contentScrollX) {
+                scroller.startScroll(contentScrollX, 0, targetX - contentScrollX, 0, 160);
+                postInvalidateOnAnimation();
+              }
             }
           } else if (!dragged) {
             onCandidateClick(highlightIndex, false);
           }
-        }
-        if (velocityTracker != null) {
-          velocityTracker.recycle();
-          velocityTracker = null;
         }
         highlightIndex = -1;
         dragged = false;

@@ -54,7 +54,7 @@ flowchart TD
 
 | 角色 | 来源 / 函数 | 作用范围 | 说明 |
 |---|---|---|---|
-| **主来源** | 引擎 `flat` + `recommendWords()` | 候选条 + 展开面板 | 候选条从前 64 引擎窗口计算（最多 12 项）；展开面板推荐按 `2字×10 / 3字×10 / 4+字×10 + 单字×10` 抽 40 项（某档不足由其余档补满），保持引擎顺序 |
+| **主来源** | 引擎 `flat` + `recommendWords()` | 候选条 + 展开面板 | 候选条取前 64 条，最多 48 项。展开面板使用下述共享配额 |
 | **轻辅助 1** | `preferCompleteFirst` + `withFirstSegmentChars` | 仅候选条 | 将跨度覆盖全部剩余原码的首条引擎候选提至首位；多音节码且条内无单字时，仅在末尾补最多 4 个首段单字，不挤掉首候选 |
 | **轻辅助 2** | `injectPrefixSentences()` + `recordPrefixBest()` | 候选条 + 推荐 `#1` 起 | 内存全记本轮已出现过的真实全码成句里程碑（含部分选字后、缓存命中与快打取消前）；注入时重绑 `inputSpan.code = remaining` 确保可点击截断。**候选条**最多插 2 项（最长截断点 + 间隔 ≥2 字跳级退路），**展开面板**最多插 4 项完整里程碑 |
 | **轻辅助 3** | `dictionaryFallbackChars()` → `Fallback` | 仅引擎 0 候选时 | 引擎彻底无候选时，按第一待选段查 App 词典单字兜底；仍无则显示原字母 `Fallback` |
@@ -64,8 +64,11 @@ flowchart TD
 ### 路径 B：非 26 键多键音码确认态（`phonetics.isNotEmpty()`）
 用户在展开面板左列主动点击音节或声母（由模糊推进至确切）时，由 **Native `librime`（补丁 0020 同步剪枝 `g->indices` 与 `g->edges`）原生重算整句**（直接调动全量词典 + `.gram` + `userdb` + `bigram` + `Poet::MakeSentences`），App 侧经 [RecommendationLayer.kt](../../app/src/main/java/com/hazukieq/hkrime/core/panel/RecommendationLayer.kt) 的 `confirmed()` 做清晰混排，**绝不自造假词**：
 
-1. **≥2 确切音节**：第一区（最多 12 个引擎多字真词：全码/超长≤2 → 精确全确认 → 前缀多字降序）→ 第二区（最多 16 个首段常用单字）→ 第三区（长尾与 OpenCC）。
-2. **1 确切音节（如 `de` / `ge`）或纯声母**：**保留引擎原生排在首部的高频单字（如「的」「个」）**，其余引擎多字真词最多占前 4 格，紧接着立刻展示首段常用单字（含 9 键/多键引擎提取单字与 12 键词典单字），确保高频核心单字在候选条第一屏一眼可选，OpenCC 颜文字/带释义条目留在最末长尾区。
+### 两种状态共用的展开推荐区
+
+JNI packed 行第 10 列（下标 9）为解包后的原始候选类型。第 9 列仍为用户词标志。仅 `phrase` 与 `user_phrase` 计入词典短词。缺列的旧快照保留兼容路径。
+按绑定的剩余原码跨度取全码拼句，最多两条，其中五字及以上最多一条。真实长句可附带按原码截断的阶梯前缀。确认态排除半截拼句。二、三、四字词分别最多 8、4、2 个，合计最多 10 个，随后展示至多 120 个首段单字。完整单音节确认仍优先展示单字。候选条不使用这些面板配额。
+多键（平均每键音素数大于 1）仅对完成神经评分的全码拼句执行字均对数概率、综合分差与近重复过滤，保留第一名。无模型、未评分、部分跨度和单键输入不参与淘汰。主机对照可设置 `HKRIME_NEURAL_PRUNE_OFF=1`，标定可设置 `HKRIME_NEURAL_PRUNE_AVG_DELTA` 和 `HKRIME_NEURAL_PRUNE_BEAM`。
 
 ### 端侧轻量神经精排（`NeuralLmReranker` · 全音码通用）
 - **实现**：`rime-jni/glue/neural_lm.*`（零外部依赖纯 C++ INT8 2 层 GRU + ARM64 NEON 加速 + 9→16→1 Fusion MLP + 128 槽 Neural Continuous Cache）。

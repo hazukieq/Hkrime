@@ -41,6 +41,22 @@ class NeuralLmRerankerTest {
     }
 
     @Test
+    fun `single-char rerank window caps at top 6 to shield rare tail chars`() {
+        val chars = listOf("你", "泥", "尼", "拟", "腻", "逆", "尔", "呢", "匿")
+        val bar = chars.mapIndexed { idx, ch -> cand(ch, spanEnd = 2, code = "FA", index = idx) }
+        val slots = NeuralLmReranker.selectEligibleSlots(bar, cleanLen = 2)
+        assertEquals(listOf(0, 1, 2, 3, 4, 5), slots)
+    }
+
+    @Test
+    fun `short word rerank window caps at top 8`() {
+        val words = listOf("似乎", "师傅", "皮肤", "四伏", "私服", "丝绸", "思绪", "思路", "死胡", "司徒")
+        val bar = words.mapIndexed { idx, w -> cand(w, spanEnd = 4, code = "JAKC", index = idx) }
+        val slots = NeuralLmReranker.selectEligibleSlots(bar, cleanLen = 4)
+        assertEquals(listOf(0, 1, 2, 3, 4, 5, 6, 7), slots)
+    }
+
+    @Test
     fun `long sentence delegates to engine rescorer instead of app bar rerank`() {
         val code = "A".repeat(22)
         val bar = listOf(

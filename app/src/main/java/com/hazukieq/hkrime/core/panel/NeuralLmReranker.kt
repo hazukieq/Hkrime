@@ -19,7 +19,10 @@ import java.util.concurrent.Executors
 object NeuralLmReranker {
     const val MODEL_REL_PATH = "models/hkrime_bilingual_lm.bin"
     private const val MAX_CONTEXT_CHARS = 24
-    private const val MAX_RERANK_CANDS = 12
+    private const val MAX_RERANK_SINGLE_CHAR_CANDS = 6
+    private const val MAX_RERANK_WORD_CANDS = 8
+    private const val CONTEXT_IDLE_RESET_MS = 20_000L
+    private const val UNDO_RETRY_WINDOW_MS = 8_000L
     private const val SENTENCE_END_PUNCT = "。！？!?；;\n\r"
 
     private val loaderExec = Executors.newSingleThreadExecutor { r ->
@@ -39,12 +42,27 @@ object NeuralLmReranker {
             size > SCORE_CACHE_MAX
     }
 
+    @JvmStatic
+    fun invalidateScoreCache() {
+        clearScoreCache()
+    }
+
     private fun clearScoreCache() {
         synchronized(scoreCacheLock) { scoreCache.clear() }
     }
 
     private val ctxLock = Any()
     private val contextBuf = StringBuilder(MAX_CONTEXT_CHARS + 8)
+    private var lastActivityMs: Long = 0L
+
+    private data class PendingUndoTrack(
+        val text: String,
+        val prefixBefore: String,
+        val commitTimeMs: Long,
+        var remainingChars: Int,
+    )
+    private var lastCommitTrack: PendingUndoTrack? = null
+    private var undoneLoser: PendingUndoTrack? = null
 
     @JvmStatic
     fun isEnabled(): Boolean = runCatching {
@@ -78,9 +96,39 @@ object NeuralLmReranker {
     fun onCommitText(text: CharSequence?) {
         if (text.isNullOrEmpty()) return
         val s = text.toString()
+        val now = System.currentTimeMillis()
         val prefixBefore: String
+        var undoLoserToRepair: PendingUndoTrack? = null
         synchronized(ctxLock) {
+            if (lastActivityMs > 0L && now - lastActivityMs > CONTEXT_IDLE_RESET_MS) {
+                contextBuf.setLength(0)
+                lastCommitTrack = null
+                undoneLoser = null
+            }
+            lastActivityMs = now
             prefixBefore = contextBuf.toString()
+
+            // Detect undo-and-retry: user deleted the previous commit completely within
+            // UNDO_RETRY_WINDOW_MS and immediately committed a different CJK word/char.
+            val undone = undoneLoser
+            if (undone != null && now - undone.commitTimeMs <= UNDO_RETRY_WINDOW_MS) {
+                if (isCleanCjk(s) && s != undone.text && kotlin.math.abs(s.length - undone.text.length) <= 1) {
+                    undoLoserToRepair = undone
+                }
+                undoneLoser = null
+            }
+
+            if (isCleanCjk(s) && s.length <= 8) {
+                lastCommitTrack = PendingUndoTrack(
+                    text = s,
+                    prefixBefore = prefixBefore,
+                    commitTimeMs = now,
+                    remainingChars = s.length,
+                )
+            } else {
+                lastCommitTrack = null
+            }
+
             for (ch in s) {
                 if (ch in SENTENCE_END_PUNCT) {
                     contextBuf.setLength(0)
@@ -94,10 +142,25 @@ object NeuralLmReranker {
         }
         // 將本次上屏文本切分為連續 CJK 子句寫入 C++ 256 槽持久化 Neural Continuous Cache（異步不阻塞 UI）
         if (loaded && isEnabled()) {
+            val langId = activeLanguageSlot()
+            val repair = undoLoserToRepair
+            if (repair != null) {
+                clearScoreCache()
+                loaderExec.execute {
+                    runCatching {
+                        Rime.neural_lm_record_correction(
+                            langId,
+                            repair.prefixBefore,
+                            s,
+                            repair.text,
+                            1.6f,
+                        )
+                    }
+                }
+            }
             val runs = extractCjkRuns(s)
             if (runs.isNotEmpty()) {
                 clearScoreCache()
-                val langId = activeLanguageSlot()
                 loaderExec.execute {
                     var ctx = prefixBefore
                     for (run in runs) {
@@ -110,6 +173,36 @@ object NeuralLmReranker {
                         ctx = (ctx + run).takeLast(MAX_CONTEXT_CHARS)
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * 顯式跳過 Top-1 糾錯信號（同跨度下用戶沒有選首候選，而是主動選了後方的候選）：
+     * 異步上報給 C++ 雙通道在線自修復層（字級 bias_delta + 上下文級糾錯對記憶）。
+     */
+    @JvmStatic
+    fun onCandidatePicked(
+        pickedText: String,
+        topCandidateText: String?,
+        sameSpan: Boolean,
+        extraPrefix: String = "",
+    ) {
+        if (!loaded || !isEnabled() || !sameSpan) return
+        if (topCandidateText.isNullOrEmpty() || pickedText == topCandidateText) return
+        if (!isCleanCjk(pickedText) || !isCleanCjk(topCandidateText)) return
+        if (pickedText.length > 12 || topCandidateText.length > 12) return
+        val prefix = buildString(MAX_CONTEXT_CHARS) {
+            append(currentPrefix())
+            for (ch in extraPrefix) {
+                if (isCjkChar(ch)) append(ch)
+            }
+        }.takeLast(MAX_CONTEXT_CHARS)
+        val langId = activeLanguageSlot()
+        clearScoreCache()
+        loaderExec.execute {
+            runCatching {
+                Rime.neural_lm_record_correction(langId, prefix, pickedText, topCandidateText, 1.0f)
             }
         }
     }
@@ -131,9 +224,22 @@ object NeuralLmReranker {
 
     @JvmStatic
     fun onBackspace() {
+        val now = System.currentTimeMillis()
         synchronized(ctxLock) {
             if (contextBuf.isNotEmpty()) {
                 contextBuf.setLength(contextBuf.length - 1)
+            }
+            val track = lastCommitTrack
+            if (track != null) {
+                if (now - track.commitTimeMs > UNDO_RETRY_WINDOW_MS) {
+                    lastCommitTrack = null
+                } else {
+                    track.remainingChars -= 1
+                    if (track.remainingChars <= 0) {
+                        undoneLoser = track.copy(commitTimeMs = now)
+                        lastCommitTrack = null
+                    }
+                }
             }
         }
     }
@@ -142,10 +248,23 @@ object NeuralLmReranker {
     fun onEditorBoundary() {
         synchronized(ctxLock) {
             contextBuf.setLength(0)
+            lastCommitTrack = null
+            undoneLoser = null
+            lastActivityMs = 0L
         }
     }
 
-    internal fun currentPrefix(): String = synchronized(ctxLock) { contextBuf.toString() }
+    internal fun currentPrefix(): String {
+        val now = System.currentTimeMillis()
+        return synchronized(ctxLock) {
+            if (lastActivityMs > 0L && now - lastActivityMs > CONTEXT_IDLE_RESET_MS) {
+                contextBuf.setLength(0)
+                lastCommitTrack = null
+                undoneLoser = null
+            }
+            contextBuf.toString()
+        }
+    }
 
     /**
      * 篩選可參與本次神經精排的候選下標（嚴格同跨度 / 同字長分層鎖定）：
@@ -171,7 +290,7 @@ object NeuralLmReranker {
         // 長句已在 C++ ScriptTranslator 內以真實 Poet+KenLM 權重與 NeuralLM 聯合精排，
         // App 層僅精排短中碼同音字/詞（2..8 鍵），避免二次重排覆蓋真實引擎分差。
         if (isLongSentence) return emptyList()
-        val maxCands = MAX_RERANK_CANDS
+        val maxCands = if (anchorLen == 1) MAX_RERANK_SINGLE_CHAR_CANDS else MAX_RERANK_WORD_CANDS
         val minChars = anchorLen
         val maxChars = anchorLen
 
@@ -270,10 +389,19 @@ object NeuralLmReranker {
         return out
     }
 
-    /** 由當前活躍音碼方案動態判定雙語槽位，不寫死任何鍵盤布局枚舉。 */
+    /**
+     * 由當前活躍音碼方案動態判定雙語模型槽與隔離記憶桶，不寫死任何鍵盤布局枚舉：
+     * - 低位 bit 0 = model_lang (0=普通話 <ZH>, 1=方言 <HAKKA>)；
+     * - 高位 >> 8  = memory_bucket (0=普通話方案+普通話模型, 1=方言方案+方言模型, 2=方言方案+普通話模型獨立桶)。
+     */
     private fun activeLanguageSlot(): Int {
         val schemaId = runCatching { Rime.getSchemaId() }.getOrDefault("")
-        return if (schemaId.contains("hakka", ignoreCase = true)) 1 else 0
+        val isDialect = schemaId.contains("hakka", ignoreCase = true)
+        if (!isDialect) return 0
+        val useMandarin = runCatching {
+            AppPrefs.defaultInstance().keyboard.isSchemaNeuralMandarinEnabled(schemaId)
+        }.getOrDefault(false)
+        return if (useMandarin) (2 shl 8) or 0 else 1
     }
 
     /** 由運行時按鍵映射動態計算單鍵平均歧義度（1.0=26 鍵，~2.0=14 鍵，~2.5=12 鍵，~3.25=9 鍵）。 */
@@ -299,6 +427,8 @@ object NeuralLmReranker {
         }
         return if (cnt > 0) (sum.toFloat() / cnt).coerceIn(1.0f, 5.0f) else 1.0f
     }
+
+    private fun isCleanCjk(s: String): Boolean = s.isNotEmpty() && s.all(::isCjkChar)
 
     private fun isCjkChar(ch: Char): Boolean {
         val cp = ch.code

@@ -275,6 +275,43 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
                 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(grammarSwitch)
             })
+
+            // Row 5 (仅方言音码方案): 使用普通话神经底座开关（独立记忆桶隔离，不串普通话方案）
+            if (schemaId.contains("hakka", ignoreCase = true)) {
+                actionCard.addView(makeInsetDivider(ctx, hairline))
+                val neuralZhSub = TextView(ctx).apply {
+                    text = "开启后使用普通话神经模型推理，自学习与纠错存入独立记忆桶（不串普通话方案，关闭即恢复原方言记忆）"
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                    setTextColor(ink2)
+                    setPadding(0, dp(ctx, 2), 0, 0)
+                }
+                val neuralZhSwitch = SwitchCompat(ctx).apply {
+                    isChecked = kbPrefs.isSchemaNeuralMandarinEnabled(schemaId)
+                    setOnCheckedChangeListener { _, isChecked ->
+                        kbPrefs.setSchemaNeuralMandarinEnabled(schemaId, isChecked)
+                        com.hazukieq.hkrime.core.panel.NeuralLmReranker.invalidateScoreCache()
+                        if (schemaId == Rime.getSchemaId()) {
+                            runCatching { Rime.setOption("hkrime_neural_mandarin", isChecked) }
+                        }
+                    }
+                }
+                actionCard.addView(LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    minimumHeight = dp(ctx, 64)
+                    setPadding(dp(ctx, 16), dp(ctx, 12), dp(ctx, 14), dp(ctx, 12))
+                    addView(LinearLayout(ctx).apply {
+                        orientation = LinearLayout.VERTICAL
+                        addView(TextView(ctx).apply {
+                            text = "使用普通话神经底座"
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
+                            setTextColor(ink)
+                        })
+                        addView(neuralZhSub)
+                    }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    addView(neuralZhSwitch)
+                })
+            }
         }
         content.addView(actionCard)
 

@@ -66,6 +66,7 @@ class CandidatePanelController(
     private val navigation = PanelNavigation()
     private var loadingAll = false
     private var singleCharOnly = false
+    private var autoLoadAllKey: String? = null
     private var toggleNormalBg: Int = 0
     private var togglePressedBg: Int = 0
     private var toggleBorder: Int = 0
@@ -135,8 +136,10 @@ class CandidatePanelController(
         })
         singleCharToggleView?.setOnClickListener {
             singleCharOnly = !singleCharOnly
+            if (!singleCharOnly) autoLoadAllKey = null
             updateSingleCharToggleAppearance()
             render(scrollGrid = true, scrollGroups = false)
+            maybeAutoLoadAllForSingleChar()
         }
         applyTheme()
     }
@@ -276,6 +279,7 @@ class CandidatePanelController(
         gridAdapter.clear()
         navigation.resetSelection()
         loadingAll = false
+        autoLoadAllKey = null
         if (singleCharOnly) {
             singleCharOnly = false
             updateSingleCharToggleAppearance()
@@ -289,6 +293,18 @@ class CandidatePanelController(
         onLoadAll?.invoke()
     }
 
+    private fun currentLoadAllKey(s: PanelSnapshot): String =
+        "${s.contextKey}|${s.phonetics.joinToString(",") { "${it.reading}:${it.initialOnly}" }}|${s.activeRailFilter}"
+
+    /** 單字模式下若引擎仍有更多候選（首屏僅拉前 120 條，可能夾雜大量詞組），自動後台補齊至全量。 */
+    private fun maybeAutoLoadAllForSingleChar() {
+        if (!singleCharOnly || !isShown || loadingAll || !snapshot.hasMore) return
+        val key = currentLoadAllKey(snapshot)
+        if (autoLoadAllKey == key) return
+        autoLoadAllKey = key
+        triggerLoadAll()
+    }
+
     /** 每次按鍵/上屏後由上層調用：整個面板只讀這一份快照。 */
     fun submit(next: PanelSnapshot, preserveReading: Boolean = false) {
         if (isShown && next == snapshot) return
@@ -300,6 +316,7 @@ class CandidatePanelController(
         loadingAll = false
         if (remainingChanged && singleCharOnly) {
             singleCharOnly = false
+            autoLoadAllKey = null
             updateSingleCharToggleAppearance()
         }
         navigation.submit(next, preserveReading)
@@ -314,6 +331,7 @@ class CandidatePanelController(
             scrollGrid = advanced,
             scrollGroups = next.input != prevInput || remainingChanged || next.phonetics.size != prevDepth,
         )
+        maybeAutoLoadAllForSingleChar()
     }
 
     private fun pickGroup(group: CandidateGroupAdapter.GroupItem) {
@@ -406,14 +424,13 @@ class CandidatePanelController(
         }
         val rawItems = display[gridIndex].items
         val currentItems = if (singleCharOnly) {
-            val filtered = rawItems.filter { !it.openccModified && CandidateRanking.isSingleCjkChar(it.text) }
+            val filtered = rawItems.filter { CandidateRanking.isSingleCjkChar(it.text) }
             if (filtered.isNotEmpty()) filtered else rawItems
         } else {
             rawItems
         }
-        val showLoadAll = !singleCharOnly && snapshot.hasMore &&
-            (gridIndex == recommendIndex || !snapshot.phoneticNavigation) &&
-            rawItems.size >= PanelTuning.CONFIRM_RECOMMEND_LIMIT
+        val showLoadAll = snapshot.hasMore &&
+            (gridIndex == recommendIndex || !snapshot.phoneticNavigation)
         val gridItems = ArrayList<CandidatePanelAdapter.Item>(
             currentItems.size + (if (showLoadAll) 1 else 0),
         )

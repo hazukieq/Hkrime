@@ -344,7 +344,7 @@ class DirectPanelSnapshotTest {
             rawPreedit = "wo",
         )
         fun makeItems(n: Int) = (0 until n).map { idx ->
-            CandidateItem("字$idx", "wo", idx, engineSpan = EngineCandidateSpan(0, 2, "wo"))
+            CandidateItem((0x4E00 + idx).toChar().toString(), "wo", idx, engineSpan = EngineCandidateSpan(0, 2, "wo"))
         }
 
         val limit = TwelveKeyTuning.CONFIRM_RECOMMEND_LIMIT
@@ -362,6 +362,36 @@ class DirectPanelSnapshotTest {
         )
         assertTrue(snapMore.hasMore)
         assertEquals(limit, snapMore.recommend.size)
+    }
+
+    @Test
+    fun phoneticQwertyPanelUsesUnifiedRecommendationLayerQuotas() {
+        val local = EngineLocalState(
+            input = "zhonghuarenmin",
+            consumedEnd = 0,
+            remaining = "zhonghuarenmin",
+            segmentsKey = "",
+            rawPreedit = "zhong hua ren min",
+        )
+        val candidates = listOf(
+            CandidateItem("中华人民", "zhong hua ren min", 0, engineSpan = EngineCandidateSpan(0, 14, "zhong hua ren min"), sourceType = "sentence"),
+            CandidateItem("中华人", "zhong hua ren", 1, engineSpan = EngineCandidateSpan(0, 11, "zhong hua ren"), sourceType = "sentence"),
+            CandidateItem("中华", "zhong hua", 2, engineSpan = EngineCandidateSpan(0, 8, "zhong hua"), sourceType = "phrase"),
+            CandidateItem("重华", "zhong hua", 3, engineSpan = EngineCandidateSpan(0, 8, "zhong hua"), sourceType = "phrase"),
+            CandidateItem("中", "zhong", 4, engineSpan = EngineCandidateSpan(0, 5, "zhong"), sourceType = "table"),
+            CandidateItem("重", "zhong", 5, engineSpan = EngineCandidateSpan(0, 5, "zhong"), sourceType = "table"),
+            CandidateItem("(๑•̀ㅂ•́)و✧", "zhong", 6, engineSpan = EngineCandidateSpan(0, 5, "zhong"), openccModified = true, sourceType = "simplified"),
+        )
+        val snap = DirectPanelSnapshotBuilder.build(
+            local = local,
+            candidatesOverride = candidates,
+            pipeline = com.hazukieq.hkrime.core.panel.InputPipeline.PHONETIC_QWERTY,
+            firstSyllableOptionsOverride = "5|zhong",
+        )
+        val texts = snap.recommend.map { it.text }
+        assertTrue("覆盖全码整句保留", "中华人民" in texts)
+        assertFalse("未覆盖全码的半截拼句应被统一抽象层淘汰", "中华人" in texts)
+        assertEquals("OpenCC 颜文字应沉底", "(๑•̀ㅂ•́)و✧", texts.last())
     }
 
     @Test

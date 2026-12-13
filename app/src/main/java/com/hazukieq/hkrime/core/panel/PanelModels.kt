@@ -17,7 +17,7 @@ const val SYNTHETIC_SEGMENT = -2
 /**
  * 展開面板「推薦」組的 [SyllableGroup.segment] 標記。
  *
- * 推薦組 = 聯想詞 + 單字（候選條同一套順序；40 個 = 30 詞 + 10 單字，
+ * 推薦組 = 整句 + 詞典短詞 + 單字（
  * 見 [PanelTuning.RECOMMEND_WORDS] / [PanelTuning.RECOMMEND_CHARS]），
  * 它沒有讀音（reading 為空），在左列固定排第一。用負數與段組（>=0）、合成候選（-2）區分。
  */
@@ -63,7 +63,12 @@ data class CandidateItem(
     val openccModified: Boolean = false,
     /** 是否來自 librime 持久化用戶詞庫（`user_phrase`）。 */
     val isUserPhrase: Boolean = false,
-)
+    /** Native 解包後的類型。null 表示舊版協議無此欄，空串表示來源未知。 */
+    val sourceType: String? = null,
+) {
+    val isSentence: Boolean get() = sourceType == "sentence"
+    val isDictionaryPhrase: Boolean get() = sourceType == "phrase" || sourceType == "user_phrase"
+}
 
 data class EngineCandidateSpan(
     val start: Int,

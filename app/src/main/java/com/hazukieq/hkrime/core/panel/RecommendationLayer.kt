@@ -10,8 +10,7 @@ import com.hazukieq.hkrime.core.multikey.CandidateSelection
  * - 所有核心語言學推薦（詞典、用戶詞庫、動態 Bigram、KenLM/.gram 語言模型、引擎級神經精排、確認態全圖剪枝重算）
  *   全部由 Native librime 引擎原生完成；
  * - 本層不自造假詞、不覆蓋引擎主序，負責兩種輸入狀態的邊界編排與分流：
- *   1. [normal]：多鍵常規態（全碼置頂 + 條末單字補位 + 長句前綴保底分流 + 面板 30 詞 10 字分檔 + 0 候選單字兜底）；
- *   2. [confirmed]：多鍵確認態三區明確混排（第一區最多 12 個引擎真詞 → 第二區 16 個首段常用單字 → 第三區長尾與 OpenCC）。
+ *   [normal] 與 [confirmed] 共用 [recommendWords]；面板配額不改動條內候選。
  */
 internal object RecommendationLayer {
 
@@ -64,7 +63,7 @@ internal object RecommendationLayer {
         } else {
             barWithPrefix
         }
-        val bestBarSentence = rerankedBar.firstOrNull { it.text.length >= 5 }
+        val bestBarSentence = rerankedBar.firstOrNull()?.takeIf { it.text.length >= 5 }
         val barStaggered = if (mapFallbackLetters && bestBarSentence != null) {
             buildStaggeredPrefixes(bestBarSentence, remaining, inputBinder, maxCuts = 2)
         } else {
@@ -78,14 +77,12 @@ internal object RecommendationLayer {
         }
 
         val recommend = if (wantGroups) {
-            buildStaggeredRecommend(
-                ordered = ordered,
-                bestSentence = bestBarSentence,
-                fallbackChars = fallbackChars,
-                remaining = remaining,
-                inputBinder = inputBinder,
-                mapFallbackLetters = mapFallbackLetters,
-            )
+            val bound = ordered.map(inputBinder::bind)
+            val base = recommendWords(bound, fallbackChars, remaining, preferred = finalBar.firstOrNull())
+            val panel = withPanelPrefixes(base, remaining, inputBinder)
+            if (mapFallbackLetters && bound.none { it.covers(remaining) }) {
+                injectPrefixSentences(panel, prefixCandidates, remaining, panel.size + 4, 4, 1)
+            } else panel
         } else {
             emptyList()
         }
@@ -122,39 +119,64 @@ internal object RecommendationLayer {
         } else {
             barEngineWords
         }
-        // 2) 先收束 >=5 字長句為唯一最優 1 條，再做三區分檔，避免 4 個槽位被重複長句佔滿並在事後刪空。
-        val compactedEngine = limitLongSentences(rerankedEngine, maxLongSentences = 1)
         val compactedBar = limitLongSentences(rerankedBar, maxLongSentences = 1)
-
-        fun injectConfirmedStaggered(tiered: List<CandidateItem>, maxCuts: Int): List<CandidateItem> {
-            if (remaining.isEmpty() || inputBinder == null) return tiered
-            val best = tiered.firstOrNull { it.text.length >= 5 } ?: return tiered
-            val cuts = buildStaggeredPrefixes(best, remaining, inputBinder, maxCuts = maxCuts)
-            if (cuts.isEmpty()) return tiered
-            val bestIdx = tiered.indexOfFirst { it.text == best.text }
-            if (bestIdx < 0) return tiered
-            val head = tiered.subList(0, bestIdx + 1)
-            val tail = tiered.subList(bestIdx + 1, tiered.size)
-            return (head + cuts + tail).distinctBy { it.text }
-        }
-
         val recommend = if (wantGroups) {
-            injectConfirmedStaggered(
-                tierConfirmed(compactedEngine, firstChars, confirmedExactEnd, codeLength, exactCount),
-                maxCuts = 3,
+            val single = exactCount == 1 && confirmedExactEnd == codeLength && codeLength > 0
+            val base = recommendWords(
+                rerankedEngine, firstChars, remaining, confirmed = true, single = single,
+                exactEnd = confirmedExactEnd.takeIf { exactCount >= 2 },
+                preferred = rerankedBar.firstOrNull(),
+                charLimit = maxOf(PanelTuning.RECOMMEND_CHARS, engineWords.size),
             )
+            withPanelPrefixes(base, remaining, inputBinder)
         } else {
             emptyList()
         }
-        val bar = injectConfirmedStaggered(
+        val bar = withPanelPrefixes(
             tierConfirmed(compactedBar, firstChars, confirmedExactEnd, codeLength, exactCount),
-            maxCuts = 2,
+            remaining, inputBinder, maxCuts = 2,
         ).take(BAR_ITEMS)
         return Result(barEntries = bar, recommend = recommend)
     }
 
+    /**
+     * 路徑 B：26 鍵音碼 / 雙拼展開區統一編排（與多鍵共用 [recommendWords]）：
+     * - 固定候選條保持引擎原序 + 長句限流（≤1），不改動候選條；
+     * - 展開面板走 [recommendWords] 統一分流：覆蓋全碼整句（≤2，≥5 字最多 1）→ 詞典真詞（按字長配額）
+     *   → 首音節對齊單字 → OpenCC 顏文字沉底；
+     * - 單音節或已激活左列首音節過濾（`single = true`）時單字置頂；點擊「全部」或單字全量加載時放開單字上限。
+     */
+    fun direct(
+        displayFlat: List<CandidateItem>,
+        remaining: String,
+        consumedEnd: Int = 0,
+        single: Boolean = false,
+        maxCandidates: Int = PanelTuning.CONFIRM_RECOMMEND_LIMIT,
+    ): Result {
+        val bar = limitLongSentences(displayFlat, maxLongSentences = 1).take(BAR_ITEMS)
+        if (displayFlat.isEmpty()) return Result(barEntries = bar, recommend = emptyList())
+        val charLimit = if (maxCandidates > PanelTuning.CONFIRM_RECOMMEND_LIMIT) {
+            maxCandidates
+        } else {
+            PanelTuning.RECOMMEND_CHARS
+        }
+        val arranged = recommendWords(
+            engineCandidates = displayFlat,
+            remaining = remaining,
+            confirmed = false,
+            single = single,
+            preferred = bar.firstOrNull(),
+            consumedEnd = consumedEnd,
+            detectAbbrevSpan = false,
+            charLimit = charLimit,
+        )
+        val recommend = arranged.ifEmpty { limitLongSentences(displayFlat, maxLongSentences = 1) }
+        return Result(barEntries = bar, recommend = recommend)
+    }
+
     private fun isRealMultiWord(item: CandidateItem): Boolean =
-        !item.openccModified && CandidateRanking.isWordLike(item.text)
+        CandidateRanking.isWordLike(item.text) &&
+            (!item.openccModified || !CandidateRanking.hasNonTextSymbol(item.text))
 
     private fun tierConfirmed(
         engineWords: List<CandidateItem>,
@@ -183,7 +205,6 @@ internal object RecommendationLayer {
                 }
             }
             val sortedPrefixMulti = prefixMultiWords.sortedByDescending { it.inputSpan?.end ?: 0 }
-            val overAll = overFull + overLong
 
             val zone1 = ArrayList<CandidateItem>(CONFIRM_ZONE1_WORD_LIMIT)
             val seen = HashSet<String>(CONFIRM_ZONE1_WORD_LIMIT * 2)
@@ -194,9 +215,13 @@ internal object RecommendationLayer {
                 return true
             }
 
+            // 第一區：僅取最多 2 條真正覆蓋全碼的整句（絕不把半截超長 overLong 垃圾如「月影天也/月影天」放進首區），
+            // 緊接著放精確匹配用戶已確認跨度的真詞（exactWords）與少量前綴詞；
+            // 第二區緊接首段常用單字（16 個），第三區放其餘精確詞/前綴詞/剩餘單字/長尾。
+            val overFullCap = if (exactCount >= 5) 1 else 2
             var l1Count = 0
-            for (item in overAll) {
-                if (l1Count >= 1) break
+            for (item in overFull) {
+                if (l1Count >= overFullCap) break
                 if (addZone1(item)) l1Count++
             }
             val exactZone1Cap = if (exactCount >= 5) 1 else CONFIRM_ZONE1_WORD_LIMIT
@@ -206,14 +231,16 @@ internal object RecommendationLayer {
                 if (addZone1(item)) exactAdded++
             }
             // 長句確認態下，首句後最多留 3 個不同長度的前綴詞，緊接著立刻露出一行首段單字（不用翻屏、不用去左列點音節）
-            val prefixCap = if (exactCount >= 5) 3 else CONFIRM_ZONE1_WORD_LIMIT
+            val prefixCap = if (exactCount >= 5) 3 else 4
             var prefixAdded = 0
             for (item in sortedPrefixMulti) {
                 if (prefixAdded >= prefixCap) break
                 if (addZone1(item)) prefixAdded++
             }
 
-            return (zone1 + sortedPrefixMulti + exactWords + overAll + firstChars + tailNonWords)
+            val headChars = firstChars.take(CONFIRM_ZONE2_CHAR_LIMIT)
+            val tailChars = firstChars.drop(CONFIRM_ZONE2_CHAR_LIMIT)
+            return (zone1 + headChars + exactWords + sortedPrefixMulti + tailChars + tailNonWords)
                 .distinctBy { it.text }
         }
 
@@ -221,7 +248,7 @@ internal object RecommendationLayer {
         // - 僅當單音節已覆蓋全部剩餘碼（無多音節半組合詞）時，直接連續按字頻列出全部單字；
         // - 後方仍有剩餘尾碼或純聲母確認態時，保持前 4 詞 → 16 單字 → 其餘半組合詞 → 剩餘單字，不讓單字牆壓掉半組合詞。
         val isCleanSingleChar: (CandidateItem) -> Boolean = {
-            !it.openccModified && CandidateRanking.isSingleCjkChar(it.text)
+            CandidateRanking.isSingleCjkChar(it.text)
         }
         val leadingEngineChars = engineWords.takeWhile(isCleanSingleChar)
         val restEngine = engineWords.drop(leadingEngineChars.size)
@@ -361,51 +388,16 @@ internal object RecommendationLayer {
         }
     }
 
-    /**
-     * 展開面板常規態「1 條最優整句 + 1 條自然半句 + 首詞短語 + 首音節對齊單字 + 其餘短詞與單字」編排：
-     * - 整句置頂第 1 位，絕不被無關二字雜詞擠下；
-     * - 嚴格按引擎真實詞邊界出 1 條自然半句 + 1~2 條首詞短語（絕不劈詞）；
-     * - 單字區優先對齊最優整句的首音節（如 `zung` 先出「中/終/種/眾」），再補同鍵高頻單字，
-     *   確保迫切選單字時在首屏即可一眼點中，無需點左列或翻屏。
-     */
-    private fun buildStaggeredRecommend(
-        ordered: List<CandidateItem>,
-        bestSentence: CandidateItem?,
-        fallbackChars: List<CandidateItem>,
+    private fun withPanelPrefixes(
+        items: List<CandidateItem>,
         remaining: String,
-        inputBinder: CandidateSelection.InputBinder,
-        mapFallbackLetters: Boolean,
+        binder: CandidateSelection.InputBinder?,
+        maxCuts: Int = 3,
     ): List<CandidateItem> {
-        val base = recommendWords(ordered, fallbackChars)
-        if (bestSentence == null || bestSentence.text.length < 5) return base
-
-        val staggered = if (mapFallbackLetters) {
-            buildStaggeredPrefixes(bestSentence, remaining, inputBinder, maxCuts = 3)
-        } else {
-            emptyList()
-        }
-        val bestFirstSyl = (bestSentence.inputSpan?.reading?.ifBlank { bestSentence.comment } ?: bestSentence.comment)
-            .trim()
-            .substringBefore(' ')
-            .lowercase()
-        val allChars = (base.filter { it.text.length == 1 } + fallbackChars.filter { it.text.length == 1 })
-            .distinctBy { it.text }
-        val alignedChars = if (bestFirstSyl.isNotEmpty()) {
-            val matched = allChars.filter { c ->
-                val r = (c.inputSpan?.reading?.ifBlank { c.comment } ?: c.comment).trim().lowercase()
-                r == bestFirstSyl
-            }
-            val others = allChars.filterNot { c ->
-                val r = (c.inputSpan?.reading?.ifBlank { c.comment } ?: c.comment).trim().lowercase()
-                r == bestFirstSyl
-            }
-            matched + others
-        } else {
-            allChars
-        }
-        val shortWords = base.filter { it.text.length in 2..4 }
-        return (listOf(bestSentence) + staggered + shortWords + alignedChars)
-            .distinctBy { it.text }
+        if (remaining.isEmpty() || binder == null) return items
+        val best = items.firstOrNull()?.takeIf { it.text.length >= 5 } ?: return items
+        val cuts = buildStaggeredPrefixes(best, remaining, binder, maxCuts)
+        return if (cuts.isEmpty()) items else (listOf(best) + cuts + items.drop(1)).distinctBy { it.text }
     }
 
     /**
@@ -420,7 +412,7 @@ internal object RecommendationLayer {
         var longKept = 0
         val out = ArrayList<CandidateItem>(items.size)
         for (item in items) {
-            if (item.text.length >= 5) {
+            if (item.isSentence && item.text.codePointCount(0, item.text.length) >= 5) {
                 if (longKept >= maxLongSentences) continue
                 longKept++
             }
@@ -429,55 +421,96 @@ internal object RecommendationLayer {
         return out
     }
 
-    /**
-     * 展開面板常規態推薦（詞在前、單字在後，絕不出現「詞→單字→詞」三明治，且有全拼詞時不灌入 Tier-2 簡拼刷屏）：
-     * - `TieredScriptTranslation` 在 Tier-1 全拼內按跨度 `end` 單調遞減；當 `end` 明顯回跳即進入 Tier-2 簡拼；
-     * - 有 Tier-1 全拼詞時（如 `fui fuk` 回复/恢復），詞區只保留 Tier-1 全拼詞，隨後緊接連續單字；
-     * - 僅當 Tier-1 無多字詞（純簡拼輸入）時，才將 Tier-2 簡拼詞放入詞區。
-     */
+    private fun CandidateItem.covers(code: String, consumedEnd: Int = 0): Boolean =
+        inputSpan?.let { it.matches(code) && it.end == code.length }
+            ?: engineSpan?.let { code.isNotEmpty() && it.end >= consumedEnd + code.length }
+            ?: false
+
+    /** 共用展開區。先驗證來源與跨度，再去重，避免被淘汰的半句遮住同文真詞。 */
     internal fun recommendWords(
         engineCandidates: List<CandidateItem>,
         fallbackChars: List<CandidateItem> = emptyList(),
+        remaining: String = "",
+        confirmed: Boolean = false,
+        single: Boolean = false,
+        exactEnd: Int? = null,
+        preferred: CandidateItem? = null,
+        consumedEnd: Int = 0,
+        detectAbbrevSpan: Boolean = !confirmed,
+        charLimit: Int = PanelTuning.RECOMMEND_CHARS,
     ): List<CandidateItem> {
-        val seen = HashSet<String>()
-        val tier1Words = ArrayList<CandidateItem>(PanelTuning.RECOMMEND_WORDS)
-        val tier2Words = ArrayList<CandidateItem>(PanelTuning.RECOMMEND_WORDS)
-        val chars = ArrayList<CandidateItem>(PanelTuning.RECOMMEND_CHARS)
-        var minSeenEnd = Int.MAX_VALUE
-        var inTier2 = false
-
-        fun addChar(item: CandidateItem) {
-            if (item.text.length != 1 || !seen.add(item.text)) return
-            if (chars.size < PanelTuning.RECOMMEND_CHARS) chars.add(item)
-        }
-
-        limitLongSentences(CandidateRanking.fullBarOrder(engineCandidates), maxLongSentences = 1).forEach { item ->
-            if (item.text.isEmpty()) return@forEach
-            val spanEnd = item.engineSpan?.end ?: item.inputSpan?.end
-            if (spanEnd != null && spanEnd > 0) {
-                if (!inTier2 && minSeenEnd != Int.MAX_VALUE && spanEnd > minSeenEnd + 1) {
-                    inTier2 = true
-                } else if (!inTier2 && spanEnd < minSeenEnd) {
-                    minSeenEnd = spanEnd
-                }
+        val sentences = ArrayList<CandidateItem>()
+        val words = ArrayList<CandidateItem>()
+        val abbrevs = ArrayList<CandidateItem>()
+        val chars = linkedMapOf<String, CandidateItem>()
+        val extras = ArrayList<CandidateItem>()
+        var minEnd = Int.MAX_VALUE
+        var abbreviated = false
+        for (item in engineCandidates) {
+            val text = item.text
+            if (text.isBlank()) continue
+            val end = item.inputSpan?.end ?: item.engineSpan?.end
+            if (detectAbbrevSpan && end != null && end > 0) {
+                if (minEnd != Int.MAX_VALUE && end > minEnd + 1) abbreviated = true
+                minEnd = minOf(minEnd, end)
             }
-            val isWord = CandidateRanking.isWordLike(item.text) ||
-                (item.text.length >= 2 && item.comment.isNotBlank() && item.text.any { it.isLetter() })
+            val length = text.codePointCount(0, text.length)
             when {
-                isWord -> {
-                    if (!seen.add(item.text)) return@forEach
-                    if (!inTier2) {
-                        tier1Words.add(item)
-                    } else if (tier2Words.size < PanelTuning.RECOMMEND_WORDS) {
-                        tier2Words.add(item)
-                    }
+                item.isSentence -> if (item.covers(remaining, consumedEnd)) sentences.add(item)
+                item.openccModified && CandidateRanking.hasNonTextSymbol(text) -> extras.add(item)
+                length == 1 -> if (Character.isLetter(text.codePointAt(0))) {
+                    chars.putIfAbsent(text, item)
+                } else {
+                    extras.add(item)
                 }
-                CandidateRanking.isSingleCjkChar(item.text) -> addChar(item)
+                // 舊版無來源欄，只在多音節確認後沿用原有的跨度分區。
+                item.sourceType == null && exactEnd != null && end != null && end > exactEnd ->
+                    if (item.covers(remaining, consumedEnd)) sentences.add(item)
+                item.sourceType != null && !item.isDictionaryPhrase -> continue
+                item.sourceType == null && !CandidateRanking.isWordLike(text) &&
+                    (item.comment.isBlank() || text.none { it.isLetter() }) -> continue
+                length >= 5 -> if (item.covers(remaining, consumedEnd) || item.sourceType == null) sentences.add(item)
+                abbreviated -> abbrevs.add(item)
+                else -> words.add(item)
             }
         }
-        fallbackChars.forEach(::addChar)
-        val words = if (tier1Words.isNotEmpty()) tier1Words else tier2Words
-        return words + chars
+
+        val head = ArrayList<CandidateItem>()
+        val seen = HashSet<String>()
+        var longKept = false
+        val preferredIndex = sentences.indexOfFirst { it.text == preferred?.text }
+        if (preferredIndex > 0) sentences.add(0, sentences.removeAt(preferredIndex))
+        for (item in sentences) {
+            if (head.size >= PanelTuning.RECOMMEND_SENTENCES) break
+            val long = item.text.codePointCount(0, item.text.length) >= 5
+            if ((long && longKept) || !seen.add(item.text)) continue
+            head.add(item)
+            longKept = longKept || long
+        }
+        val limits = intArrayOf(0, 0, PanelTuning.RECOMMEND_WORDS_TWO,
+            PanelTuning.RECOMMEND_WORDS_THREE, PanelTuning.RECOMMEND_WORDS_FOUR_PLUS)
+        var count = 0
+        for (item in words.ifEmpty { abbrevs }) {
+            if (count == PanelTuning.RECOMMEND_WORDS) break
+            val n = item.text.codePointCount(0, item.text.length)
+            if (limits[n] == 0 || !seen.add(item.text)) continue
+            limits[n]--
+            head.add(item)
+            count++
+        }
+
+        val orderedChars = if (confirmed) {
+            fallbackChars.map { chars[it.text] ?: it } + chars.values
+        } else chars.values + fallbackChars
+        fun reading(item: CandidateItem) = item.inputSpan?.reading?.ifBlank { item.comment } ?: item.comment
+        val first = head.firstOrNull()?.let { reading(it).trim().substringBefore(' ') }.orEmpty()
+        val aligned = if (first.isBlank() || single) orderedChars else {
+            val (same, rest) = orderedChars.partition { reading(it).trim().equals(first, ignoreCase = true) }
+            same + rest
+        }
+        val singles = aligned.asSequence().filter { seen.add(it.text) }.take(charLimit).toList()
+        val main = if (single) singles + head else head + singles
+        return if (extras.isEmpty()) main else main + extras.filter { seen.add(it.text) }
     }
 
     /** 長句前綴成句保底：不搶佔 #0，重綁 inputSpan 確保可點擊截斷；候選條與面板分層配額。 */

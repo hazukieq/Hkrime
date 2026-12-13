@@ -270,12 +270,22 @@ class QuickSheetPanelController(
         }
         emptyView.text = ""
 
-        val defs = listOf(
+        val defs = mutableListOf(
             Triple("繁体输出", if (kb.globalTraditionalOutput) "繁體字输出" else "简体字输出", kb.globalTraditionalOutput),
             Triple("Emoji 联想", "候选附带表情", kb.globalEmojiEnabled),
             Triple("颜文字", "候选附带颜文字", kb.globalYwzEnabled),
-            Triple("自定义短语", "快捷短语词库", kb.globalCustomPhraseEnabled),
         )
+        val schemaId = runCatching { Rime.getSchemaId() }.getOrNull()
+        if (ImePickerDialogs.supportsNeuralModelSwitch(schemaId)) {
+            val useZh = kb.isSchemaNeuralMandarinEnabled(schemaId)
+            defs.add(
+                Triple(
+                    "神经模型",
+                    if (useZh) "普通话底座（独立记忆桶）" else "方言底座（默认）",
+                    useZh,
+                ),
+            )
+        }
         items = defs.mapIndexed { idx, (title, sub, enabled) ->
             SheetItem(
                 id = "switch_$idx",

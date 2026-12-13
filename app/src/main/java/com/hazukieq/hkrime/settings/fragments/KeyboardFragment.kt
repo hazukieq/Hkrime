@@ -18,6 +18,8 @@ import com.hazukieq.hkrime.core.Rime
 import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.ime.core.Trime
 import com.hazukieq.hkrime.ime.dialog.ModernListDialog
+import com.hazukieq.hkrime.settings.components.CustomPhraseDialog
+import com.hazukieq.hkrime.settings.components.CustomPhraseStore
 import com.hazukieq.hkrime.settings.components.OnctCustomRule
 import com.hazukieq.hkrime.settings.components.OnctCustomRulesDialog
 
@@ -112,11 +114,23 @@ class KeyboardFragment :
         if (pref.summary != next) pref.summary = next
     }
 
+    private fun refreshCustomPhraseSummary() {
+        val pref = findPreference<Preference>(AppPrefs.Keyboard.CUSTOM_PHRASE_MANAGE) ?: return
+        val next = CustomPhraseStore.summarize()
+        if (pref.summary != next) pref.summary = next
+    }
+
     override fun onPreferenceTreeClick(preference: Preference): Boolean {
         return when (preference.key) {
             AppPrefs.Keyboard.ONCT_CUSTOM_RULES -> {
                 OnctCustomRulesDialog(requireContext()) {
                     refreshOnctCustomRulesSummary()
+                }.show()
+                true
+            }
+            AppPrefs.Keyboard.CUSTOM_PHRASE_MANAGE -> {
+                CustomPhraseDialog(requireContext()) {
+                    refreshCustomPhraseSummary()
                 }.show()
                 true
             }
@@ -126,6 +140,7 @@ class KeyboardFragment :
     override fun onResume() {
         super.onResume()
         refreshOnctCustomRulesSummary()
+        refreshCustomPhraseSummary()
         preferenceScreen.sharedPreferences!!.registerOnSharedPreferenceChangeListener(this)
     }
 

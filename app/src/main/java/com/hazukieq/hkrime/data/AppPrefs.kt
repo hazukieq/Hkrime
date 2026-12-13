@@ -187,6 +187,7 @@ class AppPrefs(
             const val GLOBAL_EMOJI = "keyboard__global_emoji"
             const val GLOBAL_YWZ = "keyboard__global_ywz"
             const val GLOBAL_CUSTOM_PHRASE = "keyboard__global_custom_phrase"
+            const val CUSTOM_PHRASE_MANAGE = "keyboard__custom_phrase_manage"
             const val ONCT_FUZZY_M_N = "keyboard__onct_fuzzy_m_n"
             const val ONCT_FUZZY_P_T = "keyboard__onct_fuzzy_p_t"
             const val ONCT_FUZZY_N_NG = "keyboard__onct_fuzzy_n_ng"
@@ -226,6 +227,13 @@ class AppPrefs(
 
         fun setSchemaGrammarEnabled(schemaId: String, enabled: Boolean) {
             if (schemaId.isNotBlank()) prefs.setPref("schema__grammar__$schemaId", enabled)
+        }
+
+        fun isSchemaNeuralMandarinEnabled(schemaId: String?): Boolean =
+            if (schemaId.isNullOrBlank()) false else prefs.getPref("schema__neural_mandarin__$schemaId", false)
+
+        fun setSchemaNeuralMandarinEnabled(schemaId: String, enabled: Boolean) {
+            if (schemaId.isNotBlank()) prefs.setPref("schema__neural_mandarin__$schemaId", enabled)
         }
         val recordSentencesEnabled: Boolean
             get() = prefs.getPref(RECORD_SENTENCES_ENABLED, true)

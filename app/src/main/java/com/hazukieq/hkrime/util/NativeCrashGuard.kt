@@ -81,28 +81,67 @@ object NativeCrashGuard {
             action.streak,
         )
 
-        Handler(Looper.getMainLooper()).post {
-            runCatching {
-                synchronized(Rime.ENGINE_LOCK) {
-                    val curSchema = Rime.getSchemaId()
-                    if (action.switchToSafeSchema && curSchema != SAFE_FALLBACK_SCHEMA) {
-                        Timber.w("native_crash_guard: fallback schema %s -> %s", curSchema, SAFE_FALLBACK_SCHEMA)
-                        Rime.selectSchema(SAFE_FALLBACK_SCHEMA)
-                    }
-                    if (action.enableSafeAsciiMode) {
-                        Rime.setOption("ascii_mode", true)
+        val handler = Handler(Looper.getMainLooper())
+        applyRecoveryWhenReady(context.applicationContext, handler, action, attemptsLeft = 15)
+    }
+
+    /**
+     * 等待 Rime 引擎完成初始化與 schema 加載後再執行安全回退，
+     * 避免在維護/啟動窗口（curSchema == ".default"）搶跑 selectSchema 導致 SchemaSpecValidator 誤報。
+     */
+    private fun applyRecoveryWhenReady(
+        appContext: Context,
+        handler: Handler,
+        action: RecoveryAction,
+        attemptsLeft: Int,
+    ) {
+        handler.post {
+            val deferred = runCatching {
+                if (Rime.isMaintenancePending()) {
+                    true
+                } else {
+                    synchronized(Rime.ENGINE_LOCK) {
+                        val curSchema = Rime.getSchemaId()
+                        if (curSchema.isNullOrBlank() || curSchema == ".default") {
+                            true
+                        } else {
+                            if (action.switchToSafeSchema && curSchema != SAFE_FALLBACK_SCHEMA) {
+                                Timber.w(
+                                    "native_crash_guard: fallback schema %s -> %s",
+                                    curSchema,
+                                    SAFE_FALLBACK_SCHEMA,
+                                )
+                                Rime.selectSchema(SAFE_FALLBACK_SCHEMA)
+                            }
+                            if (action.enableSafeAsciiMode) {
+                                Rime.setOption("ascii_mode", true)
+                            }
+                            false
+                        }
                     }
                 }
             }.onFailure {
                 Timber.e(it, "native_crash_guard: engine fallback failed")
+            }.getOrDefault(false)
+
+            if (deferred && attemptsLeft > 1) {
+                handler.postDelayed(
+                    { applyRecoveryWhenReady(appContext, handler, action, attemptsLeft - 1) },
+                    150L,
+                )
+                return@post
             }
+            if (deferred) {
+                Timber.w("native_crash_guard: engine still initializing after wait, skipped schema fallback")
+            }
+
             val msg = if (action.enableSafeAsciiMode) {
                 "输入法引擎连续异常，已切至英文安全模式，请重启应用或检查方案"
             } else {
                 "检测到输入法引擎异常，已自动恢复（如仍异常请重启应用）"
             }
             runCatching {
-                Toast.makeText(context.applicationContext, msg, Toast.LENGTH_LONG).show()
+                Toast.makeText(appContext, msg, Toast.LENGTH_LONG).show()
             }
         }
     }

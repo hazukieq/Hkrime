@@ -1130,8 +1130,10 @@ public class Trime extends LifecycleInputMethodService {
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
           if (keyCode == KeyEvent.KEYCODE_DEL) {
             com.hazukieq.hkrime.util.SentenceCorpusRecorder.onBackspace();
+            com.hazukieq.hkrime.core.panel.NeuralLmReranker.onBackspace();
           } else if (keyCode == KeyEvent.KEYCODE_ENTER) {
             com.hazukieq.hkrime.util.SentenceCorpusRecorder.onEditorBoundary();
+            com.hazukieq.hkrime.core.panel.NeuralLmReranker.onEditorBoundary();
           }
         }
         return false;

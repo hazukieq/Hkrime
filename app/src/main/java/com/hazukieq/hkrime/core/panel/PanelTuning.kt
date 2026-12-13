@@ -35,14 +35,12 @@ object PanelTuning {
     /** 左列確認行的完整音節上限。 */
     const val MAX_CONFIRM_SYLLABLES = 24
 
-    /** 推薦組詞數分檔配額：2 字 / 3 字 / 4 字及以上各 10，合計 30。 */
-    const val RECOMMEND_WORDS_TWO = 10
-    const val RECOMMEND_WORDS_THREE = 10
-    const val RECOMMEND_WORDS_FOUR_PLUS = 10
-    const val RECOMMEND_WORDS =
-        RECOMMEND_WORDS_TWO + RECOMMEND_WORDS_THREE + RECOMMEND_WORDS_FOUR_PLUS
-
-    /** 推薦組單字上限（排在 30 詞之後，單音節找字時不再被 10 字上限截斷）。 */
+    /** 展開推薦區獨立配額，不影響固定候選條。 */
+    const val RECOMMEND_SENTENCES = 2
+    const val RECOMMEND_WORDS_TWO = 8
+    const val RECOMMEND_WORDS_THREE = 4
+    const val RECOMMEND_WORDS_FOUR_PLUS = 2
+    const val RECOMMEND_WORDS = 10
     const val RECOMMEND_CHARS = 120
 
     /** 面板左列分組總數上限。 */

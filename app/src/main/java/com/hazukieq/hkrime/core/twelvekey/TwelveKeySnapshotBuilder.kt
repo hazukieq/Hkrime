@@ -129,6 +129,7 @@ object TwelveKeySnapshotBuilder {
                     engineSpan = EngineCandidateSpan.fromRow(row),
                     openccModified = row.getOrNull(6) == "1",
                     isUserPhrase = row.getOrNull(8) == "1",
+                    sourceType = row.getOrNull(9),
                 )
             }
         } else {
@@ -322,7 +323,6 @@ object TwelveKeySnapshotBuilder {
         val recommend = rec.recommend
         val hasMore = wantGroups && !degraded &&
             hasEngineMore &&
-            recommend.size >= TwelveKeyTuning.CONFIRM_RECOMMEND_LIMIT &&
             maxCandidates < TwelveKeyTuning.CONFIRM_ALL_LIMIT
         val bar = rec.barEntries
         val letters = letterChoices(code, phonetics)

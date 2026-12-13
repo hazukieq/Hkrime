@@ -42,6 +42,8 @@ object DirectPanelSnapshotBuilder {
                         index = row.getOrNull(5)?.toIntOrNull() ?: index,
                         engineSpan = EngineCandidateSpan.fromRow(row),
                         openccModified = row.getOrNull(6) == "1",
+                        isUserPhrase = row.getOrNull(8) == "1",
+                        sourceType = row.getOrNull(9),
                     )
                 }
             } else {
@@ -79,6 +81,31 @@ object DirectPanelSnapshotBuilder {
             null
         }
 
+        val isPhoneticDirect = resolvedPipeline == InputPipeline.PHONETIC_QWERTY ||
+            resolvedPipeline == InputPipeline.DOUBLE_PINYIN
+        val bar: List<CandidateItem>
+        val panelDisplayFlat: List<CandidateItem>
+        if (isPhoneticDirect) {
+            val cleanRemainingLen = local.remaining.trimEnd('\'').length
+            val parsedNativeOpt = PinyinDirectRailStrategy.parseNativeOptions(nativeOptionsRaw)
+            val isSingleMode = !activeRailFilter.isNullOrEmpty() ||
+                (parsedNativeOpt != null && cleanRemainingLen > 0 &&
+                    parsedNativeOpt.length >= cleanRemainingLen && parsedNativeOpt.syllables.size <= 1)
+            val rec = RecommendationLayer.direct(
+                displayFlat = displayFlat,
+                remaining = local.remaining,
+                consumedEnd = local.consumedEnd,
+                single = isSingleMode,
+                maxCandidates = maxCandidates,
+            )
+            bar = rec.barEntries
+            panelDisplayFlat = rec.recommend
+        } else {
+            bar = RecommendationLayer.limitLongSentences(displayFlat, maxLongSentences = 1)
+                .take(PanelTuning.BAR_ITEMS)
+            panelDisplayFlat = displayFlat
+        }
+
         val strategy: DirectRailStrategy = when (resolvedPipeline) {
             InputPipeline.PHONETIC_QWERTY -> PinyinDirectRailStrategy
             InputPipeline.DOUBLE_PINYIN -> DoublePinyinRailStrategy
@@ -92,7 +119,7 @@ object DirectPanelSnapshotBuilder {
         val railCtx = DirectRailContext(
             local = local,
             rawFlat = flat,
-            displayFlat = displayFlat,
+            displayFlat = panelDisplayFlat,
             effectivePreedit = effectivePreedit,
             fallbackReading = fallbackReading,
             commentMode = mode,
@@ -100,9 +127,6 @@ object DirectPanelSnapshotBuilder {
             tableRailMode = tableRailMode,
         )
         val groups = strategy.buildGroups(railCtx)
-
-        val bar = RecommendationLayer.limitLongSentences(displayFlat, maxLongSentences = 1)
-            .take(PanelTuning.BAR_ITEMS)
         val fallback = if (displayFlat.isEmpty() && local.remaining.isNotEmpty() && resolvedPipeline != InputPipeline.TABLE) {
             val mapped = if (candidatesOverride == null) {
                 TableDisplayXlit.apply(runCatching { Rime.getSchemaId() }.getOrNull(), local.remaining)
@@ -115,7 +139,7 @@ object DirectPanelSnapshotBuilder {
         }
         val preview = bar.firstOrNull()?.text.orEmpty()
         val inline = runCatching { Rime.getCompositionPrefix() }.getOrDefault("") + preview
-        val hasMore = !degraded && hasEngineMore && displayFlat.size >= PanelTuning.CONFIRM_RECOMMEND_LIMIT
+        val hasMore = !degraded && hasEngineMore && maxCandidates < PanelTuning.CONFIRM_ALL_LIMIT
 
         return PanelSnapshot(
             input = local.input,
@@ -125,7 +149,7 @@ object DirectPanelSnapshotBuilder {
             fallback = fallback,
             degradedToSinglePage = degraded,
             barEntries = bar,
-            recommend = displayFlat,
+            recommend = panelDisplayFlat,
             previewText = preview,
             inlineText = inline,
             contextKey = local.contextKey,

@@ -17,19 +17,48 @@ object CandidateRanking {
         return listOf(ranked[position]) + ranked.filterIndexed { index, _ -> index != position }
     }
 
-    /** 含至少一個漢字（混合詞，如 `b站`、`QQ群`、`3D打印`）。 */
-    fun containsCjk(text: String): Boolean =
-        text.any { it.code in 0x3400..0x4DBF || it.code in 0x4E00..0x9FFF }
+    /** 單個 Unicode 碼點是否屬於 CJK 漢字區（含 BMP、Ext-A、兼容漢字及 Ext-B..I 代理對漢字如「𠊎」）。 */
+    fun isCjkCodePoint(cp: Int): Boolean =
+        cp in 0x3400..0x4DBF ||
+            cp in 0x4E00..0x9FFF ||
+            cp in 0xF900..0xFAFF ||
+            cp in 0x20000..0x323AF ||
+            cp in 0x2F800..0x2FA1F
+
+    /** 含至少一個漢字（混合詞，如 `b站`、`QQ群`、`3D打印`、含擴展區漢字如 `𠊎个`）。 */
+    fun containsCjk(text: String): Boolean {
+        var i = 0
+        while (i < text.length) {
+            val cp = text.codePointAt(i)
+            if (isCjkCodePoint(cp)) return true
+            i += Character.charCount(cp)
+        }
+        return false
+    }
 
     /**
-     * 推薦組的詞條判定：至少兩個字元且至少含一個漢字，允許 b站 等混合文字。
-     * 純 ASCII 不作引擎推薦詞。
+     * 推薦組的詞條判定：至少兩個 Unicode 字元且至少含一個漢字，允許 b站 等混合文字。
+     * 純 ASCII 及單個擴展區漢字（如「𠊎」，UTF-16 長度 2 但僅 1 個碼點）不作多字詞。
      */
-    fun isWordLike(text: String): Boolean = text.length >= 2 && containsCjk(text)
+    fun isWordLike(text: String): Boolean =
+        text.codePointCount(0, text.length) >= 2 && containsCjk(text)
 
-    /** 單個漢字（段組只會從字典拿這種字）。ASCII/符號/顏文字一律不算。 */
+    /** 單個漢字（含 Ext-B..I 代理對單字如「𠊎」）。ASCII/符號/Emoji/顏文字一律不算。 */
     fun isSingleCjkChar(text: String): Boolean =
-        text.length == 1 && (text[0].code in 0x3400..0x4DBF || text[0].code in 0x4E00..0x9FFF)
+        text.isNotEmpty() &&
+            text.codePointCount(0, text.length) == 1 &&
+            isCjkCodePoint(text.codePointAt(0))
+
+    /** 判定文本是否包含非字母/數字/漢字的符號（用於區分 OpenCC 顏文字/Emoji 與 OpenCC 簡繁轉換詞）。 */
+    fun hasNonTextSymbol(text: String): Boolean {
+        var i = 0
+        while (i < text.length) {
+            val cp = text.codePointAt(i)
+            if (!Character.isLetterOrDigit(cp) && !isCjkCodePoint(cp)) return true
+            i += Character.charCount(cp)
+        }
+        return false
+    }
 
     /**
      * 固定候選條：按文字去重並保序，過濾空文字後截斷到 barSize。

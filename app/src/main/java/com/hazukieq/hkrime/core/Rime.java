@@ -554,6 +554,7 @@ public class Rime {
       setOptionIfChanged("global_ywz", kb.getGlobalYwzEnabled());
       setOptionIfChanged("global_custom_phrase", kb.getGlobalCustomPhraseEnabled());
       setOptionIfChanged("hkrime_grammar_off", !kb.isSchemaGrammarEnabled(schemaId));
+      setOptionIfChanged("hkrime_neural_mandarin", kb.isSchemaNeuralMandarinEnabled(schemaId));
       setOptionIfChanged("onct_fuzzy_m_n", kb.getOnctFuzzyMN());
       setOptionIfChanged("onct_fuzzy_p_t", kb.getOnctFuzzyPT());
       setOptionIfChanged("onct_fuzzy_n_ng", kb.getOnctFuzzyNNg());
@@ -1521,6 +1522,9 @@ public class Rime {
   public static native boolean neural_lm_load(String modelPath);
 
   public static native void neural_lm_record_commit(int langId, String prefix, String committedWord);
+
+  public static native void neural_lm_record_correction(
+      int langId, String prefix, String winner, String loser, float strength);
 
   public static native float[] neural_lm_score_candidates(
       int langId, String prefix, String[] candidates, int[] matchTypes, int[] isUserFlags, float keyAmbiguity);

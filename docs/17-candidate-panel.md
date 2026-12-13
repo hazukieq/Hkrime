@@ -30,7 +30,7 @@
 ## 推荐编排与字表来源
 
 - 常规态经 `RecommendationLayer.normal()` 编排：引擎主序 + 完整匹配置顶 + 缺单字尾补 + 前缀成句保底 + 字典兜底。
-- 确认态经 `RecommendationLayer.confirmed()` 编排：Native 全图剪枝原生重算 + 三区混排。
+- 确认态经 `RecommendationLayer.confirmed()` 编排：Native 全图剪枝原生重算，展开区与常规态共用来源过滤和配额（见 docs/21）。
 - 字表来自主词典和 `hakka` 的 `import_tables` 中标准集允许的单字读音；标准音节集（838 个）唯一真源为 `assets/app/hakka_syllables.txt`。
 
 ## 单字组与音节

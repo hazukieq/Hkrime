@@ -140,6 +140,7 @@ class TextInputManager private constructor() :
     private var directExpandJob: kotlinx.coroutines.Job? = null
     private var lastDirectContextKey: String = ""
     private var candidateBarBinder: CandidateBarBinder? = null
+    private var directBarItems: List<com.hazukieq.hkrime.core.panel.CandidateItem> = emptyList()
     private var keyboardSyllableSidebarController: KeyboardSyllableSidebarController? = null
 
 
@@ -1008,6 +1009,17 @@ class TextInputManager private constructor() :
                 "%s: pick text=%s reading=%s nativeEnd=%s consumed=%d remaining=%s origin=%s",
                 activePipelineLogTag(), item.text, item.inputSpan?.reading, item.engineSpan?.end, consumed, local.remaining, origin,
             )
+            // 若同跨度下用戶跳過首候選點選了後位候選，上報在線自修復糾錯信號。
+            val topBar = multiKeyController?.snapshot?.barEntries?.firstOrNull()
+            if (topBar != null && topBar.text != item.text) {
+                val topEnd = topBar.inputSpan?.end ?: topBar.engineSpan?.end
+                com.hazukieq.hkrime.core.panel.NeuralLmReranker.onCandidatePicked(
+                    pickedText = item.text,
+                    topCandidateText = topBar.text,
+                    sameSpan = (topEnd == consumed),
+                    extraPrefix = composition.selectedText,
+                )
+            }
             // 原生部分選中不應與 App 日誌並存；保留原碼，退格仍可交引擎撤回。
             if (local.consumedEnd != 0) { refreshTwelveKey(); return@withEngineLock }
             composition.input(local.remaining)
@@ -1436,6 +1448,18 @@ class TextInputManager private constructor() :
                 .onFailure { Timber.e(it, "direct panel: commitRimeText failed") }
             return
         }
+        if (item.index > 0) {
+            val topText = withEngineLock {
+                runCatching { Rime.getCandidates()?.firstOrNull()?.text }.getOrNull()
+            }
+            if (topText != null && topText.length == item.text.length && topText != item.text) {
+                com.hazukieq.hkrime.core.panel.NeuralLmReranker.onCandidatePicked(
+                    pickedText = item.text,
+                    topCandidateText = topText,
+                    sameSpan = true,
+                )
+            }
+        }
         val ok = withEngineLock {
             runCatching {
                 val selected = Rime.select_candidate(item.index)
@@ -1499,13 +1523,23 @@ class TextInputManager private constructor() :
             refreshTwelveKey()
             return
         }
-        candidateBarBinder?.clear()
-        syncKeyboardSyllableSidebar(PanelSnapshot.EMPTY)
-        if (!isCandidatePanelShown() && !panelWanted) return
         if (!Rime.isComposing()) {
-            hideCandidatePanel()
+            directBarItems = emptyList()
+            candidateBarBinder?.clear()
+            syncKeyboardSyllableSidebar(PanelSnapshot.EMPTY)
+            if (isCandidatePanelShown() || panelWanted) hideCandidatePanel()
             return
         }
+        val barSnap = buildDirectSnapshot(PanelTuning.BAR_CANDIDATES)
+        if (barSnap.barItems.isNotEmpty() || barSnap.fallback != null) {
+            directBarItems = barSnap.barItems
+            candidateBarBinder?.bind(barSnap)
+        } else {
+            directBarItems = emptyList()
+            candidateBarBinder?.clear()
+        }
+        syncKeyboardSyllableSidebar(PanelSnapshot.EMPTY)
+        if (!isCandidatePanelShown() && !panelWanted) return
         // 宿主光標閃爍/重複 onUpdateSelection 等空刷新：若引擎編碼狀態未變且面板已展開，直接跳過，
         // 避免每隔 1 秒重複重繪面板與左列閃爍。
         if (isCandidatePanelShown() && lastDirectContextKey.isNotEmpty()) {
@@ -2064,13 +2098,29 @@ class TextInputManager private constructor() :
                 trime.updateComposing()
             }
         } else if (true) {
-            if (Rime.selectCandidate(index)) {
-                if (true) {
-                    // todo 找到切换高亮候选词的API，并把此处改为模拟移动候选后发送空格
-                    // 如果使用了lua处理候选上屏，模拟数字键、空格键是非常有必要的
+            val barItem = directBarItems.getOrNull(index)
+            if (barItem != null) {
+                if (barItem.index < 0) {
+                    Rime.commitComposition()
                     activeEditorInstance.commitRimeText()
-                } else
-                    activeEditorInstance.commitRimeText()
+                } else {
+                    if (barItem.index > 0) {
+                        val topText = directBarItems.firstOrNull()?.text
+                        if (topText != null && topText.length == barItem.text.length && topText != barItem.text) {
+                            com.hazukieq.hkrime.core.panel.NeuralLmReranker.onCandidatePicked(
+                                pickedText = barItem.text,
+                                topCandidateText = topText,
+                                sameSpan = true,
+                            )
+                        }
+                    }
+                    if (Rime.select_candidate(barItem.index)) {
+                        Rime.getContexts()
+                        activeEditorInstance.commitRimeText()
+                    }
+                }
+            } else if (Rime.selectCandidate(index)) {
+                activeEditorInstance.commitRimeText()
             } else if (index == 0 && Rime.isComposing() && Rime.getCandidates().isNullOrEmpty()) {
                 // 組字中無引擎候選（如五筆空碼 pphj）：點候選條上的編碼兜底項直接上屏原碼。
                 Rime.commitComposition()

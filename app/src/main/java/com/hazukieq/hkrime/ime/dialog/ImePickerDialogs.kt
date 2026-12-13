@@ -10,14 +10,23 @@ import com.hazukieq.hkrime.ime.core.Trime
 object ImePickerDialogs {
 
     @JvmStatic
+    fun supportsNeuralModelSwitch(schemaId: String? = runCatching { Rime.getSchemaId() }.getOrNull()): Boolean =
+        !schemaId.isNullOrBlank() && schemaId.contains("hakka", ignoreCase = true)
+
+    @JvmStatic
     fun getGlobalEnhancementLabels(): List<String> {
         val kb = AppPrefs.defaultInstance().keyboard
-        return listOf(
+        val out = mutableListOf(
             if (kb.globalTraditionalOutput) "✓ 繁体输出（当前繁体）" else "○ 繁体输出（当前简体）",
             if (kb.globalEmojiEnabled) "✓ Emoji 联想" else "○ Emoji 联想",
             if (kb.globalYwzEnabled) "✓ 颜文字联想" else "○ 颜文字联想",
-            if (kb.globalCustomPhraseEnabled) "✓ 自定义短语" else "○ 自定义短语",
         )
+        val schemaId = runCatching { Rime.getSchemaId() }.getOrNull()
+        if (supportsNeuralModelSwitch(schemaId)) {
+            val useZh = kb.isSchemaNeuralMandarinEnabled(schemaId)
+            out.add(if (useZh) "✓ 普通话神经底座（当前普通话）" else "○ 普通话神经底座（当前方言）")
+        }
+        return out
     }
 
     @JvmStatic
@@ -27,7 +36,13 @@ object ImePickerDialogs {
             0 -> kb.globalTraditionalOutput = !kb.globalTraditionalOutput
             1 -> kb.globalEmojiEnabled = !kb.globalEmojiEnabled
             2 -> kb.globalYwzEnabled = !kb.globalYwzEnabled
-            3 -> kb.globalCustomPhraseEnabled = !kb.globalCustomPhraseEnabled
+            3 -> {
+                val schemaId = runCatching { Rime.getSchemaId() }.getOrNull()
+                if (!supportsNeuralModelSwitch(schemaId) || schemaId.isNullOrBlank()) return
+                val next = !kb.isSchemaNeuralMandarinEnabled(schemaId)
+                kb.setSchemaNeuralMandarinEnabled(schemaId, next)
+                com.hazukieq.hkrime.core.panel.NeuralLmReranker.invalidateScoreCache()
+            }
             else -> return
         }
         Rime.syncGlobalSwitches()

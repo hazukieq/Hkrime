@@ -68,12 +68,11 @@ internal object PinyinDirectRailStrategy : DirectRailStrategy {
             )
             val groups = ArrayList<SyllableGroup>(2 + validNativeOpt.syllables.size)
             if (isMultiSyllable) {
-                val panelAllItems = RecommendationLayer.limitLongSentences(displayFlat, maxLongSentences = 1)
                 groups.add(
                     SyllableGroup(
                         reading = "全部",
                         syllables = emptyList(),
-                        items = panelAllItems,
+                        items = displayFlat,
                         segment = 0,
                         railFilter = "",
                     ),

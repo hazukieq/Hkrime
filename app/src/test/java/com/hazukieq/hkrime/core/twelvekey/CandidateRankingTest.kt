@@ -217,11 +217,12 @@ class CandidateRankingTest {
     }
 
     @Test
-    fun `recommend preserves all engine words in order without artificial 30-word cap`() {
+    fun `recommend caps two-char words by PanelTuning quota in engine order`() {
         fun cjk(n: Int): Char = (0x4E00 + n).toChar()
         val words = (1..50).map { i -> item("${cjk(i)}${cjk(i + 200)}", index = i) }
         val recommend = TwelveKeySnapshotBuilder.recommendWords(words)
-        assertEquals(50, recommend.size)
+        assertEquals(com.hazukieq.hkrime.core.panel.PanelTuning.RECOMMEND_WORDS_TWO, recommend.size)
+        assertEquals(words.take(com.hazukieq.hkrime.core.panel.PanelTuning.RECOMMEND_WORDS_TWO).map { it.text }, recommend.map { it.text })
         assertTrue(recommend.all { CandidateRanking.isWordLike(it.text) })
     }
 
