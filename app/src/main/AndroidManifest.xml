@@ -63,6 +63,11 @@
             android:theme="@style/PreferenceTheme"
             android:label="@string/settings__about_title" />
         <activity
+            android:name=".settings.WikiActivity"
+            android:theme="@style/PreferenceTheme"
+            android:label="@string/pref_wiki"
+            android:exported="false" />
+        <activity
             android:name=".setup.SetupActivity"
             android:exported="false" />
     </application>

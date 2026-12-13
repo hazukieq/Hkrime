@@ -166,6 +166,12 @@ class AboutActivity : AppCompatActivity() {
                     )
                     true
                 }
+                "pref_wiki" -> {
+                    startActivity(
+                        android.content.Intent(requireContext(), WikiActivity::class.java),
+                    )
+                    true
+                }
                 "about__licensing" -> {
                     showWebViewDialog(
                         getString(R.string.about__licensing_title),
