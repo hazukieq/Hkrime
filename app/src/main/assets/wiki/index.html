@@ -120,24 +120,66 @@
     background: var(--warn-bg);
     color: var(--warn-text);
   }
+  .wiki-figure {
+    margin: 14px 0;
+    padding: 8px;
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    text-align: center;
+  }
+  .wiki-figure img, .inline-img {
+    display: block;
+    max-width: 100%;
+    width: 100%;
+    height: auto;
+    border-radius: 8px;
+  }
+  .wiki-figure figcaption {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--sub);
+    line-height: 1.4;
+  }
   .table-wrap {
     overflow-x: auto;
-    margin: 10px 0;
+    -webkit-overflow-scrolling: touch;
+    margin: 12px 0;
     border: 1px solid var(--border);
     border-radius: 10px;
+    background: var(--surface);
   }
   table {
-    width: 100%;
+    width: max-content;
+    min-width: 100%;
     border-collapse: collapse;
     font-size: 12.5px;
+    line-height: 1.5;
   }
   th, td {
-    padding: 8px 10px;
+    padding: 9px 12px;
     border-bottom: 1px solid var(--border);
     text-align: left;
     vertical-align: top;
   }
-  th { background: var(--code-bg); font-weight: 600; }
+  th {
+    background: var(--code-bg);
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--text);
+  }
+  td {
+    min-width: 84px;
+    max-width: 240px;
+    word-break: break-word;
+  }
+  td:first-child {
+    white-space: nowrap;
+    font-weight: 500;
+  }
+  tbody tr:nth-child(even) {
+    background: color-mix(in srgb, var(--code-bg) 45%, transparent);
+  }
   tr:last-child td { border-bottom: none; }
 </style>
 </head>
@@ -399,7 +441,7 @@ use_preset_vocabulary: false
 <hr>
 <h2>二、5 分钟上手：调整键盘高度、圆角与字号</h2>
 <p>先看一眼键盘各区域对应的 <code>metrics</code>（尺寸）与 <code>palette</code>（语义色）参数位置：</p>
-<p>!<strong>键盘 UI 尺寸与语义色参数速查图</strong></p>
+<figure class="wiki-figure"><img src="images/keyboard-ui-metrics-palette.png" alt="键盘 UI 尺寸与语义色参数速查图"><figcaption>键盘 UI 尺寸与语义色参数速查图</figcaption></figure>
 <p>在 <code>/sdcard/hkrime/</code> 新建 <code>theme.json</code>（也可直接参考内置模板 <strong>theme.sample.json</strong>），只写你想改的字段即可，其余自动沿用 Classic Apple 默认值：</p>
 <pre data-lang="json"><code>{
   // 修改键盘尺寸与圆角（单位：dp / sp）
@@ -472,7 +514,7 @@ use_preset_vocabulary: false
 <h3>2. 行与按键构建函数（<code>row(heightWeight = 1f) { ... }</code>）</h3>
 <p>同一行内所有按键的 <code>weight</code> 会<strong>自动归一化为 100%</strong>（开启 <code>syllableSidebar</code> 的行则自动按 <code>100% - widthPercent</code> 归一化），无需手算凑整数。</p>
 <div class="table-wrap"><table><thead><tr><th>函数</th><th>默认 <code>KeyRole</code></th><th>典型用途与参数</th></tr></thead><tbody><tr><td><code>atoms(label, atoms, long, weight, role)</code></td><td><code>PRIMARY</code></td><td><strong>多键音素键（推荐）</strong>：<code>atoms</code> 为逗号分隔的音素集合，如 <code>atoms(&quot;abc&quot;, &quot;a,b,c&quot;, long = &quot;2&quot;, weight = 17.5f)</code></td></tr><tr><td><code>key(click, long, composing, hint, weight, role, textSize, sendBindings)</code></td><td><code>PRIMARY</code></td><td>普通字符键、预设键或标点键，如 <code>key(&quot;q&quot;, long = &quot;1&quot;)</code>、<code>key(&quot;t9_2&quot;, long = &quot;2&quot;, weight = 23f)</code></td></tr><tr><td><code>func(click, long, composing, hint, weight, sendBindings)</code></td><td><code>FUNCTIONAL</code></td><td>功能键灰底帽，如 <code>func(&quot;BackSpace&quot;, weight = 15f)</code>、<code>func(&quot;Shift_L&quot;, weight = 13f, sendBindings = false)</code></td></tr><tr><td><code>accent(click, long, composing, weight)</code></td><td><code>ACCENT</code></td><td>主强调动作键（iOS 蓝底白字），如 <code>accent(&quot;Return&quot;, weight = 15f)</code></td></tr><tr><td><code>ghost(click, long, weight)</code></td><td><code>GHOST</code></td><td>透明无底色按键（仅显文字/图标，可点击）</td></tr><tr><td><code>space(weight = 2f)</code></td><td><code>PRIMARY</code></td><td>空格键简写，等价于 <code>key(click = &quot;space&quot;, weight = weight)</code></td></tr><tr><td><code>spacer(weight = 0.5f)</code></td><td><code>SPACER</code></td><td>纯横向留白占位（不绘制、不响应点击，用于 26 键第二行缩进）</td></tr></tbody></table></div>
-<p>!<strong>键盘按键解剖与 5 种角色示意图</strong></p>
+<figure class="wiki-figure"><img src="images/keyboard-key-anatomy-roles.png" alt="键盘按键解剖与 5 种角色示意图"><figcaption>键盘按键解剖与 5 种角色示意图</figcaption></figure>
 <h3>3. 常用内置预设键 ID 速查</h3>
 <p>以下预设键已在 <code>BuiltinKeyboards.registerPresetKeys()</code> 中自动注册，可直接传给 <code>key(...)</code> / <code>func(...)</code> / <code>accent(...)</code>：</p>
 <div class="table-wrap"><table><thead><tr><th>分类</th><th>可用 <code>click</code> / <code>long</code> / <code>composing</code> 标识</th></tr></thead><tbody><tr><td><strong>核心输入</strong></td><td><code>space</code>、<code>BackSpace</code>、<code>Return</code>、<code>Shift_L</code>、<code>Escape</code>（重输）、<code>delimiter</code>（分词 <code>&#x27;</code>）</td></tr><tr><td><strong>键盘与面板切换</strong></td><td><code>Keyboard_symbols</code> / <code>Keyboard_bqrw</code>（符号面板）、<code>Keyboard_emoji</code>、<code>Keyboard_kaomoji</code>、<code>Keyboard_number</code>（123 数字）、<code>Keyboard_en</code> / <code>Keyboard_cn</code> / <code>Keyboard_cn_en</code>（中英切换）、<code>Keyboard_default</code>（返回主键盘）、<code>Keyboard_edit</code>（编辑面板）、<code>Keyboard_clipboard</code>（剪贴板）、<code>Menu</code>（方案菜单）、<code>IME_switch</code>（切换输入法）</td></tr><tr><td><strong>光标与剪贴板</strong></td><td><code>Left</code>、<code>Right</code>、<code>Up</code>、<code>Down</code>、<code>Home</code>、<code>End</code>、<code>select_all</code>、<code>copy</code>、<code>cut</code>、<code>paste</code>、<code>undo</code>、<code>redo</code></td></tr><tr><td><strong>内置多键 / 笔画 / 数字</strong></td><td><code>t9_1</code>..<code>t9_9</code>（T9 9 键）、<code>stroke_h</code> / <code>stroke_s</code> / <code>stroke_p</code> / <code>stroke_n</code> / <code>stroke_z</code> / <code>stroke_wild</code>（五笔画）、<code>num_0</code>..<code>num_9</code>（直出数字）、<code>bopo_*</code>（大千注音）</td></tr><tr><td><strong>组合宏写法</strong></td><td><code>[]{Left}</code>、<code>(){Left}</code>、<code>{}{Left}</code>、<code>【】{Left}</code>（输入成对括号并自动左移光标）</td></tr></tbody></table></div>

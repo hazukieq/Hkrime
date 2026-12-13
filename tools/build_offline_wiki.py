@@ -5,11 +5,14 @@ from __future__ import annotations
 
 import html
 import re
+import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WIKI_DIR = ROOT / "docs" / "wiki"
-OUT_HTML = ROOT / "app" / "src" / "main" / "assets" / "wiki" / "index.html"
+OUT_DIR = ROOT / "app" / "src" / "main" / "assets" / "wiki"
+OUT_IMG_DIR = OUT_DIR / "images"
+OUT_HTML = OUT_DIR / "index.html"
 
 PAGES = [
     ("home", "入门总览", "README.md"),
@@ -26,6 +29,19 @@ LINK_MAP = {
 }
 
 
+def copy_wiki_image(raw_src: str) -> str:
+    """Resolve relative image path from docs/wiki/, copy into assets/wiki/images/, and return relative asset src."""
+    if raw_src.startswith("http://") or raw_src.startswith("https://"):
+        return raw_src
+    src_path = (WIKI_DIR / raw_src).resolve()
+    if src_path.is_file():
+        OUT_IMG_DIR.mkdir(parents=True, exist_ok=True)
+        dst = OUT_IMG_DIR / src_path.name
+        shutil.copy2(src_path, dst)
+        return f"images/{src_path.name}"
+    return raw_src
+
+
 def format_inline(text: str) -> str:
     escaped = html.escape(text)
 
@@ -37,6 +53,14 @@ def format_inline(text: str) -> str:
         return f"\x00CODE{len(code_tokens) - 1}\x00"
 
     escaped = re.sub(r"`([^`]+)`", _save_code, escaped)
+
+    # Images ![alt](url) before links
+    def _img(m: re.Match[str]) -> str:
+        alt, raw_url = m.group(1), html.unescape(m.group(2))
+        resolved = html.escape(copy_wiki_image(raw_url))
+        return f'<img class="inline-img" src="{resolved}" alt="{alt}">'
+
+    escaped = re.sub(r"!\[([^\]]*)\]\(([^)]+)\)", _img, escaped)
 
     # Links [label](url)
     def _link(m: re.Match[str]) -> str:
@@ -97,6 +121,16 @@ def md_to_html(md: str) -> str:
         if hm:
             lvl = len(hm.group(1))
             out.append(f"<h{lvl}>{format_inline(hm.group(2).strip())}</h{lvl}>")
+            i += 1
+            continue
+
+        # Standalone image block ![alt](url)
+        img_m = re.match(r"^!\[([^\]]*)\]\(([^)]+)\)$", stripped)
+        if img_m:
+            alt_text = html.escape(img_m.group(1).strip())
+            resolved_src = html.escape(copy_wiki_image(img_m.group(2).strip()))
+            cap = f"<figcaption>{alt_text}</figcaption>" if alt_text else ""
+            out.append(f'<figure class="wiki-figure"><img src="{resolved_src}" alt="{alt_text}">{cap}</figure>')
             i += 1
             continue
 
@@ -313,24 +347,66 @@ def build() -> None:
     background: var(--warn-bg);
     color: var(--warn-text);
   }}
+  .wiki-figure {{
+    margin: 14px 0;
+    padding: 8px;
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    text-align: center;
+  }}
+  .wiki-figure img, .inline-img {{
+    display: block;
+    max-width: 100%;
+    width: 100%;
+    height: auto;
+    border-radius: 8px;
+  }}
+  .wiki-figure figcaption {{
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--sub);
+    line-height: 1.4;
+  }}
   .table-wrap {{
     overflow-x: auto;
-    margin: 10px 0;
+    -webkit-overflow-scrolling: touch;
+    margin: 12px 0;
     border: 1px solid var(--border);
     border-radius: 10px;
+    background: var(--surface);
   }}
   table {{
-    width: 100%;
+    width: max-content;
+    min-width: 100%;
     border-collapse: collapse;
     font-size: 12.5px;
+    line-height: 1.5;
   }}
   th, td {{
-    padding: 8px 10px;
+    padding: 9px 12px;
     border-bottom: 1px solid var(--border);
     text-align: left;
     vertical-align: top;
   }}
-  th {{ background: var(--code-bg); font-weight: 600; }}
+  th {{
+    background: var(--code-bg);
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--text);
+  }}
+  td {{
+    min-width: 84px;
+    max-width: 240px;
+    word-break: break-word;
+  }}
+  td:first-child {{
+    white-space: nowrap;
+    font-weight: 500;
+  }}
+  tbody tr:nth-child(even) {{
+    background: color-mix(in srgb, var(--code-bg) 45%, transparent);
+  }}
   tr:last-child td {{ border-bottom: none; }}
 </style>
 </head>
