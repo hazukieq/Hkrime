@@ -58,9 +58,12 @@ class LogFileTree(private val context: Context) : Timber.Tree() {
     }
 
     override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
+        if (priority <= Log.VERBOSE) return
         // release 包裡只留 INFO 以上：DEBUG/VERBOSE 有大量鍵盤布局調試輸出，
-        // 寫進文件會很快把 2MB 撐滿，對排障反而沒用（debug 包全留）。
+        // 寫進文件會很快把 2MB 撐滿，對排障反而沒用。
         if (!BuildConfig.DEBUG && priority < Log.INFO) return
+        // 正常運行期不需要高頻觸摸 / 鍵盤重繪 / 事件分發調試日誌（佔比 >80%）。
+        if (priority < Log.INFO && (message.contains("<TrimeInput>") || message.contains("<Event>"))) return
         val line = buildString(96) {
             append(timeFormat.format(System.currentTimeMillis()))
             append(' ')

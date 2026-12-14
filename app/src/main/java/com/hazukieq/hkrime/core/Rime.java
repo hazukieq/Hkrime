@@ -1347,7 +1347,9 @@ public class Rime {
     mOnMessage.set(Boolean.TRUE);
     try {
       final RimeEvent event = RimeEvent.create(message_type, message_value);
-      Timber.i("Notification: %s", event);
+      if (!(event instanceof RimeEvent.UnknownEvent)) {
+        Timber.i("Notification: %s", event);
+      }
       final Trime trime = Trime.getServiceOrNull();
       if (event instanceof RimeEvent.SchemaEvent) {
         initSchema();
