@@ -3310,7 +3310,7 @@ use_preset_vocabulary: true
 核仁儿	hak jin r	25000
 小肠	thiau cong	25000
 盲肠	mang cong	25000
-尿泡	nziau piau	25000
+尿鳔	nziau piau	25000
 骨头	gut teu	25000
 骨节	gut zet	25000
 肩胛骨	gen gap gut	25000
@@ -3677,7 +3677,7 @@ use_preset_vocabulary: true
 马镫	ma den	25000
 马索	ma thok	25000
 马笼头	ma lung teu	25000
-牛嘴篓	nziu zoi lui	25000
+牛嘴䉂	nziu zoi lui	25000
 牛索	nziu thok	25000
 牛鼻件	nziu pi ken	25000
 办笼	pan lung	25000
@@ -4012,7 +4012,7 @@ use_preset_vocabulary: true
 幼糠	jiu hong	25000
 二糠	nzi hong	25000
 糠头	hong teu	25000
-剩饭	jin fan	25000
+膡饭	jin fan	25000
 臭燶饭	ciu nung fan	25000
 白粥	pak zuk	25000
 肉粥	nziuk zuk	25000
@@ -4344,7 +4344,6 @@ use_preset_vocabulary: true
 火烧岭	fo sau liang	25000
 爆炸	pau za	25000
 停鲜	tin then	25000
-颠倒	diam dau	25000
 发霉	bot moi	25000
 黦绝绝	mut cet cet	25000
 脱色	tot thet	25000
@@ -4352,11 +4351,11 @@ use_preset_vocabulary: true
 拂尾	fit mui	25000
 着虫	cok cung	25000
 赞去赞转	zan si zan zon	25000
-喑水	qam sui	25000
+揞水	qam sui	25000
 暗湴	qam pan	25000
 寸壳	cun hok	25000
 寸皮	cun pi	25000
-褪皮	tun pi	25000
+蜕皮	tun pi	25000
 结网	get mong	25000
 结窦	get deu	25000
 到草	dau cau	25000
