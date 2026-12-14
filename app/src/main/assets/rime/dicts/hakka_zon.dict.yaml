@@ -704,7 +704,7 @@ use_preset_vocabulary: true
 肉水	nziuk sui	25000
 寒毛	hon mau	25000
 骨浆	gut ziong	25000
-掩肋骨	jam thak gut	25000
+掩析骨	jam thak gut	25000
 眼泪水	ngan lui sui	25000
 眼泪水	ngan lu sui	25000
 鼻齈	pi nung	25000
@@ -1412,8 +1412,6 @@ use_preset_vocabulary: true
 冇係	mau he	25000
 人家	ngh ga	25000
 人家家人	ngh ga ka nzin	25000
-鱼家	ngh ga	25000
-鱼家家人	ngh ga ka nzin	25000
 咁样子	gam nziong zu	500000
 哪样	nai jong	500000
 真架係	zin ga he	25000
@@ -2931,7 +2929,7 @@ use_preset_vocabulary: true
 水头	sui teu	25000
 泉水	can sui	25000
 蒸馏水	zin liu sui	25000
-泥浆	nai ciong	25000
+泥浆	nai ziong	25000
 平托	piang tok	25000
 石头	sak teu	25000
 沙滩	tha tan	25000
@@ -3519,7 +3517,7 @@ use_preset_vocabulary: true
 棚顶	pang dang	25000
 二架棚	nzi ga pang	25000
 瓦镜	nga giang	25000
-狗窦	geu loi	25000
+狗垒	geu loi	25000
 拖窿	to lung	25000
 马蹄凹	ma tai ngap	25000
 天花板	ten fa ban	25000
@@ -4616,7 +4614,7 @@ use_preset_vocabulary: true
 四方	thi fong	25000
 鸡窦窝	gai deu vo	25000
 滑儿	vat r	25000
-精实	zin gak	25000
+精格	zin gak	25000
 零利	lang li	25000
 好多	hau do	25000
 暖暖	non non	25000
@@ -4691,7 +4689,7 @@ use_preset_vocabulary: true
 淡绿	tam luk	25000
 灰白	foi pak	25000
 死鱼白	thi ngh pak	25000
-白雪雪	pak thut thut	25000
+白率率	pak thut thut	25000
 漂白	piau pak	25000
 灰色	foi thet	25000
 肉色	nziuk thet	25000
@@ -4743,7 +4741,7 @@ use_preset_vocabulary: true
 半桶	ban tung	25000
 大边	tai ben	25000
 堀儿	kut r	25000
-阵儿	than r	25000
+散儿	than r	25000
 路儿	lu r	25000
 枕儿	zim r	25000
 撮儿	dap r	25000
