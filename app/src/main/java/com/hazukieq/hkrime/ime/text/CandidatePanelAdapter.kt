@@ -176,8 +176,7 @@ class CandidatePanelAdapter(
     private var subColor: Int = withAlpha(commentColor, 0.72f)
     private var tileColor: Int = surfaceOf(canvas, ink)
     private var tileBorderColor: Int = withAlpha(ink, 0.12f)
-    private var openccMarkColor: Int = 0xFFD97706.toInt()
-    private var openccBorderColor: Int = withAlpha(openccMarkColor, 0.72f)
+    private var isDarkSurface: Boolean = false
     private var rippleColor: Int = withAlpha(ink, 0.12f)
     private var wordTypeface: Typeface = Typeface.DEFAULT
 
@@ -228,10 +227,9 @@ class CandidatePanelAdapter(
         tileColor = if (keyBack != null && keyBack != canvas) keyBack else surfaceOf(canvas, ink)
         // Material 3 表面層次靠底色對比承載，描邊僅保留極輕微輪廓（不搶主視覺）。
         val isDark = androidx.core.graphics.ColorUtils.calculateLuminance(canvas) < 0.4
+        isDarkSurface = isDark
         tileBorderColor = keyBorder?.let { withAlpha(it, if (isDark) 0.28f else 0.42f) }
             ?: withAlpha(ink, 0.08f)
-        openccMarkColor = if (isDark) 0xFFFBBF24.toInt() else 0xFFD97706.toInt()
-        openccBorderColor = withAlpha(openccMarkColor, if (isDark) 0.78f else 0.72f)
         rippleColor = withAlpha(ink, 0.12f)
         wordTypeface = cfg?.getFont("candidate_font") ?: Typeface.DEFAULT
         hideComment = runCatching { Rime.getOption("_hide_comment") }.getOrDefault(false)
@@ -353,7 +351,7 @@ class CandidatePanelAdapter(
         inner.addView(comment)
         val dotShape = GradientDrawable().apply {
             this.shape = GradientDrawable.OVAL
-            setColor(openccMarkColor)
+            setColor(CandidateRewriteBadge.accentColorForDark(isDarkSurface))
         }
         val dot = View(context).apply {
             background = dotShape
@@ -422,14 +420,17 @@ class CandidatePanelAdapter(
             return
         }
         holder.shape.setColor(tileColor)
-        if (item.openccModified) {
-            holder.shape.setStroke(borderWidth, openccBorderColor, openccDashWidth, openccDashGap)
-            holder.dotShape.setColor(openccMarkColor)
-            holder.dot.visibility = View.VISIBLE
-        } else {
-            holder.shape.setStroke(borderWidth, tileBorderColor)
-            holder.dot.visibility = View.GONE
-        }
+        CandidateRewriteBadge.applyPanelTile(
+            shape = holder.shape,
+            dotShape = holder.dotShape,
+            dotView = holder.dot,
+            isModified = item.openccModified,
+            isDark = isDarkSurface,
+            borderWidth = borderWidth,
+            defaultBorderColor = tileBorderColor,
+            dashWidth = openccDashWidth,
+            dashGap = openccDashGap,
+        )
         holder.ripple.setColor(ColorStateList.valueOf(rippleColor))
         holder.word.setTextSize(TypedValue.COMPLEX_UNIT_PX, wordSize)
         holder.word.setTextColor(wordColor)

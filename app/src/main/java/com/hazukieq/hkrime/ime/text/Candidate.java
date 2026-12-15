@@ -148,7 +148,6 @@ public class Candidate extends View {
   private final TextPaint ellipsizePaint = new TextPaint();
   private final Paint symbolPaint;
   private final Paint commentPaint;
-  private final Paint openccDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private Typeface candidateFont, symbolFont, commentFont;
   private int candidateTextColor, hilitedCandidateTextColor;
   private int commentTextColor, hilitedCommentTextColor;
@@ -242,7 +241,6 @@ public class Candidate extends View {
 
     separatorPaint = new Paint();
     separatorPaint.setColor(Color.BLACK);
-    openccDotPaint.setStyle(Paint.Style.FILL);
 
     graphicUtils = new GraphicUtils(context);
 
@@ -508,7 +506,13 @@ public class Candidate extends View {
       candidatePaint.setColor(highlighted ? hilitedCandidateTextColor : candidateTextColor);
       graphicUtils.drawText(canvas, word, wordX, wordY, candidatePaint, candidateFont);
       if (openccModified) {
-        drawOpenccMarker(canvas, geom, wordY, highlighted);
+        CandidateRewriteBadge.drawBarDot(
+            canvas,
+            geom,
+            wordY + candidatePaint.ascent(),
+            candidatePadding,
+            dp(),
+            highlighted ? hilitedCandidateTextColor : candidateTextColor);
       }
       canvas.restore();
 
@@ -576,21 +580,6 @@ public class Candidate extends View {
 
     // 底部 1px 精致分割线，清晰区分候选栏与键盘区
     canvas.drawRect(0f, h - Math.max(1f, 0.5f * dp()), getWidth(), h, separatorPaint);
-  }
-
-  /** OpenCC 改寫候選的輕標記：固定候選欄僅保留右上角微角標圓點（無橫向佔位）。 */
-  private void drawOpenccMarker(Canvas canvas, Rect geom, float wordY, boolean highlighted) {
-    final float d = dp();
-    final int refInk = highlighted ? hilitedCandidateTextColor : candidateTextColor;
-    final int markColor =
-        ColorUtils.calculateLuminance(refInk) > 0.5 ? 0xFFFBBF24 : 0xFFD97706;
-    openccDotPaint.setColor(ColorUtils.setAlphaComponent(markColor, 235));
-
-    final float dotR = 2.3f * d;
-    final float dotX = geom.right - Math.max(5.5f * d, candidatePadding * 0.6f);
-    final float dotY =
-        Math.max(geom.top + 5.5f * d, wordY + candidatePaint.ascent() + 2.0f * d);
-    canvas.drawCircle(dotX, dotY, dotR, openccDotPaint);
   }
 
   /**

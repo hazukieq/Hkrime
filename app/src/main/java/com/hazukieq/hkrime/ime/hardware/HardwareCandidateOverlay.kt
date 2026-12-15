@@ -466,9 +466,6 @@ class HardwareCandidateOverlay(
             style = Paint.Style.STROKE
             strokeWidth = underlineStroke
         }
-        private val openccDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
-        }
         private val limitHintPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = spf(11f)
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
@@ -964,15 +961,15 @@ class HardwareCandidateOverlay(
                     }
 
                     if (slotOpenccModified[i]) {
-                        val markColor = if (ColorUtils.calculateLuminance(primaryInk) > 0.5) {
-                            0xFFFBBF24.toInt()
-                        } else {
-                            0xFFD97706.toInt()
-                        }
-                        openccDotPaint.color = ColorUtils.setAlphaComponent(markColor, 235)
-                        val dotX = (x + txtW + dpf(3f)).coerceAtMost(r.right - dpf(4f))
-                        val dotY = (candBaseline + candFm.ascent + dpf(2f)).coerceAtLeast(r.top + dpf(4f))
-                        canvas.drawCircle(dotX, dotY, dpf(2f), openccDotPaint)
+                        com.hazukieq.hkrime.ime.text.CandidateRewriteBadge.drawOverlayDot(
+                            canvas = canvas,
+                            slotRight = r.right,
+                            slotTop = r.top,
+                            textRightX = x + txtW,
+                            textTopY = candBaseline + candFm.ascent,
+                            dp = dpf(1f),
+                            refInk = primaryInk,
+                        )
                     }
 
                     val cmt = slotComments[i]

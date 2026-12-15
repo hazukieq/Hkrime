@@ -517,18 +517,18 @@ class HardwareMenuOverlay(
             }
             hintView?.text = "←→ / [ ] 切页 · ↑↓ 选 · Enter/1-9 换色 · Esc 关"
         } else {
-            val guideItems = listOf(
-                "连物理键盘+开接手；12键自动软键盘" to "仅26键",
-                "单击切换中/英文并弹出状态胶囊" to "Shift",
-                "数字选词；空格/回车上屏高亮词" to "1-9 / Space",
-                "←→移编码光标；↑↓选词；-=翻页" to "←→ / ↑↓",
-                "超48键暂停追加并在顶部琥珀提示" to "48键上限",
-                "候选右上琥珀圆点＝OpenCC转换词" to "圆点标记",
-                "符号与表情（[ ]/-=切分类/方向键选）" to "Ctrl+Shift+,",
-                "剪切板历史（↑↓/1-9贴/P置顶/Del删）" to "Ctrl+Shift+.",
-                "外设菜单（←→/[ ]切页/Space启停）" to "Ctrl+Shift+?",
-                "完整条款：设置 → 物理键盘 → 说明书" to "详细说明",
-            )
+            val guideItems = buildList {
+                add("连物理键盘+开接手；12键自动软键盘" to "仅26键")
+                add("单击切换中/英文并弹出状态胶囊" to "Shift")
+                add("数字选词；空格/回车上屏高亮词" to "1-9 / Space")
+                add("←→移编码光标；↑↓选词；-=翻页" to "←→ / ↑↓")
+                add("超48键暂停追加并在顶部琥珀提示" to "48键上限")
+                com.hazukieq.hkrime.ime.text.CandidateRewriteBadge.legendEntryOrNull()?.let { add(it) }
+                add("符号与表情（[ ]/-=切分类/方向键选）" to "Ctrl+Shift+,")
+                add("剪切板历史（↑↓/1-9贴/P置顶/Del删）" to "Ctrl+Shift+.")
+                add("外设菜单（←→/[ ]切页/Space启停）" to "Ctrl+Shift+?")
+                add("完整条款：设置 → 物理键盘 → 说明书" to "详细说明")
+            }
             guideItems.forEachIndexed { idx, (desc, keyBadge) ->
                 built.add(
                     MenuRow(
