@@ -708,8 +708,8 @@ class HardwareKeyboardController(
             return menuOverlay.handleKeyDown(event)
         }
 
-        // 修飾鍵（含 Shift_L / Shift_R）：直傳給 librime ascii_composer
-        if (Key.isTrimeModifierKey(keyCode)) {
+        // 修飾鍵與 CapsLock（Shift_L / Shift_R / Caps_Lock 等）：直傳給 librime ascii_composer
+        if (isAsciiSwitchKey(keyCode)) {
             if (event.repeatCount == 0) {
                 val rimeEvent = Event.getRimeEvent(keyCode, 0)
                 sendEngineKey(rimeEvent, refreshIfHandled = true)
@@ -752,6 +752,14 @@ class HardwareKeyboardController(
         val handled = sendEngineKey(rimeEvent, refreshIfHandled = true)
         if (handled) {
             consumedDownKeys.add(keyCode)
+        } else if ((candidateOverlay.isShowing || Rime.isComposing()) && event.unicodeChar in 0x20..0x7E) {
+            // 可列印字符直通宿主（如 CapsLock/Shift 切入英文直出態）：若仍有殘留組字或候選懸窗，立即清理並收起。
+            synchronized(Rime.ENGINE_LOCK) {
+                if (Rime.isComposing()) {
+                    Rime.clearComposition()
+                }
+            }
+            service.updateComposing()
         }
         return handled
     }
@@ -767,13 +775,13 @@ class HardwareKeyboardController(
         if (isSystemIgnoredKey(keyCode)) return false
         if (!composable) return false
 
-        if (Key.isTrimeModifierKey(keyCode)) {
+        if (isAsciiSwitchKey(keyCode)) {
             val prevAscii = Rime.isAsciiMode()
             val prevComposing = Rime.isComposing()
             val rimeEvent = Event.getRimeEvent(keyCode, Rime.META_RELEASE_ON)
             val handled = sendEngineKey(rimeEvent, refreshIfHandled = false)
             val newAscii = Rime.isAsciiMode()
-            if (handled || prevComposing != Rime.isComposing()) {
+            if (handled || prevComposing != Rime.isComposing() || newAscii != prevAscii) {
                 service.updateComposing()
             }
             if (newAscii != prevAscii && !Rime.isComposing()) {
@@ -1243,6 +1251,9 @@ class HardwareKeyboardController(
 
     private fun hasCtrlOrAlt(event: KeyEvent): Boolean =
         event.isCtrlPressed || event.isAltPressed
+
+    private fun isAsciiSwitchKey(keyCode: Int): Boolean =
+        Key.isTrimeModifierKey(keyCode) || keyCode == KeyEvent.KEYCODE_CAPS_LOCK
 
     private fun isSystemIgnoredKey(keyCode: Int): Boolean = when (keyCode) {
         KeyEvent.KEYCODE_MENU,
