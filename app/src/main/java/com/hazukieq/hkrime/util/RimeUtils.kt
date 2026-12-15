@@ -35,6 +35,9 @@ object RimeUtils {
             val t0 = System.nanoTime()
             Rime.destroy()
             val t1 = System.nanoTime()
+            if (full) {
+                com.hazukieq.hkrime.data.opencc.OpenccModule.deployIfEnabled()
+            }
             Rime.get(context, full)
             val t2 = System.nanoTime()
             Timber.i(

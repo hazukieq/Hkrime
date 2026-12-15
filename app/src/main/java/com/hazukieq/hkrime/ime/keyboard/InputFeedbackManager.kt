@@ -27,7 +27,7 @@ class InputFeedbackManager(
             vibrator = ims.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
             audioManager = ims.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         } catch (e: Exception) {
-            e.printStackTrace()
+            timber.log.Timber.w(e, "InputFeedbackManager init failed")
         }
     }
 

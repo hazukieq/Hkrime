@@ -235,10 +235,25 @@ if [ "$EXTRA_N" -gt 0 ]; then
   [ "$EXTRA_N" -gt 40 ] && echo "  ... 共 $EXTRA_N 个" >&2
 fi
 
+# ---------------------------------------------------------------------------
+# 4) 守衛：禁止 rime-jni/glue/*.cc 直接調用 JNI Modified UTF-8 API
+#    （必須統一經由 jni-utils.h 的 Utf8ToJString / JStringToUtf8 / ScopedUtfChars）
+# ---------------------------------------------------------------------------
+GLUE_DIR="$REPO_ROOT/../rime-jni/glue"
+if [ -d "$GLUE_DIR" ]; then
+  BAD_UTF="$(grep -rnE '\b(NewStringUTF|GetStringUTFChars)\b' "$GLUE_DIR"/*.cc 2>/dev/null || true)"
+  if [ -n "$BAD_UTF" ]; then
+    echo >&2
+    echo "!! 禁止在 rime-jni/glue/*.cc 直接調用 NewStringUTF / GetStringUTFChars（會導致 4 字節漢字/Emoji 閃退或亂碼）:" >&2
+    printf '%s\n' "$BAD_UTF" | sed 's/^/  BAD_UTF /' >&2
+    rc=1
+  fi
+fi
+
 echo
 if [ "$rc" -eq 0 ]; then
-  echo "OK: JNI 符号契约一致（$EXPECTED_N 个声明全部导出，无旧包名残留）"
+  echo "OK: JNI 符号契约一致（$EXPECTED_N 个声明全部导出，无旧包名残留，无裸 Modified UTF-8 调用）"
 else
-  echo "FAILED: JNI 符号契约不一致（缺失 $MISSING_N，旧包名 $LEGACY_N）" >&2
+  echo "FAILED: JNI 校验失败（缺失 $MISSING_N，旧包名 $LEGACY_N）" >&2
 fi
 exit "$rc"

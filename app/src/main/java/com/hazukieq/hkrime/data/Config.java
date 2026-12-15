@@ -143,7 +143,7 @@ public class Config {
       try {
         new File(sharedDataDir, defaultCustom).createNewFile();
       } catch (IOException e) {
-        e.printStackTrace();
+        Timber.w(e, "create default.custom.yaml failed");
       }
     }
     // 從 /sdcard/rime 補充用戶學習數據，來源目錄保持只讀。
@@ -304,7 +304,7 @@ public class Config {
         }
       }
     } catch (Exception e) {
-      e.printStackTrace();
+      Timber.w(e, "copyFileOrDir failed: %s", path);
       return false;
     }
     return true;
@@ -325,7 +325,7 @@ public class Config {
       }
       out.flush();
     } catch (IOException e) {
-      e.printStackTrace();
+      Timber.w(e, "copyFile failed: %s", fileName);
     }
   }
 
@@ -1139,8 +1139,7 @@ public class Config {
         }
         if (s.matches("(0x|#)?[a-f0-9]+")) return Color.parseColor(s.replace("0x", "#"));
       } catch (Exception e) {
-        Timber.e("getColorRealValue() unknown color, %s ; object %s", s, object);
-        e.printStackTrace();
+        Timber.e(e, "getColorRealValue() unknown color, %s ; object %s", s, object);
       }
     }
 

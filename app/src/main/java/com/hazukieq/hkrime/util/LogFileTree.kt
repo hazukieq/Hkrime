@@ -24,7 +24,7 @@ import java.util.Locale
  * 這裡刻意不依賴 Timber 的 DebugTree：release 包只 plant 本 Tree（INFO 以上也會落盤），
  * 而排障最需要的是 INFO。
  */
-class LogFileTree(private val context: Context) : Timber.Tree() {
+class LogFileTree(private val context: Context) : Timber.DebugTree() {
 
     companion object {
         private const val FLUSH_THRESHOLD = 60
@@ -55,6 +55,12 @@ class LogFileTree(private val context: Context) : Timber.Tree() {
 
     init {
         instance = this
+    }
+
+    override fun isLoggable(tag: String?, priority: Int): Boolean {
+        if (priority <= Log.VERBOSE) return false
+        if (!BuildConfig.DEBUG && priority < Log.INFO) return false
+        return true
     }
 
     override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {

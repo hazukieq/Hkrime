@@ -84,12 +84,11 @@ import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.zip.Inflater;
 
-import kotlin.jvm.Synchronized;
 import timber.log.Timber;
 
 /** {@link InputMethodService 輸入法}主程序 */
 public class Trime extends LifecycleInputMethodService {
-  private static Trime self = null;
+  private static volatile Trime self = null;
 
   @NonNull
   private AppPrefs getPrefs() {
@@ -124,7 +123,7 @@ public class Trime extends LifecycleInputMethodService {
   public CopyOnWriteArrayList<EventListener> eventListeners = new CopyOnWriteArrayList<>();
   public InputMethodManager imeManager = null;
   public InputFeedbackManager inputFeedbackManager = null; // 效果管理器
-  private IntentReceiver mIntentReceiver = null;
+  @Nullable private android.os.MessageQueue.IdleHandler pendingWarmupIdleHandler = null;
 
   private boolean isWindowShown = false; // 键盘窗口是否已显示
 
@@ -153,14 +152,13 @@ public class Trime extends LifecycleInputMethodService {
 
   private com.hazukieq.hkrime.ime.hardware.HardwareKeyboardController hardwareKeyboardController;
 
-  @Synchronized
   @NonNull
   public static Trime getService() {
-    assert self != null;
-    return self;
+    final Trime svc = self;
+    assert svc != null;
+    return svc;
   }
 
-  @Synchronized
   @Nullable
   public static Trime getServiceOrNull() {
     return self;
@@ -171,7 +169,7 @@ public class Trime extends LifecycleInputMethodService {
       self = this;
       textInputManager = TextInputManager.Companion.getInstance();
     } catch (Exception e) {
-      e.fillInStackTrace();
+      Timber.e(e, "Trime constructor init failed");
     }
   }
 
@@ -179,12 +177,13 @@ public class Trime extends LifecycleInputMethodService {
   public void onWindowShown() {
     super.onWindowShown();
     if (isWindowShown) {
-      Timber.i("Ignoring (is already shown)");
+      Timber.d("Ignoring (is already shown)");
       return;
     } else {
-      Timber.i("onWindowShown...");
+      Timber.d("onWindowShown...");
     }
     isWindowShown = true;
+    com.hazukieq.hkrime.core.multikey.MultiKeyController.warmupAfterIdle();
     if (isHardwareKeyboardModeActive()) {
       getHardwareController().onHostWindowShown();
     }
@@ -194,18 +193,15 @@ public class Trime extends LifecycleInputMethodService {
 
   @Override
   public void onWindowHidden() {
-    String methodName =
-        "\t<TrimeInit>\t" + Thread.currentThread().getStackTrace()[2].getMethodName() + "\t";
-    Timber.d(methodName);
     super.onWindowHidden();
-    Timber.d("%ssuper finish", methodName);
     if (!isWindowShown) {
-      Timber.i("Ignoring (is already hidden)");
+      Timber.d("Ignoring (is already hidden)");
       return;
     } else {
-      Timber.i("onWindowHidden...");
+      Timber.d("onWindowHidden...");
     }
     isWindowShown = false;
+    com.hazukieq.hkrime.core.multikey.MultiKeyController.noteWindowHidden();
     if (hardwareKeyboardController != null) {
       hardwareKeyboardController.onHostWindowHidden();
     }
@@ -232,7 +228,7 @@ public class Trime extends LifecycleInputMethodService {
         textInputManager.setShouldUpdateRimeOption(false);
       }
     } catch (Exception e) {
-      e.printStackTrace();
+      Timber.w(e, "updateRimeOption failed");
       return false;
     }
     return true;
@@ -252,12 +248,13 @@ public class Trime extends LifecycleInputMethodService {
     // UI 先行：任何模式（含外設物理鍵盤與觸屏）都不在 onCreate 提前啟動 TwelveKeyPreedit / Rime / NeuralLM，
     // 讓首幀繪製獨佔 CPU 與磁盤帶寬，首幀落地後再由 schedulePostFirstFrameWarmup() 統一預熱。
 
-    StrictMode.setVmPolicy(
-        new StrictMode.VmPolicy.Builder(StrictMode.getVmPolicy())
-            .detectLeakedClosableObjects()
-            .build());
-    String methodName =
-        "\t<TrimeInit>\t" + Thread.currentThread().getStackTrace()[2].getMethodName() + "\t";
+    if (com.hazukieq.hkrime.BuildConfig.DEBUG) {
+      StrictMode.setVmPolicy(
+          new StrictMode.VmPolicy.Builder(StrictMode.getVmPolicy())
+              .detectLeakedClosableObjects()
+              .build());
+    }
+    final String methodName = "\t<TrimeInit>\tonCreate\t";
     Timber.d(methodName);
     // MUST WRAP all code within Service onCreate() in try..catch to prevent any crash loops
     try {
@@ -278,7 +275,7 @@ public class Trime extends LifecycleInputMethodService {
         }
 
       } catch (Exception e) {
-        e.printStackTrace();
+        Timber.e(e, "Trime.onCreate init failed");
         super.onCreate();
         return;
       }
@@ -313,20 +310,26 @@ public class Trime extends LifecycleInputMethodService {
 
   public void pasteByChar() {
     final ClipboardManager clipBoard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+    if (clipBoard == null) return;
     final ClipData clipData = clipBoard.getPrimaryClip();
+    if (clipData == null || clipData.getItemCount() <= 0) return;
 
     final ClipData.Item item = clipData.getItemAt(0);
     if (item == null) return;
 
-    final String text = item.coerceToText(self).toString();
-    commitTextByChar(text);
+    final CharSequence text = item.coerceToText(this);
+    if (text != null && text.length() > 0) {
+      commitTextByChar(text.toString());
+    }
   }
 
   public void invalidate() {
-    Rime.get(this);
+    if (!Rime.isInitialized()) {
+      schedulePostFirstFrameWarmup();
+    }
     getImeConfig().destroy();
     reset();
-    textInputManager.setShouldUpdateRimeOption(true);
+    if (textInputManager != null) textInputManager.setShouldUpdateRimeOption(true);
   }
 
   private void hideCompositionView() {
@@ -361,7 +364,9 @@ public class Trime extends LifecycleInputMethodService {
     Timber.i(
         "update KeyboardPadding: Trime.loadBackground, padding= %s %s %s, orientation=%s",
         padding[0], padding[1], padding[2], orientation);
-    mainKeyboardView.setPadding(padding[0], 0, padding[1], padding[2]);
+    if (mainKeyboardView != null) {
+      mainKeyboardView.setPadding(padding[0], 0, padding[1], padding[2]);
+    }
 
     final Drawable inputRootBackground = mConfig.getDrawable_("root_background");
     if (inputRootBackground != null) {
@@ -388,7 +393,7 @@ public class Trime extends LifecycleInputMethodService {
     if (mCandidateRoot != null) {
       loadBackground();
       mCandidateRoot.setVisibility(!Rime.getOption("_hide_candidate") ? View.VISIBLE : View.GONE);
-      mCandidate.reset(this);
+      if (mCandidate != null) mCandidate.reset(this);
       if (touchPreeditPopupWindow != null) {
         touchPreeditPopupWindow.reset(getImeConfig(), getPrefs().getKeyboard().getPopupWindowEnabled());
       }
@@ -419,7 +424,6 @@ public class Trime extends LifecycleInputMethodService {
       return;
     }
     reset();
-    getImeConfig().initCurrentColors();
     setNavBarColor();
     textInputManager.setShouldUpdateRimeOption(true); // 不能在Rime.onMessage中調用set_option，會卡死
     bindKeyboardToInputView();
@@ -482,15 +486,21 @@ public class Trime extends LifecycleInputMethodService {
   @Override
   public void onDestroy() {
     mainUiHandler.removeCallbacksAndMessages(null);
+    if (pendingWarmupIdleHandler != null) {
+      Looper.myQueue().removeIdleHandler(pendingWarmupIdleHandler);
+      pendingWarmupIdleHandler = null;
+    }
     if (codeLimitToast != null) {
       codeLimitToast.cancel();
       codeLimitToast = null;
     }
-    if (mIntentReceiver != null) mIntentReceiver.unregisterReceiver(this);
-    mIntentReceiver = null;
     if (inputFeedbackManager != null) inputFeedbackManager.destroy();
     inputFeedbackManager = null;
     inputRootBinding = null;
+    mainKeyboardView = null;
+    mCandidate = null;
+    mCandidateRoot = null;
+    keyboardSwitcher = null;
     if (touchPreeditPopupWindow != null) {
       touchPreeditPopupWindow.destroy();
       touchPreeditPopupWindow = null;
@@ -504,18 +514,19 @@ public class Trime extends LifecycleInputMethodService {
     windowContextDisplayId = Display.INVALID_DISPLAY;
     imeManager = null;
 
-    if (getPrefs().getOther().getDestroyOnQuit()) {
-      Rime.destroy();
-      getImeConfig().destroy();
-      System.exit(0); // 清理內存
-    }
     for (EventListener listener : eventListeners) {
       if (listener != null) listener.onDestroy();
     }
     eventListeners.clear();
+    if (getPrefs().getOther().getDestroyOnQuit()) {
+      Rime.destroy();
+      getImeConfig().destroy();
+    }
     super.onDestroy();
 
-    self = null;
+    if (self == this) {
+      self = null;
+    }
   }
 
   @Override
@@ -664,7 +675,9 @@ public class Trime extends LifecycleInputMethodService {
     // 觸屏路徑下 Rime.get() 已在 onCreate -> Config.prepareRime 投遞至後台 RimeEngineExecutor，
     // 這裡不再同步阻塞，讓視圖 inflate 與引擎初始化 / KenLM mmap 真正並行執行。
     if (isHardwareKeyboardModeActive()) {
-      Rime.get(this);
+      if (!Rime.isInitialized()) {
+        schedulePostFirstFrameWarmup();
+      }
       showingHardwareCanvas = true;
       return getHardwareController().createCanvasView();
     }
@@ -749,8 +762,7 @@ public class Trime extends LifecycleInputMethodService {
               () -> {
                 Rime.get(appCtx, false);
                 com.hazukieq.hkrime.core.panel.NeuralLmReranker.ensureLoadedAsync(null);
-                new android.os.Handler(android.os.Looper.getMainLooper())
-                    .post(Trime::onAsyncEngineReady);
+                mainUiHandler.post(Trime::onAsyncEngineReady);
               });
           com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.INSTANCE.initAsync(appCtx);
         };
@@ -758,13 +770,16 @@ public class Trime extends LifecycleInputMethodService {
     if (anchor != null) {
       // 等首幀 layout + draw 提交到 Choreographer 之後，主線程首個 idle 再觸發
       anchor.post(
-          () ->
-              android.os.Looper.myQueue()
-                  .addIdleHandler(
-                      () -> {
-                        startWarmup.run();
-                        return false;
-                      }));
+          () -> {
+            final android.os.MessageQueue.IdleHandler handler =
+                () -> {
+                  pendingWarmupIdleHandler = null;
+                  startWarmup.run();
+                  return false;
+                };
+            pendingWarmupIdleHandler = handler;
+            android.os.Looper.myQueue().addIdleHandler(handler);
+          });
     } else {
       startWarmup.run();
     }
@@ -801,9 +816,6 @@ public class Trime extends LifecycleInputMethodService {
           "onAsyncEngineReady: rebind keyboard for schema=%s (configSchema=%s)",
           liveSchema, svc.getImeConfig().getSchemaId());
       svc.initKeyboard();
-      if (svc.mainKeyboardView != null) {
-        svc.bindKeyboardToInputView();
-      }
     }
     svc.updateRimeOption();
     final Boolean pendingAscii = svc.pendingAsciiModeAfterWarmup;
@@ -817,7 +829,9 @@ public class Trime extends LifecycleInputMethodService {
   public void onStartInputView(EditorInfo attribute, boolean restarting) {
     super.onStartInputView(attribute, restarting);
     if (isHardwareKeyboardModeActive()) {
-      Rime.get(this);
+      if (!Rime.isInitialized()) {
+        schedulePostFirstFrameWarmup();
+      }
       ensureHardwareCanvasIfActive();
       getHardwareController().onStartInputView(attribute, getCurrentInputConnection(), restarting);
       return;
@@ -853,11 +867,11 @@ public class Trime extends LifecycleInputMethodService {
       int nightModeFlags =
           getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
       if (setDarkMode(nightModeFlags == Configuration.UI_MODE_NIGHT_YES)) {
-        Timber.i("dark mode changed");
+        Timber.d("dark mode changed");
         initKeyboardDarkMode(darkMode);
-      } else Timber.i("dark mode not changed");
+      } else Timber.d("dark mode not changed");
     } else {
-      Timber.i("auto dark off");
+      Timber.d("auto dark off");
     }
 
     for (EventListener listener : eventListeners) {
@@ -882,7 +896,7 @@ public class Trime extends LifecycleInputMethodService {
       case InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD:
       case InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS:
       case InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD:
-        Timber.i(
+        Timber.d(
             "EditorInfo: private;"
                 + " packageName="
                 + attribute.packageName
@@ -901,7 +915,7 @@ public class Trime extends LifecycleInputMethodService {
         break;
 
       default:
-        Timber.i(
+        Timber.d(
             "EditorInfo: normal;"
                 + " packageName="
                 + attribute.packageName
@@ -921,7 +935,7 @@ public class Trime extends LifecycleInputMethodService {
         if ((attribute.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)
             == EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) {
           //  应用程求以隐身模式打开键盘应用程序
-          Timber.i("EditorInfo: normal -> private, IME_FLAG_NO_PERSONALIZED_LEARNING");
+          Timber.d("EditorInfo: normal -> private, IME_FLAG_NO_PERSONALIZED_LEARNING");
         } else {
         }
     }
@@ -1032,7 +1046,7 @@ public class Trime extends LifecycleInputMethodService {
 
   public boolean onRimeKey(int[] event) {
     updateRimeOption();
-    // todo 改为异步处理按键事件、刷新UI
+    final boolean ret;
     synchronized (Rime.ENGINE_LOCK) {
       if (event != null
           && event.length >= 2
@@ -1047,10 +1061,11 @@ public class Trime extends LifecycleInputMethodService {
         }
       }
       textInputManager.beforeTwelveKeyEngineKey(event);
-      final boolean ret = Rime.onKey(event);
-      activeEditorInstance.commitRimeText();
-      return ret;
+      ret = Rime.onKey(event);
     }
+    // InputConnection Binder IPC 與 UI 刷新必須在 ENGINE_LOCK 外執行，避免宿主編輯器卡頓鎖死後台引擎線程。
+    activeEditorInstance.commitRimeText();
+    return ret;
   }
 
   private boolean composeEvent(@NonNull KeyEvent event) {
@@ -1146,13 +1161,6 @@ public class Trime extends LifecycleInputMethodService {
     } else if (keyCode == KeyEvent.KEYCODE_BACK) {
       keyCode = KeyEvent.KEYCODE_ESCAPE; // 返回鍵清屏
     }
-    if (event.getAction() == KeyEvent.ACTION_DOWN
-        && event.isCtrlPressed()
-        && event.getRepeatCount() == 0
-        && !KeyEvent.isModifierKey(keyCode)) {
-      if (hookKeyboard(keyCode, event.getMetaState())) return true;
-    }
-
     final int unicodeChar = event.getUnicodeChar();
     final String s = String.valueOf((char) unicodeChar);
     final int i = Event.getClickCode(s);
@@ -1226,8 +1234,6 @@ public class Trime extends LifecycleInputMethodService {
       Timber.d(
           "\t<TrimeInput>\thandleKey()\trimeProcess, keycode=%d, metaState=%d",
           keyEventCode, metaState);
-    } else if (hookKeyboard(keyEventCode, metaState)) {
-      Timber.d("\t<TrimeInput>\thandleKey()\thookKeyboard, keycode=%d", keyEventCode);
     } else if (performEnter(keyEventCode) || handleBack(keyEventCode)) {
       // 处理返回键（隐藏软键盘）和回车键（换行）
       // todo 确认是否有必要单独处理回车键？是否需要把back和escape全部占用？
@@ -1256,115 +1262,6 @@ public class Trime extends LifecycleInputMethodService {
     return false;
   }
 
-  private boolean hookKeyboard(int code, int mask) { // 編輯操作
-    final @Nullable InputConnection ic = getCurrentInputConnection();
-    if (ic == null) return false;
-    if (Event.hasModifier(mask, KeyEvent.META_CTRL_ON)) {
-
-      if (VERSION.SDK_INT >= VERSION_CODES.M) {
-        if (false) {
-          switch (code) {
-            case KeyEvent.KEYCODE_Y:
-              return ic.performContextMenuAction(android.R.id.redo);
-            case KeyEvent.KEYCODE_Z:
-              return ic.performContextMenuAction(android.R.id.undo);
-          }
-        }
-      }
-      switch (code) {
-        case KeyEvent.KEYCODE_A:
-          if (false)
-            return ic.performContextMenuAction(android.R.id.selectAll);
-          return false;
-        case KeyEvent.KEYCODE_X:
-          if (false) {
-            ExtractedTextRequest etr = new ExtractedTextRequest();
-            etr.token = 0;
-            ExtractedText et = ic.getExtractedText(etr, 0);
-            if (et != null) {
-              if (et.selectionEnd - et.selectionStart > 0)
-                return ic.performContextMenuAction(android.R.id.cut);
-            }
-          }
-          Timber.i("hookKeyboard cut fail");
-          return false;
-        case KeyEvent.KEYCODE_C:
-          if (false) {
-            ExtractedTextRequest etr = new ExtractedTextRequest();
-            etr.token = 0;
-            ExtractedText et = ic.getExtractedText(etr, 0);
-            if (et != null) {
-              if (et.selectionEnd - et.selectionStart > 0)
-                return ic.performContextMenuAction(android.R.id.copy);
-            }
-          }
-          Timber.i("hookKeyboard copy fail");
-          return false;
-        case KeyEvent.KEYCODE_V:
-          if (false) {
-            ExtractedTextRequest etr = new ExtractedTextRequest();
-            etr.token = 0;
-            ExtractedText et = ic.getExtractedText(etr, 0);
-            if (et == null) {
-              Timber.d("hookKeyboard paste, et == null, try commitText");
-              if (ic.commitText(ShortcutUtils.INSTANCE.pasteFromClipboard(self), 1)) {
-                return true;
-              }
-            } else if (ic.performContextMenuAction(android.R.id.paste)) {
-              return true;
-            }
-            Timber.w("hookKeyboard paste fail");
-          }
-          return false;
-        case KeyEvent.KEYCODE_DPAD_RIGHT:
-          if (false) {
-            ExtractedTextRequest etr = new ExtractedTextRequest();
-            etr.token = 0;
-            ExtractedText et = ic.getExtractedText(etr, 0);
-            if (et != null) {
-              int move_to =
-                  StringUtils.INSTANCE.findNextSection(et.text, et.startOffset + et.selectionEnd);
-              ic.setSelection(move_to, move_to);
-              return true;
-            }
-            break;
-          }
-        case KeyEvent.KEYCODE_DPAD_LEFT:
-          if (false) {
-            ExtractedTextRequest etr = new ExtractedTextRequest();
-            etr.token = 0;
-            ExtractedText et = ic.getExtractedText(etr, 0);
-            if (et != null) {
-              int move_to =
-                  StringUtils.INSTANCE.findPrevSection(et.text, et.startOffset + et.selectionStart);
-              ic.setSelection(move_to, move_to);
-              return true;
-            }
-            break;
-          }
-      }
-    }
-    return false;
-  }
-
-  /** 獲得當前漢字：候選字、選中字、剛上屏字/光標前字/光標前所有字、光標後所有字 */
-  /*
-  private String getActiveText(int type) {
-    if (type == 2) return Rime.RimeGetInput(); // 當前編碼
-    String s = Rime.getComposingText(); // 當前候選
-    if (TextUtils.isEmpty(s)) {
-      final InputConnection ic = getCurrentInputConnection();
-      CharSequence cs = ic != null ? ic.getSelectedText(0) : null; // 選中字
-      if (type == 1 && TextUtils.isEmpty(cs)) cs = lastCommittedText; // 剛上屏字
-      if (TextUtils.isEmpty(cs) && ic != null) {
-        cs = ic.getTextBeforeCursor(type == 4 ? 1024 : 1, 0); // 光標前字
-      }
-      if (TextUtils.isEmpty(cs) && ic != null) cs = ic.getTextAfterCursor(1024, 0); // 光標後面所有字
-      if (cs != null) s = cs.toString();
-    }
-    return s;
-  } */
-
   /**
    * 12 鍵方案不需要「懸浮窗口」：主題的 style/window 會在 composition 後面
    * 追加帶編號的候選列表（'1.幾句 2.…'），看起來就像「漢字混進了 preedit」。
@@ -1392,10 +1289,14 @@ public class Trime extends LifecycleInputMethodService {
       if (touchPreeditPopupWindow != null && touchPreeditPopupWindow.refreshPermissionState()) {
         touchPreeditPopupWindow.update(mCandidateRoot);
       }
-      if (!isTwelveKeySchema()) {
-        mCandidate.setText(0);
+      if (mCandidate != null) {
+        if (!isTwelveKeySchema()) {
+          mCandidate.setText(0);
+        }
+        if (mainKeyboardView != null) {
+          mCandidate.setExpectWidth(mainKeyboardView.getWidth());
+        }
       }
-      mCandidate.setExpectWidth(mainKeyboardView.getWidth());
       if (textInputManager != null) textInputManager.onCandidatesRefreshed();
     }
     if (mainKeyboardView != null) mainKeyboardView.invalidateComposingKeys();
@@ -1499,13 +1400,13 @@ public class Trime extends LifecycleInputMethodService {
       final View inputArea = w.findViewById(android.R.id.inputArea);
       // TODO: 需要获取到文本编辑框、完成按钮，设置其色彩和尺寸。
       if (isFullscreenMode()) {
-        Timber.i("isFullscreenMode");
+        Timber.d("isFullscreenMode");
         /* In Fullscreen mode, when layout contains transparent color,
          * the background under input area will disturb users' typing,
          * so set the input area as light pink */
         inputArea.setBackgroundColor(parseColor("#ff660000"));
       } else {
-        Timber.i("NotFullscreenMode");
+        Timber.d("NotFullscreenMode");
         /* Otherwise, set it as light gray to avoid potential issue */
         inputArea.setBackgroundColor(parseColor("#dddddddd"));
       }

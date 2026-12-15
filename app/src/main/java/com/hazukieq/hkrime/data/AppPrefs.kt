@@ -395,6 +395,7 @@ class AppPrefs(
         companion object {
             const val UI_MODE = "other__ui_mode"
             const val DESTROY_ON_QUIT = "other__destroy_on_quit"
+            const val OPENCC_ENABLED = "other__opencc_enabled"
         }
         var uiMode: String
             get() = prefs.getPref(UI_MODE, "auto")
@@ -402,5 +403,8 @@ class AppPrefs(
         var destroyOnQuit: Boolean = false
             get() = prefs.getPref(DESTROY_ON_QUIT, false)
             private set
+        var openccEnabled: Boolean
+            get() = prefs.getPref(OPENCC_ENABLED, false)
+            set(v) = prefs.setPref(OPENCC_ENABLED, v)
     }
 }

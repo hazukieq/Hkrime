@@ -1,10 +1,8 @@
 package com.hazukieq.hkrime.util
 
+import com.hazukieq.hkrime.BuildConfig
 import com.hazukieq.hkrime.data.AppPrefs
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
  * 診斷寫入 userDataDir/logs/diag.log，獨立於 Timber/logcat。
@@ -13,7 +11,7 @@ import java.util.Locale
  */
 object DiagLog {
 
-    const val ENABLED = true
+    val ENABLED: Boolean = BuildConfig.DEBUG
     private const val MAX_FILE_BYTES = 2L * 1024 * 1024
 
     /** 逐鍵/逐次渲染的調試日誌（dbgpre 等）；默認關，排查時改 true 再重編。 */
@@ -23,7 +21,7 @@ object DiagLog {
     @Volatile
     private var dir: File? = null
 
-    private val timeFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
+    private val timeFormat = LogTimestampFormatter()
 
     /** 日誌目錄（惰性解析，prefs 還沒就緒時返回 null，不拋異常）。 */
     private fun logDir(): File? {
@@ -86,7 +84,7 @@ object DiagLog {
     private fun write(level: String, tag: String, message: String) {
         if (!ENABLED) return
         ensureWriter()
-        val line = "${timeFormat.format(Date())} $level/$tag[${Thread.currentThread().name}] $message\n"
+        val line = "${timeFormat.format(System.currentTimeMillis())} $level/$tag[${Thread.currentThread().name}] $message\n"
         writeQueue.offer(line)
     }
 

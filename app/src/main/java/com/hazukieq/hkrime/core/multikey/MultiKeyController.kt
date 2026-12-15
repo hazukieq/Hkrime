@@ -192,7 +192,7 @@ class MultiKeyController(
                                 else -> PanelTuning.MAX_CANDIDATES
                             }
                             if (cached != null) {
-                                Timber.i("%s:build %s cached=true ms=0.0", logTag(profile), key)
+                                Timber.d("%s:build %s cached=true ms=0.0", logTag(profile), key.replace('\u0000', '|'))
                                 Triple(local, cached, true)
                             } else {
                                 val probeMore = full && confirmed.isNotEmpty() &&
@@ -239,10 +239,10 @@ class MultiKeyController(
                             profile = profile,
                         )
                     }
-                    Timber.i(
+                    Timber.d(
                         "%s:build %s cached=false ms=%.1f",
                         logTag(profile),
-                        key,
+                        key.replace('\u0000', '|'),
                         (System.nanoTime() - t0) / 1e6,
                     )
                     if (built.hasCandidates) {
@@ -321,6 +321,36 @@ class MultiKeyController(
         private const val FALLBACK_RETRY_MS = 90L
         private const val MAX_FALLBACK_RETRIES = 3
         private const val DEBOUNCE_MS = 120L
+        private const val IDLE_WARMUP_THRESHOLD_MS = 60_000L
+        @Volatile private var lastWindowHiddenMs: Long = 0L
+        @Volatile private var lastWarmupMs: Long = 0L
+
+        @JvmStatic
+        fun noteWindowHidden() {
+            lastWindowHiddenMs = android.os.SystemClock.elapsedRealtime()
+        }
+
+        /**
+         * 冷喚醒定向預熱：僅在鍵盤隱藏閒置超過 60s 後、於後台 `hkrime-engine` 單線程輕觸詞典只讀索引頁，
+         * 避免息屏/切應用後首鍵在主線程撞上 mmap Major Page Fault；不修改 Context、不整文件 madvise。
+         */
+        @JvmStatic
+        fun warmupAfterIdle() {
+            val now = android.os.SystemClock.elapsedRealtime()
+            val hiddenAt = lastWindowHiddenMs
+            if (hiddenAt <= 0L || (now - hiddenAt) < IDLE_WARMUP_THRESHOLD_MS) return
+            if ((now - lastWarmupMs) < IDLE_WARMUP_THRESHOLD_MS) return
+            lastWarmupMs = now
+            RimeEngineExecutor.post {
+                runCatching {
+                    synchronized(ENGINE_LOCK) {
+                        if (!Rime.isComposing()) {
+                            Rime.query_syllable_chars("a", 1)
+                        }
+                    }
+                }
+            }
+        }
 
         /** 在 ENGINE_LOCK 內按當前 speller 類型（Token-Set 句柄 / 傳統鍵碼）重放待選原碼。 */
         fun replayEngineCodeLocked(code: String, hakkaHooks: Hakka12KeyHooks? = null) {

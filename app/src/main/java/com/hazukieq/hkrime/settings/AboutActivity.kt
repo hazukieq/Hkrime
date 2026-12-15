@@ -97,7 +97,7 @@ class AboutActivity : AppCompatActivity() {
             findPreference<Preference>("about__librime_version")
                 ?.writeLibraryVersionToSummary(Rime.get_librime_version())
             findPreference<Preference>("about__opencc_version")
-                ?.writeLibraryVersionToSummary(Rime.get_opencc_version())
+                ?.writeLibraryVersionToSummary(com.hazukieq.hkrime.data.opencc.OpenccModule.version())
         }
 
         /**

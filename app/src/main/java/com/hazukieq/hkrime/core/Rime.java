@@ -25,8 +25,9 @@ import androidx.annotation.Nullable;
 import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit;
 import com.hazukieq.hkrime.data.AppPrefs;
 import com.hazukieq.hkrime.data.DataManager;
-import com.hazukieq.hkrime.data.opencc.OpenCCDictManager;
+import com.hazukieq.hkrime.data.opencc.OpenccModule;
 import com.hazukieq.hkrime.ime.core.Trime;
+import java.nio.charset.StandardCharsets;
 import java.io.BufferedReader;
 import java.io.CharArrayWriter;
 import java.io.File;
@@ -57,8 +58,8 @@ public class Rime {
     byte[] bytes;
 
     public String getText() {
-      if (length == 0) return "";
-      bytes = preedit.getBytes();
+      if (length == 0 || preedit == null) return "";
+      bytes = preedit.getBytes(StandardCharsets.UTF_8);
       return preedit;
     }
 
@@ -69,14 +70,18 @@ public class Rime {
 
     public int getStart() {
       if (length == 0) return 0;
-      byte[] b = preedit == null ? bytes : preedit.getBytes();
-      return new String(b, 0, safeUtf8Length(b, sel_start)).length();
+      final String p = preedit;
+      byte[] b = p == null ? bytes : p.getBytes(StandardCharsets.UTF_8);
+      if (b == null) return 0;
+      return new String(b, 0, safeUtf8Length(b, sel_start), StandardCharsets.UTF_8).length();
     }
 
     public int getEnd() {
       if (length == 0) return 0;
-      byte[] b = preedit == null ? bytes : preedit.getBytes();
-      return new String(b, 0, safeUtf8Length(b, sel_end)).length();
+      final String p = preedit;
+      byte[] b = p == null ? bytes : p.getBytes(StandardCharsets.UTF_8);
+      if (b == null) return 0;
+      return new String(b, 0, safeUtf8Length(b, sel_end), StandardCharsets.UTF_8).length();
     }
 
     /** 把字節偏移夾到 [0, len] 且不回退到 UTF-8 多字節字符中間。 */
@@ -322,13 +327,16 @@ public class Rime {
   Android和librime对按键命名并不一致。读取可能有误。librime按键命名见如下链接，
   https://github.com/rime/librime/blob/master/src/rime/key_table.cc
    */
-  public static int META_SHIFT_ON = get_modifier_by_name("Shift");
-  public static int META_CTRL_ON = get_modifier_by_name("Control");
-  public static int META_ALT_ON = get_modifier_by_name("Alt");
-  public static int META_SYM_ON = get_modifier_by_name("Super");
-  public static int META_META_ON = get_modifier_by_name("Meta");
+  public static final int META_SHIFT_ON = get_modifier_by_name("Shift");
+  public static final int META_CTRL_ON = get_modifier_by_name("Control");
+  public static final int META_ALT_ON = get_modifier_by_name("Alt");
+  public static final int META_SYM_ON = get_modifier_by_name("Super");
+  public static final int META_META_ON = get_modifier_by_name("Meta");
 
-  public static int META_RELEASE_ON = get_modifier_by_name("Release");
+  public static final int META_RELEASE_ON = get_modifier_by_name("Release");
+
+  private static final android.os.Handler MAIN_HANDLER =
+      new android.os.Handler(android.os.Looper.getMainLooper());
 
   public static boolean hasMenu() {
     RimeContext ctx = mContext;
@@ -690,12 +698,11 @@ public class Rime {
   }
 
   public static void destroy() {
+    MAIN_HANDLER.removeCallbacksAndMessages(null);
     if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper() && maintenancePending) {
-      // 主線程絕不直接 finalize1() 撞正在運行的維護線程（會造成 native UAF），改派後台安全收尾。
-      Timber.w("Rime.destroy: maintenance still running, deferring destroy to background thread");
-      Thread t = new Thread(Rime::destroy, "rime-destroy");
-      t.setDaemon(true);
-      t.start();
+      // 主線程絕不直接 finalize1() 撞正在運行的維護線程（會造成 native UAF），統一交由串行引擎線程收尾。
+      Timber.w("Rime.destroy: maintenance still running, deferring destroy to RimeEngineExecutor");
+      RimeEngineExecutor.post(Rime::destroy);
       return;
     }
     if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
@@ -703,6 +710,7 @@ public class Rime {
       join_maintenance_thread();
     }
     synchronized (ENGINE_LOCK) {
+      sInitialized = false;
       maintenancePending = false;
       destroy_session();
       finalize1();
@@ -712,6 +720,7 @@ public class Rime {
       mContext = new RimeContext();
       mStatus = new RimeStatus();
       mCommit = new RimeCommit();
+      clearSchemaConfigCache();
     }
   }
 
@@ -884,21 +893,25 @@ public class Rime {
   }
 
   public static String[] getSelectLabels() {
-    if (mContext != null && mContext.size() > 0) {
-      if (mContext.select_labels != null) return mContext.select_labels;
-      if (mContext.menu.select_keys != null) return mContext.menu.select_keys.split("\\B");
-      int n = mContext.size();
-      String[] labels = new String[n];
-      for (int i = 0; i < n; i++) {
-        labels[i] = String.valueOf((i + 1) % 10);
-      }
-      return labels;
+    final RimeContext ctx = mContext;
+    if (ctx == null) return null;
+    final int n = ctx.size();
+    if (n <= 0) return null;
+    if (ctx.select_labels != null) return ctx.select_labels;
+    final RimeMenu menu = ctx.menu;
+    if (menu != null && menu.select_keys != null) return menu.select_keys.split("\\B");
+    String[] labels = new String[n];
+    for (int i = 0; i < n; i++) {
+      labels[i] = String.valueOf((i + 1) % 10);
     }
-    return null;
+    return labels;
   }
 
   public static int getCandHighlightIndex() {
-    return isComposing() ? mContext.menu.highlighted_candidate_index : -1;
+    if (!isComposing()) return -1;
+    final RimeContext ctx = mContext;
+    final RimeMenu menu = ctx != null ? ctx.menu : null;
+    return menu != null ? menu.highlighted_candidate_index : -1;
   }
 
   public static boolean commitComposition() {
@@ -1049,12 +1062,19 @@ public class Rime {
     if (cached != null) {
       return cached == SCHEMA_CACHE_NULL ? null : cached;
     }
+    if (deploying || maintenancePending) {
+      return null;
+    }
     Object root = schemaRootCache.get(schemaId);
     if (root == null) {
       Object loaded = null;
-      try {
-        loaded = schema_get_value(schemaId, "");
-      } catch (Throwable ignored) {
+      synchronized (ENGINE_LOCK) {
+        if (deploying || maintenancePending) return null;
+        try {
+          loaded = schema_get_value(schemaId, "");
+        } catch (Exception e) {
+          Timber.w(e, "schema_get_value root failed: %s", schemaId);
+        }
       }
       root = (loaded instanceof Map<?, ?>) ? loaded : SCHEMA_CACHE_NULL;
       if (schemaRootCache.size() >= 32) {
@@ -1066,9 +1086,13 @@ public class Rime {
     if (root instanceof Map<?, ?>) {
       value = lookupPathInMap((Map<?, ?>) root, key);
     } else {
-      try {
-        value = schema_get_value(schemaId, key);
-      } catch (Throwable ignored) {
+      synchronized (ENGINE_LOCK) {
+        if (deploying || maintenancePending) return null;
+        try {
+          value = schema_get_value(schemaId, key);
+        } catch (Exception e) {
+          Timber.w(e, "schema_get_value failed: %s/%s", schemaId, key);
+        }
       }
     }
     schemaValueCache.put(cacheKey, value != null ? value : SCHEMA_CACHE_NULL);
@@ -1146,24 +1170,29 @@ public class Rime {
   }
 
   public static String[] getSchemaNames() {
-    if (mSchemaList == null) return new String[0];
-    int n = mSchemaList.size();
+    final List<?> list = mSchemaList;
+    if (list == null) return new String[0];
+    int n = list.size();
     String[] names = new String[n];
     int i = 0;
-    for (Object o : mSchemaList) {
+    for (Object o : list) {
       Map<?, ?> m = (Map<?, ?>) o;
-      names[i++] = (String) m.get("name");
+      Object name = m != null ? m.get("name") : null;
+      names[i++] = name != null ? name.toString() : "";
     }
     return names;
   }
 
   public static int getSchemaIndex() {
-    if (mSchemaList == null) return 0;
+    final List<?> list = mSchemaList;
+    if (list == null) return 0;
     String schema_id = getSchemaId();
+    if (schema_id == null) return 0;
     int i = 0;
-    for (Object o : mSchemaList) {
+    for (Object o : list) {
       Map<?, ?> m = (Map<?, ?>) o;
-      if (m.get("schema_id").toString().contentEquals(schema_id)) return i;
+      Object idObj = m != null ? m.get("schema_id") : null;
+      if (idObj != null && idObj.toString().contentEquals(schema_id)) return i;
       i++;
     }
     return 0;
@@ -1252,8 +1281,17 @@ public class Rime {
         }
       }
       if (!changed) return false;
-      try (FileWriter out = new FileWriter(file)) {
+      File tmpFile = new File(file.getParentFile(), file.getName() + ".tmp");
+      try (FileWriter out = new FileWriter(tmpFile)) {
         out.write(sb.toString());
+      }
+      if (!tmpFile.renameTo(file)) {
+        // Fallback when renameTo across mount/overwrite fails on some Android storage layers
+        try (FileWriter out = new FileWriter(file)) {
+          out.write(sb.toString());
+        }
+        //noinspection ResultOfMethodCallIgnored
+        tmpFile.delete();
       }
       return true;
     } catch (IOException e) {
@@ -1263,12 +1301,14 @@ public class Rime {
   }
 
   public static boolean selectSchema(int id) {
-    int n = mSchemaList.size();
-    if (id < 0 || id >= n) return false;
+    final List<?> list = mSchemaList;
+    if (list == null || id < 0 || id >= list.size()) return false;
     final String schema_id = getSchemaId();
-    Map<String, String> m = (Map<String, String>) mSchemaList.get(id);
-    final String target = m.get("schema_id");
-    if (target.contentEquals(schema_id)) return false;
+    Object raw = list.get(id);
+    if (!(raw instanceof Map<?, ?>)) return false;
+    Object targetObj = ((Map<?, ?>) raw).get("schema_id");
+    final String target = targetObj != null ? targetObj.toString() : null;
+    if (target == null || target.isEmpty() || target.contentEquals(schema_id)) return false;
     return selectSchema(target);
   }
 
@@ -1282,9 +1322,6 @@ public class Rime {
     }
     synchronized (ENGINE_LOCK) {
       if (self == null) {
-        if (full_check) {
-          OpenCCDictManager.internalDeploy();
-        }
         self = new Rime(context, full_check);
       }
       sInitialized = true;
@@ -1353,21 +1390,18 @@ public class Rime {
       final Trime trime = Trime.getServiceOrNull();
       if (event instanceof RimeEvent.SchemaEvent) {
         initSchema();
-        if (trime != null) {
-          Runnable uiWork = () -> {
-            try {
-              trime.initKeyboard();
-            } catch (Throwable t) {
-              Timber.w(t, "Notification: initKeyboard failed");
-            }
-          };
-          if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
-            uiWork.run();
-          } else {
-            new android.os.Handler(android.os.Looper.getMainLooper()).post(uiWork);
+          if (trime != null) {
+            Runnable uiWork = () -> {
+              try {
+                trime.initKeyboard();
+              } catch (Throwable t) {
+                Timber.w(t, "Notification: initKeyboard failed");
+              }
+            };
+            // 一律 post 到主線程隊列，避免在 librime Service::Notify + ENGINE_LOCK 內同步重建 UI / 調用 IPC。
+            MAIN_HANDLER.post(uiWork);
           }
-        }
-        Timber.i("Notification: solve SchemaEvent");
+          Timber.i("Notification: solve SchemaEvent");
       } else if (event instanceof RimeEvent.OptionEvent) {
         getStatus();
         getContexts(); // 切換中英文、簡繁體時更新候選
@@ -1382,11 +1416,7 @@ public class Rime {
               trime.textInputManager.onOptionChanged(option, value);
             }
           };
-          if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
-            optionWork.run();
-          } else {
-            new android.os.Handler(android.os.Looper.getMainLooper()).post(optionWork);
-          }
+          MAIN_HANDLER.post(optionWork);
         }
       }
     } finally {
@@ -1395,11 +1425,7 @@ public class Rime {
   }
 
   public static String openccConvert(String line, String name) {
-    if (!TextUtils.isEmpty(name)) {
-      final File f = new File(DataManager.getDataDir("opencc"), name);
-      if (f.exists()) return opencc_convert(line, f.getAbsolutePath());
-    }
-    return line;
+    return OpenccModule.convert(line, name);
   }
 
   public static void check(boolean full_check) {

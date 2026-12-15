@@ -9,25 +9,42 @@ import java.io.File
 import kotlin.system.measureTimeMillis
 
 object OpenCCDictManager {
-    init {
-        System.loadLibrary("rime_jni")
+    @Volatile
+    private var nativeLoaded = false
+
+    private fun ensureNativeLoaded() {
+        if (!nativeLoaded) {
+            synchronized(this) {
+                if (!nativeLoaded) {
+                    System.loadLibrary("rime_jni")
+                    nativeLoaded = true
+                }
+            }
+        }
     }
 
-    private val openccDictDir = File(
-        DataManager.getDataDir("opencc")
-    ).also { it.mkdirs() }
+    private val openccDictDir: File by lazy {
+        File(DataManager.getDataDir("opencc")).also { it.mkdirs() }
+    }
 
-    fun dictionaries(): List<Dictionary> = openccDictDir
-        .listFiles()
-        ?.mapNotNull { Dictionary.new(it) }
-        ?.toList() ?: listOf()
+    fun dictionaries(): List<Dictionary> {
+        val dir = File(DataManager.getDataDir("opencc"))
+        if (!dir.exists()) return emptyList()
+        return dir.listFiles()
+            ?.mapNotNull { Dictionary.new(it) }
+            ?.toList() ?: emptyList()
+    }
 
     /**
-     * Convert internal text dict to opencc format
+     * Convert internal text dict to opencc format (called on demand via [OpenccModule.deployIfEnabled]).
      */
     @JvmStatic
     fun internalDeploy() {
-        for (d in dictionaries()) {
+        val dicts = dictionaries()
+        if (dicts.none { it is TextDictionary }) return
+        ensureNativeLoaded()
+        openccDictDir // ensure dir exists
+        for (d in dicts) {
             if (d is TextDictionary) {
                 val result: OpenCCDictionary
                 measureTimeMillis {
