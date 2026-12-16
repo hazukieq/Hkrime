@@ -3,6 +3,9 @@ package com.hazukieq.hkrime.core.twelvekey
 import com.hazukieq.hkrime.core.multikey.CompositionInput
 import com.hazukieq.hkrime.core.multikey.PhoneticSelection
 import com.hazukieq.hkrime.core.multikey.PreeditPresentation
+import com.hazukieq.hkrime.core.panel.CandidateItem
+import com.hazukieq.hkrime.core.panel.EngineCandidateSpan
+import com.hazukieq.hkrime.core.panel.TwelveKeySnapshot
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -86,6 +89,132 @@ class PreeditDelimiterTest {
             assertFalse("Raw handle letters must not leak into preedit: $rendered", rendered.any { it in 'A'..'Z' })
             assertTrue("Decoded tail should contain decoded syllable/letter: $rendered", rendered.contains("nga"))
         } finally {
+            TwelveKeyPreedit.updateTokenBindings(emptyMap())
+        }
+    }
+
+    @Test
+    fun onctDigraphDelimiterNeverDropsOrFlickersOnConfirmAndBackspace() {
+        val bindings = mapOf(
+            'J' to listOf("ng"),
+            'C' to listOf("g", "h", "i"),
+        )
+        TwelveKeyPreedit.updateTokenBindings(bindings)
+        try {
+            fun onctSnap(input: String, raw: String, text: String, comment: String, verts: List<Int>): TwelveKeySnapshot {
+                val item = CandidateItem(
+                    text = text,
+                    comment = comment,
+                    index = 0,
+                    engineSpan = EngineCandidateSpan(0, verts.last(), comment, verts),
+                )
+                return TwelveKeySnapshot(
+                    input = input,
+                    consumedEnd = 0,
+                    remaining = input,
+                    groups = emptyList(),
+                    fallback = null,
+                    barEntries = listOf(item),
+                    previewText = text,
+                    inlineText = text,
+                    rawPreedit = raw,
+                    contextKey = input,
+                )
+            }
+
+            // 1. J' (digraph ng + trailing delimiter): must display "ng'", NOT "ng"
+            PreeditPresentation.publish(onctSnap("J'", "ng‸", "五", "ng", listOf(0, 1)), "")
+            assertEquals("ng'", PreeditPresentation.render("ng‸", "J'"))
+            PreeditPresentation.publish(onctSnap("J'", "ng‸", "五", "ng", listOf(0, 2)), "")
+            assertEquals("ng'", PreeditPresentation.render("ng‸", "J'"))
+
+            // 2. J'C (digraph ng + delimiter + C): must display "ng'g", NOT "ng g"
+            PreeditPresentation.publish(onctSnap("J'C", "ng g‸", "五個", "ng ge", listOf(0, 1, 3)), "")
+            assertEquals("ng'g", PreeditPresentation.render("ng g‸", "J'C"))
+            PreeditPresentation.publish(onctSnap("J'C", "ng g‸", "五個", "ng ge", listOf(0, 2, 3)), "")
+            assertEquals("ng'g", PreeditPresentation.render("ng g‸", "J'C"))
+
+            // 3. JC (no delimiter): must display "ng g" with space
+            PreeditPresentation.publish(onctSnap("JC", "ng g‸", "五個", "ng ge", listOf(0, 1, 2)), "")
+            assertEquals("ng g", PreeditPresentation.render("ng g‸", "JC"))
+
+            // 4. Confirming exact syllable WITHOUT delimiter keeps space (no "'" flicker!)
+            val noQuotePhonetics = listOf(
+                PhoneticSelection("ng", "J", true),
+                PhoneticSelection("h", "C", true),
+            )
+            PreeditPresentation.invalidate("", noQuotePhonetics)
+            val renderedNoQuote = PreeditPresentation.render("ng h‸", "JC", "五好", "ng hau")
+            assertEquals("ng h", renderedNoQuote)
+            assertEquals(0 to 4, PreeditPresentation.confirmedUnderlineRange(renderedNoQuote!!))
+
+            // 5. Confirming exact syllable WITH delimiter preserves "'" consistently across confirm & backspace
+            val withQuotePhonetics = listOf(
+                PhoneticSelection("ng", "J", true),
+                PhoneticSelection("h", "'C", true),
+            )
+            PreeditPresentation.invalidate("", withQuotePhonetics)
+            val renderedWithQuote = PreeditPresentation.render("ng h‸", "J'C", "五好", "ng hau")
+            assertEquals("ng'h", renderedWithQuote)
+            assertEquals(0 to 4, PreeditPresentation.confirmedUnderlineRange(renderedWithQuote!!))
+
+            // 6. renderReadableCode preserves "'" for digraph keys too
+            assertEquals("ng'", PreeditPresentation.renderReadableCode("J'"))
+            assertEquals("ng'g", PreeditPresentation.renderReadableCode("J'C"))
+        } finally {
+            PreeditPresentation.invalidate("")
+            TwelveKeyPreedit.updateTokenBindings(emptyMap())
+        }
+    }
+
+    @Test
+    fun onctSpanNeverLeaksUntypedFinalsAndRespectsExplicitDelimiter() {
+        val bindings = mapOf(
+            'A' to listOf("ng"),
+            'D' to listOf("a", "b", "c"),
+            'E' to listOf("g", "h", "i"),
+        )
+        TwelveKeyPreedit.updateTokenBindings(bindings)
+        try {
+            fun onctSnap(input: String, raw: String, text: String, comment: String, verts: List<Int>): TwelveKeySnapshot {
+                val item = CandidateItem(
+                    text = text,
+                    comment = comment,
+                    index = 0,
+                    engineSpan = EngineCandidateSpan(0, verts.last(), comment, verts),
+                )
+                return TwelveKeySnapshot(
+                    input = input,
+                    consumedEnd = 0,
+                    remaining = input,
+                    groups = emptyList(),
+                    fallback = null,
+                    barEntries = listOf(item),
+                    previewText = text,
+                    inlineText = text,
+                    rawPreedit = raw,
+                    contextKey = input,
+                )
+            }
+
+            // 1. 2-key span AD matching "ngai" must materialize as "nga", NEVER leak untyped "i" ("ngai g'g")
+            assertEquals("nga", PreeditPresentation.materializeSyllableForSpan("AD", "ngai", com.hazukieq.hkrime.core.multikey.MultiKeyProfile.active))
+            assertEquals("ngai", PreeditPresentation.materializeSyllableForSpan("ADE'", "ngai", com.hazukieq.hkrime.core.multikey.MultiKeyProfile.active))
+
+            PreeditPresentation.publish(onctSnap("ADE'E", "nga g g‸", "我个个", "ngai ge ge", listOf(0, 2, 4, 5)), "")
+            assertEquals("nga g'g", PreeditPresentation.render("nga g g‸", "ADE'E"))
+
+            // 2. 2-syllable ADE' + E -> "ngai'g"
+            PreeditPresentation.publish(onctSnap("ADE'E", "ngai g‸", "吾个", "ngai ge", listOf(0, 4, 5)), "")
+            assertEquals("ngai'g", PreeditPresentation.render("ngai g‸", "ADE'E"))
+
+            // 3. Confirmed "ngai" (code="ADE") + rawTail="'E" -> "ngai'g"
+            val confirmedNgai = listOf(PhoneticSelection("ngai", "ADE", false))
+            PreeditPresentation.invalidate("", confirmedNgai)
+            assertEquals("ngai'g", PreeditPresentation.render("ngai g‸", "ADE'E", "吾个", "ngai ge"))
+            assertEquals("ngai'", PreeditPresentation.render("ngai‸", "ADE'"))
+        } finally {
+            PreeditPresentation.invalidate("")
             TwelveKeyPreedit.updateTokenBindings(emptyMap())
         }
     }
