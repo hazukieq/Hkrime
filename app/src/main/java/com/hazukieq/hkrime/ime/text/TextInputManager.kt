@@ -35,7 +35,7 @@ import com.hazukieq.hkrime.ime.core.EditorInstance
 import com.hazukieq.hkrime.ime.core.Trime
 import com.hazukieq.hkrime.ime.enums.Keycode
 import com.hazukieq.hkrime.ime.keyboard.Event
-import com.hazukieq.hkrime.ime.keyboard.Keyboard.printModifierKeyState
+import com.hazukieq.hkrime.ime.keyboard.Keyboard.Companion.printModifierKeyState
 import com.hazukieq.hkrime.ime.keyboard.KeyboardSwitcher
 import com.hazukieq.hkrime.ime.keyboard.KeyboardView
 import android.content.ClipboardManager
