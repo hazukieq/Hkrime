@@ -227,7 +227,7 @@ class KeyboardView @JvmOverloads constructor(
 
     fun reset(context: Context) {
         val config = Config.get(context)
-        keySymbolColor = config.getColor("key_symbol_color")
+        keySymbolColor = config.getColor("key_symbol_color") ?: Color.GRAY
 
         mSymbolSize = config.getPixel("symbol_text_size", 10)
         mKeyTextSize = config.getPixel("key_text_size", 22)
@@ -252,7 +252,7 @@ class KeyboardView @JvmOverloads constructor(
         // Bind immutable ThemeTokens for pure Canvas rendering (zero per-key Drawable mutation)
         val density = context.resources.displayMetrics.density
         mDensity = if (density > 0f) density else 1f
-        config.themeTokens?.let { mThemeTokens = it }
+        mThemeTokens = config.themeTokens
         mKeySurfacePaint.style = Paint.Style.FILL
         mKeyLipPaint.style = Paint.Style.FILL
         mKeyLipPaint.color = mThemeTokens.keyLipShadow

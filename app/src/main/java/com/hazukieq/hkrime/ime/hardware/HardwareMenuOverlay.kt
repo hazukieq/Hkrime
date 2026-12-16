@@ -492,7 +492,7 @@ class HardwareMenuOverlay(
             val cfg = runCatching { Config.get(context) }.getOrNull()
             val currentColor = runCatching { AppPrefs.defaultInstance().looks.selectedColor }.getOrNull().orEmpty()
             val keys = runCatching { cfg?.colorKeys }.getOrNull()?.also { it.sort() } ?: emptyArray()
-            val names = runCatching { cfg?.getColorNames(keys) }.getOrNull() ?: arrayOfNulls(keys.size)
+            val names = runCatching { cfg?.getColorNames(keys) }.getOrNull() ?: emptyArray()
             var currentPos = 0
             for (i in keys.indices) {
                 val key = keys[i]

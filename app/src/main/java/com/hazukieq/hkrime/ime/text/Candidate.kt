@@ -171,10 +171,10 @@ class Candidate @JvmOverloads constructor(
         iconContrast = loadIcon(context, R.drawable.ic_sf_contrast)
         iconChevronDown = loadIcon(context, R.drawable.ic_sf_chevron_down)
         iconChevronUp = loadIcon(context, R.drawable.ic_sf_chevron_up)
-        candidateHighlight = PaintDrawable(config.getColor("hilited_candidate_back_color")).apply {
+        candidateHighlight = PaintDrawable(config.getColor("hilited_candidate_back_color") ?: Color.TRANSPARENT).apply {
             setCornerRadius(8f * dp())
         }
-        val sepColor = config.getColor("candidate_separator_color")
+        val sepColor = config.getColor("candidate_separator_color") ?: Color.TRANSPARENT
         separatorPaint.color = Color.argb(
             min(110, Color.alpha(sepColor)),
             Color.red(sepColor),
@@ -184,10 +184,10 @@ class Candidate @JvmOverloads constructor(
         candidateSpacing = config.getPixel("candidate_spacing")
         candidatePadding = config.getPixel("candidate_padding")
 
-        candidateTextColor = config.getColor("candidate_text_color")
-        commentTextColor = config.getColor("comment_text_color")
-        hilitedCandidateTextColor = config.getColor("hilited_candidate_text_color")
-        hilitedCommentTextColor = config.getColor("hilited_comment_text_color")
+        candidateTextColor = config.getColor("candidate_text_color") ?: Color.BLACK
+        commentTextColor = config.getColor("comment_text_color") ?: Color.GRAY
+        hilitedCandidateTextColor = config.getColor("hilited_candidate_text_color") ?: candidateTextColor
+        hilitedCommentTextColor = config.getColor("hilited_comment_text_color") ?: commentTextColor
         edgeFadeBgColor = resolveBarBackgroundColor(config)
         cachedFadeLeft = -1
 
@@ -196,9 +196,9 @@ class Candidate @JvmOverloads constructor(
         candidateViewHeight = config.getPixel("candidate_view_height")
         commentHeight = config.getPixel("comment_height")
 
-        candidateFont = config.getFont("candidate_font") ?: Typeface.DEFAULT
-        commentFont = config.getFont("comment_font") ?: Typeface.DEFAULT
-        symbolFont = config.getFont("symbol_font") ?: Typeface.DEFAULT
+        candidateFont = config.getFont("candidate_font")
+        commentFont = config.getFont("comment_font")
+        symbolFont = config.getFont("symbol_font")
         symbolBoxSize = (44f * resources.displayMetrics.density).roundToInt()
 
         candidatePaint.textSize = candidateTextSize.toFloat()
@@ -321,8 +321,8 @@ class Candidate @JvmOverloads constructor(
             if (Color.alpha(c) > 0) return c
         }
         val c = config.getColor("back_color")
-        if (Color.alpha(c) > 0) return c
-        return config.getColor("keyboard_back_color")
+        if (c != null && Color.alpha(c) > 0) return c
+        return config.getColor("keyboard_back_color") ?: Color.TRANSPARENT
     }
 
     private fun ensureEdgeFadeShader(fadeLeft: Int, fadeRight: Int, bgColor: Int) {

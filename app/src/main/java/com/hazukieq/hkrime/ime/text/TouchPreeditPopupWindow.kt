@@ -197,10 +197,10 @@ class TouchPreeditPopupWindow(private val appContext: Context) {
             }
         }
         val b = binding ?: return
-        val textColor = config.getColor("text_color")
-        val hilitedTextColor = config.getColor("hilited_text_color")
-        val hilitedBackColor = config.getColor("hilited_back_color")
-        val backColor = config.getColor("back_color")
+        val textColor = config.getColor("text_color") ?: Color.BLACK
+        val hilitedTextColor = config.getColor("hilited_text_color") ?: textColor
+        val hilitedBackColor = config.getColor("hilited_back_color") ?: Color.TRANSPARENT
+        val backColor = config.getColor("back_color") ?: Color.TRANSPARENT
         val tfText: Typeface? = config.getFont("text_font")
         b.compositions.applyThemeStyle(textColor, hilitedTextColor, hilitedBackColor, backColor, tfText)
         val hintColor = if (ColorUtils.calculateLuminance(textColor) > 0.5) {

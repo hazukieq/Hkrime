@@ -21,7 +21,7 @@ class ColorPickerDialog(
     private val prefs get() = AppPrefs.defaultInstance()
     private var colorKeys: Array<String>
     private var checkedColorKey: Int = 0
-    private lateinit var colorNames: Array<String?>
+    private var colorNames: Array<String>
 
     /** 對話框關閉後的回調（輸入法宿主頁用來結束透明 Activity）。 */
     var onDismiss: (() -> Unit)? = null
