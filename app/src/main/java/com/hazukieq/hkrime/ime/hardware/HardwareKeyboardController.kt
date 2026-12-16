@@ -134,9 +134,7 @@ class HardwareKeyboardController(
     private val isClipboardShowing: Boolean get() = clipboardOverlayLazy.isInitialized() && clipboardOverlay.isShowing
     private val isMenuShowing: Boolean get() = menuOverlayLazy.isInitialized() && menuOverlay.isShowing
 
-    private var canvasView: android.widget.FrameLayout? = null
     private var anchorView: View? = null
-    private val tmpRect = android.graphics.Rect()
     private var composable: Boolean = true
     private var pendingModeIndicatorAscii: Boolean? = null
     private var indicatorShownForCurrentInput: Boolean = false
@@ -144,12 +142,6 @@ class HardwareKeyboardController(
     private var lastCursorUpdateUptimeMs: Long = 0L
     private var pendingToolOverlay: PendingOverlayTool? = null
     private val codeLimitNoticeGate = CompositionInput.LimitNoticeGate(CompositionInput.LIMIT_NOTICE_COOLDOWN_MS)
-    private var transparentWindowKey: Long = 0L
-    private var recomputeInsetsScheduled: Boolean = false
-    private val recomputeInsetsRunnable = Runnable {
-        recomputeInsetsScheduled = false
-        service.window?.window?.decorView?.requestLayout()
-    }
 
     private enum class PendingOverlayTool { SYMBOL, CLIPBOARD, MENU }
 
@@ -168,9 +160,41 @@ class HardwareKeyboardController(
         }
     }
 
-    private fun syncWindowKeyInterceptor() {
-        runCatching { service.window?.setOnKeyListener(windowKeyListener) }
-    }
+    private val hostWindow = HardwareHostWindow(
+        service = service,
+        handler = handler,
+        windowKeyListener = windowKeyListener,
+        onCanvasTouchDown = {
+            when {
+                isSymbolShowing -> {
+                    symbolOverlay.dismiss()
+                    true
+                }
+                isClipboardShowing -> {
+                    clipboardOverlay.dismiss()
+                    true
+                }
+                isMenuShowing -> {
+                    menuOverlay.dismiss()
+                    true
+                }
+                else -> false
+            }
+        },
+        onCanvasReady = {
+            if (pendingModeIndicatorAscii != null || pendingToolOverlay != null) {
+                onHostWindowReady()
+            }
+        },
+        collectTouchableRects = { tmp, union ->
+            if (candidateOverlay.copyTouchableRect(tmp)) union(tmp)
+            if (symbolOverlayLazy.isInitialized() && symbolOverlay.copyTouchableRect(tmp)) union(tmp)
+            if (clipboardOverlayLazy.isInitialized() && clipboardOverlay.copyTouchableRect(tmp)) union(tmp)
+            if (menuOverlayLazy.isInitialized() && menuOverlay.copyTouchableRect(tmp)) union(tmp)
+        },
+    )
+
+    private fun syncWindowKeyInterceptor(): Unit = hostWindow.syncWindowKeyInterceptor()
 
     private val retryShowRunnable = Runnable { refreshComposing(service.currentInputConnection) }
     private val retryIndicatorRunnable = Runnable {
@@ -182,35 +206,14 @@ class HardwareKeyboardController(
         showToolOverlayNow(tool)
     }
 
-    fun hasHardwareKeyboard(): Boolean {
-        val cfg = service.resources.configuration ?: return false
-        return cfg.keyboard != Configuration.KEYBOARD_NOKEYS &&
-            cfg.hardKeyboardHidden != Configuration.HARDKEYBOARDHIDDEN_YES
-    }
-
-    fun isActive(): Boolean {
-        val prefs = AppPrefs.defaultInstance()
-        if (!prefs.keyboard.hwKeyboardMode || !hasHardwareKeyboard()) return false
-        val initialized = Rime.isInitialized()
-        val liveSchema = if (initialized) Rime.getSchemaId() else null
-        if (liveSchema.isNullOrBlank() || liveSchema == ".default") {
-            // 冷啟動引擎尚未初始化或維護尚未完成時，沿用上次持久化的外設兼容狀態（支持統一方案如 hakka: [12key, qwerty]），
-            // 避免重裝/重啟 IME 後在已接外設鍵盤的平板上先閃出整張觸屏軟鍵盤。
-            if (!initialized || Rime.isMaintenancePending()) {
-                return prefs.general.lastActiveHardwareSupported
-            }
-            return false
-        }
-        val compat = Rime.getSchemaCompatibleKeyboardTypes(liveSchema)
-        if (compat.isEmpty() && Rime.isMaintenancePending()) {
-            return prefs.general.lastActiveHardwareSupported
-        }
-        return KeyboardLayoutResolver.supportsPhysicalKeyboard(compat)
-    }
+    /**
+     * 外設模式單一事實源：只要用戶開啟了外設模式開關，即無條件接手並隱藏軟鍵盤，
+     * 不再依賴在各國產 ROM / 藍牙休眠下極易誤報的 `Configuration.keyboard` 或冷啟動引擎狀態。
+     */
+    fun isActive(): Boolean = isHardwareModeEnabled()
 
     /**
-     * 物理鍵盤接手模式支援所有 26 鍵/全鍵盤方案（音碼、雙拼、五筆、倉頡、拆字、注音、英文等）
-     * 以及顯式聲明 `physic` 外設標識的方案；拒絕純 12 鍵/純 9 鍵/純筆畫等觸屏多鍵方案。
+     * 物理鍵盤浮窗菜單中篩選適合實體 26 鍵輸入的方案（所有 26 鍵 / 雙拼 / 五筆 / 顯式 physic 方案）。
      */
     fun isSchemaSupportedForHardware(schemaId: String?): Boolean {
         if (schemaId.isNullOrBlank() || schemaId == ".default") return false
@@ -218,85 +221,13 @@ class HardwareKeyboardController(
         return KeyboardLayoutResolver.supportsPhysicalKeyboard(compat)
     }
 
-    /**
-     * 創建物理鍵盤模式專屬的「全屏透明畫布」（掛載於 `InputMethod` type=2011 窗口內）：
-     * - 覆寫 `onMeasure` 強制撐滿全屏（避開 `InputMethodService.setInputView` 覆蓋為 `WRAP_CONTENT` 導致高度為 0）；
-     * - 零軟鍵盤視圖，不頂起宿主介面，非浮窗區域觸控全穿透；
-     * - 所有外設懸浮窗（候選、狀態膠囊、符號、剪切板）直接繪製於此畫布內，
-     *   在系統設定、QQ、微信、國產 OEM 系統上 100% 可見且免懸浮窗權限。
-     */
-    fun createCanvasView(): android.widget.FrameLayout {
-        val existing = canvasView
-        if (existing != null) {
-            (existing.parent as? ViewGroup)?.removeView(existing)
-            existing.requestLayout()
-            return existing
-        }
-        return object : android.widget.FrameLayout(service) {
-            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                val dm = resources.displayMetrics
-                val targetW = if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED &&
-                    MeasureSpec.getSize(widthMeasureSpec) > 0
-                ) {
-                    MeasureSpec.getSize(widthMeasureSpec)
-                } else {
-                    dm.widthPixels
-                }
-                val targetH = if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED &&
-                    MeasureSpec.getSize(heightMeasureSpec) > 0
-                ) {
-                    MeasureSpec.getSize(heightMeasureSpec)
-                } else {
-                    dm.heightPixels
-                }
-                super.onMeasure(
-                    MeasureSpec.makeMeasureSpec(targetW, MeasureSpec.EXACTLY),
-                    MeasureSpec.makeMeasureSpec(targetH, MeasureSpec.EXACTLY),
-                )
-            }
-        }.apply {
-            setBackgroundColor(Color.TRANSPARENT)
-            clipChildren = false
-            clipToPadding = false
-            isFocusable = false
-            isFocusableInTouchMode = false
-            descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-            setOnTouchListener { _, ev ->
-                if (ev.action == android.view.MotionEvent.ACTION_DOWN) {
-                    if (symbolOverlay.isShowing) {
-                        symbolOverlay.dismiss()
-                        return@setOnTouchListener true
-                    }
-                    if (clipboardOverlay.isShowing) {
-                        clipboardOverlay.dismiss()
-                        return@setOnTouchListener true
-                    }
-                    if (menuOverlay.isShowing) {
-                        menuOverlay.dismiss()
-                        return@setOnTouchListener true
-                    }
-                }
-                false
-            }
-            addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
-                if (v.isAttachedToWindow && v.isShown && v.width > 0 && v.height > 0 &&
-                    (pendingModeIndicatorAscii != null || pendingToolOverlay != null)
-                ) {
-                    handler.post { onHostWindowReady() }
-                }
-            }
-        }.also { canvasView = it }.also { syncWindowKeyInterceptor() }
-    }
+    fun createCanvasView(): android.widget.FrameLayout = hostWindow.createCanvasView()
 
     /** 退出物理鍵盤接手模式（切回觸屏軟鍵盤時呼叫）：釋放畫布附著並還原系統欄 fitsSystemWindows。 */
     fun onExitHardwareMode() {
-        runCatching { service.window?.setOnKeyListener(null) }
         handler.removeCallbacks(retryShowRunnable)
         handler.removeCallbacks(retryIndicatorRunnable)
         handler.removeCallbacks(retryToolRunnable)
-        handler.removeCallbacks(recomputeInsetsRunnable)
-        recomputeInsetsScheduled = false
-        transparentWindowKey = 0L
         pendingModeIndicatorAscii = null
         pendingToolOverlay = null
         codeLimitNoticeGate.reset()
@@ -307,12 +238,7 @@ class HardwareKeyboardController(
         if (symbolOverlayLazy.isInitialized()) symbolOverlay.dismiss()
         if (clipboardOverlayLazy.isInitialized()) clipboardOverlay.dismiss()
         if (menuOverlayLazy.isInitialized()) menuOverlay.dismiss()
-        val win = service.window?.window ?: return
-        runCatching {
-            win.setWindowAnimations(android.R.style.Animation_InputMethod)
-            WindowCompat.setDecorFitsSystemWindows(win, true)
-            win.decorView.findViewById<View>(android.R.id.navigationBarBackground)?.alpha = 1f
-        }
+        hostWindow.restoreTouchHostWindow()
     }
 
     /** 僅收起外設懸浮層，不干涉觸屏模式的 candidatesView / TouchPreeditPopupWindow 狀態。 */
@@ -327,37 +253,14 @@ class HardwareKeyboardController(
     /** 螢幕方向或顯示配置變化時清掉舊光標座標並收起懸浮層，避免殘留於旋轉前座標。 */
     fun onConfigurationChanged() {
         cursorRect.setEmpty()
-        transparentWindowKey = 0L
+        hostWindow.resetWindowStyleCache()
         dismissOverlaysOnly()
     }
 
-    fun applyInsets(outInsets: InputMethodService.Insets) {
-        val h = service.window?.window?.decorView?.height ?: 0
-        // 關鍵：Android 12-15 的 ImeInsetsSourceProvider 會用 (frame.bottom - contentTopInsets)
-        // 計算 mSourceFrame；若 contentTopInsets == h（高度為 0），mSourceFrame.isEmpty() 為 true，
-        // 系統會把 InputMethod 的 insets_animation leash 設為 visible=false，導致整個畫布不可見！
-        // 保留 1px 非空底邊：(h - 1).coerceAtLeast(0)，既不頂起宿主介面，又確保 mImeShowing=true。
-        val topInset = (h - 1).coerceAtLeast(0)
-        outInsets.contentTopInsets = topInset
-        outInsets.visibleTopInsets = topInset
-        outInsets.touchableInsets = InputMethodService.Insets.TOUCHABLE_INSETS_REGION
-        outInsets.touchableRegion.setEmpty()
-        if (candidateOverlay.copyTouchableRect(tmpRect)) outInsets.touchableRegion.union(tmpRect)
-        if (symbolOverlayLazy.isInitialized() && symbolOverlay.copyTouchableRect(tmpRect)) outInsets.touchableRegion.union(tmpRect)
-        if (clipboardOverlayLazy.isInitialized() && clipboardOverlay.copyTouchableRect(tmpRect)) outInsets.touchableRegion.union(tmpRect)
-        if (menuOverlayLazy.isInitialized() && menuOverlay.copyTouchableRect(tmpRect)) outInsets.touchableRegion.union(tmpRect)
-    }
+    fun applyInsets(outInsets: InputMethodService.Insets): Unit = hostWindow.applyInsets(outInsets)
 
-    private fun requestRecomputeInsets(immediate: Boolean = true) {
-        handler.removeCallbacks(recomputeInsetsRunnable)
-        recomputeInsetsScheduled = true
-        if (immediate) {
-            handler.post(recomputeInsetsRunnable)
-        } else {
-            // 連續打字期間防抖合併 onComputeInsets，避免每鍵觸發同步 IWindowSession.setInsets Binder IPC
-            handler.postDelayed(recomputeInsetsRunnable, 140L)
-        }
-    }
+    private fun requestRecomputeInsets(immediate: Boolean = true): Unit =
+        hostWindow.requestRecomputeInsets(immediate)
 
     fun applyTheme() {
         candidateOverlay.applyTheme()
@@ -366,30 +269,7 @@ class HardwareKeyboardController(
         if (menuOverlayLazy.isInitialized()) menuOverlay.applyTheme()
     }
 
-    fun applyTransparentHostWindow() {
-        val win = service.window?.window ?: return
-        val night = (service.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
-        val key = (System.identityHashCode(win).toLong() shl 1) or (if (night) 1L else 0L)
-        if (key == transparentWindowKey) return
-        transparentWindowKey = key
-        runCatching {
-            // 關閉 InputMethod 窗口自帶的 200ms 底部滑出動畫（Animation.InputMethod），
-            // 讓透明畫布內的光標膠囊與懸浮候選窗在光標處即時出現，不從屏幕底部拖曳滑上來。
-            win.setWindowAnimations(0)
-            WindowCompat.setDecorFitsSystemWindows(win, false)
-            win.navigationBarColor = Color.TRANSPARENT
-            win.statusBarColor = Color.TRANSPARENT
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                win.isNavigationBarContrastEnforced = false
-            }
-            win.decorView.setBackgroundColor(Color.TRANSPARENT)
-            win.findViewById<View>(android.R.id.inputArea)?.setBackgroundColor(Color.TRANSPARENT)
-            win.decorView.findViewById<View>(android.R.id.navigationBarBackground)?.alpha = 0f
-            // 同步設定導航欄淺/深色圖標，與系統深淺模式匹配
-            WindowCompat.getInsetsController(win, win.decorView).isAppearanceLightNavigationBars = !night
-        }
-    }
+    fun applyTransparentHostWindow(): Unit = hostWindow.applyTransparentHostWindow()
 
     /**
      * 統一向宿主應用訂閱游標座標：
@@ -411,7 +291,6 @@ class HardwareKeyboardController(
     }
 
     fun onStartInput(info: EditorInfo?, ic: InputConnection?) {
-        Rime.get(service)
         syncWindowKeyInterceptor()
         service.activeEditorInstance.resetInlineComposingCache()
         applyTransparentHostWindow()
@@ -430,14 +309,24 @@ class HardwareKeyboardController(
         composable = resolveComposable(info)
         service.textInputManager?.isComposable = composable
 
-        // 物理鍵盤模式下固定關閉 librime `_horizontal` 鍵位覆寫，避免觸屏主題的 `horizontal: true`
-        // 導致 ↑/↓ 變成翻頁而非選詞、←/→ 搶走 navigator 游標編輯。
-        synchronized(Rime.ENGINE_LOCK) {
-            Rime.setOption("_horizontal", !isVerticalLayout())
+        if (!Rime.isInitialized()) {
+            // 絕不在主線程同步啟動 Rime.get()，交由後台線程預熱，就緒後回調 refreshAfterEngineReady
+            com.hazukieq.hkrime.core.RimeEngineExecutor.post {
+                Rime.get(service.applicationContext, false)
+                handler.post { com.hazukieq.hkrime.ime.core.Trime.onAsyncEngineReady() }
+            }
+            return
         }
-        // 同步物理鍵盤設定的每頁候選數（3..9）到 librime 方案 menu/page_size（已一致時為空操作）
+
+        // 物理鍵盤模式下固定同步 `_horizontal` 與每頁候選數（3..9），重載操作全部走後台引擎線程，絕不阻塞主線程
+        val horizontal = !isVerticalLayout()
         val desiredPageSize = AppPrefs.defaultInstance().keyboard.hwCandidateCount
-        Rime.applyHardwarePageSize(desiredPageSize)
+        com.hazukieq.hkrime.core.RimeEngineExecutor.post {
+            synchronized(Rime.ENGINE_LOCK) {
+                Rime.setOption("_horizontal", horizontal)
+            }
+            Rime.applyHardwarePageSize(desiredPageSize)
+        }
 
         if (composable && !Rime.isComposing()) {
             // 仿 macOS：點擊進入輸入框時在光標旁短暫顯示當前中/英狀態小圖標
@@ -520,13 +409,9 @@ class HardwareKeyboardController(
     }
 
     fun destroy() {
-        runCatching { service.window?.setOnKeyListener(null) }
         handler.removeCallbacks(retryShowRunnable)
         handler.removeCallbacks(retryIndicatorRunnable)
         handler.removeCallbacks(retryToolRunnable)
-        handler.removeCallbacks(recomputeInsetsRunnable)
-        recomputeInsetsScheduled = false
-        transparentWindowKey = 0L
         pendingModeIndicatorAscii = null
         pendingToolOverlay = null
         codeLimitNoticeGate.reset()
@@ -543,7 +428,7 @@ class HardwareKeyboardController(
         if (symbolOverlayLazy.isInitialized()) symbolOverlay.dismiss()
         if (clipboardOverlayLazy.isInitialized()) clipboardOverlay.dismiss()
         if (menuOverlayLazy.isInitialized()) menuOverlay.dismiss()
-        canvasView = null
+        hostWindow.destroy()
         anchorView = null
     }
 
@@ -1042,22 +927,29 @@ class HardwareKeyboardController(
 
     private fun selectHardwareSchemaById(schemaId: String) {
         if (!isSchemaSupportedForHardware(schemaId)) return
-        val changed = synchronized(Rime.ENGINE_LOCK) {
-            if (Rime.getSchemaId() == schemaId) return@synchronized false
-            val selected = runCatching { Rime.get_selected_schema_list() }.getOrNull().orEmpty()
-            val idx = selected.indexOfFirst { it["schema_id"]?.toString() == schemaId }
-            val ok = if (idx >= 0) Rime.selectSchema(idx) else false
-            if (ok) {
-                Rime.setOption("_horizontal", !isVerticalLayout())
+        val horizontal = !isVerticalLayout()
+        val desiredPageSize = AppPrefs.defaultInstance().keyboard.hwCandidateCount
+        // 切換方案可能加載 17MB 大詞庫與重建 ONCT，一律放到 RimeEngineExecutor 後台執行，防止主線程 ANR
+        com.hazukieq.hkrime.core.RimeEngineExecutor.post {
+            val changed = synchronized(Rime.ENGINE_LOCK) {
+                if (Rime.getSchemaId() == schemaId) return@synchronized false
+                val selected = runCatching { Rime.get_selected_schema_list() }.getOrNull().orEmpty()
+                val idx = selected.indexOfFirst { it["schema_id"]?.toString() == schemaId }
+                val ok = if (idx >= 0) Rime.selectSchema(idx) else false
+                if (ok) {
+                    Rime.setOption("_horizontal", horizontal)
+                }
+                ok
             }
-            ok
-        }
-        if (changed) {
-            val desiredPageSize = AppPrefs.defaultInstance().keyboard.hwCandidateCount
-            Rime.applyHardwarePageSize(desiredPageSize)
-            service.updateComposing()
-            if (isActive() && composable && !Rime.isComposing()) {
-                showModeIndicator(Rime.isAsciiMode())
+            if (changed) {
+                Rime.applyHardwarePageSize(desiredPageSize)
+                handler.post {
+                    unifiedCandidateSource.reset()
+                    service.updateComposing()
+                    if (isActive() && composable && !Rime.isComposing()) {
+                        showModeIndicator(Rime.isAsciiMode())
+                    }
+                }
             }
         }
     }
@@ -1156,11 +1048,13 @@ class HardwareKeyboardController(
                 prefs.keyboard.hwCandidateCount = next
                 prefs.sync()
                 unifiedCandidateSource.reset()
-                synchronized(Rime.ENGINE_LOCK) {
+                com.hazukieq.hkrime.core.RimeEngineExecutor.post {
                     Rime.applyHardwarePageSize(next)
-                    Rime.getContexts()
+                    synchronized(Rime.ENGINE_LOCK) {
+                        Rime.getContexts()
+                    }
+                    handler.post { service.updateComposing() }
                 }
-                service.updateComposing()
                 return
             }
             HardwareMenuOverlay.SWITCH_HW_COMMENT_MODE -> {
@@ -1215,7 +1109,7 @@ class HardwareKeyboardController(
             decor.clipToPadding = false
             return decor
         }
-        canvasView?.let {
+        hostWindow.canvasView?.let {
             if (it.isAttachedToWindow && it.isShown && it.width > 0 && it.height > 0) return it
         }
         return null
@@ -1225,10 +1119,14 @@ class HardwareKeyboardController(
     fun refreshAfterEngineReady(info: EditorInfo?, ic: InputConnection?) {
         composable = resolveComposable(info)
         service.textInputManager?.isComposable = composable
-        synchronized(Rime.ENGINE_LOCK) {
-            Rime.setOption("_horizontal", !isVerticalLayout())
+        val horizontal = !isVerticalLayout()
+        val desiredPageSize = AppPrefs.defaultInstance().keyboard.hwCandidateCount
+        com.hazukieq.hkrime.core.RimeEngineExecutor.post {
+            synchronized(Rime.ENGINE_LOCK) {
+                Rime.setOption("_horizontal", horizontal)
+            }
+            Rime.applyHardwarePageSize(desiredPageSize)
         }
-        Rime.applyHardwarePageSize(AppPrefs.defaultInstance().keyboard.hwCandidateCount)
         if (composable && !Rime.isComposing()) {
             requestCursorAnchorUpdates(ic)
             showModeIndicator(Rime.isAsciiMode())
@@ -1295,19 +1193,12 @@ class HardwareKeyboardController(
         private const val RECENT_CURSOR_WINDOW_MS = 120L
 
         /**
-         * 冷啟動極速判定：僅讀系統 Configuration 與持久化 Prefs（零 Rime/YAML 開銷），
-         * 用於在 Application.onCreate / Trime.onCreate 階段徹底隔離觸屏 12 鍵字表與軟鍵盤構建鏈路。
+         * 外設模式唯一開關判定（O(1)、零 Rime/Configuration 依賴）：
+         * 開啟即強制接手並隱藏軟鍵盤，徹底消除國產 ROM `Configuration.keyboard` 誤報與冷啟動軟鍵盤閃現。
          */
         @JvmStatic
-        fun isHardwareModeLikelyAtLaunch(context: Context): Boolean {
-            val prefs = runCatching { AppPrefs.defaultInstance() }.getOrNull() ?: return false
-            if (!prefs.keyboard.hwKeyboardMode) return false
-            val cfg = context.resources.configuration ?: return false
-            val hasHw = cfg.keyboard != Configuration.KEYBOARD_NOKEYS &&
-                cfg.hardKeyboardHidden != Configuration.HARDKEYBOARDHIDDEN_YES
-            if (!hasHw) return false
-            return prefs.general.lastActiveHardwareSupported
-        }
+        fun isHardwareModeEnabled(): Boolean =
+            runCatching { AppPrefs.defaultInstance().keyboard.hwKeyboardMode }.getOrDefault(false)
 
         /**
          * 解析外設浮窗工具快捷鍵（連續三鍵，棄用易與富文本編輯器衝突的 Ctrl+Shift+E/V/M）：

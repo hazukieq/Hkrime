@@ -66,7 +66,7 @@
     <string name="pref_keyboard__hardware_mode_section">外设接手</string>
     <string name="pref_keyboard__hardware_candidate_section">候选窗与显示</string>
     <string name="keyboard__hw_keyboard_mode_title">物理键盘接手模式</string>
-    <string name="keyboard__hw_keyboard_mode_summary">连接物理键盘时隐藏软键盘，在光标旁显示候选窗（支持 26 键及 physic 方案）</string>
+    <string name="keyboard__hw_keyboard_mode_summary">开启后彻底隐藏软键盘，仅在光标旁显示桌面式候选窗（需用触屏软键盘时关闭此开关）</string>
     <string name="keyboard__hw_candidate_orientation_title">候选窗排列方式</string>
     <string name="keyboard__hw_candidate_count_title">每页候选数量</string>
     <string name="keyboard__hw_candidate_comment_mode_title">候选拼音提示</string>

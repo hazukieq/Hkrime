@@ -1141,16 +1141,9 @@ public class Rime {
     return out;
   }
 
-  /** 當前是否處於物理鍵盤接手模式（單一事實源，防止觸屏 12 鍵鏈路侵入外設 26 鍵輸入）。 */
+  /** 當前是否處於物理鍵盤接手模式（單一事實源，防止觸屏 12 鍵鏈路侵入外設輸入）。 */
   public static boolean isHardwareModeActive() {
-    final Trime trime = Trime.getServiceOrNull();
-    if (trime != null) {
-      return trime.isHardwareKeyboardModeActive();
-    }
-    final Context ctx = appContext;
-    return ctx != null
-        && com.hazukieq.hkrime.ime.hardware.HardwareKeyboardController.isHardwareModeLikelyAtLaunch(
-            ctx);
+    return com.hazukieq.hkrime.ime.hardware.HardwareKeyboardController.isHardwareModeEnabled();
   }
 
   public static boolean isTwelveKeySchema() {
@@ -1389,6 +1382,9 @@ public class Rime {
       }
       final Trime trime = Trime.getServiceOrNull();
       if (event instanceof RimeEvent.SchemaEvent) {
+        if ("nill".equals(message_value) || (message_value != null && message_value.startsWith("nill/"))) {
+          return; // applyHardwarePageSize 臨時重載佔位，忽略無意義的 UI 重建
+        }
         initSchema();
           if (trime != null) {
             Runnable uiWork = () -> {

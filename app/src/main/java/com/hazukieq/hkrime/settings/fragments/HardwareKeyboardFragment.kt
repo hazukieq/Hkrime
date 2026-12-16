@@ -80,6 +80,7 @@ class HardwareKeyboardFragment : Fragment() {
                 prefs.keyboard.hwKeyboardMode = isChecked
                 prefs.sync()
                 updateCandidateCardEnabled(isChecked)
+                com.hazukieq.hkrime.ime.core.Trime.getServiceOrNull()?.onHardwareModePrefChanged(isChecked)
             }
         }
         modeCard.addView(LinearLayout(ctx).apply {

@@ -1684,10 +1684,6 @@ class TextInputManager private constructor() :
             // 僅延後同步 ascii_mode，不在首幀繪製前搶先啟動 Rime.get()
             trime.setPendingAsciiModeAfterWarmup(targetAscii)
         }
-        if (!trime.onEvaluateInputViewShown()) {
-            // Show candidate view when using physical keyboard
-            trime.setCandidatesViewShown(isComposable)
-        }
     }
 
     fun onOptionChanged(option: String, value: Boolean) {

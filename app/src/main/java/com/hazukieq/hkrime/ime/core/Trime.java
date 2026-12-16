@@ -244,7 +244,7 @@ public class Trime extends LifecycleInputMethodService {
   @Override
   public void onCreate() {
     final boolean hardwareLaunch =
-        com.hazukieq.hkrime.ime.hardware.HardwareKeyboardController.isHardwareModeLikelyAtLaunch(this);
+        com.hazukieq.hkrime.ime.hardware.HardwareKeyboardController.isHardwareModeEnabled();
     // UI 先行：任何模式（含外設物理鍵盤與觸屏）都不在 onCreate 提前啟動 TwelveKeyPreedit / Rime / NeuralLM，
     // 讓首幀繪製獨佔 CPU 與磁盤帶寬，首幀落地後再由 schedulePostFirstFrameWarmup() 統一預熱。
 
@@ -414,9 +414,7 @@ public class Trime extends LifecycleInputMethodService {
 
   /** Must be called on the UI thread */
   public void initKeyboard() {
-    if (isHardwareKeyboardModeActive() && inputRootBinding == null) {
-      getImeConfig().reset();
-      getImeConfig().initCurrentColors();
+    if (isHardwareKeyboardModeActive()) {
       ensureHardwareCanvasIfActive();
       getHardwareController().applyTheme();
       getHardwareController().refreshAfterEngineReady(getCurrentInputEditorInfo(), getCurrentInputConnection());
@@ -548,15 +546,7 @@ public class Trime extends LifecycleInputMethodService {
       }
     }
     super.onConfigurationChanged(newConfig);
-    if (isHardwareKeyboardModeActive()) {
-      ensureHardwareCanvasIfActive();
-    } else if (showingHardwareCanvas) {
-      if (hardwareKeyboardController != null) {
-        hardwareKeyboardController.onExitHardwareMode();
-      }
-      setInputView(createTouchInputView());
-      updateFullscreenMode();
-    }
+    syncInputMode();
   }
 
   private com.hazukieq.hkrime.ime.hardware.HardwareKeyboardController getHardwareController() {
@@ -567,9 +557,22 @@ public class Trime extends LifecycleInputMethodService {
     return hardwareKeyboardController;
   }
 
-  /** 是否處於「物理鍵盤接手模式」：由獨立的 [HardwareKeyboardController] 接管，與觸屏模式隔離。 */
+  /** 是否處於「外設模式」：以用戶開關為唯一事實源，開啟即強制透明畫布、絕不彈出軟鍵盤。 */
   public boolean isHardwareKeyboardModeActive() {
-    return getHardwareController().isActive();
+    return com.hazukieq.hkrime.ime.hardware.HardwareKeyboardController.isHardwareModeEnabled();
+  }
+
+  /** 設置頁切換「外設模式」開關時實時同步運行中的 IME 視圖與窗口狀態，無需重啟輸入法。 */
+  public void onHardwareModePrefChanged(boolean enabled) {
+    mainUiHandler.post(
+        () -> {
+          if (enabled) {
+            if (textInputManager != null) textInputManager.cancelTwelveKeyComposition();
+            hideCompositionView();
+          }
+          syncInputMode();
+          updateInputViewShown();
+        });
   }
 
   /** 物理鍵盤模式下引擎選項變更通知（徹底與觸屏 TextInputManager 隔離）。 */
@@ -582,9 +585,24 @@ public class Trime extends LifecycleInputMethodService {
 
   private boolean showingHardwareCanvas = false;
 
+  /** 單一模式狀態機同步入口：按當前開關在透明畫布與觸屏軟鍵盤之間原子切換。 */
+  private void syncInputMode() {
+    if (isHardwareKeyboardModeActive()) {
+      ensureHardwareCanvasIfActive();
+    } else if (showingHardwareCanvas) {
+      if (hardwareKeyboardController != null) {
+        hardwareKeyboardController.onExitHardwareMode();
+      }
+      showingHardwareCanvas = false;
+      setInputView(createTouchInputView());
+      updateFullscreenMode();
+    }
+  }
+
   private void ensureHardwareCanvasIfActive() {
     if (!isHardwareKeyboardModeActive()) return;
     hideCompositionView();
+    setCandidatesViewShown(false);
     if (!showingHardwareCanvas) {
       showingHardwareCanvas = true;
       setInputView(getHardwareController().createCanvasView());
@@ -1077,8 +1095,6 @@ public class Trime extends LifecycleInputMethodService {
           onRimeKey(
               Event.getRimeEvent(
                   keyCode, event.getAction() == KeyEvent.ACTION_DOWN ? 0 : Rime.META_RELEASE_ON));
-      if (isComposing() && !isHardwareKeyboardModeActive())
-        setCandidatesViewShown(textInputManager.isComposable()); // 藍牙鍵盤打字時顯示候選欄
       return ret;
     }
     return textInputManager.isComposable() && !Rime.isVoidKeycode(keyCode);
@@ -1170,10 +1186,7 @@ public class Trime extends LifecycleInputMethodService {
     } else { // 空格、回車等
       mask = event.getMetaState();
     }
-    final boolean ret = handleKey(keyCode, mask);
-    if (isComposing() && !isHardwareKeyboardModeActive())
-      setCandidatesViewShown(textInputManager.isComposable()); // 藍牙鍵盤打字時顯示候選欄
-    return ret;
+    return handleKey(keyCode, mask);
   }
 
   public void switchToPrevIme() {
@@ -1300,8 +1313,6 @@ public class Trime extends LifecycleInputMethodService {
       if (textInputManager != null) textInputManager.onCandidatesRefreshed();
     }
     if (mainKeyboardView != null) mainKeyboardView.invalidateComposingKeys();
-    if (!onEvaluateInputViewShown())
-      setCandidatesViewShown(textInputManager.isComposable()); // 實體鍵盤打字時顯示候選欄
 
     final long __perfMs = (System.nanoTime() - __perfT0) / 1_000_000L;
     if (__perfMs >= 6) {

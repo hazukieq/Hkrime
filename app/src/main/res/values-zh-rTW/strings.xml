@@ -67,7 +67,7 @@
     <string name="pref_keyboard__hardware_mode_section">外設接手</string>
     <string name="pref_keyboard__hardware_candidate_section">候選窗與預編輯</string>
     <string name="keyboard__hw_keyboard_mode_title">實體鍵盤接手模式</string>
-    <string name="keyboard__hw_keyboard_mode_summary">連接實體鍵盤時隱藏軟鍵盤，僅跟隨游標顯示桌面式候選窗（支援 26 鍵及 physic 方案）</string>
+    <string name="keyboard__hw_keyboard_mode_summary">開啟後徹底隱藏軟鍵盤，僅在游標旁顯示桌面式候選窗（需用觸屏軟鍵盤時關閉此開關）</string>
     <string name="keyboard__hw_candidate_orientation_title">候選窗排列方式</string>
     <string name="keyboard__hw_candidate_count_title">每頁候選數量</string>
     <string name="keyboard__hw_candidate_comment_mode_title">候選拼音提示</string>

@@ -66,7 +66,7 @@
     <string name="pref_keyboard__hardware_mode_section">Takeover Mode</string>
     <string name="pref_keyboard__hardware_candidate_section">Candidate Window &amp; Preedit</string>
     <string name="keyboard__hw_keyboard_mode_title">Physical keyboard takeover mode</string>
-    <string name="keyboard__hw_keyboard_mode_summary">Hide soft keyboard and follow cursor with a desktop-style candidate window (26-key &amp; physic schemas)</string>
+    <string name="keyboard__hw_keyboard_mode_summary">Always hide the soft keyboard and show a desktop-style candidate window at the cursor (turn off to restore the touch keyboard)</string>
     <string name="keyboard__hw_candidate_orientation_title">Candidate window layout</string>
     <string name="keyboard__hw_candidate_count_title">Candidates per page</string>
     <string name="keyboard__hw_candidate_comment_mode_title">Candidate pinyin hint</string>
