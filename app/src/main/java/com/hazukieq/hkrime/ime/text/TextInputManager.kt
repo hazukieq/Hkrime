@@ -1901,7 +1901,7 @@ class TextInputManager private constructor() :
             KeyEvent.KEYCODE_PROG_RED -> toggleQuickSheetPanel(com.hazukieq.hkrime.ime.panel.QuickSheetPanelController.Mode.THEME) // Color schemes
             // 長按 meta/Menu 顯示原生內嵌方案切換面板（與剪切板視覺一致）。
             KeyEvent.KEYCODE_MENU -> toggleQuickSheetPanel(com.hazukieq.hkrime.ime.panel.QuickSheetPanelController.Mode.SCHEMA)
-            else -> onKey(event.code, event.mask or trime.keyboardSwitcher.currentKeyboard.modifer)
+            else -> onKey(event.code, event.mask or keyboardSwitcher.currentKeyboard.modifer)
         }
     }
 
