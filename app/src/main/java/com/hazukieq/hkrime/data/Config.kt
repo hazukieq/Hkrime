@@ -102,7 +102,13 @@ class Config @JvmOverloads constructor(
         Timber.d("%scopy", methodName)
         when {
             isOverwrite -> copyFileOrDir("", true)
-            isExist -> copyFileOrDir(File("", engineSentinel).path, false)
+            isExist -> {
+                copyFileOrDir(engineSentinel, false)
+                // 同版覆蓋安裝也追加內置遷移版本，不覆蓋使用者詞典。
+                context.assets.list("$RIME/dicts").orEmpty()
+                    .filter { it.endsWith(".migrations.yaml") }
+                    .forEach { copyFileOrDir("dicts/$it", false) }
+            }
             else -> copyFileOrDir("", false)
         }
         Timber.d("%scopy2", methodName)
@@ -204,8 +210,12 @@ class Config @JvmOverloads constructor(
         if (fileName == null) return
         val am = assetManager ?: return
         val targetFileName = File(sharedDataDir, fileName).path
-        if (File(targetFileName).exists() && !overwrite) return
         val sourceFileName = File(RIME, fileName).path
+        if (fileName.endsWith(".migrations.yaml")) {
+            MigrationManifest.install(File(targetFileName), am.open(sourceFileName).use { it.readBytes() })
+            return
+        }
+        if (File(targetFileName).exists() && !overwrite) return
         try {
             am.open(sourceFileName).use { input ->
                 FileOutputStream(targetFileName).use { output ->

@@ -23,6 +23,7 @@ import androidx.fragment.app.Fragment
 import com.blankj.utilcode.util.ToastUtils
 import com.hazukieq.hkrime.R
 import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.RimeSchemaMeta
 import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.data.Config
 import com.hazukieq.hkrime.ime.core.Trime
@@ -101,7 +102,7 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
         val hasPhonology = runCatching { Rime.getSchemaValueCached(schemaId, "phonology") != null }.getOrDefault(false)
         val hasDoublePinyin = runCatching { Rime.getSchemaValueCached(schemaId, "double_pinyin") != null }.getOrDefault(false)
         val hasTable = runCatching { Rime.getSchemaValueCached(schemaId, "table") != null }.getOrDefault(false)
-        val isPhoneticSchema = hasPhonology || hasDoublePinyin || !hasTable
+        val sentenceSchema = RimeSchemaMeta.sentenceSchema(schemaId)
         val multigraphs = readSchemaStringList("phonology/initials/multigraphs")
         val codas = readSchemaStringList("phonology/finals/codas")
         val suffixOnly = readSchemaStringList("phonology/finals/suffix_only")
@@ -242,7 +243,7 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
         })
 
         // Row 4 (仅音码方案): 整句语法模型开关（默认开启，推荐）
-        if (isPhoneticSchema) {
+        if (sentenceSchema != null) {
             actionCard.addView(makeInsetDivider(ctx, hairline))
             val kbPrefs = com.hazukieq.hkrime.data.AppPrefs.defaultInstance().keyboard
             val grammarSub = TextView(ctx).apply {
@@ -278,7 +279,7 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
             })
 
             // Row 5 (仅方言音码方案): 使用普通话神经底座开关（独立记忆桶隔离，不串普通话方案）
-            if (schemaId.contains("hakka", ignoreCase = true)) {
+            if (sentenceSchema.supportsMandarin) {
                 actionCard.addView(makeInsetDivider(ctx, hairline))
                 val neuralZhSub = TextView(ctx).apply {
                     text = "开启后使用普通话神经模型推理，自学习与纠错存入独立记忆桶（不串普通话方案，关闭即恢复原方言记忆）"
@@ -292,7 +293,7 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
                         kbPrefs.setSchemaNeuralMandarinEnabled(schemaId, isChecked)
                         com.hazukieq.hkrime.core.panel.NeuralLmReranker.invalidateScoreCache()
                         if (schemaId == Rime.getSchemaId()) {
-                            runCatching { Rime.setOption("hkrime_neural_mandarin", isChecked) }
+                            runCatching { Rime.syncGlobalSwitches() }
                         }
                     }
                 }

@@ -1,6 +1,7 @@
 package com.hazukieq.hkrime.ime.dialog
 
 import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.RimeSchemaMeta
 import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.ime.core.Trime
 
@@ -11,7 +12,7 @@ object ImePickerDialogs {
 
     @JvmStatic
     fun supportsNeuralModelSwitch(schemaId: String? = runCatching { Rime.getSchemaId() }.getOrNull()): Boolean =
-        !schemaId.isNullOrBlank() && schemaId.contains("hakka", ignoreCase = true)
+        RimeSchemaMeta.sentenceSchema(schemaId)?.supportsMandarin == true
 
     @JvmStatic
     fun getGlobalEnhancementLabels(): List<String> {

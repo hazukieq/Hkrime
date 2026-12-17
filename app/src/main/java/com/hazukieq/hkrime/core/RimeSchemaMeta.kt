@@ -100,6 +100,12 @@ internal object RimeSchemaMeta {
         return value
     }
 
+    fun sentenceSchema(schemaId: String?): SentenceSchema? {
+        if (schemaId.isNullOrBlank() || schemaId == ".default") return null
+        val root = getSchemaValueCached(schemaId, "") as? Map<*, *> ?: return null
+        return SentenceSchema.from(schemaId, root)
+    }
+
     fun getSchemaKeyboardType(schemaId: String?): String {
         if (schemaId.isNullOrEmpty() || schemaId == ".default") {
             return KeyboardLayoutResolver.TYPE_QWERTY

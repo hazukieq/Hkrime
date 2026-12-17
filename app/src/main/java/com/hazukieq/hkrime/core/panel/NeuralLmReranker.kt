@@ -1,6 +1,7 @@
 package com.hazukieq.hkrime.core.panel
 
 import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.SentenceSchema
 import com.hazukieq.hkrime.core.multikey.MultiKeyProfile
 import com.hazukieq.hkrime.core.multikey.MultiKeyTokenBindings
 import com.hazukieq.hkrime.data.AppPrefs
@@ -52,6 +53,19 @@ object NeuralLmReranker {
     }
 
     private val ctxLock = Any()
+    private data class Route(val schema: SentenceSchema, val langId: Int)
+    @Volatile private var route: Route? = null
+
+    internal fun activateSchema(schema: SentenceSchema?, mandarin: Boolean) {
+        val next = schema?.let { Route(it, it.languageSlot(mandarin)) }
+        synchronized(ctxLock) {
+            if (route == next) return
+            resetContextLocked()
+            route = next
+        }
+        clearScoreCache()
+    }
+
     private val contextBuf = StringBuilder(MAX_CONTEXT_CHARS + 8)
     private var lastActivityMs: Long = 0L
 
@@ -97,13 +111,13 @@ object NeuralLmReranker {
         if (text.isNullOrEmpty()) return
         val s = text.toString()
         val now = System.currentTimeMillis()
+        val langId: Int
         val prefixBefore: String
         var undoLoserToRepair: PendingUndoTrack? = null
         synchronized(ctxLock) {
+            langId = route?.langId ?: return
             if (lastActivityMs > 0L && now - lastActivityMs > CONTEXT_IDLE_RESET_MS) {
-                contextBuf.setLength(0)
-                lastCommitTrack = null
-                undoneLoser = null
+                resetContextLocked()
             }
             lastActivityMs = now
             prefixBefore = contextBuf.toString()
@@ -140,9 +154,8 @@ object NeuralLmReranker {
                 contextBuf.delete(0, contextBuf.length - MAX_CONTEXT_CHARS)
             }
         }
-        // 將本次上屏文本切分為連續 CJK 子句寫入 C++ 256 槽持久化 Neural Continuous Cache（異步不阻塞 UI）
+        // 將本次上屏文本切分為連續 CJK 子句寫入 C++ 持久化 Neural Continuous Cache（異步不阻塞 UI）
         if (loaded && isEnabled()) {
-            val langId = activeLanguageSlot()
             val repair = undoLoserToRepair
             if (repair != null) {
                 clearScoreCache()
@@ -188,21 +201,21 @@ object NeuralLmReranker {
         sameSpan: Boolean,
         extraPrefix: String = "",
     ) {
+        val active = route ?: return
         if (!loaded || !isEnabled() || !sameSpan) return
         if (topCandidateText.isNullOrEmpty() || pickedText == topCandidateText) return
         if (!isCleanCjk(pickedText) || !isCleanCjk(topCandidateText)) return
         if (pickedText.length > 12 || topCandidateText.length > 12) return
         val prefix = buildString(MAX_CONTEXT_CHARS) {
-            append(currentPrefix())
+            append(currentPrefix(active) ?: return)
             for (ch in extraPrefix) {
                 if (isCjkChar(ch)) append(ch)
             }
         }.takeLast(MAX_CONTEXT_CHARS)
-        val langId = activeLanguageSlot()
         clearScoreCache()
         loaderExec.execute {
             runCatching {
-                Rime.neural_lm_record_correction(langId, prefix, pickedText, topCandidateText, 1.0f)
+                Rime.neural_lm_record_correction(active.langId, prefix, pickedText, topCandidateText, 1.0f)
             }
         }
     }
@@ -226,6 +239,7 @@ object NeuralLmReranker {
     fun onBackspace() {
         val now = System.currentTimeMillis()
         synchronized(ctxLock) {
+            if (route == null) return
             if (contextBuf.isNotEmpty()) {
                 contextBuf.setLength(contextBuf.length - 1)
             }
@@ -246,21 +260,24 @@ object NeuralLmReranker {
 
     @JvmStatic
     fun onEditorBoundary() {
-        synchronized(ctxLock) {
-            contextBuf.setLength(0)
-            lastCommitTrack = null
-            undoneLoser = null
-            lastActivityMs = 0L
-        }
+        synchronized(ctxLock) { resetContextLocked() }
     }
 
-    internal fun currentPrefix(): String {
+    private fun resetContextLocked() {
+        contextBuf.setLength(0)
+        lastCommitTrack = null
+        undoneLoser = null
+        lastActivityMs = 0L
+    }
+
+    internal fun currentPrefix(): String = currentPrefix(route).orEmpty()
+
+    private fun currentPrefix(active: Route?): String? {
         val now = System.currentTimeMillis()
         return synchronized(ctxLock) {
+            if (active == null || active !== route) return null
             if (lastActivityMs > 0L && now - lastActivityMs > CONTEXT_IDLE_RESET_MS) {
-                contextBuf.setLength(0)
-                lastCommitTrack = null
-                undoneLoser = null
+                resetContextLocked()
             }
             contextBuf.toString()
         }
@@ -317,6 +334,7 @@ object NeuralLmReranker {
         remaining: String,
         codeLenOverride: Int = -1,
     ): List<CandidateItem> {
+        val active = route ?: return barEntries
         if (!loaded || !isEnabled()) return barEntries
         val cleanLen = if (codeLenOverride > 0) {
             codeLenOverride
@@ -339,12 +357,12 @@ object NeuralLmReranker {
             isUserFlags.add(if (item.isUserPhrase) 1 else 0)
         }
 
-        val prefix = currentPrefix()
+        val langId = active.langId
+        val prefix = currentPrefix(active) ?: return barEntries
         // 無上文（句首/孤立詞）時字級 GRU 缺乏上下文，僅靠假排名特徵反而會打亂 librime 真實詞頻；
         // 僅在已有上文語境時啟用短中碼精排，整句則完全交由引擎級 NeuralSentenceRescorer（真實 Poet 分差）。
         if (prefix.isEmpty()) return barEntries
 
-        val langId = activeLanguageSlot()
         val keyAmbiguity = activeKeyAmbiguity()
 
         val cacheKey = buildString(128) {
@@ -370,7 +388,7 @@ object NeuralLmReranker {
                 synchronized(scoreCacheLock) { scoreCache[cacheKey] = fresh }
             }
         } ?: return barEntries
-        if (scores.size != eligibleSlots.size) return barEntries
+        if (active !== route || scores.size != eligibleSlots.size) return barEntries
 
         val rankedOrder = eligibleSlots.indices.sortedWith(
             compareByDescending<Int> { scores[it] }.thenBy { it },
@@ -387,21 +405,6 @@ object NeuralLmReranker {
             )
         }
         return out
-    }
-
-    /**
-     * 由當前活躍音碼方案動態判定雙語模型槽與隔離記憶桶，不寫死任何鍵盤布局枚舉：
-     * - 低位 bit 0 = model_lang (0=普通話 <ZH>, 1=方言 <HAKKA>)；
-     * - 高位 >> 8  = memory_bucket (0=普通話方案+普通話模型, 1=方言方案+方言模型, 2=方言方案+普通話模型獨立桶)。
-     */
-    private fun activeLanguageSlot(): Int {
-        val schemaId = runCatching { Rime.getSchemaId() }.getOrDefault("")
-        val isDialect = schemaId.contains("hakka", ignoreCase = true)
-        if (!isDialect) return 0
-        val useMandarin = runCatching {
-            AppPrefs.defaultInstance().keyboard.isSchemaNeuralMandarinEnabled(schemaId)
-        }.getOrDefault(false)
-        return if (useMandarin) (2 shl 8) or 0 else 1
     }
 
     /** 由運行時按鍵映射動態計算單鍵平均歧義度（1.0=26 鍵，~2.0=14 鍵，~2.5=12 鍵，~3.25=9 鍵）。 */

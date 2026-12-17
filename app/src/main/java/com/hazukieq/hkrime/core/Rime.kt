@@ -287,6 +287,8 @@ object Rime {
     @JvmStatic
     fun setDeploying(value: Boolean) {
         isDeploying = value
+        // Schema metadata is unavailable during a synchronous deploy.
+        if (!value && isEngineReady()) syncGlobalSwitches()
     }
 
     @JvmStatic fun isInitialized(): Boolean = sInitialized && sActive
@@ -359,6 +361,7 @@ object Rime {
             maintenancePending = false
             destroy_session()
             finalize1()
+            com.hazukieq.hkrime.core.panel.NeuralLmReranker.activateSchema(null, false)
             mSchema = null
             mSchemaList = null
             mContext = RimeContext()
