@@ -43,6 +43,7 @@
 | [21 推荐架构总览](21-recommendation-architecture.md) | Native + App 双层推荐全貌与常规态/确认态路径来源 |
 | [22 训练数据与门禁](22-training-dataset-spec-and-preflight.md) | 冻结数据契约与产物级门禁 |
 | [23 传统语法制导实现](23-traditional-syntax-directed-grammar.md) | Flex/Bison 文法、属性求值、规格索引及严格验收缺口 |
+| [24 用户词库迁移](24-userdb-migrations.md) | 版本规则、学习权重、旧快照导入、FastIndex 与回滚 |
 
 常见任务：App 改动读 01/03；推荐与面板架构先读 21，细节读 12/14/17/18/19；Native 改动读 02/11/15/16；
 主题读 08；卡顿先跑 13，候选缺失按 06/15 的顺序定位。

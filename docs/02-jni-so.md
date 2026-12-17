@@ -7,9 +7,9 @@
 | App 库 | `app/libs/arm64-v8a/librime_jni.so` |
 | 构建入口 | `../rime-jni/script/build.sh`，默认 Release |
 | 引擎 | librime 1.17.0，仅保留 octagram 合并插件（已裁剪 Lua/charcode/libiconv 与桌面端冷门 Gear），内置 ONCT 音位槽解码器、v2 方案编译器、KenLM 语法包装（`kenlm_grammar.*`）与零依赖 C++ INT8 神经精排引擎（`neural_lm.*` / `neural_sentence_rescorer.*`，ARM64 NEON + Continuous Cache） |
-| 大小 | 5,570,720 字节 |
-| SHA-256 | `7124b35ef1578dc83da1be4dfda2f02a17a75cbbcf9e9e426de656cda12d6827` |
-| JNI 契约 | 源码声明 59，导出 59，缺失/额外/`Java_com_osfans_trime_` 残留均为 0（含 3 个通用 `neural_lm_*` 接口） |
+| 大小 | 5,415,760 字节 |
+| SHA-256 | `8efbcb1b7eeec68835ab8f6847a49073c99ff5ca154a869ba728eba7f37f8a43` |
+| JNI 契约 | 源码声明 60，导出 60，缺失/额外/`Java_com_osfans_trime_` 残留均为 0（含 3 个通用 `neural_lm_*` 接口） |
 | ELF LOAD 对齐 | 三个 LOAD 段均为 `0x4000`（16 KB），由 `-Wl,-z,max-page-size=16384` 生成 |
 
 当前 ELF LOAD 对齐与本轮 Debug APK 的 `zipalign -c -P 16 4` 检查均已通过。
@@ -17,7 +17,7 @@ APK 的 zipalign 检查与 ELF 的 LOAD 对齐是不同检查，Release 发版�
 
 ## 接口
 
-Java 门面为 `core/Rime.java`；Native 使用 `Java_com_hazukieq_hkrime_*` 名字绑定。
+Kotlin 门面为 `core/Rime.kt`；Native 使用 `Java_com_hazukieq_hkrime_*` 名字绑定。
 JNI 胶水在 `../rime-jni/glue/`，`rime_api_compat.h` 将全局包装函数转发到 RimeApi，
 `rime_compat.cc` 提供 composition segments 兼容实现。
 

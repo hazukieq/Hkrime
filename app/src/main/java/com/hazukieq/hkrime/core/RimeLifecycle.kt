@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import com.blankj.utilcode.util.ToastUtils
 import com.hazukieq.hkrime.core.multikey.PhonologySpec
+import com.hazukieq.hkrime.core.panel.NeuralLmReranker
 import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit
 import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.data.KeyboardLayoutResolver
@@ -82,6 +83,8 @@ internal object RimeLifecycle {
         if (Rime.isOnMessage()) {
             // 正在 librime Service::Notify 回調內（持有非遞歸 Service::mutex_）：
             // 同步調用 set_option 會再次觸發 Service::Notify 造成主線程自死鎖，延後到主線程下一幀執行。
+            // Switch the Kotlin context immediately, before the deferred native options.
+            activateNeuralSchema(RimeSchemaMeta.sentenceSchema(schemaId))
             mainHandler.post { Rime.syncGlobalSwitches() }
         } else {
             syncGlobalSwitchesLocked(schemaId)
@@ -97,8 +100,17 @@ internal object RimeLifecycle {
         }
     }
 
+    private fun activateNeuralSchema(schema: SentenceSchema?): Boolean {
+        val mandarin = schema != null && schema.supportsMandarin &&
+            AppPrefs.defaultInstance().keyboard.isSchemaNeuralMandarinEnabled(schema.id)
+        NeuralLmReranker.activateSchema(schema, mandarin)
+        return mandarin
+    }
+
     fun syncGlobalSwitchesLocked(schemaId: String?) {
         try {
+            val schema = RimeSchemaMeta.sentenceSchema(schemaId)
+            val mandarin = activateNeuralSchema(schema)
             val kb = AppPrefs.defaultInstance().keyboard
             val wantTrad = kb.globalTraditionalOutput
             val scriptObj = if (!schemaId.isNullOrEmpty() && schemaId != ".default") {
@@ -113,8 +125,8 @@ internal object RimeLifecycle {
             setOptionIfChanged("global_emoji", kb.globalEmojiEnabled)
             setOptionIfChanged("global_ywz", kb.globalYwzEnabled)
             setOptionIfChanged("global_custom_phrase", kb.globalCustomPhraseEnabled)
-            setOptionIfChanged("hkrime_grammar_off", !kb.isSchemaGrammarEnabled(schemaId))
-            setOptionIfChanged("hkrime_neural_mandarin", kb.isSchemaNeuralMandarinEnabled(schemaId))
+            setOptionIfChanged("hkrime_grammar_off", schema == null || !kb.isSchemaGrammarEnabled(schemaId))
+            setOptionIfChanged("hkrime_neural_mandarin", mandarin)
             setOptionIfChanged("onct_fuzzy_m_n", kb.onctFuzzyMN)
             setOptionIfChanged("onct_fuzzy_p_t", kb.onctFuzzyPT)
             setOptionIfChanged("onct_fuzzy_n_ng", kb.onctFuzzyNNg)
