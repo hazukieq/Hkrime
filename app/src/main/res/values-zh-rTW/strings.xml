@@ -63,7 +63,7 @@
     <string name="keyboard__hw_manual_title">實體鍵盤使用說明書</string>
     <string name="keyboard__hw_manual_summary">點擊查看接手條件、按鍵編修、快捷鍵懸浮層及候選標記說明</string>
     <string name="keyboard__hw_manual_close">知道了</string>
-    <string name="keyboard__hw_manual_content">一、自動接手與退出條件\n1. 同時滿足「連接實體鍵盤 + 開啟接手模式 + 當前為 26 鍵/全鍵盤方案（音碼/雙拼/五筆/倉頡/注音等）或顯式聲明 physic 的方案」時，自動隱藏軟鍵盤並在游標旁顯示桌面式候選懸浮層。\n2. 切回純觸控多鍵方案（12 鍵/9 鍵/筆畫），或斷開/收起實體鍵盤時，自動恢復觸控軟鍵盤。\n3. 實體鍵盤候選排列、每頁數量與輸入框內預編輯均獨立儲存，也可在 Ctrl + Shift + / 開關頁即時切換。\n\n二、選詞、翻頁、編修與中英切換\n• 單擊 Shift：切換中/英文模式，並在游標旁彈出「中 / 英」狀態膠囊。\n• 1–9：選擇對應序號候選詞上屏。\n• Space / Enter：確認當前高亮候選；未組字時直接交給應用處理。\n• 橫排候選窗：← / → 左右切換高亮候選（跨頁自動翻頁），↑ / ↓ 上下翻頁。\n• 豎排候選窗：↑ / ↓ 上下切換高亮候選（跨頁自動翻頁），← / → 左右翻頁。\n• - / = / [ / ] / PageUp / PageDown：上下翻頁。\n• BackSpace / Delete：刪除編碼；Esc（或組字時按 Back）：清空當前編碼。\n• 連續編碼上限為 48 鍵，達到上限時懸浮層頂部會提示「已达 48 键上限」。\n\n三、候選標記說明\n• 候選詞右上角出現琥珀色小圓點，表示該詞條經過 OpenCC（如繁簡或濾鏡）轉換。\n\n四、隨游標懸浮工具（連續三鍵，避開文件衝突）\n• Ctrl + Shift + , ：符號與表情懸浮層\n  [ ] / - = / PageUp / PageDown 切分類（不衝突應用亦可用 Tab），方向鍵移動，Enter / Space / 1–9 上屏，Esc 關閉。\n• Ctrl + Shift + . ：剪切板歷史懸浮層\n  ↑ / ↓ 選中，Enter / Space / 1–9 貼上，P 置頂，BackSpace / Delete 刪除，Esc 關閉。\n• Ctrl + Shift + ?（/）：外設選單懸浮層\n  ← / → 或 [ ] 切換「方案 / 開關 / 主題 / 說明」，↑ / ↓ 選中，Enter / 1–9 應用；在「方案」頁按 Space 可啟停支援的外設方案並自動部署，Esc 關閉。\n\n五、宿主應用快捷鍵衝突說明\n部分富文本編輯器（如系統筆記）會搶先攔截 Tab 鍵；若在浮窗中按 Tab 被宿主搶佔，底部會自動高亮提示並引導改用 [ ] 或方向鍵。</string>
+    <string name="keyboard__hw_manual_content">一、自動接手與退出條件\n1. 同時滿足「連接實體鍵盤 + 開啟接手模式 + 當前為 26 鍵/全鍵盤方案（音碼/雙拼/五筆/倉頡/注音等）或顯式聲明 physic 的方案」時，自動隱藏軟鍵盤並在游標旁顯示桌面式候選懸浮層。\n2. 切回純觸控多鍵方案（12 鍵/9 鍵/筆畫），或斷開/收起實體鍵盤時，自動恢復觸控軟鍵盤。\n3. 實體鍵盤候選排列、每頁數量與輸入框內預編輯均獨立儲存，也可在 Ctrl + Shift + / 開關頁即時切換。\n\n二、選詞、翻頁、編修與中英切換\n• 單擊 Shift：切換中/英文模式，並在游標旁彈出「中 / 英」狀態膠囊。\n• 1–9：選擇對應序號候選詞上屏。\n• Space / Enter：確認當前高亮候選；未組字時直接交給應用處理。\n• 橫排候選窗：← / → 左右切換高亮候選（跨頁自動翻頁），↑ / ↓ 上下翻頁。\n• 豎排候選窗：↑ / ↓ 上下切換高亮候選（跨頁自動翻頁），← / → 左右翻頁。\n• - / = / [ / ] / PageUp / PageDown：上下翻頁。\n• BackSpace / Delete：刪除編碼；Esc（或組字時按 Back）：清空當前編碼。\n• 連續編碼上限為 48 鍵，達到上限時懸浮層頂部會提示「已达 48 键上限」。\n\n三、候選標記說明\n• 候選詞右上角出現琥珀色小圓點，表示該詞條經過內建繁簡/濾鏡轉換。\n\n四、隨游標懸浮工具（連續三鍵，避開文件衝突）\n• Ctrl + Shift + , ：符號與表情懸浮層\n  [ ] / - = / PageUp / PageDown 切分類（不衝突應用亦可用 Tab），方向鍵移動，Enter / Space / 1–9 上屏，Esc 關閉。\n• Ctrl + Shift + . ：剪切板歷史懸浮層\n  ↑ / ↓ 選中，Enter / Space / 1–9 貼上，P 置頂，BackSpace / Delete 刪除，Esc 關閉。\n• Ctrl + Shift + ?（/）：外設選單懸浮層\n  ← / → 或 [ ] 切換「方案 / 開關 / 主題 / 說明」，↑ / ↓ 選中，Enter / 1–9 應用；在「方案」頁按 Space 可啟停支援的外設方案並自動部署，Esc 關閉。\n\n五、宿主應用快捷鍵衝突說明\n部分富文本編輯器（如系統筆記）會搶先攔截 Tab 鍵；若在浮窗中按 Tab 被宿主搶佔，底部會自動高亮提示並引導改用 [ ] 或方向鍵。</string>
     <string name="pref_keyboard__hardware_mode_section">外設接手</string>
     <string name="pref_keyboard__hardware_candidate_section">候選窗與預編輯</string>
     <string name="keyboard__hw_keyboard_mode_title">實體鍵盤接手模式</string>
@@ -170,7 +170,7 @@
     <string name="setup__hero2_title">12 鍵 · 26 鍵 · 實體鍵盤</string>
     <string name="setup__hero2_subtitle">客語統一方案與霧凇拼音自由切換，12 鍵按讀音分組選詞，實體鍵盤配備桌面級懸浮候選窗。</string>
     <string name="setup__hero3_title">優雅視覺，自由自訂</string>
-    <string name="setup__hero3_subtitle">原生蘋果風圓角鍵盤與快捷內嵌面板，內建 OpenCC 簡繁轉換、剪貼簿及視覺化主題配置工坊。</string>
+    <string name="setup__hero3_subtitle">原生蘋果風圓角鍵盤與快捷內嵌面板，內建簡繁轉換、剪貼簿及視覺化主題配置工坊。</string>
     <string name="setup__notify_hint">請完成鍵盤設定</string>
     <string name="setup__skip">跳過</string>
     <string name="keyboard__auto_dark_title">鍵盤跟隨系統深色</string>
@@ -183,5 +183,5 @@
     <string name="deploy">部署</string>
     <string name="about">關於</string>
     <string name="backspace">退格</string>
-    <string name="launch_tagline">Hakka Rime · 客語輸入</string>
+    <string name="launch_tagline">HKRIME · 客語輸入</string>
 </resources>
