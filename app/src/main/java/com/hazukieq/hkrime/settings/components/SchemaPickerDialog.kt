@@ -107,7 +107,7 @@ class SchemaPickerDialog(
 
     private fun initSchemas() {
         if (schemaMapList.isNullOrEmpty()) {
-            // 尝试一次配置文件重置 缺失 default.custom.yaml 导致方案为空
+            // 尝试一次资源部署初始化，避免首次未解压 schemas/*.toml 导致方案为空
             Config.get(context).prepareRime(context)
             schemaMapList = availableSchemaList()
             if (schemaMapList.isNullOrEmpty()) return

@@ -121,7 +121,7 @@
     <string name="deploy_progress">Deploying…</string>
     <string name="sync_progress">Syncing…</string>
     <string name="schemas_progress">Loading schemas…</string>
-    <string name="no_schemas">Put default.yaml and schema files into user directory!</string>
+    <string name="no_schemas">Put .toml schema files into the schemas/ directory!</string>
     <string name="other__ui_mode_title">Settings UI appearance</string>
     <string name="other__destroy_on_quit_title">Free memory on quit</string>
     <string name="conf__user_data_dir_title">User directory</string>

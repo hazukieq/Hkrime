@@ -122,7 +122,7 @@
     <string name="deploy_progress">正在部署…</string>
     <string name="sync_progress">正在同步…</string>
     <string name="schemas_progress">正在加載方案…</string>
-    <string name="no_schemas">請在使用者資料夾中放入default.yaml、輸入法方案！</string>
+    <string name="no_schemas">請在使用者資料夾的 schemas/ 目錄中放入 .toml 輸入法方案！</string>
     <string name="other__ui_mode_title">設定介面外觀</string>
     <string name="other__destroy_on_quit_title">離開時清理記憶體</string>
     <string name="conf__user_data_dir_title">使用者資料夾</string>

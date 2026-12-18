@@ -63,8 +63,7 @@ class HkrimeDataTest {
             (File(sharedDir, "opencc").list()?.count { it.endsWith(".ocd2") } ?: -1))
 
         // 1) 基础资源
-        assertTrue("trime.yaml not deployed", File(sharedDir, "trime.yaml").exists())
-        assertTrue("default.custom.yaml missing", File(sharedDir, "default.custom.yaml").exists())
+        assertTrue("schemas/hakka.toml missing", File(sharedDir, "schemas/hakka.toml").exists())
         // 2) 客家话方案 / 词典
         assertTrue("hakka.toml not deployed",
             File(sharedDir, "schemas/hakka.toml").exists())

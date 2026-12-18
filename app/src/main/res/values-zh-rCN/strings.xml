@@ -121,7 +121,7 @@
     <string name="deploy_progress">正在部署…</string>
     <string name="sync_progress">正在同步…</string>
     <string name="schemas_progress">正在加载方案…</string>
-    <string name="no_schemas">请在用户文件夹中放入default.yaml、输入法方案！</string>
+    <string name="no_schemas">请在用户文件夹的 schemas/ 目录中放入 .toml 输入法方案！</string>
     <string name="other__ui_mode_title">设置界面外观</string>
     <string name="other__destroy_on_quit_title">退出时释放内存</string>
     <string name="conf__user_data_dir_title">数据目录</string>

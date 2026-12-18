@@ -98,7 +98,7 @@ class Config @JvmOverloads constructor(
         Timber.d(methodName)
         val isExist = File(sharedDataDir).exists()
         val isOverwrite = AppVersionUtils.isDifferentVersion(appPrefs)
-        val engineSentinel = "default.yaml"
+        val engineSentinel = "schemas/hakka.toml"
         Timber.d("%scopy", methodName)
         when {
             isOverwrite -> copyFileOrDir("", true)
@@ -125,19 +125,6 @@ class Config @JvmOverloads constructor(
             SystemClock.sleep(100)
             copyFileOrDir("", isOverwrite)
         }
-        // 缺失导致获取方案列表为空
-        Timber.d("%scopy default.custom.yaml", methodName)
-        val defaultCustom = "default.custom.yaml"
-        val customFile = File(sharedDataDir, defaultCustom)
-        if (!customFile.exists()) {
-            try {
-                customFile.createNewFile()
-            } catch (e: IOException) {
-                Timber.w(e, "create default.custom.yaml failed")
-            }
-        }
-        // 從 /sdcard/rime 補充用戶學習數據，來源目錄保持只讀。
-        migrateLegacyUserDict(methodName)
         // 冪等遷移舊根目錄散落文件至分層子目錄（schemas/、dicts/、models/、userdb/）。
         migrateToLayeredDirs(methodName)
         Timber.d("%sRime.get", methodName)
@@ -147,39 +134,6 @@ class Config @JvmOverloads constructor(
         }
         // 已有數據目錄時不在 onCreate 搶佔首幀 CPU/IO；由 Trime 在鍵盤首幀繪製完成後統一觸發後台引擎初始化。
         Timber.d("%sfinish", methodName)
-    }
-
-    /**
-     * 從 /sdcard/rime 補充缺失的 userdb 與 custom_phrase.txt，不覆蓋目標已有項。
-     */
-    private fun migrateLegacyUserDict(methodName: String) {
-        try {
-            val legacyDir = "/sdcard/rime"
-            if (userDataDir == legacyDir || sharedDataDir == legacyDir) return
-            val legacy = File(legacyDir)
-            if (!legacy.isDirectory) return
-            val userDir = File(userDataDir)
-            if (!userDir.exists() && !userDir.mkdirs()) return
-
-            val items = legacy.listFiles() ?: return
-            for (src in items) {
-                val n = src.name
-                val subDir = when {
-                    n.endsWith(".userdb") -> "userdb"
-                    n == "custom_phrase.txt" -> "dicts"
-                    else -> continue
-                }
-                val legacyDst = File(userDir, n)
-                val targetDir = File(userDir, subDir)
-                val dst = File(targetDir, n)
-                if (dst.exists() || legacyDst.exists()) continue
-                if (!targetDir.exists() && !targetDir.mkdirs()) continue
-                if (src.isDirectory) copyDir(src, dst) else copyFile(src, dst)
-                Timber.d("%slegacy: copied %s -> %s/", methodName, n, subDir)
-            }
-        } catch (e: Exception) {
-            Timber.e(e, "%slegacy migrate failed", methodName)
-        }
     }
 
     /**
@@ -943,7 +897,10 @@ class Config @JvmOverloads constructor(
 
         private fun purgeObsoleteLegacyFiles(root: File) {
             if (!root.isDirectory) return
-            // Never touch userdb/ or models/! Only remove dead librime build artifacts and legacy .dict.yaml files.
+            // Never touch userdb/ or models/! Only remove dead librime root/build artifacts and legacy .yaml files.
+            listOf("default.yaml", "default.custom.yaml", "installation.yaml", "user.yaml").forEach { name ->
+                runCatching { root.resolve(name).takeIf { it.isFile }?.delete() }
+            }
             root.resolve("build").listFiles()?.forEach { f ->
                 val n = f.name
                 if (n.endsWith(".table.bin") || n.endsWith(".prism.bin") ||
@@ -995,29 +952,6 @@ class Config @JvmOverloads constructor(
                 }
             } catch (e: Exception) {
                 Timber.w(e, "%ssegmented migrate failed for %s", methodName, root)
-            }
-        }
-
-        @Throws(IOException::class)
-        private fun copyFile(src: File, dst: File) {
-            FileInputStream(src).use { input ->
-                FileOutputStream(dst).use { output ->
-                    val buf = ByteArray(8192)
-                    var n: Int
-                    while (input.read(buf).also { n = it } > 0) {
-                        output.write(buf, 0, n)
-                    }
-                }
-            }
-        }
-
-        @Throws(IOException::class)
-        private fun copyDir(src: File, dst: File) {
-            if (!dst.exists() && !dst.mkdirs()) return
-            val children = src.listFiles() ?: return
-            for (c in children) {
-                val t = File(dst, c.name)
-                if (c.isDirectory) copyDir(c, t) else copyFile(c, t)
             }
         }
 
