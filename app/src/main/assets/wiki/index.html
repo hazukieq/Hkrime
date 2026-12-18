@@ -195,7 +195,7 @@
 <p>本指南提供可直接套用的配置模板，帮助你完成加词、编写输入方案与词典、定制主题配色及设计键盘布局。</p>
 <hr>
 <h2>目录</h2>
-<div class="table-wrap"><table><thead><tr><th>指南</th><th>内容</th></tr></thead><tbody><tr><td><a href="#tab-schema" onclick="switchTab('schema');return false;">方案与词典</a></td><td>添加词条、编写 <code>.toml</code> 方案（音码 / 双拼 / 形码）与 <code>.tsv</code> 词库、外设键盘配置</td></tr><tr><td><a href="#tab-theme" onclick="switchTab('theme');return false;">主题与配色</a></td><td>调整键盘高度、圆角与字号，制作浅色/深色配色，自定义符号分类</td></tr><tr><td><a href="#tab-keyboard" onclick="switchTab('keyboard');return false;">键盘布局</a></td><td>使用可视化配置工坊导出 Kotlin DSL、配置侧边栏与多键音素集</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>指南</th><th>内容</th></tr></thead><tbody><tr><td><a href="#tab-schema" onclick="switchTab('schema');return false;">方案与词典</a></td><td>添加词条、编写 <code>.toml</code> 方案与 <code>.tsv</code> 词库、词典分层权重、模型加载与完整参数一览表</td></tr><tr><td><a href="#tab-theme" onclick="switchTab('theme');return false;">主题与配色</a></td><td>调整键盘高度、圆角与字号，制作浅色/深色配色，自定义符号分类</td></tr><tr><td><a href="#tab-keyboard" onclick="switchTab('keyboard');return false;">键盘布局</a></td><td>使用可视化配置工坊导出 Kotlin DSL、配置侧边栏与多键音素集</td></tr></tbody></table></div>
 <hr>
 <h2>基础说明</h2>
 <h3>1. 数据目录结构</h3>
@@ -214,31 +214,31 @@
 <ol><li><strong>TOML 字符串用英文双引号 <code>&quot;&quot;</code>，列表用英文方括号 <code>[]</code></strong><ul><li>正确：<code>name = &quot;高峰客语&quot;</code>、<code>layouts = [&quot;12key&quot;, &quot;qwerty&quot;, &quot;physic&quot;]</code></li><li>错误：<code>name = 高峰客语</code> 或 <code>name = “高峰客语”</code></li></ul></li><li><strong>TSV 词典列间用 Tab 分隔，音节间用英文空格分隔</strong><ul><li>正确：<code>客家话	hak ga fa	900</code>（第三列词频可省略）</li></ul></li><li><strong><code>#</code> 开头为注释</strong><ul><li><code>.toml</code> 与 <code>.tsv</code> 均会自动忽略 <code>#</code> 后的注释内容。</li></ul></li></ol>
 </article><article class="page" id="page-schema">
 <h1>方案与词典编写指南</h1>
-<p>本指南介绍如何添加词条、编写 <code>schemas/&lt;id&gt;.toml</code> 输入方案与 <code>dicts/*.tsv</code> 词典。</p>
+<p>本指南介绍如何添加词条、编写 <code>schemas/&lt;id&gt;.toml</code> 输入方案与 <code>dicts/*.tsv</code> 词典，以及词典分层权重、语言模型加载与全部支持的参数说明。</p>
 <hr>
 <h2>一、文件分工</h2>
-<ul><li><strong>词典（<code>dicts/*.tsv</code>）</strong>：纯文本词条表，每行记录 <code>词条&lt;Tab&gt;读音/编码[&lt;Tab&gt;词频]</code>。</li><li><strong>方案（<code>schemas/*.toml</code>）</strong>：声明方案信息、键盘适配、音系/双拼/码表规则及词典与语言模型。</li><li><strong>自定义短语（<code>dicts/custom_phrase.tsv</code>）</strong>：固定短语或快捷编码，匹配时优先置顶。</li></ul>
+<ul><li><strong>词典（<code>dicts/*.tsv</code>）</strong>：纯文本词条表，每行记录 <code>词条&lt;Tab&gt;读音/编码[&lt;Tab&gt;词频]</code>。</li><li><strong>方案（<code>schemas/*.toml</code>）</strong>：声明方案元数据、键盘适配、音系/双拼/码表规则及词典与语言模型。</li><li><strong>自定义短语（<code>dicts/custom_phrase.tsv</code>）</strong>：固定短语或快捷编码，匹配时优先置顶。</li><li><strong>语言模型（<code>models/*.klm</code>、<code>models/hkrime_bilingual_lm.bin</code>）</strong>：可选的 KenLM 统计语法模型与端侧神经精排模型。</li></ul>
 <hr>
 <h2>二、添加词条</h2>
 <h3>方法 A：添加常用短语 / 邮箱 / 固定句</h3>
-<p>打开 <strong>设置 → 输入与按键 → 管理自定义短语</strong> 直接增删改并自动生效；也可手动编辑 <code>/sdcard/hkrime/dicts/custom_phrase.tsv</code>，每行按 <code>文字&lt;Tab&gt;编码&lt;Tab&gt;权重</code> 填写：</p>
+<p>打开 <strong>设置 → 键盘 → 管理自定义短语</strong> 直接增删改并自动生效；也可手动编辑 <code>/sdcard/hkrime/dicts/custom_phrase.tsv</code>（Linux 桌面为 <code>~/.config/ibus/hkrime/dicts/custom_phrase.tsv</code>），每行按 <code>文字&lt;Tab&gt;编码&lt;Tab&gt;权重</code> 填写：</p>
 <pre data-lang="text"><code>我的邮箱@example.com	yx	100
 高峰客家话	gfkh	100</code></pre>
-<p>权重越大越靠前，保存后在设置中点击 <strong>「部署」</strong>。</p>
+<p>权重越大越靠前，手动保存后点击 <strong>「部署」</strong> 生效。</p>
 <h3>方法 B：向词典批量加词</h3>
-<p>打开对应 <code>.tsv</code> 词典（如 <code>/sdcard/hkrime/dicts/hakka_words.tsv</code> 或 <code>dicts/cn_dicts/words.tsv</code>），按 <code>词条&lt;Tab&gt;读音[&lt;Tab&gt;词频]</code> 追加：</p>
+<p>打开对应 <code>.tsv</code> 词典（如 <code>dicts/hakka_words.tsv</code> 或 <code>dicts/cn_dicts/words.tsv</code>），按 <code>词条&lt;Tab&gt;读音[&lt;Tab&gt;词频]</code> 追加：</p>
 <pre data-lang="text"><code>食朝	sit zau	500
 转屋家	zon vuk ga	800</code></pre>
 <p>音节之间用英文空格分隔，词频列可省略。保存后点击 <strong>「部署」</strong>，引擎自动增量重建 <code>build/*.hkdict</code>。</p>
-<div class="callout callout-note">多音读法直接分行写入不同读音即可；日常手动拼出并选中的新词会自动记录到 <code>userdb/*.hkudb</code>。</div>
+<div class="callout callout-note">多音读法直接分行写入不同读音即可；日常手动拼出并选中的新词会自动记录到 <code>userdb/&lt;id&gt;.hkudb</code>。</div>
 <hr>
-<h2>三、方案结构（<code>schemas/&lt;id&gt;.toml</code>）</h2>
-<p>每个方案由 <strong>3 个区块</strong>构成：</p>
-<pre data-lang="toml"><code>[schema]        # 方案 ID、名称、底字简繁、范式（phonology / double_pinyin / table）与兼容键盘
+<h2>三、方案结构与键盘适配</h2>
+<p>每个方案文件（<code>schemas/&lt;id&gt;.toml</code>）由 <strong>3 个区块</strong>构成：</p>
+<pre data-lang="toml"><code>[schema]        # 方案 ID、名称、底字简繁、范式（phonology / double_pinyin / table）与适配键盘
 [phonology]     # 核心范式区块（[phonology] / [double_pinyin] / [table] 三选一）
-[lexicon]       # TSV 词典来源、用户词库、整句开关与 KenLM 语法模型</code></pre>
-<h3>一语言一方案与外设物理键盘</h3>
-<p>在 <code>[schema]</code> 的 <code>layouts</code> 中列出支持的全部键盘类型，即可在同一方案内自由切换：</p>
+[lexicon]       # TSV 词典来源、用户词库、整句开关与模型配置</code></pre>
+<h3>一语言一方案与物理键盘适配</h3>
+<p>在 <code>[schema]</code> 的 <code>layouts</code> 中列出方案支持的键盘类型，即可在同一方案内无缝切换：</p>
 <pre data-lang="toml"><code>[schema]
 id = &quot;hakka&quot;
 name = &quot;高峰客语&quot;
@@ -246,9 +246,58 @@ script = &quot;hans&quot;
 paradigm = &quot;phonology&quot;
 layouts = [&quot;12key&quot;, &quot;qwerty&quot;, &quot;physic&quot;]
 default_layout = &quot;hakka_12key&quot;</code></pre>
-<ul><li><code>layouts</code> 首项为默认触屏键盘类型。</li><li>包含 <code>physic</code> 或任意 26 键类型（<code>qwerty</code>、<code>wubi</code>、<code>bopomofo</code>、<code>english</code>）即支持外设物理键盘。</li><li>模糊音与手误纠错直接在 <strong>设置 → 语音与纠错</strong> 中按需勾选，无需改写方案文件。</li></ul>
+<ul><li><strong>移动端触屏</strong>：<code>layouts</code> 首项为默认键盘类型；可选填 <code>default_layout</code> 指定具体布局 ID（如 <code>hakka_12key</code>、<code>stroke_9key</code>）。</li><li><strong>外设与 Linux 桌面（IBus）</strong>：</li><li>包含 <code>physic</code>、<code>qwerty</code>、<code>wubi</code>、<code>bopomofo</code>、<code>english</code> 任一项时，直接支持物理键盘；</li><li>仅声明非 26 键（如 <code>9key</code>、<code>12key</code>、<code>number</code>）的音码方案，在桌面端会被强制禁用；</li><li>仅声明非 26 键但属于 <code>table</code> 码表且键位为可打印 ASCII 字符（如笔画 <code>hspnz</code>）的方案，在桌面端标注为「勉强可用」并允许通过物理键映射输入。</li><li>模糊音与手误纠错直接在 <strong>设置 → 语音与纠错</strong> 中按需勾选，无需改写方案文件。</li></ul>
 <hr>
-<h2>四、方案与词典模板</h2>
+<h2>四、<code>[lexicon].sources</code> 词典分层与权重配比</h2>
+<p><code>[lexicon].sources</code> 支持两种写法，可自由混用：</p>
+<pre data-lang="toml"><code>[lexicon]
+sources = [
+  &quot;my_base.tsv&quot;,                                              # 简写：等价于 tier = &quot;core&quot;，使用默认 mix
+  { file = &quot;hakka_chars.tsv&quot;, tier = &quot;core&quot;, mix = 0.50 },    # 完整对象：显式指定分层与混合权重
+  { file = &quot;hakka_words.tsv&quot;, tier = &quot;dialect&quot;, mix = 0.32 },
+  { file = &quot;cn_dicts/words.tsv&quot;, tier = &quot;ext&quot;, mix = 0.18 },
+]</code></pre>
+<h3>1. 路径查找规则</h3>
+<ul><li><code>file</code> 为相对于 <code>dicts/</code> 目录的路径（支持子目录，如 <code>cn_dicts/words.tsv</code>）。</li><li>引擎按 <strong>用户目录优先、共享目录兜底</strong> 的顺序查找（Android 为 <code>/sdcard/hkrime/dicts/</code>，Linux 桌面为 <code>~/.config/ibus/hkrime/dicts/</code>）。</li><li>找不到的词典文件会记录告警并跳过，不会导致整套部署中断；若所有来源均为空，则部署失败。</li></ul>
+<h3>2. 三类分层（<code>tier</code>）与默认值</h3>
+<div class="table-wrap"><table><thead><tr><th><code>tier</code> 取值</th><th>适用词库</th><th>省略词频列时的默认词频</th><th>未指定 <code>mix</code> 时的默认权重</th></tr></thead><tbody><tr><td><code>&quot;core&quot;</code></td><td>核心单字表、基础常用词表（默认）</td><td><code>10</code></td><td><code>0.55</code></td></tr><tr><td><code>&quot;dialect&quot;</code></td><td>方言专有词、领域核心词表</td><td><code>10</code></td><td><code>0.30</code></td></tr><tr><td><code>&quot;ext&quot;</code></td><td>通用大词库、补充扩展词表</td><td><code>2</code></td><td><code>0.15</code></td></tr></tbody></table></div>
+<h3>3. 多源概率融合原理（Linear Opinion Pool）</h3>
+<p>不同来源词典的词频量级往往相差很大（例如通用词库词频动辄百万，自建方言词表只有几百）。为避免大词库直接淹没小词库，编译 <code>.hkdict</code> 时执行两步归一化：</p>
+<ol><li><strong>单文件内部平滑归一化</strong>：对每个词典文件 <code>s</code> 独立计算词条概率</li></ol>
+<p><code>P_s(词, 读音) = (词频 + 0.5) / (该文件总词频 + 0.5 × 该文件词条数)</code>。</p>
+<ol><li><strong>跨文件按 <code>mix</code> 加权融合</strong>：将所有非空来源的 <code>mix</code> 按总和归一化为权重 <code>w_s</code>（因此 <code>mix</code> 只需填写相对比例，不强制总和严格等于 <code>1.0</code>），最终概率为 <code>P = Σ w_s × P_s</code>。<ul><li>同一词条 + 读音同时出现在多个词典文件时，概率以 <code>LogSumExp</code> 叠加，越被多库共同收录越靠前；</li><li>同一词典文件内的重复行保留较高概率的一条。</li></ul></li></ol>
+<div class="callout callout-tip">调优建议：单字基础表通常放 <code>core</code>（<code>mix</code> 约 <code>0.45~0.55</code>），方言/专有词放 <code>dialect</code>（约 <code>0.30~0.35</code>），通用百科大词库放 <code>ext</code>（约 <code>0.15~0.25</code>）。</div>
+<h3>4. 音系过滤与指纹增量编译</h3>
+<ul><li><strong>音节合法性校验</strong>：音码方案编译 <code>.hkdict</code> 时，会依据 <code>[phonology]</code> 的声母、韵母、韵尾与成音节辅音规则校验每一条词的读音，不符合方案音系的词条自动过滤。</li><li><strong>零拷贝增量重建</strong>：引擎对「音系配置 + <code>sources</code> 列表（含 <code>tier</code>/<code>mix</code>）+ 各 <code>.tsv</code> 文件内容」计算 64 位指纹并写入 <code>build/&lt;id&gt;.hkdict</code>。下次部署若指纹未变则直接 <code>mmap</code> 复用，改动任意词典或 <code>mix</code> 配比后自动增量重建。</li></ul>
+<hr>
+<h2>五、语言模型与端侧神经精排加载</h2>
+<p>整句解码支持 <strong>KenLM 统计语法模型</strong> 与 <strong>端侧 INT8 GRU 神经精排模型</strong> 两层协同，均存放于数据目录下的 <code>models/</code>：</p>
+<ul><li><strong>Android</strong>：<code>/sdcard/hkrime/models/</code></li><li><strong>Linux 桌面（IBus）</strong>：<code>~/.config/ibus/hkrime/models/</code></li></ul>
+<h3>1. KenLM 统计语法模型（<code>grammar_models</code>）</h3>
+<p>在 <code>[lexicon]</code> 中通过 <code>grammar_models</code> 声明 <code>.klm</code> 文件名列表：</p>
+<pre data-lang="toml"><code>[lexicon]
+grammar_models = [&quot;zh-hans.klm&quot;, &quot;hakka.klm&quot;]</code></pre>
+<ul><li><strong>顺序含义</strong>：最多同时挂载 2 个模型——<strong>第 1 个为基础通用模型（base）</strong>，<strong>第 2 个为方言/领域模型（domain）</strong>。单语方案只写 1 个即可（如 <code>[&quot;zh-hans.klm&quot;]</code>）。</li><li><strong>按需加载与自动降级</strong>：模型使用 <code>LAZY mmap</code> 按需映射，启动快、内存占用低；若 <code>models/</code> 下未安装对应 <code>.klm</code> 文件，引擎自动跳过并降级为纯词典 + 用户词库解码，不影响正常打字。</li><li><strong>双拼继承</strong>：<code>[double_pinyin]</code> 方案若未单独设置 <code>grammar_models</code> 或 <code>neural_lang_id</code>，会自动继承 <code>base_phonology</code> 所指向音码方案的对应配置。</li><li><strong>运行时开关</strong>：可在设置中随时关闭「整句语法模型」，或对双模型方言方案开启「使用普通话底座」（临时停用第 2 个领域模型）。</li></ul>
+<h3>2. 端侧神经精排模型（<code>hkrime_bilingual_lm.bin</code>）</h3>
+<ul><li><strong>自动热加载</strong>：引擎部署时会自动探测 <code>models/hkrime_bilingual_lm.bin</code>，<strong>无需在方案 <code>.toml</code> 中写路径</strong>；不存在时零开销自动降级。</li><li><strong>多语言分桶（<code>neural_lang_id</code>）</strong>：在 <code>[lexicon]</code> 中用 <code>neural_lang_id</code> 区分不同语言/方言的学习分桶：</li><li><code>0</code>（默认）：普通话 / 通用中文；</li><li><code>1</code>：方言 / 客语；</li><li>支持 <code>0~255</code> 整数，为自定义方言方案隔离独立的神经学习记忆。</li><li><strong>在线自适应与隐私隔离</strong>：个人在线偏移权重与上下文纠错缓存持久化在 <code>userdb/neural_cache.bin</code>。仅当方案开启整句（<code>sentence = true</code>）且允许神经精排时启用；切换至隐私/无痕模式时暂停读取与写入，不留痕迹。</li></ul>
+<hr>
+<h2>六、方案全部支持参数一览表</h2>
+<p>以下表格覆盖引擎与前端解析的全部 TOML 参数（未列出的自定义键会被忽略）。</p>
+<h3>1. <code>[schema]</code> 基础元数据与键盘适配</h3>
+<div class="table-wrap"><table><thead><tr><th>参数</th><th>类型与默认值</th><th>说明</th></tr></thead><tbody><tr><td><code>id</code></td><td><code>string</code>（<strong>必填</strong>）</td><td>方案唯一标识，须与文件名 <code>schemas/&lt;id&gt;.toml</code> 一致</td></tr><tr><td><code>name</code></td><td><code>string</code>（默认 <code>id</code>）</td><td>方案显示名称</td></tr><tr><td><code>version</code></td><td><code>string</code>（默认 <code>&quot;1.0&quot;</code>）</td><td>方案版本号，展示在方案列表与详情页</td></tr><tr><td><code>author</code></td><td><code>string[]</code>（可选）</td><td>作者列表，展示在方案详情页</td></tr><tr><td><code>description</code></td><td><code>string</code>（可选）</td><td>方案简介，展示在方案详情页</td></tr><tr><td><code>script</code></td><td><code>&quot;hans&quot;</code> / <code>&quot;hant&quot;</code>（默认 <code>&quot;hans&quot;</code>）</td><td>词库底字简繁标识</td></tr><tr><td><code>paradigm</code></td><td><code>&quot;phonology&quot;</code> / <code>&quot;double_pinyin&quot;</code> / <code>&quot;table&quot;</code>（默认 <code>&quot;phonology&quot;</code>）</td><td>解码范式：音码、双拼或形码码表</td></tr><tr><td><code>layouts</code></td><td><code>string[]</code>（可选）</td><td>兼容键盘类型列表，首项为默认触屏布局；常用值：<code>12key</code>、<code>9key</code>、<code>qwerty</code>、<code>wubi</code>、<code>stroke</code>、<code>bopomofo</code>、<code>english</code>、<code>physic</code></td></tr><tr><td><code>default_layout</code></td><td><code>string</code>（可选，Android）</td><td>指定移动端默认加载的具体布局 ID（如 <code>hakka_12key</code>、<code>stroke_9key</code>）</td></tr></tbody></table></div>
+<h3>2. <code>[phonology]</code> 音码音系规则</h3>
+<p>仅当 <code>paradigm = &quot;phonology&quot;</code> 时配置，引擎会自动据此推导可输入字母表、切分音节并校验词典。</p>
+<div class="table-wrap"><table><thead><tr><th>参数</th><th>类型与默认值</th><th>说明</th></tr></thead><tbody><tr><td><code>multigraph_initials</code></td><td><code>string[]</code>（默认 <code>[]</code>）</td><td>多字母组合声母（如 <code>[&quot;zh&quot;, &quot;ch&quot;, &quot;sh&quot;]</code> 或 <code>[&quot;th&quot;, &quot;nz&quot;, &quot;ng&quot;]</code>），切分与侧边栏保持整体不拆分</td></tr><tr><td><code>initial_only_tokens</code></td><td><code>string[]</code>（默认 <code>[]</code>）</td><td>仅可作声母、不可单独成音节的组合单元（多键面板与简拼判定使用）</td></tr><tr><td><code>single_initials</code></td><td><code>string[]</code>（默认 <code>[]</code>）</td><td>单字母声母列表</td></tr><tr><td><code>zero_vowels</code></td><td><code>string[]</code>（默认 <code>[]</code>）</td><td>允许零声母开头的元音字母列表（如 <code>[&quot;a&quot;, &quot;e&quot;, &quot;o&quot;]</code>）</td></tr><tr><td><code>vowels</code></td><td><code>string[]</code>（默认 <code>[]</code>）</td><td>韵母/元音组成字母全集（用于校验词典音节合法性）</td></tr><tr><td><code>syllabic_consonants</code></td><td><code>string[]</code>（默认 <code>[]</code>）</td><td>可独立成音节的辅音（如客语 <code>[&quot;m&quot;, &quot;ng&quot;]</code>）</td></tr><tr><td><code>codas</code></td><td><code>string[]</code>（默认 <code>[]</code>）</td><td>合法韵尾列表（如 <code>[&quot;n&quot;, &quot;ng&quot;]</code> 或客语 <code>[&quot;m&quot;, &quot;n&quot;, &quot;ng&quot;, &quot;p&quot;, &quot;t&quot;, &quot;k&quot;]</code>）</td></tr><tr><td><code>suffix_only</code></td><td><code>string[]</code>（默认 <code>[]</code>）</td><td>仅允许出现在末尾的后缀音节（如儿化 <code>[&quot;r&quot;]</code>），不参与首/中段简拼</td></tr><tr><td><code>delimiter</code></td><td><code>string</code>（默认 <code>&quot;&#x27;&quot;</code>）</td><td>手动音节分隔符（取首字符）</td></tr><tr><td><code>abbrev_mode</code></td><td><code>&quot;initial&quot;</code> / <code>&quot;none&quot;</code>（默认 <code>&quot;initial&quot;</code>）</td><td>简拼模式：<code>&quot;initial&quot;</code> 开启声母简拼，<code>&quot;none&quot;</code> 仅允许全拼</td></tr><tr><td><code>abbrev_include_zero_vowels</code></td><td><code>bool</code>（引擎默认 <code>true</code>，建议显式填写）</td><td>是否允许零声母元音单字母作为简拼（普通话通常 <code>true</code>，客语通常 <code>false</code>）</td></tr><tr><td><code>ignore_unused_alpha</code></td><td><code>bool</code>（默认 <code>true</code>）</td><td>编码中按键若不在音系字母表内（如客语里的 <code>w/x/y</code>），是否吸收忽略而非中断上屏</td></tr></tbody></table></div>
+<h3>3. <code>[double_pinyin]</code> 双拼规则</h3>
+<p>仅当 <code>paradigm = &quot;double_pinyin&quot;</code> 时配置，字母表自动设为 <code>a~z</code>（若映射表含 <code>;</code> 则自动加入 <code>;</code>）。</p>
+<div class="table-wrap"><table><thead><tr><th>参数</th><th>类型与默认值</th><th>说明</th></tr></thead><tbody><tr><td><code>base_phonology</code></td><td><code>string</code>（可选）</td><td>复用指定音码方案的词典（<code>.hkdict</code>）、<code>grammar_models</code> 与 <code>neural_lang_id</code>（如 <code>&quot;rime_ice&quot;</code>）</td></tr><tr><td><code>zero_initial_rule</code></td><td><code>&quot;repeat_or_o&quot;</code> / <code>&quot;self&quot;</code> / <code>&quot;o&quot;</code>（默认 <code>&quot;repeat_or_o&quot;</code>）</td><td>零声母规则：<code>&quot;self&quot;</code> 首字母引导（小鹤/自然码）、<code>&quot;o&quot;</code> 固定 <code>o</code> 引导（微软/搜狗）、<code>&quot;repeat_or_o&quot;</code> 两者兼认</td></tr><tr><td><code>[double_pinyin.initials]</code></td><td>键值表（<code>&quot;声母&quot; = &quot;键&quot;</code>）</td><td>多字母声母到单键的映射（如 <code>&quot;zh&quot; = &quot;v&quot;</code>、<code>&quot;ch&quot; = &quot;i&quot;</code>、<code>&quot;sh&quot; = &quot;u&quot;</code>）</td></tr><tr><td><code>[double_pinyin.finals]</code></td><td>键值表（<code>&quot;韵母&quot; = &quot;键&quot;</code>）</td><td>韵母到单键的映射（如 <code>&quot;iu&quot; = &quot;q&quot;</code>、<code>&quot;ang&quot; = &quot;h&quot;</code>、<code>&quot;ing&quot; = &quot;k&quot;</code>）</td></tr></tbody></table></div>
+<h3>4. <code>[table]</code> 码表 / 形码规则</h3>
+<p>仅当 <code>paradigm = &quot;table&quot;</code> 时配置。</p>
+<div class="table-wrap"><table><thead><tr><th>参数</th><th>类型与默认值</th><th>说明</th></tr></thead><tbody><tr><td><code>alphabet</code></td><td><code>string</code>（<strong>必填</strong>）</td><td>允许输入的编码字符集（五笔为 <code>&quot;abcdefghijklmnopqrstuvwxy&quot;</code>，笔画为 <code>&quot;hspnz&quot;</code>）</td></tr><tr><td><code>max_code_length</code></td><td><code>int</code>（默认 <code>0</code>）</td><td>最大码长；<code>0</code> 表示不限，大于 <code>0</code> 时满码再击下一键自动顶屏</td></tr><tr><td><code>auto_select</code></td><td><code>bool</code>（默认 <code>false</code>）</td><td>满码且仅唯一匹配时是否自动上屏（顶功）</td></tr><tr><td><code>completion</code></td><td><code>bool</code>（默认 <code>true</code>）</td><td>是否显示更长编码的补全候选</td></tr><tr><td><code>ignore_unused_alpha</code></td><td><code>bool</code>（默认 <code>true</code>）</td><td>不在 <code>alphabet</code> 中的小写字母是否吸收忽略（如五笔的 <code>z</code> 键）</td></tr><tr><td><code>display_map</code></td><td>键值表（<code>&quot;码&quot; = &quot;显示串&quot;</code>）</td><td>预编辑编码展示映射（如笔画 <code>{ &quot;h&quot; = &quot;一&quot;, &quot;s&quot; = &quot;丨&quot;, &quot;p&quot; = &quot;丿&quot;, &quot;n&quot; = &quot;丶&quot;, &quot;z&quot; = &quot;乙&quot; }</code>）</td></tr><tr><td><code>rail_mode</code></td><td><code>&quot;completion&quot;</code> / <code>&quot;component&quot;</code> / <code>&quot;auto&quot;</code>（可选，Android）</td><td>移动端展开面板左列导航模式：按补全后缀、按字根部首或自动推导</td></tr></tbody></table></div>
+<h3>5. <code>[lexicon]</code> 词库与模型配置</h3>
+<div class="table-wrap"><table><thead><tr><th>参数</th><th>类型与默认值</th><th>说明</th></tr></thead><tbody><tr><td><code>sources</code></td><td>`(string \</td><td>{ file, tier?, mix? })[]`（<strong>必填</strong>）</td></tr><tr><td><code>user_dict</code></td><td><code>bool</code>（音码/双拼默认 <code>true</code>，码表默认 <code>false</code>）</td><td>是否启用个人动态词频与造词库（<code>userdb/&lt;id&gt;.hkudb</code>）</td></tr><tr><td><code>sentence</code></td><td><code>bool</code>（音码/双拼默认 <code>true</code>，码表默认 <code>false</code>）</td><td>是否启用整句维特比解码（码表方案设为 <code>false</code>）</td></tr><tr><td><code>grammar_models</code></td><td><code>string[]</code>（默认 <code>[]</code>）</td><td><code>models/</code> 下的 KenLM <code>.klm</code> 文件名列表，最多 2 个：<code>[基础模型, 领域模型]</code></td></tr><tr><td><code>neural_lang_id</code></td><td><code>int</code>（<code>0~255</code>，默认 <code>0</code>）</td><td>端侧神经模型分桶 ID：<code>0</code> 普通话/通用，<code>1</code> 方言/客语</td></tr></tbody></table></div>
+<hr>
+<h2>七、方案与词典模板</h2>
 <p>也可通过可视化配置工坊 <code>tools/config-studio/index.html</code> → <strong>「输入方案 (TOML)」</strong> 填表生成。</p>
 <h3>模板 1：音码 / 方言方案</h3>
 <p>参考 <strong>hakka.toml</strong> 与 <strong>rime_ice.toml</strong>：</p>
@@ -273,10 +322,9 @@ syllabic_consonants = [&quot;m&quot;, &quot;ng&quot;]
 codas = [&quot;m&quot;, &quot;n&quot;, &quot;ng&quot;, &quot;p&quot;, &quot;t&quot;, &quot;k&quot;]
 suffix_only = [&quot;r&quot;]
 delimiter = &quot;&#x27;&quot;
-abbrev_mode = &quot;initial&quot;              # &quot;initial&quot; 开启声母简拼，&quot;none&quot; 关闭
+abbrev_mode = &quot;initial&quot;
 abbrev_include_zero_vowels = false
 ignore_unused_alpha = true
-# display_map = { &quot;v&quot; = &quot;ü&quot; }        # 可选展示映射
 
 [lexicon]
 sources = [
@@ -286,9 +334,8 @@ sources = [
 ]
 user_dict = true
 sentence = true
-max_homophones = 24
 grammar_models = [&quot;zh-hans.klm&quot;, &quot;hakka.klm&quot;]
-neural_lang_id = 1                   # 0 = 普通话/通用，1 = 方言/客语</code></pre>
+neural_lang_id = 1</code></pre>
 <h3>模板 2：双拼方案（以小鹤双拼为例）</h3>
 <p>通过 <code>base_phonology</code> 直接复用已有音码词库与模型：</p>
 <pre data-lang="toml"><code>[schema]
@@ -302,8 +349,7 @@ layouts = [&quot;qwerty&quot;, &quot;physic&quot;]
 
 [double_pinyin]
 base_phonology = &quot;rime_ice&quot;
-zero_initial_rule = &quot;self&quot;           # 小鹤/自然码填 &quot;self&quot;，微软/搜狗填 &quot;o&quot;
-ignore_unused_alpha = true
+zero_initial_rule = &quot;self&quot;
 
 [double_pinyin.initials]
 &quot;zh&quot; = &quot;v&quot;
@@ -352,7 +398,6 @@ sources = [
 ]
 user_dict = true
 sentence = true
-max_homophones = 10
 grammar_models = [&quot;zh-hans.klm&quot;]</code></pre>
 <h3>模板 3：形码 / 五笔 / 笔画方案</h3>
 <pre data-lang="toml"><code>[schema]
@@ -362,33 +407,32 @@ version = &quot;2.0.0&quot;
 description = &quot;形码方案&quot;
 script = &quot;hans&quot;
 paradigm = &quot;table&quot;
-layouts = [&quot;wubi&quot;, &quot;physic&quot;]         # 笔画方案填 [&quot;stroke&quot;]，可加 default_layout = &quot;stroke_9key&quot;
+layouts = [&quot;wubi&quot;, &quot;physic&quot;]             # 笔画方案填 [&quot;stroke&quot;]，可加 default_layout = &quot;stroke_9key&quot;
 
 [table]
 alphabet = &quot;abcdefghijklmnopqrstuvwxy&quot;   # 笔画填 &quot;hspnz&quot;
-max_code_length = 4                      # 0 表示不限码长
+max_code_length = 4
 auto_select = true
 completion = true
 ignore_unused_alpha = true
-# display_map = { &quot;h&quot; = &quot;⼀&quot;, &quot;s&quot; = &quot;⼁&quot;, &quot;p&quot; = &quot;⼃&quot;, &quot;n&quot; = &quot;⼂&quot;, &quot;z&quot; = &quot;⼄&quot; }
+# display_map = { &quot;h&quot; = &quot;一&quot;, &quot;s&quot; = &quot;丨&quot;, &quot;p&quot; = &quot;丿&quot;, &quot;n&quot; = &quot;丶&quot;, &quot;z&quot; = &quot;乙&quot; }
 
 [lexicon]
 sources = [{ file = &quot;my_wubi.tsv&quot;, tier = &quot;core&quot; }]
 user_dict = true
-sentence = false
-max_homophones = 16</code></pre>
+sentence = false</code></pre>
 <h3>模板 4：TSV 词典文件（<code>dicts/my_hakka.tsv</code>）</h3>
-<pre data-lang="text"><code># 格式：词条&lt;Tab&gt;读音/编码[&lt;Tab&gt;权重]
+<pre data-lang="text"><code># 格式：词条&lt;Tab&gt;读音/编码[&lt;Tab&gt;词频]
 你	ngi	1000
 好	ho	1000
 你好	ngi ho	1200
 客家话	hak ga fa	900</code></pre>
 <hr>
-<h2>五、启用新方案</h2>
-<ol><li>将 <code>&lt;id&gt;.toml</code> 放入 <code>/sdcard/hkrime/schemas/</code>，将 <code>.tsv</code> 词典放入 <code>/sdcard/hkrime/dicts/</code>。</li><li>打开 <strong>hkrime 设置 → 输入方案</strong>（或键盘快捷面板「管理方案」）。</li><li>勾选新方案并保存，等待自动校验与部署完成。</li><li>在键盘或快捷面板切换到新方案即可使用。</li></ol>
+<h2>八、启用新方案</h2>
+<ol><li>将 <code>&lt;id&gt;.toml</code> 放入 <code>schemas/</code>，将 <code>.tsv</code> 词典放入 <code>dicts/</code>，如需模型将 <code>.klm</code> 放入 <code>models/</code>。</li><li><strong>Android</strong>：打开 <strong>hkrime 设置 → 输入方案</strong>（或键盘快捷面板「管理方案」），勾选新方案并保存，等待自动校验与部署完成。</li><li><strong>Linux 桌面（IBus）</strong>：打开 <strong>首选项 → 方案</strong> 勾选启用并点击 <strong>「应用」</strong>（配置统一保存于 <code>~/.config/ibus/hkrime/config.toml</code>）。</li></ol>
 <hr>
-<h2>六、常见问题排查</h2>
-<div class="table-wrap"><table><thead><tr><th>现象</th><th>原因</th><th>解决办法</th></tr></thead><tbody><tr><td>勾选提示「拒绝加载不合规方案」</td><td>缺少 <code>[schema]</code> / <code>[lexicon]</code>，或 <code>[phonology]</code> / <code>[double_pinyin]</code> / <code>[table]</code> 未三选一</td><td>按本文模板检查，或用 <code>tools/config-studio/index.html</code> 校验导出</td></tr><tr><td>方案列表找不到新方案</td><td>文件名与 <code>[schema].id</code> 不一致，或后缀不是 <code>.toml</code></td><td>确认 <code>id = &quot;abc&quot;</code> 对应 <code>schemas/abc.toml</code></td></tr><tr><td>打字无候选</td><td><code>[lexicon].sources</code> 路径错误，或列间用了空格而非 Tab</td><td>核对 <code>dicts/</code> 下的路径与 Tab 分隔符</td></tr><tr><td>多字母声母（如 <code>th</code>、<code>ng</code>）被拆分</td><td>未写入 <code>multigraph_initials</code></td><td>在 <code>[phonology]</code> 的 <code>multigraph_initials = [...]</code> 中补全</td></tr><tr><td>方案解析失败</td><td>漏写英文双引号、误用中文引号或括号未闭合</td><td>确认所有字符串均使用英文 <code>&quot;&quot;</code> 且括号成对闭合</td></tr></tbody></table></div>
+<h2>九、常见问题排查</h2>
+<div class="table-wrap"><table><thead><tr><th>现象</th><th>原因</th><th>解决办法</th></tr></thead><tbody><tr><td>勾选提示「拒绝加载不合规方案」</td><td>缺少 <code>[schema]</code> / <code>[lexicon]</code>，或 <code>[phonology]</code> / <code>[double_pinyin]</code> / <code>[table]</code> 未三选一</td><td>按第六节参数表核对，或用 <code>tools/config-studio/index.html</code> 校验导出</td></tr><tr><td>方案列表找不到新方案</td><td>文件名与 <code>[schema].id</code> 不一致，或后缀不是 <code>.toml</code></td><td>确认 <code>id = &quot;abc&quot;</code> 对应 <code>schemas/abc.toml</code></td></tr><tr><td>桌面端方案呈灰色无法启用</td><td><code>layouts</code> 仅含触屏非 26 键（如 <code>9key</code>/<code>12key</code>）</td><td>若支持物理键盘输入，在 <code>layouts</code> 中补充 <code>&quot;qwerty&quot;</code> 或 <code>&quot;physic&quot;</code></td></tr><tr><td>打字无候选</td><td><code>[lexicon].sources</code> 路径错误、列间用了空格而非 Tab，或读音被 <code>[phonology]</code> 过滤</td><td>核对 <code>dicts/</code> 路径、Tab 分隔符及声韵母定义</td></tr><tr><td>通用词压过方言词</td><td><code>ext</code> 权重过高或未拆分 <code>tier</code></td><td>将方言词独立为 <code>tier = &quot;dialect&quot;</code> 并调高 <code>mix</code>（如 <code>0.32</code>）、调低 <code>ext</code></td></tr><tr><td>模型放进 <code>models/</code> 未生效</td><td>文件名与 <code>grammar_models</code> 不一致，或未触发部署</td><td>确认文件名精确匹配后点击 <strong>「部署」</strong>（桌面端重启 IBus）</td></tr><tr><td>方案解析失败</td><td>漏写英文双引号、误用中文引号或括号未闭合</td><td>确认所有字符串均使用英文 <code>&quot;&quot;</code> 且括号成对闭合</td></tr></tbody></table></div>
 </article><article class="page" id="page-theme">
 <h1>主题、配色与符号自定义指南</h1>
 <p>hkrime 使用纯 Canvas 渲染与 JSON 主题配置管理外观尺寸与色板，修改后无需部署引擎。</p>
