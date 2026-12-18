@@ -497,6 +497,24 @@ object Hkrime {
         }
     }
 
+    @JvmStatic
+    fun setFuzzyRules(spec: String) {
+        synchronized(ENGINE_LOCK) {
+            HkCoreEngineAdapter.setFuzzyRules(spec)
+            if (isEngineReady()) getContexts()
+        }
+    }
+
+    @JvmStatic
+    fun setTableOptions(maxLength: Int, autoSelect: Int, completion: Int): Boolean {
+        synchronized(ENGINE_LOCK) {
+            if (!isEngineReady()) return false
+            val ok = HkCoreEngineAdapter.setTableOptions(maxLength, autoSelect, completion)
+            if (ok) getContexts()
+            return ok
+        }
+    }
+
     private val flushLock = Any()
     private val flushScheduler = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "hkrime-flush-timer").apply { isDaemon = true }

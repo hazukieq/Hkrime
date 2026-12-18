@@ -197,6 +197,13 @@ internal object AppSchemaConfig {
                 "alphabet" to (extractString(tblSec, "alphabet") ?: "abcdefghijklmnopqrstuvwxyz"),
                 "delimiter" to (extractString(tblSec, "delimiter") ?: ""),
             )
+            extractBool(tblSec, "auto_select")?.let { tblMap["auto_select"] = it }
+            (extractBool(tblSec, "completion") ?: extractBool(tblSec, "enable_completion"))?.let {
+                tblMap["enable_completion"] = it
+                tblMap["completion"] = it
+            }
+            Regex("""(?m)^\s*max_code_length\s*=\s*(\d+)""").find(tblSec)?.groupValues?.get(1)
+                ?.toIntOrNull()?.let { tblMap["max_code_length"] = it }
             if (!railMode.isNullOrEmpty()) tblMap["rail_mode"] = railMode
             root["table"] = tblMap
         }

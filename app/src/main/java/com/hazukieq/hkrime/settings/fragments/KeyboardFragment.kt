@@ -106,6 +106,9 @@ class KeyboardFragment :
                     ?.edit()
                     ?.putBoolean(AppPrefs.Keyboard.FLOATING_WINDOW_ENABLED, false)
                     ?.apply()
+                findPreference<androidx.preference.SwitchPreferenceCompat>(
+                    AppPrefs.Keyboard.FLOATING_WINDOW_ENABLED,
+                )?.isChecked = false
             }
         }
         dialog.show()

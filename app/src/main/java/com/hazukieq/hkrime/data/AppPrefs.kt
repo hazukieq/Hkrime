@@ -290,14 +290,14 @@ class AppPrefs(
         var soundEnabled: Boolean = false
             get() = prefs.getPref(SOUND_ENABLED, false)
             private set
-        var soundVolume: Int = 0
-            get() = prefs.getPref(SOUND_VOLUME, 100)
+        var soundVolume: Int = -1
+            get() = prefs.getPref(SOUND_VOLUME, -1)
             private set
         var vibrationEnabled: Boolean = false
             get() = prefs.getPref(VIBRATION_ENABLED, false)
             private set
-        var longPressTimeout: Int = 0
-            get() = prefs.getPref(LONG_PRESS_TIMEOUT, 20)
+        var longPressTimeout: Int = 300
+            get() = prefs.getPref(LONG_PRESS_TIMEOUT, 300)
             private set
     }
 

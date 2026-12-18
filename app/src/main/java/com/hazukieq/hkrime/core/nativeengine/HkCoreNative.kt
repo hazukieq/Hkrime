@@ -113,4 +113,5 @@ object HkCoreNative {
         winnerText: String,
         loserText: String,
     )
+    @JvmStatic external fun sessionSetFuzzyRules(sessionPtr: Long, spec: String)
 }

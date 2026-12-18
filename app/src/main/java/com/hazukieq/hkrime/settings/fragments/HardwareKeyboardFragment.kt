@@ -146,6 +146,9 @@ class HardwareKeyboardFragment : Fragment() {
                 prefs.keyboard.hwCandidateOrientation = v
                 prefs.sync()
                 refreshCandidateSummaries(ctx, orientEntries, orientValues)
+                com.hazukieq.hkrime.ime.core.Trime.getServiceOrNull()?.let { svc ->
+                    if (svc.isHardwareKeyboardModeActive) svc.updateComposing()
+                }
             }.show()
         }
         candCard.addView(orientRow)
@@ -204,6 +207,9 @@ class HardwareKeyboardFragment : Fragment() {
                 prefs.keyboard.hwCandidateCommentMode = v
                 prefs.sync()
                 refreshCandidateSummaries(ctx, orientEntries, orientValues)
+                com.hazukieq.hkrime.ime.core.Trime.getServiceOrNull()?.let { svc ->
+                    if (svc.isHardwareKeyboardModeActive) svc.updateComposing()
+                }
             }.show()
         }
         candCard.addView(commentRow)
@@ -232,6 +238,9 @@ class HardwareKeyboardFragment : Fragment() {
                 prefs.keyboard.hwInlinePreeditRaw = v
                 prefs.sync()
                 refreshCandidateSummaries(ctx, orientEntries, orientValues)
+                com.hazukieq.hkrime.ime.core.Trime.getServiceOrNull()?.let { svc ->
+                    if (svc.isHardwareKeyboardModeActive) svc.updateComposing()
+                }
             }.show()
         }
         candCard.addView(inlineRow)

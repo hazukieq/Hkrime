@@ -34,8 +34,18 @@ class DialogSeekBarPreference : Preference {
     private var step: Int = 1
     private var unit: String = ""
 
+    private val hasSystemDefaultSlot: Boolean
+        get() = systemDefaultValueText != null && systemDefaultValue < min
+
     private val currentValue: Int
-        get() = sharedPreferences!!.getInt(key, defaultValue)
+        get() {
+            val raw = sharedPreferences!!.getInt(key, defaultValue)
+            // 兼容旧版长按延迟存储值（10..60 表示 progress*10+100 ms）
+            if (key == com.hazukieq.hkrime.data.AppPrefs.Keyboard.LONG_PRESS_TIMEOUT && raw in 1..60) {
+                return raw * 10 + 100
+            }
+            return raw
+        }
 
     @Suppress("unused")
     constructor(context: Context) : this(context, null)
@@ -203,7 +213,11 @@ class DialogSeekBarPreference : Preference {
      * @return the internal value which is used to allow different min and step values.
      */
     private fun actualValueToSeekBarProgress(actual: Int): Int {
-        return (actual - min) / step
+        if (hasSystemDefaultSlot) {
+            if (actual == systemDefaultValue) return 0
+            return ((actual - min) / step + 1).coerceAtLeast(1)
+        }
+        return ((actual - min) / step).coerceAtLeast(0)
     }
 
     /**
@@ -213,6 +227,10 @@ class DialogSeekBarPreference : Preference {
      * @return the actual value which is ready to use.
      */
     private fun seekBarProgressToActualValue(progress: Int): Int {
+        if (hasSystemDefaultSlot) {
+            if (progress <= 0) return systemDefaultValue
+            return (progress - 1) * step + min
+        }
         return (progress * step) + min
     }
 }

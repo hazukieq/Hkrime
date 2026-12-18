@@ -40,6 +40,7 @@ internal object HkCoreEngineAdapter {
     @Volatile private var pendingCommit: String = ""
     @Volatile private var pageNo: Int = 0
     @Volatile private var pageSize: Int = DEFAULT_PAGE_SIZE
+    @Volatile private var activeFuzzyRules: String = ""
 
     private val properties = HashMap<String, String>()
     private val uiOptions = HashMap<String, Boolean>()
@@ -125,6 +126,9 @@ internal object HkCoreEngineAdapter {
             HkCoreNative.FLAG_NEURAL_LEARNING,
             HkCoreNative.FLAG_NEURAL_LEARNING,
         )
+        if (activeFuzzyRules.isNotEmpty()) {
+            runCatching { HkCoreNative.sessionSetFuzzyRules(ptr, activeFuzzyRules) }
+        }
         refreshSnapshot(DEFAULT_SNAPSHOT_LIMIT)
         return true
     }
@@ -710,6 +714,30 @@ internal object HkCoreEngineAdapter {
         val sess = sessionPtr
         if (sess == 0L || winnerText.isEmpty() || loserText.isEmpty() || winnerText == loserText) return
         runCatching { HkCoreNative.sessionRecordCorrection(sess, winnerText, loserText) }
+    }
+
+    fun setFuzzyRules(spec: String) {
+        val clean = spec.trim()
+        val prev = activeFuzzyRules
+        activeFuzzyRules = clean
+        val sess = sessionPtr
+        if (sess == 0L) return
+        runCatching { HkCoreNative.sessionSetFuzzyRules(sess, clean) }
+        if (prev != clean) {
+            refreshSnapshot(DEFAULT_SNAPSHOT_LIMIT)
+            if (!Hkrime.isOnMessage()) {
+                Hkrime.handleNotification("option", "fuzzy_rules")
+            }
+        }
+    }
+
+    fun setTableOptions(maxLength: Int, autoSelect: Int, completion: Int): Boolean {
+        val sess = sessionPtr
+        if (sess == 0L) return false
+        val ok = runCatching { HkCoreNative.sessionSetTableOptions(sess, maxLength, autoSelect, completion) }
+            .getOrDefault(false)
+        if (ok) refreshSnapshot(DEFAULT_SNAPSHOT_LIMIT)
+        return ok
     }
 
     fun schemaGetValue(schemaId: String?, key: String?): Any? =

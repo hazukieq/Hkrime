@@ -723,9 +723,12 @@ class Config @JvmOverloads constructor(
 
     val longTimeout: Int
         get() {
-            var progress = appPrefs.keyboard.longPressTimeout
-            if (progress > 60) progress = 60
-            return progress * 10 + 100
+            val raw = appPrefs.keyboard.longPressTimeout
+            return if (raw <= 60) {
+                raw.coerceIn(10, 60) * 10 + 100
+            } else {
+                raw.coerceIn(100, 1000)
+            }
         }
 
     val repeatInterval: Int
@@ -803,9 +806,12 @@ class Config @JvmOverloads constructor(
         return mode == Configuration.UI_MODE_NIGHT_YES
     }
 
-    // 初始化当前配色（手动选色时保留用户所选深浅方案；系统处于深色模式时自动派生未适配深色的浅色主题）
+    // 初始化当前配色：仅在开启「键盘跟随系统深色」或选中 Material You 动态色（md3）时跟随系统深浅
     fun initCurrentColors() {
-        initCurrentColorsInternal(isSystemNightMode(), false)
+        val followDark = appPrefs.looks.autoDark
+        val requested = appPrefs.looks.selectedColor
+        val dark = if (requested == "md3") isSystemNightMode() else (followDark && isSystemNightMode())
+        initCurrentColorsInternal(dark, followDark)
     }
 
     // 当系统切换暗黑模式时，刷新全部配色与 ThemeTokens（自动支持 MD3 动态取色与自动深色派生）

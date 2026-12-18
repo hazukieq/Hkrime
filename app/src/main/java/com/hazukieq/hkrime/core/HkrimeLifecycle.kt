@@ -124,15 +124,22 @@ internal object HkrimeLifecycle {
             setOptionIfChanged("neural_lm", neuralOn)
             setOptionIfChanged("neural_learning", neuralOn)
             setOptionIfChanged("hkrime_neural_mandarin", mandarin)
-            setOptionIfChanged("onct_fuzzy_m_n", kb.onctFuzzyMN)
-            setOptionIfChanged("onct_fuzzy_p_t", kb.onctFuzzyPT)
-            setOptionIfChanged("onct_fuzzy_n_ng", kb.onctFuzzyNNg)
-            setOptionIfChanged("onct_corrections", kb.onctCorrections)
-            val wantRules = kb.onctCustomRules
-            val curRules = Hkrime.get_property("onct_custom_rules").orEmpty()
-            if (wantRules != curRules) {
-                Hkrime.set_property("onct_custom_rules", wantRules)
+            val fuzzyParts = ArrayList<String>(8)
+            if (kb.onctFuzzyMN) fuzzyParts.add("@m=n")
+            if (kb.onctFuzzyPT) fuzzyParts.add("@p=t")
+            if (kb.onctFuzzyNNg) fuzzyParts.add("@n=ng")
+            if (kb.onctCorrections) {
+                fuzzyParts.add("@gn>ng")
+                fuzzyParts.add("@na>an")
+                fuzzyParts.add("@ma>am")
+                fuzzyParts.add("@ni>in")
+                fuzzyParts.add("@mi>im")
+                fuzzyParts.add("~ht>th")
+                fuzzyParts.add("~zn>nz")
             }
+            val customRules = kb.onctCustomRules.trim()
+            if (customRules.isNotEmpty()) fuzzyParts.add(customRules)
+            Hkrime.setFuzzyRules(fuzzyParts.joinToString(","))
         } catch (t: Throwable) {
             Timber.w(t, "syncGlobalSwitchesLocked skipped")
         }

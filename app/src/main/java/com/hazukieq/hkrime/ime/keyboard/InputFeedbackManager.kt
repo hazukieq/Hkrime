@@ -56,17 +56,19 @@ class InputFeedbackManager(
     fun keyPressSound(keyCode: Int? = null) {
         if (prefs.keyboard.soundEnabled) {
             val soundVolume = prefs.keyboard.soundVolume
-            if (soundVolume > 0) {
+            if (soundVolume != 0) {
                 val effect = when (keyCode) {
                     KeyEvent.KEYCODE_SPACE -> AudioManager.FX_KEYPRESS_SPACEBAR
                     KeyEvent.KEYCODE_DEL -> AudioManager.FX_KEYPRESS_DELETE
                     KeyEvent.KEYCODE_ENTER -> AudioManager.FX_KEYPRESS_RETURN
                     else -> AudioManager.FX_KEYPRESS_STANDARD
                 }
-                audioManager?.playSoundEffect(
-                    effect,
-                    (1 - (ln((101.0 - soundVolume)) / ln(101.0))).toFloat()
-                )
+                val volume = if (soundVolume < 0) {
+                    -1f
+                } else {
+                    (1 - (ln((101.0 - soundVolume.coerceAtMost(100))) / ln(101.0))).toFloat()
+                }
+                audioManager?.playSoundEffect(effect, volume)
             }
         }
     }

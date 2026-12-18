@@ -257,7 +257,7 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
                 setOnCheckedChangeListener { _, isChecked ->
                     kbPrefs.setSchemaGrammarEnabled(schemaId, isChecked)
                     if (schemaId == Hkrime.getSchemaId()) {
-                        runCatching { Hkrime.setOption("hkrime_grammar_off", !isChecked) }
+                        runCatching { Hkrime.syncGlobalSwitches() }
                     }
                 }
             }
@@ -769,9 +769,17 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
         }
     }.getOrNull()
 
-    /** 直接更新 v2 声明式 `<schema_id>.schema.yaml` 中 `table:` 区块对应项并异步增量部署。 */
+    /** 直接更新 `<schema_id>.toml`（优先）或 `.schema.yaml` 中 `[table]`/`table:` 区块对应项并实时生效 + 增量部署。 */
     private fun updateTableSchemaOption(ctx: Context, tableKey: String, value: String, label: String) {
         val appCtx = ctx.applicationContext
+        if (schemaId == Hkrime.getSchemaId()) {
+            when (tableKey) {
+                "max_code_length" -> value.toIntOrNull()?.let { Hkrime.setTableOptions(it, -1, -1) }
+                "auto_select" -> Hkrime.setTableOptions(-1, if (value == "true") 1 else 0, -1)
+                "enable_completion", "completion" ->
+                    Hkrime.setTableOptions(-1, -1, if (value == "true") 1 else 0)
+            }
+        }
         launch(Dispatchers.IO) {
             val saved = TableSchemaConfigUpdater.updateFile(schemaId, tableKey, value)
             if (saved) {
@@ -781,7 +789,7 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
                 if (saved) {
                     ToastUtils.showShort("已更新「$label」并重新部署")
                 } else {
-                    ToastUtils.showShort("未找到可写入的 $schemaId.schema.yaml")
+                    ToastUtils.showShort("未找到可写入的 $schemaId 方案配置文件")
                 }
             }
         }
@@ -813,10 +821,12 @@ internal object TableSchemaConfigUpdater {
             ?: runCatching { Hkrime.get_user_data_dir() }.getOrNull()
                 ?.takeIf { it.isNotBlank() && it != "." && File(it).isDirectory }
             ?: "/sdcard/hkrime"
-        val inSchemas = File(dir, "schemas/$schemaId.schema.yaml")
-        if (inSchemas.isFile) return inSchemas
-        val inRoot = File(dir, "$schemaId.schema.yaml")
-        if (inRoot.isFile) return inRoot
+        val inSchemasToml = File(dir, "schemas/$schemaId.toml")
+        if (inSchemasToml.isFile) return inSchemasToml
+        val inSchemasYaml = File(dir, "schemas/$schemaId.schema.yaml")
+        if (inSchemasYaml.isFile) return inSchemasYaml
+        val inRootYaml = File(dir, "$schemaId.schema.yaml")
+        if (inRootYaml.isFile) return inRootYaml
         return null
     }
 
@@ -824,7 +834,12 @@ internal object TableSchemaConfigUpdater {
         val file = resolveSchemaFile(schemaId, userDataDir) ?: return false
         return runCatching {
             val raw = file.readText(Charsets.UTF_8)
-            val updated = upsertTableKey(raw, key, value)
+            val updated = if (file.name.endsWith(".toml")) {
+                val tomlKey = if (key == "enable_completion") "completion" else key
+                upsertTomlTableKey(raw, tomlKey, value)
+            } else {
+                upsertTableKey(raw, key, value)
+            }
             val tmp = File(file.parentFile, "${file.name}.tmp")
             tmp.writeText(updated, Charsets.UTF_8)
             if (!tmp.renameTo(file)) {
@@ -833,6 +848,37 @@ internal object TableSchemaConfigUpdater {
             }
             true
         }.getOrDefault(false)
+    }
+
+    fun upsertTomlTableKey(raw: String, key: String, value: String): String {
+        val lines = raw.replace("\r\n", "\n").split('\n').toMutableList()
+        val headerIdx = lines.indexOfFirst { it.trim() == "[table]" }
+        if (headerIdx < 0) {
+            if (lines.isNotEmpty() && lines.last().isNotEmpty()) lines.add("")
+            lines.add("[table]")
+            lines.add("$key = $value")
+            return lines.joinToString("\n")
+        }
+        var sectionEnd = headerIdx + 1
+        while (sectionEnd < lines.size) {
+            val t = lines[sectionEnd].trim()
+            if (t.startsWith("[") && t.endsWith("]")) break
+            sectionEnd++
+        }
+        val keyRegex = Regex("^(\\s*)${Regex.escape(key)}\\s*=.*$")
+        for (i in (headerIdx + 1) until sectionEnd) {
+            val m = keyRegex.matchEntire(lines[i])
+            if (m != null) {
+                lines[i] = "${m.groupValues[1]}$key = $value"
+                return lines.joinToString("\n")
+            }
+        }
+        var insertAt = sectionEnd
+        while (insertAt > headerIdx + 1 && lines[insertAt - 1].isBlank()) {
+            insertAt--
+        }
+        lines.add(insertAt, "$key = $value")
+        return lines.joinToString("\n")
     }
 
     fun upsertTableKey(raw: String, key: String, value: String): String {
