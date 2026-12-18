@@ -360,6 +360,9 @@ object TwelveKeySnapshotBuilder {
         phonetics: List<PhoneticSelection>,
     ): TwelveKeySnapshot? {
         if (remaining.isEmpty() || previous.isEmpty || previous.remaining != remaining) return null
+        // 撤銷音節/聲母確認（約束放寬）時，previous 僅含舊約束篩選後的子集，
+        // 未命中緩存時不以舊約束子集充當放寬結果，等待後台引擎重放真實候選。
+        if (phonetics.size < previous.phonetics.size) return null
         val binder = CandidateSelection.InputBinder(remaining, 0)
         val pool = if (previous.recommend.isNotEmpty()) previous.recommend else previous.barEntries
         // 互斥聲母/音節切換（如 d↔f、b↔c）時，previous 裡不可能有任何匹配新序列的詞，

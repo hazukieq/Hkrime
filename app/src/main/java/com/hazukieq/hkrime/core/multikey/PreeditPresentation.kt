@@ -24,7 +24,22 @@ object PreeditPresentation {
         val inline: String,
         val syllableVertices: List<Int> = emptyList(),
     ) {
-        fun matches(code: String, raw: String): Boolean = input == code && rawPreedit == raw
+        /**
+         * 只要原碼與原生已選漢字前綴一致即視為匹配同一輸入上下文：
+         * 異步確認/撤銷音節約束期間，`Hkrime.mContext` 的 `rawPreedit` 可能仍滯留上一輪約束的讀音
+         * （如從 `m giau` 退格回 `ni hau`），不應因此丟棄已發布的正確快照而回退渲染舊讀音。
+         */
+        fun matches(code: String, raw: String): Boolean =
+            input == code && nativeSelectionPrefix(rawPreedit) == nativeSelectionPrefix(raw)
+    }
+
+    private fun nativeSelectionPrefix(preedit: String): String {
+        if (preedit.isEmpty()) return ""
+        val out = StringBuilder(preedit.length)
+        for (ch in preedit) {
+            if (ch.code >= 128 && ch != '\u2038') out.append(ch)
+        }
+        return out.toString()
     }
 
     private data class RenderedSpan(
@@ -119,12 +134,13 @@ object PreeditPresentation {
         val key = RenderKey(current, raw, input, engineText, engineComment)
         cached?.takeIf { it.key == key }?.let { return it.text }
         val frame = current.frame?.takeIf { it.matches(input, raw) }
+        val effectiveRaw = frame?.rawPreedit?.takeIf { it.isNotEmpty() } ?: raw
         val profile = MultiKeyProfile.active
         val text = if (current.phonetics.isEmpty()) {
             renderWithOnctSpans(input, frame, profile)
-                ?: profile.rewritePreedit(raw, frame?.text ?: engineText, frame?.comment ?: engineComment, rawInput = input)
+                ?: profile.rewritePreedit(effectiveRaw, frame?.text ?: engineText, frame?.comment ?: engineComment, rawInput = input)
                     ?.let { if (hasRawTokenLeak(it)) renderReadableCode(input, profile) else it }
-                ?: renderReadableCode(input, profile).ifEmpty { raw.replace("\u2038", "") }
+                ?: renderReadableCode(input, profile).ifEmpty { effectiveRaw.replace("\u2038", "") }
         } else {
             renderConfirmed(input, current.phonetics, frame, engineComment, profile)
         }

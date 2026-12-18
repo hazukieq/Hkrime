@@ -1242,7 +1242,7 @@ class TextInputManager private constructor() :
                         ?: optimisticPhoneticForActiveProfile(rem, confirmed)
                     if (instant != null) {
                         onMultiKeySnapshot(instant)
-                    } else {
+                    } else if (multiKeyController == null) {
                         trime.updateComposing()
                     }
                     refreshTwelveKey()
@@ -1295,7 +1295,7 @@ class TextInputManager private constructor() :
                 ?: optimisticPhoneticForActiveProfile(rem, confirmed)
             if (instant != null) {
                 onMultiKeySnapshot(instant)
-            } else {
+            } else if (multiKeyController == null) {
                 trime.updateComposing()
             }
             refreshTwelveKey()

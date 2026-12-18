@@ -69,8 +69,15 @@ class MultiKeyController(
         pendingRestore = null
         val (code, confirmed) = pending
         val constraint = PhoneticSelection.constraint(confirmed)
-        Hkrime.setProperty(InitialDisambiguation.PROPERTY, constraint)
-        replayEngineCodeLocked(code, hakka12KeyHooks)
+        val prevConstraint = Hkrime.getProperty(InitialDisambiguation.PROPERTY).orEmpty()
+        val sameTokenInput = code.isNotEmpty() && code == Hkrime.getInput() &&
+            (Hkrime.isMultiKeySpeller() || MultiKeyTokenBindings.isActive())
+        if (prevConstraint != constraint) {
+            Hkrime.setProperty(InitialDisambiguation.PROPERTY, constraint)
+        }
+        if (!sameTokenInput || prevConstraint == constraint) {
+            replayEngineCodeLocked(code, hakka12KeyHooks)
+        }
     }
 
     var segmentAnchor: Char? = null
@@ -317,7 +324,7 @@ class MultiKeyController(
     companion object {
         private const val BAR_CANDIDATES = PanelTuning.BAR_CANDIDATES
         val ENGINE_LOCK: Any = Hkrime.ENGINE_LOCK
-        private const val CACHE_CAPACITY = 8
+        private const val CACHE_CAPACITY = 24
         private const val FALLBACK_RETRY_MS = 90L
         private const val MAX_FALLBACK_RETRIES = 3
         private const val DEBOUNCE_MS = 120L

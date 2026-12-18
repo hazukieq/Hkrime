@@ -247,6 +247,9 @@ object MultiKeySnapshotBuilder {
         profile: MultiKeyProfile = MultiKeyProfile.active,
     ): PanelSnapshot? {
         if (remaining.isEmpty() || previous.isEmpty || previous.remaining != remaining) return null
+        // 撤銷音節/聲母確認（約束放寬）時，previous 僅含舊約束篩選後的子集，
+        // 未命中緩存時不以舊約束子集充當放寬結果，等待後台引擎重放真實候選。
+        if (phonetics.size < previous.phonetics.size) return null
         val binder = CandidateSelection.InputBinder(remaining, 0)
         val pool = if (previous.recommend.isNotEmpty()) previous.recommend else previous.barEntries
         val prevFirst = previous.phonetics.firstOrNull()

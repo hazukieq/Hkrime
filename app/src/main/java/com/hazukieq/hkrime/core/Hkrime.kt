@@ -769,6 +769,9 @@ object Hkrime {
             val current = get_property(prop).orEmpty()
             if (want == current) return
             set_property(prop, want)
+            if (prop == com.hazukieq.hkrime.core.multikey.InitialDisambiguation.PROPERTY) {
+                getContexts()
+            }
         }
     }
 

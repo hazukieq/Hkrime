@@ -88,4 +88,57 @@ class PreeditPresentationTest {
             com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updateTokenBindings(prev)
         }
     }
+
+    @Test fun undoPhoneticFromCachedSnapshotRendersRestoredPreeditDespiteStaleEngineRaw() {
+        val prev = com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.tokenBindingsSnapshot()
+        try {
+            com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updateTokenBindings(
+                mapOf(
+                    'A' to listOf("m", "n", "o"),
+                    'B' to listOf("g", "h", "i"),
+                    'C' to listOf("a", "b", "c"),
+                    'D' to listOf("t", "u", "v"),
+                ),
+            )
+            // 模擬 ni hau（ABBC D）先確認 m 變成 m giau，再按退格命中緩存快照 ni hau，
+            // 但此時後台引擎尚未完成 flush，傳入的 raw / engineComment 仍為過期的 "m giau"。
+            val cachedNiHau = frame(code = "ABBCD", text = "你好", reading = "ni hau", raw = "ni hau")
+            assertTrue(PreeditPresentation.publish(cachedNiHau, ""))
+            assertEquals(
+                "ni hau",
+                PreeditPresentation.render(
+                    raw = "m giau",
+                    input = "ABBCD",
+                    engineText = "唔教",
+                    engineComment = "m giau",
+                ),
+            )
+            // 同理：未命中緩存時，撤銷確認（約束放寬）不得用舊約束子集 m giau 冒充放寬後的樂觀快照。
+            val confirmedM = TwelveKeySnapshot(
+                input = "ABBCD",
+                consumedEnd = 0,
+                remaining = "ABBCD",
+                groups = emptyList(),
+                fallback = null,
+                barEntries = listOf(CandidateItem("唔教", "m giau", 0)),
+                recommend = listOf(CandidateItem("唔教", "m giau", 0)),
+                previewText = "唔教",
+                inlineText = "唔教",
+                rawPreedit = "m giau",
+                contextKey = "ABBCD",
+                phonetics = listOf(com.hazukieq.hkrime.core.multikey.PhoneticSelection("m", "A", false)),
+            )
+            assertNull(TwelveKeySnapshotBuilder.optimisticPhonetic(confirmedM, "ABBCD", emptyList()))
+            assertNull(
+                com.hazukieq.hkrime.core.multikey.MultiKeySnapshotBuilder.optimisticPhonetic(
+                    confirmedM,
+                    "ABBCD",
+                    emptyList(),
+                ),
+            )
+        } finally {
+            PreeditPresentation.invalidate("")
+            com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updateTokenBindings(prev)
+        }
+    }
 }
