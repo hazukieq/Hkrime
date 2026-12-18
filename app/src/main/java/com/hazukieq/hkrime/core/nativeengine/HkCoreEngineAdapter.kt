@@ -691,6 +691,12 @@ internal object HkCoreEngineAdapter {
     fun phonologySpecJson(): String =
         AppSchemaConfig.phonologySpecJson(currentSchema(), userDirPath, dataDirPath)
 
+    fun recordCommit(rawText: String, reading: String) {
+        val sess = sessionPtr
+        if (sess == 0L || rawText.isEmpty()) return
+        runCatching { HkCoreNative.sessionRecordCommit(sess, rawText, reading) }
+    }
+
     fun schemaGetValue(schemaId: String?, key: String?): Any? =
         AppSchemaConfig.getSchemaValue(schemaId, key, userDirPath, dataDirPath)
 

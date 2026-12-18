@@ -1071,6 +1071,18 @@ class TextInputManager private constructor() :
         // false/例外保留完整 journal 與許可，使用者仍可退格重選或確認重試。
         runCatching { activeEditorInstance.commitText(completed.text, false) }
             .onSuccess {
+                // 將前端分段拼接或整句選擇回寫引擎（UserLexicon + Bigram + Neural Continuous Cache）
+                val validPicks = completed.picks.filter { it.text.isNotEmpty() && it.reading.isNotBlank() }
+                for (pick in validPicks) {
+                    Hkrime.recordCommit(pick.text, pick.reading.trim())
+                }
+                if (validPicks.size >= 2 && validPicks.size == completed.picks.size) {
+                    val cpCount = completed.text.codePointCount(0, completed.text.length)
+                    if (cpCount in 2..6) {
+                        val fullReading = validPicks.joinToString(" ") { it.reading.trim() }
+                        Hkrime.recordCommit(completed.text, fullReading)
+                    }
+                }
                 // 這輪已提交：清掉已確認序列的會話屬性，下一次按鍵建菜單不能沿用舊過濾/簡拼開關。
                 Hkrime.setProperty(com.hazukieq.hkrime.core.multikey.InitialDisambiguation.PROPERTY, "")
                 multiKeyController?.phonetics = emptyList()

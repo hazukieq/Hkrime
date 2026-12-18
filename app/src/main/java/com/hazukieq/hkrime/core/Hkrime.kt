@@ -470,7 +470,16 @@ object Hkrime {
     @JvmStatic
     fun getComposingText(): String = mContext.commit_text_preview.orEmpty()
 
-    @JvmStatic fun getCommitText(): String = mCommit.text.orEmpty()
+    @JvmStatic
+    fun getCommitText(): String = mCommit.text.orEmpty()
+
+    @JvmStatic
+    fun recordCommit(rawText: String, reading: String) {
+        synchronized(ENGINE_LOCK) {
+            if (!isEngineReady() || rawText.isEmpty()) return
+            HkCoreEngineAdapter.recordCommit(rawText, reading)
+        }
+    }
 
     @JvmStatic
     fun getCommit(): Boolean {

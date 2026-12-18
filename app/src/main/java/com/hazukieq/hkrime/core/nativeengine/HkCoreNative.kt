@@ -98,4 +98,9 @@ object HkCoreNative {
         syllable: String,
         limit: Int,
     ): Array<String>
+    @JvmStatic external fun sessionRecordCommit(
+        sessionPtr: Long,
+        rawText: String,
+        reading: String,
+    )
 }
