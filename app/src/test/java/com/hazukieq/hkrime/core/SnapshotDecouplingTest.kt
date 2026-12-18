@@ -2,6 +2,8 @@ package com.hazukieq.hkrime.core
 
 import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit
 
+import com.hazukieq.hkrime.core.multikey.CandidateSelection
+import com.hazukieq.hkrime.core.multikey.PhoneticSelection
 import com.hazukieq.hkrime.core.panel.CandidateItem
 import com.hazukieq.hkrime.core.panel.SYNTHETIC_SEGMENT
 import com.hazukieq.hkrime.core.twelvekey.TwelveKeySnapshotBuilder
@@ -143,5 +145,42 @@ class SnapshotDecouplingTest {
         // 面板開關不改變首條 → 渲染結果必須一樣
         val fullFirst = full.barItems.first()
         assertEquals(rendered, preedit.rewrite("ee5\u2038", fullFirst.text, fullFirst.comment))
+    }
+
+    @Test
+    fun phoneticContextKeySurvivesAsyncRefreshAndRejectsStaleDepth() {
+        val base = TwelveKeySnapshotBuilder.build(
+            local("ee5ee5"), applyLearning = false, wantGroups = false,
+            candidatesOverride = listOf(CandidateItem("邸", "de", 0)),
+        )
+        val p1 = listOf(PhoneticSelection("de", "ee", initialOnly = false))
+        val optimistic = TwelveKeySnapshotBuilder.optimisticPhonetic(base, "ee5ee5", p1)!!
+        val clickedKey = CandidateSelection.phoneticContextKey(
+            optimistic.remaining,
+            optimistic.phonetics.size,
+        )
+        // 即使後台重放改變了 rawPreedit 或 engineVersion，只要 remaining 與已確認段數一致，點擊不能被誤拒
+        assertTrue(
+            "樂觀推進後的有效音節點擊應被放行",
+            CandidateSelection.isCurrent(
+                clickedKey,
+                CandidateSelection.phoneticContextKey("ee5ee5", 1),
+            ),
+        )
+        // 過期的確認深度或已變化的剩餘原碼必須被正確攔截
+        assertFalse(
+            "過期確認深度必須攔截",
+            CandidateSelection.isCurrent(
+                clickedKey,
+                CandidateSelection.phoneticContextKey("ee5ee5", 2),
+            ),
+        )
+        assertFalse(
+            "已變化的剩餘碼必須攔截",
+            CandidateSelection.isCurrent(
+                clickedKey,
+                CandidateSelection.phoneticContextKey("ee5ee", 1),
+            ),
+        )
     }
 }

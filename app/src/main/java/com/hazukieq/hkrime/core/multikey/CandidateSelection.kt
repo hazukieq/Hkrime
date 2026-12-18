@@ -12,6 +12,10 @@ object CandidateSelection {
     fun contextKey(nativeKey: String, engineVersion: Int, optionsVersion: Int): String =
         nativeKey + "|v" + engineVersion + "|o" + optionsVersion
 
+    /** 多鍵拼音推進專用的上下文鍵：僅綁定剩餘原碼與已確認段數，不受後台異步 rawPreedit/engineVersion 抖動干擾。 */
+    fun phoneticContextKey(remaining: String, confirmedDepth: Int): String =
+        "$remaining#$confirmedDepth"
+
     fun isCurrent(expected: String, actual: String): Boolean = expected.isNotEmpty() && expected == actual
 
     fun consumedEnd(item: CandidateItem, code: String, origin: CompositionSession.Origin): Int? {

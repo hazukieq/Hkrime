@@ -348,7 +348,11 @@ class CandidatePanelController(
                 target.segment == RECOMMEND_SEGMENT -> Unit
                 target.reading.isNotBlank() &&
                     MultiKeyProfile.active.isKnownSyllable(target.reading) ->
-                    onConfirmPhonetic?.invoke(target.reading, false, group.contextKey)
+                    onConfirmPhonetic?.invoke(
+                        target.reading,
+                        false,
+                        CandidateSelection.phoneticContextKey(snapshot.remaining, snapshot.phonetics.size),
+                    )
             }
             return
         }

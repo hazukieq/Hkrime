@@ -35,8 +35,13 @@ class KeyboardSyllableSidebarController(
     var onConfirmPhonetic: ((String, Boolean, String) -> Unit)? = null
     var onInitialLetter: ((String) -> Unit)? = null
     var onCommitPunctuation: ((String) -> Unit)? = null
+    var onPressFeedback: (() -> Unit)? = null
 
-    private val adapter = CandidateGroupAdapter(context, compact = true) { item -> onPick(item) }
+    private val adapter = CandidateGroupAdapter(
+        context = context,
+        compact = true,
+        onTouchDown = { onPressFeedback?.invoke() },
+    ) { item -> onPick(item) }
     private var currentSnapshot: PanelSnapshot = PanelSnapshot.EMPTY
     private var currentRows: List<SyllableGroup> = emptyList()
     private var showingSyllables: Boolean = false
@@ -223,18 +228,26 @@ class KeyboardSyllableSidebarController(
             lastDepth = snapshot.phonetics.size
             lastKeyboard = keyboard
 
-            val selectedInitial = snapshot.initial
+            val lastPhonetic = snapshot.phonetics.lastOrNull()
+            val atTail = snapshot.remaining.trim { it == '\'' || it.isWhitespace() }.let { rem ->
+                val confirmedLen = snapshot.phonetics.sumOf { sel ->
+                    sel.code.count { c -> c != '\'' && !c.isWhitespace() }
+                }
+                lastPhonetic != null && rem.length == confirmedLen
+            }
+            val phoneticKey = CandidateSelection.phoneticContextKey(snapshot.remaining, snapshot.phonetics.size)
             val items = rows.mapIndexed { idx, group ->
-                val selected =
-                    group.segment == INITIAL_LETTER_SEGMENT &&
-                        selectedInitial != null &&
-                        group.reading == selectedInitial
+                val isInitialRow = group.segment == INITIAL_LETTER_SEGMENT
+                val selected = atTail && (
+                    (lastPhonetic!!.initialOnly && isInitialRow && group.reading == lastPhonetic.reading) ||
+                        (!lastPhonetic.initialOnly && !isInitialRow && group.reading == lastPhonetic.reading)
+                    )
                 CandidateGroupAdapter.GroupItem(
                     index = idx,
                     reading = PhoneticDisplayXlit.applyActive(group.reading),
                     selected = selected,
                     count = 0,
-                    contextKey = snapshot.contextKey,
+                    contextKey = phoneticKey,
                 )
             }
             adapter.submit(items)
@@ -270,7 +283,11 @@ class KeyboardSyllableSidebarController(
             return
         }
         val target = currentRows.getOrNull(item.index) ?: return
-        if (!CandidateSelection.isCurrent(item.contextKey, currentSnapshot.contextKey)) return
+        val expectedKey = CandidateSelection.phoneticContextKey(
+            currentSnapshot.remaining,
+            currentSnapshot.phonetics.size,
+        )
+        if (!CandidateSelection.isCurrent(item.contextKey, expectedKey)) return
         when {
             target.segment == INITIAL_LETTER_SEGMENT -> onInitialLetter?.invoke(target.reading)
             target.reading.isNotBlank() && MultiKeyProfile.active.isKnownSyllable(target.reading) ->

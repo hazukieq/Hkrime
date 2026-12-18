@@ -10,7 +10,9 @@ import android.graphics.drawable.RippleDrawable
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
@@ -27,6 +29,7 @@ import com.hazukieq.hkrime.data.Config
 class CandidateGroupAdapter(
     private val context: Context,
     private val compact: Boolean = false,
+    private val onTouchDown: (() -> Unit)? = null,
     private val onPick: (GroupItem) -> Unit,
 ) : RecyclerView.Adapter<CandidateGroupAdapter.VH>() {
 
@@ -65,6 +68,7 @@ class CandidateGroupAdapter(
     private val pillMarginH = dp(if (compact) 2f else 6f)
     private val pillMarginV = dp(2f)
     private var pillHeight = dp(if (compact) 32f else 34f)
+    private val scrollSlopPx = dp(16f).toFloat()
     private val pillRadius = dp(if (compact) 6f else 8f).toFloat()
 
     private var columnWidth = dp(78f)
@@ -119,18 +123,54 @@ class CandidateGroupAdapter(
         rippleColor = withAlpha(ink, if (isDark) 0.14f else 0.08f)
     }
 
+    /** 将外层整行热点坐标转发给内部胶囊背景，消除边距点击死区同时保持视觉留白。 */
+    private class HitBoxLayout(context: Context) : FrameLayout(context) {
+        override fun drawableHotspotChanged(x: Float, y: Float) {
+            super.drawableHotspotChanged(x, y)
+            for (i in 0 until childCount) {
+                getChildAt(i).drawableHotspotChanged(x, y)
+            }
+        }
+    }
+
     class VH(
+        val hitBox: FrameLayout,
         val pill: LinearLayout,
         val text: TextView,
         val bgShape: GradientDrawable,
         val ripple: RippleDrawable,
-    ) : RecyclerView.ViewHolder(pill)
+    ) : RecyclerView.ViewHolder(hitBox)
 
     fun submit(list: List<GroupItem>) {
-        if (list == items) return
+        if (list === items) return
+        if (visualEquals(list, items)) {
+            // 视觉行未变（例如仅后台异步更新了 contextKey）时只原地替换数据，
+            // 绝不 notifyDataSetChanged() 打断手指按压中正在进行的 Click/Ripple。
+            items = list
+            return
+        }
         columnWidth = measureColumnWidth(list)
         items = list
         notifyDataSetChanged()
+    }
+
+    private fun visualEquals(a: List<GroupItem>, b: List<GroupItem>): Boolean {
+        if (a.size != b.size) return false
+        for (i in a.indices) {
+            val x = a[i]
+            val y = b[i]
+            if (x.index != y.index ||
+                x.reading != y.reading ||
+                x.selected != y.selected ||
+                x.count != y.count ||
+                x.converted != y.converted ||
+                x.incomplete != y.incomplete ||
+                x.targetEnd != y.targetEnd
+            ) {
+                return false
+            }
+        }
+        return true
     }
 
     fun clear() {
@@ -164,10 +204,19 @@ class CandidateGroupAdapter(
                 setColor(Color.WHITE)
             },
         )
+        val hitBox = HitBoxLayout(context).apply {
+            layoutParams = RecyclerView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                pillHeight + pillMarginV * 2,
+            )
+            isClickable = true
+        }
         val pill = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            layoutParams = RecyclerView.LayoutParams(
+            isDuplicateParentStateEnabled = true
+            isClickable = false
+            layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 pillHeight,
             ).apply {
@@ -198,14 +247,51 @@ class CandidateGroupAdapter(
             typeface = this@CandidateGroupAdapter.typeface
         }
         pill.addView(tv)
-        return VH(pill, tv, bgShape, ripple)
+        hitBox.addView(pill)
+        val vh = VH(hitBox, pill, tv, bgShape, ripple)
+        hitBox.setOnClickListener {
+            val pos = vh.adapterPosition
+            if (pos != RecyclerView.NO_POSITION) {
+                items.getOrNull(pos)?.let(onPick)
+            }
+        }
+        if (compact) {
+            var downY = 0f
+            hitBox.setOnTouchListener { v, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> if (v.isClickable) {
+                        downY = event.y
+                        onTouchDown?.invoke()
+                        v.parent?.requestDisallowInterceptTouchEvent(true)
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val rv = v.parent as? RecyclerView
+                        val canScroll = rv != null &&
+                            (rv.canScrollVertically(1) || rv.canScrollVertically(-1))
+                        if (canScroll && kotlin.math.abs(event.y - downY) > scrollSlopPx) {
+                            v.parent?.requestDisallowInterceptTouchEvent(false)
+                        }
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                        v.parent?.requestDisallowInterceptTouchEvent(false)
+                }
+                false
+            }
+        }
+        return vh
     }
 
     override fun onBindViewHolder(holder: VH, position: Int) {
-        val lp = holder.pill.layoutParams as? RecyclerView.LayoutParams
-        if (lp != null && lp.height != pillHeight) {
-            lp.height = pillHeight
-            holder.pill.layoutParams = lp
+        val rowHeight = pillHeight + pillMarginV * 2
+        val lp = holder.hitBox.layoutParams as? RecyclerView.LayoutParams
+        if (lp != null && lp.height != rowHeight) {
+            lp.height = rowHeight
+            holder.hitBox.layoutParams = lp
+        }
+        val pillLp = holder.pill.layoutParams as? FrameLayout.LayoutParams
+        if (pillLp != null && pillLp.height != pillHeight) {
+            pillLp.height = pillHeight
+            holder.pill.layoutParams = pillLp
         }
         val item = items[position]
         val label = if (item.reading.isBlank()) "推荐" else item.reading
@@ -245,9 +331,8 @@ class CandidateGroupAdapter(
             typeface,
             if (item.selected) Typeface.BOLD else Typeface.NORMAL,
         )
-        holder.pill.setOnClickListener { onPick(item) }
-        holder.pill.isClickable = !item.converted
-        holder.pill.contentDescription =
+        holder.hitBox.isClickable = !item.converted
+        holder.hitBox.contentDescription =
             if (item.count > 0) "$label ${item.count}" else label
     }
 

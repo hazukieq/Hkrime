@@ -241,6 +241,7 @@ class TextInputManager private constructor() :
         ).also { sidebar ->
             sidebar.onConfirmPhonetic = { reading, initialOnly, key -> confirmTwelveKeyPhonetic(reading, initialOnly, key) }
             sidebar.onInitialLetter = { letter -> onInitialLetter(letter) }
+            sidebar.onPressFeedback = { onPress(0) }
             sidebar.onCommitPunctuation = { punct ->
                 activeEditorInstance.commitText(punct, false)
             }
@@ -701,12 +702,16 @@ class TextInputManager private constructor() :
             if (!isMultiKeyMode()) return@withEngineLock
             multiKeyController?.flushPendingRestoreLocked()
             val local = EngineLocalState.read()
-            if (!CandidateSelection.isCurrent(contextKey, multiKeyController?.contextKey(local).orEmpty())) {
+            if (!composition.bindEditor(currentEditorIdentity())) return@withEngineLock
+            composition.input(local.remaining)
+            val expectedKey = CandidateSelection.phoneticContextKey(
+                local.remaining,
+                composition.phonetics.size,
+            )
+            if (!CandidateSelection.isCurrent(contextKey, expectedKey)) {
                 refreshTwelveKey()
                 return@withEngineLock
             }
-            if (!composition.bindEditor(currentEditorIdentity())) return@withEngineLock
-            composition.input(local.remaining)
             if (!composition.confirmPhonetic(reading, initialOnly)) return@withEngineLock
             applyPhoneticChange()
         }
