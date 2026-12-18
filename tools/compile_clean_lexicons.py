@@ -25,9 +25,12 @@ All outputs live under `app/src/main/assets/rime/dicts/` and validate 100% again
 """
 from __future__ import annotations
 
+import argparse
 import collections
+import io
 import math
 import re
+import subprocess
 from pathlib import Path
 
 ROOT = Path("/home/hazukie/Projects/common/trime-workspace/hkrime")
@@ -65,6 +68,34 @@ INTERJECTIONS = {"嗯", "啊", "哦", "呃", "唉", "哼", "喔", "哎", "嗨", 
 MANDARIN_EXCLUSION_PATTERNS = re.compile(r"(装备|胫甲|胸甲|头箍|护手|护肩|长袍|长靴|天牛|宝螺)$")
 
 
+# Length-stratified raw-count cutoffs for base.tsv:
+# 2-char words are the atomic building blocks of modern Chinese (rime-ice places
+# core words like 统一/同一/登陆 in the 5000 band and 同义/通译 in 2000-4000),
+# so 2-char words must never be truncated at the same high cutoff as long phrases.
+def keep_base_word(w: str, c: float, max_len: int) -> bool:
+    n = len(w)
+    if n < 2 or n > max_len:
+        return False
+    if MANDARIN_EXCLUSION_PATTERNS.search(w) and c < 50000.0:
+        return False
+    if n == 2:
+        return c >= 1000.0
+    if n <= 4:
+        return c >= 5000.0
+    return c >= 8000.0
+
+
+def open_source_lines(path: Path, source_commit: str | None) -> list[str]:
+    if path.is_file():
+        return path.read_text(encoding="utf-8").splitlines()
+    if source_commit:
+        rel = path.relative_to(ROOT).as_posix()
+        raw = subprocess.check_output(
+            ["git", "-C", str(ROOT), "show", f"{source_commit}:{rel}"],
+            text=True,
+        )
+        return raw.splitlines()
+    raise FileNotFoundError(f"Missing source lexicon: {path} (pass --source-commit <rev>)")
 def norm_thesis_syll(raw: str) -> str:
     s = re.sub(r"[1-9]$", "", raw.strip())
     if s.endswith("w"):
@@ -133,12 +164,21 @@ def write_tsv(path: Path, header_comment: str, rows: list[tuple[str, str, int]])
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Compile clean 3-column TSV lexicons.")
+    parser.add_argument(
+        "--source-commit",
+        default="2e686f82",
+        help="Git commit to read archived source TSVs from when not present in working tree",
+    )
+    args = parser.parse_args()
+    src_rev = args.source_commit or None
+
     std_sylls = {
         line.strip()
         for line in STD_SYLLABLES_PATH.open(encoding="utf-8")
         if line.strip() and not line.startswith("#")
     }
-    print(f"[init] std_sylls={len(std_sylls)}")
+    print(f"[init] std_sylls={len(std_sylls)} source_commit={src_rev}")
 
     # ------------------------------------------------------------------
     # 1. Empirical Mandarin signals from base.tsv + 8105.tsv + others.tsv
@@ -148,7 +188,7 @@ def main() -> None:
     base_words: list[tuple[str, str, float]] = []
 
     base_path = CN_DICTS / "base.tsv"
-    for line in base_path.open(encoding="utf-8"):
+    for line in open_source_lines(base_path, src_rev):
         s = line.strip()
         if not s or s.startswith("#"):
             continue
@@ -172,7 +212,7 @@ def main() -> None:
 
     # Build Mandarin chars.tsv (empirical polyphone decomposition + balanced char prior)
     chars_8105: dict[str, list[tuple[str, float]]] = collections.defaultdict(list)
-    for line in (CN_DICTS / "8105.tsv").open(encoding="utf-8"):
+    for line in open_source_lines(CN_DICTS / "8105.tsv", src_rev):
         s = line.strip()
         if not s or s.startswith("#"):
             continue
@@ -219,17 +259,13 @@ def main() -> None:
               "Mandarin calibrated character lexicon (word<TAB>pinyin<TAB>ppm, sum~=1e6)",
               cn_chars_ppm)
 
-    # Compact Mandarin words.tsv (Option A: high-utility 2..6 chars, plus others.tsv)
+    # Compact Mandarin words.tsv (length-stratified cutoffs: 2-char >= 1000, 3-4 >= 5000, 5-6 >= 8000)
     cn_word_entries: list[tuple[str, str, float]] = []
     for w, r, c in base_words:
-        if len(w) < 2 or len(w) > 6:
-            continue
-        if c < 6000.0:
-            continue
-        if MANDARIN_EXCLUSION_PATTERNS.search(w) and c < 50000.0:
+        if not keep_base_word(w, c, max_len=6):
             continue
         cn_word_entries.append((w, r, c))
-    for line in (CN_DICTS / "others.tsv").open(encoding="utf-8"):
+    for line in open_source_lines(CN_DICTS / "others.tsv", src_rev):
         s = line.strip()
         if not s or s.startswith("#"):
             continue
@@ -245,9 +281,9 @@ def main() -> None:
         c = float(cols[2]) if len(cols) >= 3 and cols[2].strip() else 15000.0
         cn_word_entries.append((w, " ".join(syls), max(c, 8000.0)))
 
-    cn_words_ppm = normalize_to_ppm(cn_word_entries)
+    cn_words_ppm = normalize_to_ppm(cn_word_entries, target_ppm=10_000_000)
     write_tsv(CN_DICTS / "words.tsv",
-              "Mandarin compact general words lexicon (word<TAB>pinyin<TAB>ppm, sum~=1e6)",
+              "Mandarin compact general words lexicon (word<TAB>pinyin<TAB>weight, sum~=1e7)",
               cn_words_ppm)
     print(f"[rime_ice] chars={len(cn_chars_ppm)} words={len(cn_words_ppm)}")
 
@@ -275,7 +311,7 @@ def main() -> None:
     # Read verified dialect multi-char words from hakka_zon.tsv & hakka_ext.tsv
     zon_raw_explicit: list[tuple[str, str, float]] = []
     zon_raw_empty: list[tuple[str, float]] = []
-    for line in (DICTS / "hakka_zon.tsv").open(encoding="utf-8"):
+    for line in open_source_lines(DICTS / "hakka_zon.tsv", src_rev):
         t = line.rstrip("\r\n")
         if not t or t.startswith("#"):
             continue
@@ -300,7 +336,7 @@ def main() -> None:
 
     ext_explicit: list[tuple[str, str, float]] = []
     ext_empty: list[tuple[str, float]] = []
-    for line in (DICTS / "hakka_ext.tsv").open(encoding="utf-8"):
+    for line in open_source_lines(DICTS / "hakka_ext.tsv", src_rev):
         t = line.rstrip("\r\n")
         if not t or t.startswith("#"):
             continue
@@ -322,7 +358,7 @@ def main() -> None:
     # Read raw Hakka character entries from hakka.tsv (cleaning parenthesized junk!)
     raw_hk_chars: dict[str, dict[str, float]] = collections.defaultdict(dict)
     raw_hk_phrases: list[tuple[str, str, float]] = []
-    for line in (DICTS / "hakka.tsv").open(encoding="utf-8"):
+    for line in open_source_lines(DICTS / "hakka.tsv", src_rev):
         t = line.rstrip("\r\n")
         if not t or t.startswith("#"):
             continue
@@ -481,9 +517,9 @@ def main() -> None:
               hk_words_ppm)
 
     # ------------------------------------------------------------------
-    # 3. Compact Pre-Annotated Shared Modern Vocabulary for Hakka (Option A)
+    # 3. Compact Pre-Annotated Shared Modern Vocabulary for Hakka
     # ------------------------------------------------------------------
-    # Select up to ~95k clean 2..5-char general Chinese words with freq >= 8000,
+    # Use the same length-stratified thresholds (2-char >= 1000, 3-4 >= 5000, 5 >= 8000),
     # exclude words already covered in `hakka_words`, and deterministically annotate
     # their Hakka reading offline so HkDictBuilder NEVER guesses empty readings at runtime!
     dialect_words_set = {w for w, _, _ in hk_words_ppm}
@@ -492,9 +528,7 @@ def main() -> None:
     # Deduplicate same CJK word in base_words (accumulate max count per text)
     base_word_best: dict[str, list[tuple[str, float]]] = collections.defaultdict(list)
     for w, r, c in base_words:
-        if 2 <= len(w) <= 5 and c >= 8000.0:
-            if MANDARIN_EXCLUSION_PATTERNS.search(w) and c < 50000.0:
-                continue
+        if keep_base_word(w, c, max_len=5):
             base_word_best[w].append((r, c))
 
     # Build quick lookup from (char, mandarin_initial_hint) using Hakka single char readings
@@ -526,12 +560,10 @@ def main() -> None:
             sec = list(primary_syls)
             sec[alt_idx] = alt_syll
             hk_general_entries.append((w, " ".join(sec), c_max * best_ratio))
-        if len(hk_general_entries) >= 100_000:
-            break
 
-    hk_general_ppm = normalize_to_ppm(hk_general_entries)
+    hk_general_ppm = normalize_to_ppm(hk_general_entries, target_ppm=10_000_000)
     write_tsv(DICTS / "hakka_general.tsv",
-              "Hakka compact pre-annotated general modern vocabulary (word<TAB>reading<TAB>ppm, sum~=1e6)",
+              "Hakka compact pre-annotated general modern vocabulary (word<TAB>reading<TAB>weight, sum~=1e7)",
               hk_general_ppm)
 
     # Ensure every one of the 838 standard syllables has at least one entry in hakka_chars
