@@ -4,13 +4,14 @@ id = "rime_ice"
 name = "雾凇拼音"
 script = "hans"
 paradigm = "phonology"
+layouts = ["qwerty", "9key", "physic"]
 
 [phonology]
 multigraph_initials = ["zh", "ch", "sh"]
 single_initials = ["b", "p", "m", "f", "d", "t", "n", "l", "g", "k", "h", "j", "q", "x", "r", "z", "c", "s", "y", "w"]
 zero_vowels = ["a", "e", "o"]
 vowels = ["a", "e", "i", "o", "u", "v"]
-syllabic_consonants = []
+syllabic_consonants = ["m", "n", "ng", "hm", "hng"]
 codas = ["n", "ng", "r"]
 suffix_only = []
 delimiter = "'"
@@ -20,7 +21,10 @@ ignore_unused_alpha = true
 display_map = { "v" = "ü" }
 
 [lexicon]
-sources = [{ file = "cn_dicts/8105.tsv", tier = "core" }, { file = "cn_dicts/base.tsv", tier = "ext" }, { file = "cn_dicts/others.tsv", tier = "ext" }]
+sources = [
+  { file = "cn_dicts/chars.tsv", tier = "core", mix = 0.52 },
+  { file = "cn_dicts/words.tsv", tier = "ext", mix = 0.48 },
+]
 user_dict = true
 sentence = true
 max_homophones = 7

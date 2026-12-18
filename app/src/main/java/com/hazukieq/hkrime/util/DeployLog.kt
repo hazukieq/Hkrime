@@ -162,15 +162,15 @@ object DeployLog {
         return files.associate { it.name to "${TIME.format(Date(it.lastModified()))} ${it.length()}" }
     }
 
-    /** 源詞典（`<userDataDir>/dicts/` 與根目錄下的 `*.dict.yaml`）的 mtime+size：能看出「最近改了哪份詞表」。 */
+    /** 源詞典（`<userDataDir>/dicts/` 與 `dicts/cn_dicts/` 下的 `*.tsv`）的 mtime+size：能看出「最近改了哪份詞表」。 */
     private fun sourcesSnapshot(userDir: File?): List<String> {
         if (userDir == null) return emptyList()
         val seen = LinkedHashMap<String, File>()
-        userDir.resolve("dicts").listFiles { f -> f.isFile && f.name.endsWith(".dict.yaml") }
+        userDir.resolve("dicts").listFiles { f -> f.isFile && (f.name.endsWith(".tsv") || f.name.endsWith(".dict.yaml")) }
             ?.forEach { seen[it.name] = it }
-        userDir.listFiles { f -> f.isFile && f.name.endsWith(".dict.yaml") }
-            ?.forEach { seen.putIfAbsent(it.name, it) }
-        return seen.values.sortedBy { it.name }.map { "${it.name}  ${TIME.format(Date(it.lastModified()))} ${it.length()}" }
+        userDir.resolve("dicts/cn_dicts").listFiles { f -> f.isFile && f.name.endsWith(".tsv") }
+            ?.forEach { seen["cn_dicts/${it.name}"] = it }
+        return seen.entries.sortedBy { it.key }.map { (name, f) -> "$name  ${TIME.format(Date(f.lastModified()))} ${f.length()}" }
     }
 
     /**

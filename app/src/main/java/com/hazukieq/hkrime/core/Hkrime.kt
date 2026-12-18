@@ -490,7 +490,37 @@ object Hkrime {
     }
 
     @JvmStatic
+    fun recordCorrection(winnerText: String, loserText: String) {
+        synchronized(ENGINE_LOCK) {
+            if (!isEngineReady() || winnerText.isEmpty() || loserText.isEmpty() || winnerText == loserText) return
+            HkCoreEngineAdapter.recordCorrection(winnerText, loserText)
+        }
+    }
+
+    private val flushLock = Any()
+    private val flushScheduler = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "hkrime-flush-timer").apply { isDaemon = true }
+    }
+    private var pendingFlush: java.util.concurrent.ScheduledFuture<*>? = null
+
+    @JvmStatic
+    fun scheduleFlushDebounced(delayMs: Long = 3_000L) {
+        synchronized(flushLock) {
+            pendingFlush?.cancel(false)
+            pendingFlush = flushScheduler.schedule(
+                { flushAsync() },
+                delayMs,
+                java.util.concurrent.TimeUnit.MILLISECONDS,
+            )
+        }
+    }
+
+    @JvmStatic
     fun flushAsync() {
+        synchronized(flushLock) {
+            pendingFlush?.cancel(false)
+            pendingFlush = null
+        }
         HkrimeEngineExecutor.post {
             synchronized(ENGINE_LOCK) {
                 if (!isEngineReady()) return@post

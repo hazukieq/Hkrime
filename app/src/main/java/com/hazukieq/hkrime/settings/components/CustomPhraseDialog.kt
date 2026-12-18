@@ -57,12 +57,14 @@ object CustomPhraseStore {
             ?: runCatching { Hkrime.get_user_data_dir() }.getOrNull()
                 ?.takeIf { it.isNotBlank() && it != "." && File(it).isDirectory }
             ?: "/sdcard/hkrime"
-        val dictsFile = File(dir, "dicts/custom_phrase.txt")
-        val rootFile = File(dir, "custom_phrase.txt")
+        val dictsTsv = File(dir, "dicts/custom_phrase.tsv")
+        val legacyDictsTxt = File(dir, "dicts/custom_phrase.txt")
+        val legacyRootTxt = File(dir, "custom_phrase.txt")
         return when {
-            dictsFile.isFile -> dictsFile
-            rootFile.isFile -> rootFile
-            else -> dictsFile
+            dictsTsv.isFile -> dictsTsv
+            legacyDictsTxt.isFile -> legacyDictsTxt
+            legacyRootTxt.isFile -> legacyRootTxt
+            else -> dictsTsv
         }
     }
 
@@ -110,11 +112,17 @@ object CustomPhraseStore {
     }
 
     fun save(file: File, headers: List<String>, entries: List<CustomPhraseEntry>): Boolean = runCatching {
-        file.parentFile?.mkdirs()
-        val tmp = File(file.parentFile, "${file.name}.tmp")
+        val target = if (file.name == "custom_phrase.txt") {
+            val baseDir = if (file.parentFile?.name == "dicts") file.parentFile else File(file.parentFile, "dicts")
+            File(baseDir, "custom_phrase.tsv")
+        } else {
+            file
+        }
+        target.parentFile?.mkdirs()
+        val tmp = File(target.parentFile, "${target.name}.tmp")
         tmp.writeText(serialize(headers, entries), Charsets.UTF_8)
-        if (!tmp.renameTo(file)) {
-            file.writeText(serialize(headers, entries), Charsets.UTF_8)
+        if (!tmp.renameTo(target)) {
+            target.writeText(serialize(headers, entries), Charsets.UTF_8)
             tmp.delete()
         }
         true

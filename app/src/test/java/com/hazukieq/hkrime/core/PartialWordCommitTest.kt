@@ -19,15 +19,16 @@ class PartialWordCommitTest {
         @JvmStatic
         fun load() {
             preedit = TwelveKeyPreedit
-            val dict = File("src/main/assets/rime/dicts/hakka.dict.yaml").readLines()
+            val dict = File("src/main/assets/rime/dicts/hakka_chars.tsv").readLines()
             val counts = HashMap<String, Int>()
             dict.forEach { line ->
+                if (line.isBlank() || line.startsWith("#")) return@forEach
                 val parts = line.split('\t')
                 if (parts.size >= 2 && parts[1].isNotBlank()) {
                     counts[parts[1]] = (counts[parts[1]] ?: 0) + 1
                 }
             }
-            preedit.loadDictLines(dict.asSequence().filter { it.contains('\t') })
+            preedit.loadDictLines(dict.asSequence().filter { !it.startsWith("#") && it.contains('\t') })
             preedit.finishLoading(counts)
         }
     }

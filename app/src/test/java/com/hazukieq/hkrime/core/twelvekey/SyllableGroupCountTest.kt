@@ -31,7 +31,7 @@ class SyllableGroupCountTest {
     private var generalScore = HashMap<Int, Int>()
 
     private fun load() {
-        File(assetDir, "hakka.dict.yaml").forEachLine { raw ->
+        File(assetDir, "hakka_chars.tsv").forEachLine { raw ->
             if (raw.isBlank() || raw.startsWith("#")) return@forEachLine
             val tab = raw.indexOf('\t')
             if (tab < 0) return@forEachLine
@@ -52,7 +52,8 @@ class SyllableGroupCountTest {
         val out = HashMap<String, Int>()
         val file = File(assetDir, name)
         if (!file.isFile) {
-            File(assetDir, "hakka.dict.yaml").forEachLine { line ->
+            File(assetDir, "hakka_chars.tsv").forEachLine { line ->
+                if (line.isBlank() || line.startsWith("#")) return@forEachLine
                 val columns = line.split('\t')
                 if (columns.size >= 3 && columns[0].length == 1) {
                     columns[2].toIntOrNull()?.let { out[columns[0]] = maxOf(out[columns[0]] ?: 0, it) }

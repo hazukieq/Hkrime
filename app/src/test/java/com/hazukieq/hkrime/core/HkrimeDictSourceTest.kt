@@ -55,9 +55,27 @@ class HkrimeDictSourceTest {
     @Test fun `parseImports preserves relative dictionary directories`() {
         assertEquals(listOf("cn_dicts/rime_ice_words"), HkrimeDictSource.parseImports(listOf(
             "---", "import_tables: [cn_dicts/rime_ice_words.dict.yaml]", "...")))
+        assertEquals("cn_dicts/words", HkrimeDictSource.normalizeName("./cn_dicts/words.tsv"))
         assertEquals("cn_dicts/rime_ice_words", HkrimeDictSource.normalizeName("./cn_dicts/rime_ice_words.dict.yaml"))
         assertEquals("", HkrimeDictSource.normalizeName("../outside"))
         assertEquals("", HkrimeDictSource.normalizeName("/outside"))
+    }
+
+    @Test fun `parseTomlSources reads inline and multi-line source declarations`() {
+        val lines = listOf(
+            "[schema]",
+            "id = \"hakka\"",
+            "[lexicon]",
+            "sources = [",
+            "  { file = \"hakka_chars.tsv\", tier = \"core\", mix = 0.50 },",
+            "  { file = \"hakka_words.tsv\", tier = \"dialect\", mix = 0.32 },",
+            "  { file = \"hakka_general.tsv\", tier = \"ext\", mix = 0.18 },",
+            "]",
+        )
+        assertEquals(
+            listOf("hakka_chars", "hakka_words", "hakka_general"),
+            HkrimeDictSource.parseTomlSources(lines),
+        )
     }
 }
 

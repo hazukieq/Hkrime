@@ -4,13 +4,14 @@ id = "hakka"
 name = "高峰客语"
 script = "hans"
 paradigm = "phonology"
+layouts = ["12key", "qwerty", "physic"]
 
 [phonology]
 multigraph_initials = ["th", "nz", "ng"]
 single_initials = ["b", "c", "d", "f", "g", "h", "j", "k", "l", "m", "n", "p", "q", "s", "t", "v", "z"]
 zero_vowels = ["a", "e", "i", "o", "u"]
 vowels = ["a", "e", "i", "o", "u"]
-syllabic_consonants = ["m", "ng"]
+syllabic_consonants = ["m", "ng", "mh", "nh", "ngh", "hng", "hngh", "qngh"]
 codas = ["m", "n", "ng", "p", "t", "k"]
 suffix_only = ["r"]
 delimiter = "'"
@@ -19,7 +20,11 @@ abbrev_include_zero_vowels = false
 ignore_unused_alpha = true
 
 [lexicon]
-sources = [{ file = "hakka.tsv", tier = "core" }, { file = "hakka_zon.tsv", tier = "ext" }, { file = "cn_dicts/rime_ice_words.tsv", tier = "ext" }]
+sources = [
+  { file = "hakka_chars.tsv", tier = "core", mix = 0.50 },
+  { file = "hakka_words.tsv", tier = "dialect", mix = 0.32 },
+  { file = "hakka_general.tsv", tier = "ext", mix = 0.18 },
+]
 user_dict = true
 sentence = true
 max_homophones = 24

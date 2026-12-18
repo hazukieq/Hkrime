@@ -12,7 +12,7 @@ import timber.log.Timber
  */
 object HkrimeDictSource {
 
-    private const val DICT_SUFFIX = ".dict.yaml"
+    private const val DICT_SUFFIX = ".tsv"
     private const val MAX_IMPORT_DEPTH = 4
 
     /** 用戶數據目錄（默認 `/sdcard/hkrime`），拿不到就返回 null（例如 prefs 還沒初始化）。 */
@@ -122,11 +122,29 @@ object HkrimeDictSource {
     ) {
         val base = normalizeName(name)
         if (depth > MAX_IMPORT_DEPTH || !visited.add(base)) return
-        // 只讀到 YAML 頭結束（`...`）為止：展開 import_tables 不需要詞典本體那幾萬行，
-        // 否則 8 個詞表會被「解析頭部」和「讀本體」各讀一遍（2MB×2 的 IO 開銷）。
+        // First try matching `<base>.toml` `[lexicon].sources` for clean TOML schema wiring
+        val tomlLines = readTomlLines(context, base)
+        if (tomlLines != null) {
+            val sources = parseTomlSources(tomlLines)
+            sources.forEach { out.add(it) }
+            if (sources.isNotEmpty()) return
+        }
         val head = readHead(context, base) ?: return
         parseImports(head).forEach { collectNames(context, it, depth + 1, visited, out) }
         out.add(base)
+    }
+
+    private fun readTomlLines(context: Context, schemaId: String): List<String>? {
+        val root = userDir()
+        val file = root?.resolve("schemas/$schemaId.toml")?.takeIf { it.isFile }
+        if (file != null) {
+            return runCatching { file.readLines(Charsets.UTF_8) }.getOrNull()
+        }
+        return runCatching {
+            context.assets.open("rime/schemas/$schemaId.toml")
+                .bufferedReader(Charsets.UTF_8)
+                .use { it.readLines() }
+        }.getOrNull()
     }
 
     /**
@@ -170,10 +188,12 @@ object HkrimeDictSource {
         return null
     }
 
-    /** `hakka_zon` / `hakka_zon.dict.yaml` 都歸一到 `hakka_zon`（import_tables 兩種寫法都有）。 */
+    /** `hakka_zon` / `hakka_zon.tsv` / legacy `hakka_zon.dict.yaml` 都歸一到相對不帶後綴路徑。 */
     internal fun normalizeName(name: String): String {
-        val relative = name.trim().trim('"', '\'').removeSuffix(DICT_SUFFIX)
-        // import_tables 可引用 cn_dicts/...；必須保留相對子目錄。
+        val relative = name.trim().trim('"', '\'')
+            .removeSuffix(".dict.yaml")
+            .removeSuffix(DICT_SUFFIX)
+        // import_tables / lexicon.sources 可引用 cn_dicts/...；必須保留相對子目錄。
         if (relative.startsWith('/') || relative.split('/').any { it == ".." }) return ""
         return relative.split('/').filter { it.isNotEmpty() && it != "." }.joinToString("/")
     }
@@ -184,20 +204,28 @@ object HkrimeDictSource {
         return if (end < 0) 0 else end + 1
     }
 
-    /**
-     * 從 YAML 頭裡取 `import_tables`（兩條寫法都認）：
-     *
-     * ```yaml
-     * import_tables:   # 导入拓展词典
-     *     - hakka_places
-     *     - hakka_zon
-     * ```
-     * ```yaml
-     * import_tables: [hakka_places, hakka_zon]
-     * ```
-     *
-     * 只在 `...` 之前找，避免字典本體裡的詞條誤匹配；`#` 之後當註釋剝掉。
-     */
+    /** 從 `<schema>.toml` 的 `[lexicon] sources` 提取詞源列表（支持 `{ file = "...", ... }` 與純字符串）。 */
+    internal fun parseTomlSources(lines: List<String>): List<String> {
+        val text = lines.joinToString("\n")
+        val lxMatch = Regex("""(?ms)^\[lexicon\]\s*(.*?)(?=^\[[^\]]+\]|\z)""").find(text)
+            ?: return emptyList()
+        val block = lxMatch.groupValues[1]
+        val srcMatch = Regex("""(?ms)^\s*sources\s*=\s*\[(.*?)\]""").find(block)
+            ?: return emptyList()
+        val body = srcMatch.groupValues[1]
+        val out = ArrayList<String>()
+        Regex("""file\s*=\s*"([^"]+)"""").findAll(body).forEach { m ->
+            val name = normalizeName(m.groupValues[1])
+            if (name.isNotEmpty()) out.add(name)
+        }
+        if (out.isEmpty()) {
+            Regex(""""([^"]+)"""").findAll(body).forEach { m ->
+                val name = normalizeName(m.groupValues[1])
+                if (name.isNotEmpty()) out.add(name)
+            }
+        }
+        return out.distinct()
+    }
     internal fun parseImports(lines: List<String>): List<String> {
         val limit = bodyStart(lines).let { if (it == 0) lines.size else it }
         val out = ArrayList<String>()

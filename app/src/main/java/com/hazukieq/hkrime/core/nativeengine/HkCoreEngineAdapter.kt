@@ -706,6 +706,12 @@ internal object HkCoreEngineAdapter {
         runCatching { HkCoreNative.sessionLearnPhrase(sess, rawText, reading) }
     }
 
+    fun recordCorrection(winnerText: String, loserText: String) {
+        val sess = sessionPtr
+        if (sess == 0L || winnerText.isEmpty() || loserText.isEmpty() || winnerText == loserText) return
+        runCatching { HkCoreNative.sessionRecordCorrection(sess, winnerText, loserText) }
+    }
+
     fun schemaGetValue(schemaId: String?, key: String?): Any? =
         AppSchemaConfig.getSchemaValue(schemaId, key, userDirPath, dataDirPath)
 

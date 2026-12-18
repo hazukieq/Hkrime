@@ -41,7 +41,7 @@ class CustomPhraseStoreTest {
     fun saveLoadAndSummarizeRoundTrip() {
         val dir = tempFolder.newFolder("rime_user")
         val file = CustomPhraseStore.resolveFile(dir.absolutePath)
-        assertEquals(File(dir, "dicts/custom_phrase.txt"), file)
+        assertEquals(File(dir, "dicts/custom_phrase.tsv"), file)
 
         assertTrue(CustomPhraseStore.summarize(file).contains("暂无短语"))
 
@@ -53,7 +53,7 @@ class CustomPhraseStoreTest {
         )
         assertTrue(CustomPhraseStore.save(file, emptyList(), entries))
 
-        val (hdr, loaded) = CustomPhraseStore.load(file)
+        val (hdr, loaded) = CustomPhraseStore.load(File(dir, "dicts/custom_phrase.tsv"))
         assertTrue(hdr.any { it.startsWith("# Hkrime table") })
         assertEquals(entries, loaded)
 

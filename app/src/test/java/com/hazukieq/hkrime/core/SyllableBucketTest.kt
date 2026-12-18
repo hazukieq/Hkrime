@@ -16,7 +16,7 @@ class SyllableBucketTest {
         @JvmStatic
         fun load() {
             val counts = TwelveKeyPreedit.loadDictLines(
-                File("src/main/assets/rime/dicts/hakka.dict.yaml").readLines().asSequence()
+                File("src/main/assets/rime/dicts/hakka_chars.tsv").readLines().asSequence()
             )
             runCatching {
                 TwelveKeyPreedit.loadCharFreqLines(
@@ -37,7 +37,8 @@ class SyllableBucketTest {
     /** 從詞典行統計「每個音節收了多少字」，用來驗證桶內是否真的按高頻降序。 */
     private val freqOf: Map<String, Int> by lazy {
         val counts = HashMap<String, Int>()
-        File("src/main/assets/rime/dicts/hakka.dict.yaml").forEachLine { line ->
+        File("src/main/assets/rime/dicts/hakka_chars.tsv").forEachLine { line ->
+            if (line.isBlank() || line.startsWith("#")) return@forEachLine
             val parts = line.trim().split('\t')
             if (parts.size < 2) return@forEachLine
             val syllable = parts[1].trim()

@@ -108,4 +108,9 @@ object HkCoreNative {
         rawText: String,
         reading: String,
     )
+    @JvmStatic external fun sessionRecordCorrection(
+        sessionPtr: Long,
+        winnerText: String,
+        loserText: String,
+    )
 }

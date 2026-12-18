@@ -1013,6 +1013,9 @@ class TextInputManager private constructor() :
             val topBar = multiKeyController?.snapshot?.barEntries?.firstOrNull()
             if (topBar != null && topBar.text != item.text) {
                 val topEnd = topBar.inputSpan?.end ?: topBar.engineSpan?.end
+                if (topEnd == consumed) {
+                    Hkrime.recordCorrection(item.text, topBar.text)
+                }
                 com.hazukieq.hkrime.core.panel.NeuralLmReranker.onCandidatePicked(
                     pickedText = item.text,
                     topCandidateText = topBar.text,
@@ -1082,6 +1085,9 @@ class TextInputManager private constructor() :
                         val fullReading = validPicks.joinToString(" ") { it.reading.trim() }
                         Hkrime.learnPhrase(completed.text, fullReading)
                     }
+                }
+                if (validPicks.isNotEmpty()) {
+                    Hkrime.scheduleFlushDebounced()
                 }
                 // 這輪已提交：清掉已確認序列的會話屬性，下一次按鍵建菜單不能沿用舊過濾/簡拼開關。
                 Hkrime.setProperty(com.hazukieq.hkrime.core.multikey.InitialDisambiguation.PROPERTY, "")

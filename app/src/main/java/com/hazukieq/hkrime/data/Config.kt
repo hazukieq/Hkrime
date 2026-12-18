@@ -103,17 +103,19 @@ class Config @JvmOverloads constructor(
         when {
             isOverwrite -> copyFileOrDir("", true)
             isExist -> {
-                val hasCoreSchemas = File(sharedDataDir, "schemas/hakka.toml").isFile &&
+                val hasCleanLexicons = File(sharedDataDir, "schemas/hakka.toml").isFile &&
+                    File(sharedDataDir, "dicts/hakka_chars.tsv").isFile &&
+                    File(sharedDataDir, "dicts/hakka_words.tsv").isFile &&
+                    File(sharedDataDir, "dicts/hakka_general.tsv").isFile &&
+                    File(sharedDataDir, "dicts/cn_dicts/chars.tsv").isFile &&
+                    File(sharedDataDir, "dicts/cn_dicts/words.tsv").isFile &&
                     File(sharedDataDir, "conv/s2t_chars.tsv").isFile
-                if (!hasCoreSchemas) {
-                    // Upgrade from legacy librime data dir: fill in missing TOML/TSV assets without overwriting user files.
-                    copyFileOrDir("", false)
+                if (!hasCleanLexicons) {
+                    // Upgrade from legacy dict layout: purge obsolete librime build artifacts & dict.yaml
+                    purgeObsoleteLegacyFiles(File(sharedDataDir))
+                    copyFileOrDir("", true)
                 } else {
                     copyFileOrDir(engineSentinel, false)
-                    // 同版覆蓋安裝也追加內置遷移版本，不覆蓋使用者詞典。
-                    context.assets.list("$RIME/dicts").orEmpty()
-                        .filter { it.endsWith(".migrations.yaml") }
-                        .forEach { copyFileOrDir("dicts/$it", false) }
                 }
             }
             else -> copyFileOrDir("", false)
@@ -924,6 +926,7 @@ class Config @JvmOverloads constructor(
                 return "schemas"
             }
             if (n.endsWith(".dict.yaml") ||
+                n.endsWith(".tsv") ||
                 n == "custom_phrase.txt" ||
                 n == "hakka_syllables.txt" ||
                 n == "hakka_char_freq.txt" ||
@@ -939,6 +942,36 @@ class Config @JvmOverloads constructor(
                 return "userdb"
             }
             return null
+        }
+
+        private fun purgeObsoleteLegacyFiles(root: File) {
+            if (!root.isDirectory) return
+            // Never touch userdb/ or models/! Only remove dead librime build artifacts and legacy .dict.yaml files.
+            root.resolve("build").listFiles()?.forEach { f ->
+                val n = f.name
+                if (n.endsWith(".table.bin") || n.endsWith(".prism.bin") ||
+                    n.endsWith(".reverse.bin") || n.endsWith(".schema.yaml") ||
+                    n == "default.yaml"
+                ) {
+                    runCatching { f.delete() }
+                }
+            }
+            root.resolve("dicts").listFiles()?.forEach { f ->
+                val n = f.name
+                if (n.endsWith(".dict.yaml") || n.endsWith(".migrations.yaml") ||
+                    n == "hakka.tsv" || n == "hakka_zon.tsv" || n == "hakka_ext.tsv"
+                ) {
+                    runCatching { f.delete() }
+                }
+            }
+            root.resolve("dicts/cn_dicts").listFiles()?.forEach { f ->
+                val n = f.name
+                if (n.endsWith(".dict.yaml") || n == "8105.tsv" || n == "base.tsv" ||
+                    n == "others.tsv" || n == "rime_ice_words.tsv"
+                ) {
+                    runCatching { f.delete() }
+                }
+            }
         }
 
         private fun migrateDirToLayered(methodName: String, root: File) {

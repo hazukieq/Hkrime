@@ -323,7 +323,7 @@ object TwelveKeyPreedit {
 
     private const val CORE_CACHE_FILE = "twelvekey_core_v2.bin"
     private const val CORE_CACHE_MAGIC = 0x484B5043 // "HKPC"
-    private const val CORE_CACHE_VERSION = 3
+    private const val CORE_CACHE_VERSION = 4
 
     private fun coreCacheFingerprint(context: Context): String {
         val sb = StringBuilder(256)
@@ -332,11 +332,11 @@ object TwelveKeyPreedit {
         val prefs = runCatching { com.hazukieq.hkrime.data.AppPrefs.defaultInstance().conf }.getOrNull()
         val dirs = listOfNotNull(prefs?.userDataDir, prefs?.sharedDataDir).distinct()
         val names = listOf(
-            "$MAIN_DICT.dict.yaml",
+            "$MAIN_DICT.tsv",
             "hakka_char_freq.txt",
             "hakka_char_rank.txt",
             "hakka_syllables.txt",
-            "hakka_zon.dict.yaml",
+            "hakka_words.tsv",
         )
         for (name in names) {
             var matched = false
@@ -487,8 +487,8 @@ object TwelveKeyPreedit {
             // 否則段組/讀音/聯想詞會整片消失，比「看不到新詞」糟得多。
             Timber.e("TwelveKeyPreedit: shared dict unusable, falling back to assets")
             runCatching {
-                val stream = runCatching { context.assets.open("rime/dicts/$MAIN_DICT.dict.yaml") }.getOrNull()
-                    ?: context.assets.open("rime/$MAIN_DICT.dict.yaml")
+                val stream = runCatching { context.assets.open("rime/dicts/$MAIN_DICT.tsv") }.getOrNull()
+                    ?: context.assets.open("rime/$MAIN_DICT.tsv")
                 stream.bufferedReader(Charsets.UTF_8)
                     .use { r -> counts = loadDictLines(r.readLines().asSequence()) }
             }.onFailure { Timber.w(it, "TwelveKeyPreedit: assets dict fallback failed") }
@@ -524,10 +524,10 @@ object TwelveKeyPreedit {
             Timber.i("TwelveKeyPreedit: fixedStandardSyllables=%d", standardSyllables.size)
         }.onFailure { Timber.w(it, "TwelveKeyPreedit: load standard syllables failed") }
 
-        // 進口詞典（尤其 hakka_zon）的單字讀音並入單字表：方言用字（`渠 gia`）
-        // 只在 zon 收錄，主詞典沒有；不併會讓標準集音節缺少常用單字。
+        // 進口詞典（尤其 hakka_words）的單字讀音並入單字表
         runCatching {
-            val names = HkrimeDictSource.namesWithImports(context, MAIN_DICT).filter { it != MAIN_DICT }
+            val names = HkrimeDictSource.namesWithImports(context, SCHEMA_ID)
+                .filter { it != MAIN_DICT && it != "hakka_general" }
             val allowed = standardSyllables
             var merged = 0
             names.forEach { name ->
@@ -558,8 +558,9 @@ object TwelveKeyPreedit {
         }
     }
 
-    /** 主詞典名（`hakka.dict.yaml`）；它自己的 `import_tables` 決定聯想詞要讀哪些詞表。 */
-    private const val MAIN_DICT = "hakka"
+    /** 客語方案 ID 與主單字表（`hakka_chars.tsv`）。 */
+    private const val SCHEMA_ID = "hakka"
+    private const val MAIN_DICT = "hakka_chars"
 
     /** App 側流式掃描進口詞典的單文件大小上限（1 MB）；超過即視為引擎側大詞表，避免 OOM 與 GC 卡死。 */
     internal const val MAX_IMPORT_DICT_BYTES = 1L * 1024 * 1024
@@ -1304,10 +1305,10 @@ object TwelveKeyPreedit {
         val totalCap = maxOf(limit, minOf(limit * order.size, totalLimit))
         val diversified = ArrayList<Entry>()
         val perInitialSeen = HashMap<Char, Int>()
-        // 每個首字母的名額：至少 limit，但當一個鍵只覆蓋一個首字母時（`w` = th*，全是 t），
-        // 名額不能還是 8，否則 the 系列佔滿、than 之外的其他 next-code 桶全被截掉。
-        val initialCount = order.sumOf { it.size }.coerceAtLeast(1)
-        val perInitialCap = maxOf(limit, totalCap / initialCount)
+        // 每個首字母的名額：多首字母按 limit 均分；單首字母鍵（`w` = th*，全為 t）放寬至 totalCap，
+        // 避免只取滿 limit 就提前截斷後續 next-code 桶（如 than 被截掉）。
+        val distinctInitials = order.flatMapTo(HashSet()) { it.keys }.size.coerceAtLeast(1)
+        val perInitialCap = if (distinctInitials == 1) totalCap else limit
         var round = 0
         while (diversified.size + distinctExact.size < totalCap &&
             order.any { inner -> inner.values.any { it.size > round } }

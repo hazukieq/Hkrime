@@ -130,7 +130,7 @@ class CandidateRankingTest {
     @Test
     fun `real data - bar preserves mixed engine order`() {
         val words = ArrayList<String>()
-        File(assetDir, "cn_dicts/rime_ice_words.dict.yaml").forEachLine { raw ->
+        File(assetDir, "hakka_general.tsv").forEachLine { raw ->
             if (words.size >= 5) return@forEachLine
             if (raw.isBlank() || raw.startsWith("#") || raw.contains(':')) return@forEachLine
             val word = raw.substringBefore('\t').trim()
