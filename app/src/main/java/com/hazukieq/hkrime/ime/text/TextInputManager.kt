@@ -1080,7 +1080,7 @@ class TextInputManager private constructor() :
                     val cpCount = completed.text.codePointCount(0, completed.text.length)
                     if (cpCount in 2..6) {
                         val fullReading = validPicks.joinToString(" ") { it.reading.trim() }
-                        Hkrime.recordCommit(completed.text, fullReading)
+                        Hkrime.learnPhrase(completed.text, fullReading)
                     }
                 }
                 // 這輪已提交：清掉已確認序列的會話屬性，下一次按鍵建菜單不能沿用舊過濾/簡拼開關。

@@ -482,6 +482,14 @@ object Hkrime {
     }
 
     @JvmStatic
+    fun learnPhrase(rawText: String, reading: String) {
+        synchronized(ENGINE_LOCK) {
+            if (!isEngineReady() || rawText.isEmpty() || reading.isBlank()) return
+            HkCoreEngineAdapter.learnPhrase(rawText, reading)
+        }
+    }
+
+    @JvmStatic
     fun flushAsync() {
         HkrimeEngineExecutor.post {
             synchronized(ENGINE_LOCK) {

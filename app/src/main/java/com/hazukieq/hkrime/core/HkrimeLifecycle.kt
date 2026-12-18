@@ -120,6 +120,9 @@ internal object HkrimeLifecycle {
             setOptionIfChanged("global_ywz", kb.globalYwzEnabled)
             setOptionIfChanged("global_custom_phrase", kb.globalCustomPhraseEnabled)
             setOptionIfChanged("hkrime_grammar_off", schema == null || !kb.isSchemaGrammarEnabled(schemaId))
+            val neuralOn = kb.neuralRerankerEnabled
+            setOptionIfChanged("neural_lm", neuralOn)
+            setOptionIfChanged("neural_learning", neuralOn)
             setOptionIfChanged("hkrime_neural_mandarin", mandarin)
             setOptionIfChanged("onct_fuzzy_m_n", kb.onctFuzzyMN)
             setOptionIfChanged("onct_fuzzy_p_t", kb.onctFuzzyPT)

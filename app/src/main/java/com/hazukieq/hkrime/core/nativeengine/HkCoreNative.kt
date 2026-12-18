@@ -103,4 +103,9 @@ object HkCoreNative {
         rawText: String,
         reading: String,
     )
+    @JvmStatic external fun sessionLearnPhrase(
+        sessionPtr: Long,
+        rawText: String,
+        reading: String,
+    )
 }

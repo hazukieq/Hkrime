@@ -251,7 +251,7 @@ internal object HkCoreEngineAdapter {
         "emoji_suggestion", "emoji", "global_emoji",
         "kaomoji", "global_ywz",
         "custom_phrase", "global_custom_phrase",
-        "hkrime_grammar_off", "neural_lm", "hkrime_neural_mandarin", "private_mode",
+        "hkrime_grammar_off", "neural_lm", "neural_learning", "hkrime_neural_mandarin", "private_mode",
         -> true
         else -> false
     }
@@ -280,6 +280,7 @@ internal object HkCoreEngineAdapter {
                 setFlag(sess, HkCoreNative.FLAG_CUSTOM_PHRASE, value)
             "hkrime_grammar_off" -> setFlag(sess, HkCoreNative.FLAG_GRAMMAR, !value)
             "neural_lm" -> setFlag(sess, HkCoreNative.FLAG_NEURAL_LM, value)
+            "neural_learning" -> setFlag(sess, HkCoreNative.FLAG_NEURAL_LEARNING, value)
             "hkrime_neural_mandarin" -> setFlag(sess, HkCoreNative.FLAG_NEURAL_MANDARIN, value)
             "private_mode" -> setFlag(sess, HkCoreNative.FLAG_PRIVATE_MODE, value)
         }
@@ -309,6 +310,7 @@ internal object HkCoreEngineAdapter {
                 (flags and HkCoreNative.FLAG_CUSTOM_PHRASE) != 0
             "hkrime_grammar_off" -> (flags and HkCoreNative.FLAG_GRAMMAR) == 0
             "neural_lm" -> (flags and HkCoreNative.FLAG_NEURAL_LM) != 0
+            "neural_learning" -> (flags and HkCoreNative.FLAG_NEURAL_LEARNING) != 0
             "hkrime_neural_mandarin" -> (flags and HkCoreNative.FLAG_NEURAL_MANDARIN) != 0
             "private_mode" -> (flags and HkCoreNative.FLAG_PRIVATE_MODE) != 0
             else -> false
@@ -357,18 +359,19 @@ internal object HkCoreEngineAdapter {
             }
         }
 
+        val prevConfirmedEnd = lastSnapshot?.confirmedEnd ?: 0
         val consumed = runCatching { HkCoreNative.sessionKeyEvent(sess, keycode, mask) }
             .getOrDefault(false)
         if (consumed) {
             pageNo = 0
-            if (keycode == HkCoreNative.KEY_BACKSPACE && tokenHandles.isNotEmpty()) {
-                tokenHandles.deleteCharAt(tokenHandles.length - 1)
-            } else if (keycode == HkCoreNative.KEY_ESCAPE || keycode == HkCoreNative.KEY_RETURN) {
-                clearTokenState()
-            }
             val snap = refreshSnapshot(DEFAULT_SNAPSHOT_LIMIT)
-            if (snap != null && !snap.isComposing) {
+            if (snap == null || !snap.isComposing) {
                 clearTokenState()
+            } else if (keycode == HkCoreNative.KEY_BACKSPACE &&
+                tokenHandles.isNotEmpty() &&
+                prevConfirmedEnd == 0
+            ) {
+                tokenHandles.deleteCharAt(tokenHandles.length - 1)
             }
         }
         return consumed
@@ -695,6 +698,12 @@ internal object HkCoreEngineAdapter {
         val sess = sessionPtr
         if (sess == 0L || rawText.isEmpty()) return
         runCatching { HkCoreNative.sessionRecordCommit(sess, rawText, reading) }
+    }
+
+    fun learnPhrase(rawText: String, reading: String) {
+        val sess = sessionPtr
+        if (sess == 0L || rawText.isEmpty() || reading.isBlank()) return
+        runCatching { HkCoreNative.sessionLearnPhrase(sess, rawText, reading) }
     }
 
     fun schemaGetValue(schemaId: String?, key: String?): Any? =
