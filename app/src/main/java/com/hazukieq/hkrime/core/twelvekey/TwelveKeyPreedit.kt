@@ -874,15 +874,17 @@ object TwelveKeyPreedit {
         }
         if (bestKeyLen.isEmpty()) return emptyList()
         // 音節推進列排序模式（設置項 `keyboard__left_rail_syllable_sort`，不關聯當前首位聯想詞）：
-        // - `weight`（默認）：全局按該音節單字詞典總權重（sum_weight）降序 → 收錄字數降序 → 消費鍵長降序 → 字母序；
-        // - `alpha`：全局按純字母序（`a→z`）排列。
+        // 主序固定按消費鍵長由長到短倒序（4→3→2→1）；同鍵長內部：
+        // - `weight`（默認）：按該音節單字詞典總權重（sum_weight）降序 → 收錄字數降序 → 字母序；
+        // - `alpha`：按字母序（`a→z`）排列。
         val sortMode = com.hazukieq.hkrime.core.multikey.MultiKeyProfile.currentSyllableSortMode()
         val comparator = if (sortMode == "alpha") {
-            compareBy<Map.Entry<String, Int>> { it.key }
+            compareByDescending<Map.Entry<String, Int>> { it.value }
+                .thenBy { it.key }
         } else {
-            compareByDescending<Map.Entry<String, Int>> { entry -> syllableWeightSum[entry.key] ?: 0L }
+            compareByDescending<Map.Entry<String, Int>> { it.value }
+                .thenByDescending { entry -> syllableWeightSum[entry.key] ?: 0L }
                 .thenByDescending { entry -> syllableFreq[entry.key] ?: 0 }
-                .thenByDescending { it.value }
                 .thenBy { it.key }
         }
         return bestKeyLen.entries.sortedWith(comparator).map { it.key }

@@ -231,18 +231,37 @@ class MultiKeyProfileTest {
     fun syllableSortModeWeightVsAlphaAcrossHakkaAndMandarin() {
         OfflineDictionary.load()
         MultiKeyProfile.active = MultiKeyProfile.Hakka12Key
-        val hakkaCode = "4ia4" // 含 mi/ni(2鍵高頻 CV) 與 mia/nia/niam(3~4鍵低頻)
+        val hakkaCode = "4ia4" // 含 4鍵 niam、3鍵 mia/nia、2鍵 mi/ni/mh/nh
 
         MultiKeyProfile.syllableSortModeOverrideForTest = "weight"
         val hakkaWeight = MultiKeyProfile.Hakka12Key.syllablesCompletingPrefix(hakkaCode)
-        assertTrue("按常用度時 mi 應排在 mia 之前: $hakkaWeight", hakkaWeight.indexOf("mi") in 0 until hakkaWeight.indexOf("mia"))
-        assertTrue("按常用度時 ni 應排在 niam 之前: $hakkaWeight", hakkaWeight.indexOf("ni") in 0 until hakkaWeight.indexOf("niam"))
+        // 主序 4→3→2→1 鍵長倒序優先
+        assertEquals("weight 模式須按消費鍵長 4→3→2 降序: $hakkaWeight", "niam", hakkaWeight.first())
+        assertTrue(
+            "3 鍵 mia 須排在 2 鍵 mi 之前: $hakkaWeight",
+            hakkaWeight.indexOf("mia") in 0 until hakkaWeight.indexOf("mi"),
+        )
+        // 同 2 鍵內按詞典常用度降序：mi > ni > mh > nh
+        assertTrue(
+            "同 2 鍵內 mi 須排在 ni 之前: $hakkaWeight",
+            hakkaWeight.indexOf("mi") in 0 until hakkaWeight.indexOf("ni"),
+        )
+        assertTrue(
+            "同 2 鍵內 ni 須排在 mh 之前: $hakkaWeight",
+            hakkaWeight.indexOf("ni") in 0 until hakkaWeight.indexOf("mh"),
+        )
 
         MultiKeyProfile.syllableSortModeOverrideForTest = "alpha"
         val hakkaAlpha = MultiKeyProfile.Hakka12Key.syllablesCompletingPrefix(hakkaCode)
-        assertEquals("按字母序時應全局嚴格 a→z: $hakkaAlpha", hakkaAlpha.sorted(), hakkaAlpha)
+        assertEquals("alpha 模式同樣按消費鍵長 4 鍵置頂: $hakkaAlpha", "niam", hakkaAlpha.first())
+        assertTrue(
+            "alpha 模式 3 鍵 mia 仍須在 2 鍵 mh 前: $hakkaAlpha",
+            hakkaAlpha.indexOf("mia") in 0 until hakkaAlpha.indexOf("mh"),
+        )
+        val hakkaLen2Alpha = hakkaAlpha.filter { it in setOf("mh", "mi", "nh", "ni") }
+        assertEquals("同 2 鍵內須按字母序排列: $hakkaLen2Alpha", listOf("mh", "mi", "nh", "ni"), hakkaLen2Alpha)
 
-        // 普通話 9 鍵同時接入兩種全局排序，且空的 initialOnlyTokens 允许 z+h 拼出 zh*
+        // 普通話 9 鍵同時遵循「鍵長 4→3→2→1 優先 + 同鍵長按常用度/字母序」
         val mandarinSpec = com.hazukieq.hkrime.core.multikey.PhonologySpec.fromJson(
             """{"present":true,"multigraphs":["zh","ch","sh"],"initialOnlyTokens":[],"zeroVowels":["a","e","o"]}""",
         )
@@ -252,10 +271,15 @@ class MultiKeyProfileTest {
         MultiKeyProfile.syllableSortModeOverrideForTest = "weight"
         val manWeight = MultiKeyProfile.Mandarin9Key.syllablesCompletingPrefix("9426")
         assertTrue("9鍵應正常拼入 zhan/zhao（z+h不應被誤攔截）: $manWeight", "zhan" in manWeight && "zhao" in manWeight)
-        assertTrue("9鍵按常用度時高頻短音節 yi 應排在 zha 前: $manWeight", manWeight.indexOf("yi") in 0 until manWeight.indexOf("zha"))
+        // 4鍵 xian/zhan 必須排在 3鍵 xiao/zhao 之前，3鍵在 2鍵 yi/zi 之前
+        assertTrue("9鍵 weight 模式 4 鍵須在 3 鍵前: $manWeight", manWeight.indexOf("zhan") in 0 until manWeight.indexOf("zhao"))
+        assertTrue("9鍵 weight 模式 3 鍵須在 2 鍵前: $manWeight", manWeight.indexOf("zhao") in 0 until manWeight.indexOf("yi"))
+        assertTrue("9鍵同 2 鍵內 yi 須在 zi 前: $manWeight", manWeight.indexOf("yi") in 0 until manWeight.indexOf("zi"))
 
         MultiKeyProfile.syllableSortModeOverrideForTest = "alpha"
         val manAlpha = MultiKeyProfile.Mandarin9Key.syllablesCompletingPrefix("9426")
-        assertEquals("9鍵按字母序應全局嚴格 a→z: $manAlpha", manAlpha.sorted(), manAlpha)
+        val manLen4Alpha = manAlpha.filter { it in setOf("xian", "zhan") }
+        assertEquals("9鍵 alpha 模式同 4 鍵按字母序: $manLen4Alpha", listOf("xian", "zhan"), manLen4Alpha)
+        assertTrue("9鍵 alpha 模式 4 鍵仍須在 2 鍵 xi 前: $manAlpha", manAlpha.indexOf("zhan") in 0 until manAlpha.indexOf("xi"))
     }
 }

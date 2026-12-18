@@ -348,11 +348,12 @@ sealed interface MultiKeyProfile {
             }
             if (bestKeyLen.isEmpty()) return emptyList()
             val comparator = if (currentSyllableSortMode() == "alpha") {
-                compareBy<Map.Entry<String, Int>> { it.key }
+                compareByDescending<Map.Entry<String, Int>> { it.value }
+                    .thenBy { it.key }
             } else {
                 val weights = mandarinSyllableWeights
-                compareByDescending<Map.Entry<String, Int>> { weights[it.key] ?: 0L }
-                    .thenByDescending { it.value }
+                compareByDescending<Map.Entry<String, Int>> { it.value }
+                    .thenByDescending { weights[it.key] ?: 0L }
                     .thenBy { it.key }
             }
             return bestKeyLen.entries.sortedWith(comparator).map { it.key }
