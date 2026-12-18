@@ -8,7 +8,7 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
 import com.hazukieq.hkrime.R
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.data.Config
 import com.hazukieq.hkrime.settings.components.SchemaPickerDialog
@@ -50,16 +50,16 @@ class SchemasFragment : PreferenceFragmentCompat() {
         val ctx = context ?: return
         val screen = preferenceScreen ?: return
 
-        runCatching { Rime.get(ctx, false) }
-        val available = runCatching { Rime.get_available_schema_list() }.getOrElse {
+        runCatching { Hkrime.get(ctx, false) }
+        val available = runCatching { Hkrime.get_available_schema_list() }.getOrElse {
             Timber.w(it, "SchemasFragment: get_available_schema_list failed")
             emptyList()
         }.sortedBy { it["schema_id"].orEmpty() }
 
         val selectedIds = runCatching {
-            Rime.get_selected_schema_list().mapNotNull { it["schema_id"] }.toSet()
+            Hkrime.get_selected_schema_list().mapNotNull { it["schema_id"] }.toSet()
         }.getOrDefault(emptySet())
-        val activeId = runCatching { Rime.getSchemaId().orEmpty() }.getOrDefault("")
+        val activeId = runCatching { Hkrime.getSchemaId().orEmpty() }.getOrDefault("")
 
         val looks = AppPrefs.defaultInstance().looks
         val fp = buildString {
@@ -141,7 +141,7 @@ class SchemasFragment : PreferenceFragmentCompat() {
     ): Preference {
         val schemaId = schemaMap["schema_id"].orEmpty()
         val schemaName = schemaMap["name"].orEmpty().ifEmpty { schemaId }
-        val kbType = runCatching { Rime.getSchemaKeyboardType(schemaId) }.getOrDefault("qwerty")
+        val kbType = runCatching { Hkrime.getSchemaKeyboardType(schemaId) }.getOrDefault("qwerty")
         val kbTypeLabel = formatKeyboardType(kbType)
         val layoutSummary = runCatching {
             val overrideId = AppPrefs.defaultInstance().looks.selectedKeyboardLayout(schemaId)

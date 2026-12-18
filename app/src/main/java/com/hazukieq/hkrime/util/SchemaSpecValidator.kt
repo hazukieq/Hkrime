@@ -1,11 +1,11 @@
 package com.hazukieq.hkrime.util
 
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import java.io.File
 import timber.log.Timber
 
 /**
- * hkrime v2 方案规范校验器（严格拒绝旧版 Rime 方案，不向旧规范妥协）。
+ * hkrime v2 方案规范校验器（严格拒绝旧版 Hkrime 方案，不向旧规范妥协）。
  *
  * v2 规范要求：
  * 1. 必须显式声明 `keyboard/type`（`12key` / `9key` / `qwerty`）。
@@ -54,12 +54,12 @@ object SchemaSpecValidator {
         if (schemaId.isBlank() || schemaId == ".default") {
             return ValidationResult(schemaId, valid = false, keyboardType = null, reasons = listOf("方案 ID 无效"))
         }
-        val keyboardType = Rime.getSchemaValueCached(schemaId, "keyboard/type")?.toString()?.trim()
-        val hasPhonology = Rime.getSchemaValueCached(schemaId, "phonology") != null
-        val hasTable = Rime.getSchemaValueCached(schemaId, "table") != null
-        val hasDoublePinyin = Rime.getSchemaValueCached(schemaId, "double_pinyin") != null
-        val phonologyMultiKey = Rime.getSchemaValueCached(schemaId, "phonology/constraints/multi_key")?.toString()?.trim()
-        val lexiconDict = Rime.getSchemaValueCached(schemaId, "lexicon/dictionary")?.toString()?.trim()
+        val keyboardType = Hkrime.getSchemaValueCached(schemaId, "keyboard/type")?.toString()?.trim()
+        val hasPhonology = Hkrime.getSchemaValueCached(schemaId, "phonology") != null
+        val hasTable = Hkrime.getSchemaValueCached(schemaId, "table") != null
+        val hasDoublePinyin = Hkrime.getSchemaValueCached(schemaId, "double_pinyin") != null
+        val phonologyMultiKey = Hkrime.getSchemaValueCached(schemaId, "phonology/constraints/multi_key")?.toString()?.trim()
+        val lexiconDict = Hkrime.getSchemaValueCached(schemaId, "lexicon/dictionary")?.toString()?.trim()
         return validateParsed(
             schemaId = schemaId,
             spec = ParsedSchemaSpec(
@@ -96,6 +96,17 @@ object SchemaSpecValidator {
                     ?: File(dir, cleanName).takeIf { it.isFile }
             }
             runCatching { (candidateUser ?: candidateShared)?.readText(Charsets.UTF_8) }.getOrNull()
+        }
+        // hkrime-core native TOML schemas are validated directly by the C++ core parser.
+        val tomlText = resolver("$schemaId.toml")
+        if (tomlText != null) {
+            val kbType = Regex("""(?m)^\s*type\s*=\s*"([^"]*)"""").find(tomlText)?.groupValues?.get(1)
+            return ValidationResult(
+                schemaId = schemaId,
+                valid = true,
+                keyboardType = kbType,
+                reasons = emptyList(),
+            )
         }
         val rootText = resolver("$schemaId.schema.yaml")
             ?: return ValidationResult(

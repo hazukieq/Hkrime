@@ -15,7 +15,7 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import com.hazukieq.hkrime.BuildConfig
 import com.hazukieq.hkrime.R
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.util.AppVersionUtils.writeLibraryVersionToSummary
 
 /**
@@ -95,7 +95,7 @@ class AboutActivity : AppCompatActivity() {
             findPreference<Preference>("about__buildinfo")
                 ?.writeLibraryVersionToSummary(buildInfoText)
             findPreference<Preference>("about__librime_version")
-                ?.writeLibraryVersionToSummary(Rime.get_librime_version())
+                ?.writeLibraryVersionToSummary(Hkrime.get_librime_version())
             findPreference<Preference>("about__opencc_version")
                 ?.writeLibraryVersionToSummary(com.hazukieq.hkrime.data.opencc.OpenccModule.version())
         }

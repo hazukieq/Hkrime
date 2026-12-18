@@ -40,7 +40,7 @@ import androidx.annotation.DrawableRes
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import com.hazukieq.hkrime.R
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.data.Config
 import com.hazukieq.hkrime.ime.enums.KeyEventType
@@ -264,7 +264,7 @@ class KeyboardView @JvmOverloads constructor(
         mIconGlobe = loadKeyIcon(context, R.drawable.ic_sf_globe)
         mIconSymbols = loadKeyIcon(context, R.drawable.ic_sf_emoji_symbols)
 
-        mLastComposingForKeys = Rime.isComposing()
+        mLastComposingForKeys = Hkrime.isComposing()
         invalidateAllKeys()
     }
 
@@ -293,7 +293,7 @@ class KeyboardView @JvmOverloads constructor(
             mKeys = value?.keys?.toTypedArray()
             setKeyboardBackground()
             requestLayout()
-            mLastComposingForKeys = Rime.isComposing()
+            mLastComposingForKeys = Hkrime.isComposing()
             invalidateAllKeys()
             computeProximityThreshold(value)
             // Switching to a different keyboard should abort any pending keys so that the key up
@@ -309,7 +309,7 @@ class KeyboardView @JvmOverloads constructor(
     fun setModifier(key: Key): Boolean {
         val kb = mKeyboard ?: return false
         if (kb.clikModifierKey(key.isShiftLock, key.modifierKeyOnMask)) {
-            mLastComposingForKeys = Rime.isComposing()
+            mLastComposingForKeys = Hkrime.isComposing()
             invalidateAllKeys()
             return true
         }
@@ -326,7 +326,7 @@ class KeyboardView @JvmOverloads constructor(
     fun setShifted(on: Boolean, shifted: Boolean): Boolean {
         val kb = mKeyboard ?: return false
         if (kb.setShifted(on, shifted)) {
-            mLastComposingForKeys = Rime.isComposing()
+            mLastComposingForKeys = Hkrime.isComposing()
             invalidateAllKeys()
             return true
         }
@@ -337,7 +337,7 @@ class KeyboardView @JvmOverloads constructor(
     private fun resetModifer(): Boolean {
         val kb = mKeyboard ?: return false
         if (kb.resetModifer()) {
-            mLastComposingForKeys = Rime.isComposing()
+            mLastComposingForKeys = Hkrime.isComposing()
             invalidateAllKeys()
             return true
         }
@@ -348,7 +348,7 @@ class KeyboardView @JvmOverloads constructor(
     private fun refreshModifier() {
         val kb = mKeyboard ?: return
         if (kb.refreshModifier()) {
-            mLastComposingForKeys = Rime.isComposing()
+            mLastComposingForKeys = Hkrime.isComposing()
             invalidateAllKeys()
         }
     }
@@ -625,12 +625,12 @@ class KeyboardView @JvmOverloads constructor(
         if (!prefs.keyboard.spaceSchemaLabelEnabled) return ""
         if (mKeyboard?.asciiMode == true) return "English"
         try {
-            val schemaName = Rime.getSchemaName()
+            val schemaName = Hkrime.getSchemaName()
             if (!schemaName.isNullOrEmpty()) {
                 return schemaName.trim()
             }
         } catch (_: Throwable) {
-            // Fallback when Rime is not initialized yet (e.g. preview/unit test)
+            // Fallback when Hkrime is not initialized yet (e.g. preview/unit test)
         }
         return "空格"
     }
@@ -810,7 +810,7 @@ class KeyboardView @JvmOverloads constructor(
         val kb = mKeyboard ?: return
         val keys = kb.composingKeys
         if (keys.isEmpty()) return
-        val composingNow = Rime.isComposing()
+        val composingNow = Hkrime.isComposing()
         if (composingNow == mLastComposingForKeys) return
         mLastComposingForKeys = composingNow
         if (keys.size > 5) invalidateAllKeys() else invalidateKeys(keys)

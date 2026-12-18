@@ -1,29 +1,29 @@
 package com.hazukieq.hkrime.core
 
-sealed class RimeEvent(messageValue: String) {
+sealed class HkrimeEvent(messageValue: String) {
 
     abstract val messageType: MessageType
 
     data class SchemaEvent(val messageValue: String) :
-        RimeEvent(messageValue) {
+        HkrimeEvent(messageValue) {
         override val messageType: MessageType
             get() = MessageType.Schema
     }
 
     data class OptionEvent(val messageValue: String) :
-        RimeEvent(messageValue) {
+        HkrimeEvent(messageValue) {
         override val messageType: MessageType
             get() = MessageType.Option
     }
 
     data class DeployEvent(val messageValue: String) :
-        RimeEvent(messageValue) {
+        HkrimeEvent(messageValue) {
         override val messageType: MessageType
             get() = MessageType.Deploy
     }
 
     data class UnknownEvent(val messageValue: String) :
-        RimeEvent(messageValue) {
+        HkrimeEvent(messageValue) {
         override val messageType: MessageType
             get() = MessageType.Unknown
     }

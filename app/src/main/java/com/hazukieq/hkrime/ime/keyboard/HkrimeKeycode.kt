@@ -1,14 +1,14 @@
 package com.hazukieq.hkrime.ime.keyboard
 
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.ime.enums.Keycode
 import timber.log.Timber
 
-object RimeKeycode {
+object HkrimeKeycode {
     private val rimeKeycode = HashMap<Int, Int>()
 
     @JvmStatic
-    fun get(): RimeKeycode = this
+    fun get(): HkrimeKeycode = this
 
     fun getRimeCode(code: Int): Int =
         rimeKeycode.getOrPut(code) { rimeCode(code) }
@@ -19,7 +19,7 @@ object RimeKeycode {
     fun rimeCode(code: Int): Int {
         return if (code in 0 until Keycode.values().size) {
             val s = Keycode.keyNameOf(code)
-            Rime.get_keycode_by_name(s)
+            Hkrime.get_keycode_by_name(s)
         } else {
             Timber.w("code=%s", code)
             0

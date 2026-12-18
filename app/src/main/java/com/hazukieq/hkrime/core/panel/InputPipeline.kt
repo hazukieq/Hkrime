@@ -1,6 +1,6 @@
 package com.hazukieq.hkrime.core.panel
 
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 
 /**
  * 全應用統一的輸入方案管線分類（單一真相來源）：
@@ -42,9 +42,9 @@ enum class InputPipeline {
             val id = schemaId?.trim().orEmpty()
             if (id.isEmpty() || id == ".default") return GENERIC_DIRECT
             return when {
-                Rime.getSchemaValueCached(id, "double_pinyin") != null -> DOUBLE_PINYIN
-                Rime.getSchemaValueCached(id, "phonology") != null -> PHONETIC_QWERTY
-                Rime.getSchemaValueCached(id, "table") != null -> TABLE
+                Hkrime.getSchemaValueCached(id, "double_pinyin") != null -> DOUBLE_PINYIN
+                Hkrime.getSchemaValueCached(id, "phonology") != null -> PHONETIC_QWERTY
+                Hkrime.getSchemaValueCached(id, "table") != null -> TABLE
                 else -> GENERIC_DIRECT
             }
         }
@@ -68,7 +68,7 @@ enum class TableRailMode {
         fun fromLoadedSchema(schemaId: String?): TableRailMode {
             val id = schemaId?.trim().orEmpty()
             if (id.isEmpty() || id == ".default") return AUTO
-            val raw = Rime.getSchemaValueCached(id, "table/rail_mode")?.toString()?.trim()?.lowercase()
+            val raw = Hkrime.getSchemaValueCached(id, "table/rail_mode")?.toString()?.trim()?.lowercase()
             return when (raw) {
                 "completion", "next_key", "completion_next_key" -> COMPLETION_NEXT_KEY
                 "component", "components", "component_groups" -> COMPONENT_GROUPS
@@ -97,8 +97,8 @@ object TableDisplayXlit {
         if (text.isEmpty()) return text
         val id = schemaId?.trim().orEmpty()
         if (id.isEmpty() || id == ".default") return text
-        val from = Rime.getSchemaValueCached(id, fromKey)?.toString().orEmpty()
-        val to = Rime.getSchemaValueCached(id, toKey)?.toString().orEmpty()
+        val from = Hkrime.getSchemaValueCached(id, fromKey)?.toString().orEmpty()
+        val to = Hkrime.getSchemaValueCached(id, toKey)?.toString().orEmpty()
         if (from.isEmpty() || to.isEmpty()) return text
         val fromCps = codePointsOf(from)
         val toCps = codePointsOf(to)
@@ -150,7 +150,7 @@ object PhoneticDisplayXlit {
     @JvmStatic
     fun applyActive(text: String): String {
         if (text.isEmpty()) return text
-        val schemaId = runCatching { Rime.getSchemaId() }.getOrNull() ?: return text
+        val schemaId = runCatching { Hkrime.getSchemaId() }.getOrNull() ?: return text
         return apply(schemaId, text)
     }
 }

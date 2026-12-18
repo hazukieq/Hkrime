@@ -1,7 +1,7 @@
 package com.hazukieq.hkrime.core.twelvekey
 
 import android.content.Context
-import com.hazukieq.hkrime.core.RimeDictSource
+import com.hazukieq.hkrime.core.HkrimeDictSource
 import timber.log.Timber
 import java.util.HashMap
 
@@ -328,7 +328,7 @@ object TwelveKeyPreedit {
     private fun coreCacheFingerprint(context: Context): String {
         val sb = StringBuilder(256)
         sb.append("v").append(CORE_CACHE_VERSION).append('|')
-        sb.append(RimeDictSource.describe(context, MAIN_DICT)).append('|')
+        sb.append(HkrimeDictSource.describe(context, MAIN_DICT)).append('|')
         val prefs = runCatching { com.hazukieq.hkrime.data.AppPrefs.defaultInstance().conf }.getOrNull()
         val dirs = listOfNotNull(prefs?.userDataDir, prefs?.sharedDataDir).distinct()
         val names = listOf(
@@ -481,7 +481,7 @@ object TwelveKeyPreedit {
         }
         // 主詞典優先從實際用戶目錄讀取，缺失時回退 assets。
         val t0 = System.nanoTime()
-        var counts = loadDictLines(RimeDictSource.body(context, MAIN_DICT).asSequence())
+        var counts = loadDictLines(HkrimeDictSource.body(context, MAIN_DICT).asSequence())
         if (counts.isEmpty()) {
             // 共享目錄那份讀到了卻解析不出音節（文件半截/格式壞了）：退回 APK 內置字典，
             // 否則段組/讀音/聯想詞會整片消失，比「看不到新詞」糟得多。
@@ -495,13 +495,13 @@ object TwelveKeyPreedit {
         }
         Timber.i(
             "TwelveKeyPreedit: dict=%s lines=%d load=%dms",
-            RimeDictSource.describe(context, MAIN_DICT),
+            HkrimeDictSource.describe(context, MAIN_DICT),
             counts.size,
             (System.nanoTime() - t0) / 1_000_000,
         )
         // 通用字頻（可選資源，缺失不影響主流程）
         runCatching {
-            RimeDictSource.textLines(context, "hakka_char_freq.txt")?.let { lines ->
+            HkrimeDictSource.textLines(context, "hakka_char_freq.txt")?.let { lines ->
                 loadCharFreqLines(lines.asSequence())
             }
             Timber.i("TwelveKeyPreedit: charFreq=%d", charFreq.size)
@@ -509,7 +509,7 @@ object TwelveKeyPreedit {
 
         // 權威字頻（可選資源；缺失時退回只用詞表統計）
         runCatching {
-            RimeDictSource.textLines(context, "hakka_char_rank.txt")?.let { lines ->
+            HkrimeDictSource.textLines(context, "hakka_char_rank.txt")?.let { lines ->
                 loadCharRankLines(lines.asSequence())
             }
             Timber.i("TwelveKeyPreedit: charRank=%d", charRank.size)
@@ -518,7 +518,7 @@ object TwelveKeyPreedit {
         // 固定標準音節集（權威音集 hakka_syllables.txt）：不再靠詞典動態猜測合法音節，
         // 確保標準集內全部音節固定可用；主詞典與進口詞典僅補充單字表與字頻排序。
         runCatching {
-            RimeDictSource.textLines(context, "hakka_syllables.txt")?.let { lines ->
+            HkrimeDictSource.textLines(context, "hakka_syllables.txt")?.let { lines ->
                 loadStandardSyllableLines(lines.asSequence())
             }
             Timber.i("TwelveKeyPreedit: fixedStandardSyllables=%d", standardSyllables.size)
@@ -527,11 +527,11 @@ object TwelveKeyPreedit {
         // 進口詞典（尤其 hakka_zon）的單字讀音並入單字表：方言用字（`渠 gia`）
         // 只在 zon 收錄，主詞典沒有；不併會讓標準集音節缺少常用單字。
         runCatching {
-            val names = RimeDictSource.namesWithImports(context, MAIN_DICT).filter { it != MAIN_DICT }
+            val names = HkrimeDictSource.namesWithImports(context, MAIN_DICT).filter { it != MAIN_DICT }
             val allowed = standardSyllables
             var merged = 0
             names.forEach { name ->
-                val extra = RimeDictSource.useBodyLines(context, name, maxBytes = MAX_IMPORT_DICT_BYTES) { seq ->
+                val extra = HkrimeDictSource.useBodyLines(context, name, maxBytes = MAX_IMPORT_DICT_BYTES) { seq ->
                     loadDictLines(seq.take(MAX_APP_WORD_LINES))
                 } ?: return@forEach
                 merged++

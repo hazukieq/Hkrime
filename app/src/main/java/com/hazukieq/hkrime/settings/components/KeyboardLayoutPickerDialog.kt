@@ -2,7 +2,7 @@ package com.hazukieq.hkrime.settings.components
 
 import android.content.Context
 import com.hazukieq.hkrime.R
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.data.Config
 import com.hazukieq.hkrime.ime.core.Trime
@@ -22,10 +22,10 @@ class KeyboardLayoutPickerDialog(
     fun show() {
         val config = Config.get(context)
         config.reset()
-        val activeSchemaId = Rime.getSchemaId().orEmpty()
+        val activeSchemaId = Hkrime.getSchemaId().orEmpty()
         val schemaId = targetSchemaId?.ifEmpty { activeSchemaId } ?: activeSchemaId
         val schemaName = targetSchemaName?.ifEmpty { schemaId }
-            ?: Rime.getSchemaName().orEmpty().ifEmpty { schemaId }
+            ?: Hkrime.getSchemaName().orEmpty().ifEmpty { schemaId }
         val schemaType = targetSchemaType?.ifEmpty { config.currentSchemaKeyboardType }
             ?: config.currentSchemaKeyboardType
         val layouts = if (schemaId.isNotEmpty()) {

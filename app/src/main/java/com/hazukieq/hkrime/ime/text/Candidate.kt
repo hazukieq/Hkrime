@@ -41,7 +41,7 @@ import android.widget.OverScroller
 import androidx.annotation.DrawableRes
 import androidx.core.content.ContextCompat
 import com.hazukieq.hkrime.R
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.core.panel.InputPipeline
 import com.hazukieq.hkrime.core.panel.TableDisplayXlit
 import com.hazukieq.hkrime.data.Config
@@ -59,7 +59,7 @@ class Candidate @JvmOverloads constructor(
 ) : View(context, attrs) {
 
     /**
-     * 候選條的一項（12 鍵路徑由 App 的快照直接餵入，不再回讀 Rime.getCandidates()）。
+     * 候選條的一項（12 鍵路徑由 App 的快照直接餵入，不再回讀 Hkrime.getCandidates()）。
      */
     class BarEntry @JvmOverloads constructor(
         @JvmField val text: String,
@@ -107,7 +107,7 @@ class Candidate @JvmOverloads constructor(
     private var symbolBoxSize: Int = 0
     private var candidates: Array<BarEntry>? = null
 
-    /** 非 null 時候選條只讀這份外部快照（12 鍵路徑），不再回讀 Rime。 */
+    /** 非 null 時候選條只讀這份外部快照（12 鍵路徑），不再回讀 Hkrime。 */
     private var externalCandidates: Array<BarEntry>? = null
     private var useExternalCandidates: Boolean = false
     private val computedCandidates = ArrayList<ComputedCandidate>(MAX_CANDIDATE_COUNT)
@@ -226,7 +226,7 @@ class Candidate @JvmOverloads constructor(
     }
 
     /**
-     * 12 鍵路徑：候選條只讀 App 快照（與展開面板同源），不調 Rime.getCandidates()。
+     * 12 鍵路徑：候選條只讀 App 快照（與展開面板同源），不調 Hkrime.getCandidates()。
      *
      * 空列表時會顯示右側「⌄」收起鍵盤按鈕，行為與舊的空候選一致。
      */
@@ -236,7 +236,7 @@ class Candidate @JvmOverloads constructor(
         setText(0)
     }
 
-    /** 離開 12 鍵路徑：恢復「候選條自己回讀 Rime.getCandidates()」的舊行為。 */
+    /** 離開 12 鍵路徑：恢復「候選條自己回讀 Hkrime.getCandidates()」的舊行為。 */
     fun clearExternalCandidates() {
         useExternalCandidates = false
         externalCandidates = null
@@ -605,9 +605,9 @@ class Candidate @JvmOverloads constructor(
         val edge = (8f * density).roundToInt()
 
         if (numCandidates <= 0 || cands == null) {
-            val composingInput = if (Rime.isComposing()) Rime.RimeGetInput() else null
+            val composingInput = if (Hkrime.isComposing()) Hkrime.getInput() else null
             if (!composingInput.isNullOrEmpty()) {
-                val schemaId = Rime.getSchemaId()
+                val schemaId = Hkrime.getSchemaId()
                 val pipeline = InputPipeline.fromLoadedDirectSchema(schemaId)
                 if (pipeline == InputPipeline.TABLE) {
                     // 碼表方案無匹配候選（如五筆空碼 / 五筆畫過長）：對齊搜狗等主流輸入法，
@@ -830,7 +830,7 @@ class Candidate @JvmOverloads constructor(
             numCandidates = candidates?.size ?: 0
             return numCandidates
         }
-        val rimeCandidates = Rime.getCandidates()
+        val rimeCandidates = Hkrime.getCandidates()
         if (rimeCandidates == null) {
             candidates = null
             numCandidates = 0
@@ -845,7 +845,7 @@ class Candidate @JvmOverloads constructor(
             )
         }
         candidates = entries
-        highlightIndex = Rime.getCandHighlightIndex() - startNum
+        highlightIndex = Hkrime.getCandHighlightIndex() - startNum
         numCandidates = entries.size - startNum
         return numCandidates
     }

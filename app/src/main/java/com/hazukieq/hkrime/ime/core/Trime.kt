@@ -37,7 +37,7 @@ import android.view.inputmethod.CursorAnchorInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import com.hazukieq.hkrime.BuildConfig
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.core.multikey.CompositionInput
 import com.hazukieq.hkrime.core.multikey.MultiKeyController
 import com.hazukieq.hkrime.core.multikey.PhonologySpec
@@ -173,8 +173,8 @@ open class Trime : LifecycleInputMethodService() {
     private fun updateRimeOption(): Boolean {
         return try {
             if (textInputManager.shouldUpdateRimeOption) {
-                Rime.setOption("soft_cursor", true)
-                Rime.setOption(
+                Hkrime.setOption("soft_cursor", true)
+                Hkrime.setOption(
                     "_horizontal",
                     !isHardwareKeyboardModeActive && imeConfig.getBoolean("horizontal"),
                 )
@@ -246,7 +246,7 @@ open class Trime : LifecycleInputMethodService() {
     }
 
     fun invalidate() {
-        if (!Rime.isInitialized()) {
+        if (!Hkrime.isInitialized()) {
             schedulePostFirstFrameWarmup()
         }
         imeConfig.destroy()
@@ -296,8 +296,8 @@ open class Trime : LifecycleInputMethodService() {
 
     fun resetKeyboard() {
         mainKeyboardView?.let { kv ->
-            kv.setShowHint(!Rime.getOption("_hide_key_hint"))
-            kv.setShowSymbol(!Rime.getOption("_hide_key_symbol"))
+            kv.setShowHint(!Hkrime.getOption("_hide_key_hint"))
+            kv.setShowSymbol(!Hkrime.getOption("_hide_key_symbol"))
             kv.reset(this)
         }
     }
@@ -305,13 +305,13 @@ open class Trime : LifecycleInputMethodService() {
     fun resetCandidate() {
         mCandidateRoot?.let { root ->
             loadBackground()
-            root.visibility = if (!Rime.getOption("_hide_candidate")) View.VISIBLE else View.GONE
+            root.visibility = if (!Hkrime.getOption("_hide_candidate")) View.VISIBLE else View.GONE
             mCandidate?.reset(this)
             touchPreeditPopupWindow?.reset(imeConfig, prefs.keyboard.popupWindowEnabled)
         }
     }
 
-    /** 重置鍵盤、候選條、狀態欄等 !!注意，如果其中調用 Rime.setOption，切換方案會卡住 */
+    /** 重置鍵盤、候選條、狀態欄等 !!注意，如果其中調用 Hkrime.setOption，切換方案會卡住 */
     private fun reset() {
         if (inputRootBinding == null) return
         imeConfig.reset()
@@ -390,7 +390,7 @@ open class Trime : LifecycleInputMethodService() {
         }
         eventListeners.clear()
         if (prefs.other.destroyOnQuit) {
-            Rime.destroy()
+            Hkrime.destroy()
             imeConfig.destroy()
         }
         super.onDestroy()
@@ -493,7 +493,7 @@ open class Trime : LifecycleInputMethodService() {
         if (candidatesEnd != -1 && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
             if (newSelEnd < candidatesEnd && newSelEnd >= candidatesStart) {
                 val n = newSelEnd - candidatesStart
-                if (!textInputManager.isMultiKeyMode()) Rime.RimeSetCaretPos(n)
+                if (!textInputManager.isMultiKeyMode()) Hkrime.setCaretPos(n)
                 updateComposing()
             }
         }
@@ -516,7 +516,7 @@ open class Trime : LifecycleInputMethodService() {
         Timber.i("onCreateInputView()")
         super.onCreateInputView()
         if (isHardwareKeyboardModeActive) {
-            if (!Rime.isInitialized()) schedulePostFirstFrameWarmup()
+            if (!Hkrime.isInitialized()) schedulePostFirstFrameWarmup()
             showingHardwareCanvas = true
             return getHardwareController().createCanvasView()
         }
@@ -525,8 +525,8 @@ open class Trime : LifecycleInputMethodService() {
 
     private fun createTouchInputView(): View {
         showingHardwareCanvas = false
-        if (Rime.isInitialized() && !Rime.isEmpty()) {
-            TwelveKeyPreedit.updatePhonology(PhonologySpec.fromJson(Rime.getPhonologySpecJson()))
+        if (Hkrime.isInitialized() && !Hkrime.isEmpty()) {
+            TwelveKeyPreedit.updatePhonology(PhonologySpec.fromJson(Hkrime.getPhonologySpecJson()))
         }
         ensureKeyboardSwitcher()
         val mwcontext = windowHelper.obtainWindowContext()
@@ -550,7 +550,7 @@ open class Trime : LifecycleInputMethodService() {
         imeConfig.initCurrentColors()
         loadBackground()
         var needKeyboardReset = false
-        if (Rime.consumeKeyboardRebindPending()) {
+        if (Hkrime.consumeKeyboardRebindPending()) {
             imeConfig.reset()
             needKeyboardReset = true
             Timber.i("Trime: applied synchronous keyboard rebind before first frame")
@@ -562,7 +562,7 @@ open class Trime : LifecycleInputMethodService() {
             }
         }
         val waitUnknownFirstSchema =
-            Rime.isMaintenancePending() && prefs.general.lastActiveLayoutId.isEmpty()
+            Hkrime.isMaintenancePending() && prefs.general.lastActiveLayoutId.isEmpty()
         mainKeyboardView?.visibility = if (waitUnknownFirstSchema) View.INVISIBLE else View.VISIBLE
         Timber.i("onCreateInputView() finish")
         return binding.inputRoot
@@ -581,7 +581,7 @@ open class Trime : LifecycleInputMethodService() {
     override fun onStartInputView(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInputView(attribute, restarting)
         if (isHardwareKeyboardModeActive) {
-            if (!Rime.isInitialized()) schedulePostFirstFrameWarmup()
+            if (!Hkrime.isInitialized()) schedulePostFirstFrameWarmup()
             ensureHardwareCanvasIfActive()
             getHardwareController().onStartInputView(attribute, currentInputConnection, restarting)
             return
@@ -591,9 +591,9 @@ open class Trime : LifecycleInputMethodService() {
             setInputView(createTouchInputView())
             updateFullscreenMode()
         }
-        if (Rime.isInitialized()) {
-            val liveSchema = Rime.getSchemaId()
-            if (Rime.consumeKeyboardRebindPending() ||
+        if (Hkrime.isInitialized()) {
+            val liveSchema = Hkrime.getSchemaId()
+            if (Hkrime.consumeKeyboardRebindPending() ||
                 warmupCoordinator.hasSchemaLayoutMismatch(this, liveSchema)
             ) {
                 Timber.i(
@@ -617,7 +617,7 @@ open class Trime : LifecycleInputMethodService() {
         }
         bindKeyboardToInputView()
         if (!restarting) setNavBarColor()
-        setCandidatesViewShown(!Rime.isInitialized() || !Rime.isEmpty())
+        setCandidatesViewShown(!Hkrime.isInitialized() || !Hkrime.isEmpty())
         schedulePostFirstFrameWarmup()
 
         if ((attribute.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) ==
@@ -650,7 +650,7 @@ open class Trime : LifecycleInputMethodService() {
         super.onStartInput(info, restarting)
         SentenceCorpusRecorder.onEditorBoundary()
         NeuralLmReranker.onEditorBoundary()
-        if (Rime.isInitialized()) {
+        if (Hkrime.isInitialized()) {
             NeuralLmReranker.ensureLoadedAsync(null)
         }
         textInputManager.onEditorSessionChanged()
@@ -699,12 +699,12 @@ open class Trime : LifecycleInputMethodService() {
 
     private fun dispatchCapsStateToInputView() {
         val kv = mainKeyboardView ?: return
-        if (isAutoCaps && Rime.isAsciiMode() && !kv.isCapsOn) {
+        if (isAutoCaps && Hkrime.isAsciiMode() && !kv.isCapsOn) {
             kv.setShifted(false, activeEditorInstance.cursorCapsMode != 0)
         }
     }
 
-    private fun isComposing(): Boolean = Rime.isComposing()
+    private fun isComposing(): Boolean = Hkrime.isComposing()
 
     fun commitText(text: String) {
         activeEditorInstance.commitText(text, true)
@@ -727,21 +727,21 @@ open class Trime : LifecycleInputMethodService() {
     fun onRimeKey(event: IntArray?): Boolean {
         updateRimeOption()
         val ret: Boolean
-        synchronized(Rime.ENGINE_LOCK) {
+        synchronized(Hkrime.ENGINE_LOCK) {
             if (event != null &&
                 event.size >= 2 &&
-                !Rime.isAsciiMode() &&
-                Rime.isComposing()
+                !Hkrime.isAsciiMode() &&
+                Hkrime.isComposing()
             ) {
                 val allowAppend =
-                    (event[1] and (Rime.META_RELEASE_ON or Rime.META_CTRL_ON or Rime.META_ALT_ON)) == 0
-                if (CompositionInput.shouldBlockOverLimit(Rime.RimeGetInput(), event[0], allowAppend)) {
+                    (event[1] and (Hkrime.META_RELEASE_ON or Hkrime.META_CTRL_ON or Hkrime.META_ALT_ON)) == 0
+                if (CompositionInput.shouldBlockOverLimit(Hkrime.getInput(), event[0], allowAppend)) {
                     notifyCodeLimitReached()
                     return true
                 }
             }
             if (event != null) textInputManager.beforeTwelveKeyEngineKey(event)
-            ret = Rime.onKey(event)
+            ret = Hkrime.onKey(event)
         }
         activeEditorInstance.commitRimeText()
         return ret
@@ -755,11 +755,11 @@ open class Trime : LifecycleInputMethodService() {
             return onRimeKey(
                 Event.getRimeEvent(
                     keyCode,
-                    if (event.action == KeyEvent.ACTION_DOWN) 0 else Rime.META_RELEASE_ON,
+                    if (event.action == KeyEvent.ACTION_DOWN) 0 else Hkrime.META_RELEASE_ON,
                 ),
             )
         }
-        return textInputManager.isComposable && !Rime.isVoidKeycode(keyCode)
+        return textInputManager.isComposable && !Hkrime.isVoidKeycode(keyCode)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -793,7 +793,7 @@ open class Trime : LifecycleInputMethodService() {
     private fun onKeyEvent(event: KeyEvent): Boolean {
         Timber.d("\t<TrimeInput>\tonKeyEvent()\tRealKeyboard keycode=%d", event.keyCode)
         var keyCode = event.keyCode
-        textInputManager.needSendUpRimeKey = Rime.isComposing()
+        textInputManager.needSendUpRimeKey = Hkrime.isComposing()
         if (!isComposing() && !textInputManager.hasTwelveKeySession()) {
             if (keyCode == KeyEvent.KEYCODE_DEL ||
                 keyCode == KeyEvent.KEYCODE_ENTER ||
@@ -873,7 +873,7 @@ open class Trime : LifecycleInputMethodService() {
                 touchPreeditPopupWindow?.update(root)
             }
             mCandidate?.let { cand ->
-                if (!Rime.isTwelveKeySchema()) cand.setText(0)
+                if (!Hkrime.isTwelveKeySchema()) cand.setText(0)
                 mainKeyboardView?.let { kv -> cand.setExpectWidth(kv.width) }
             }
             textInputManager.onCandidatesRefreshed()

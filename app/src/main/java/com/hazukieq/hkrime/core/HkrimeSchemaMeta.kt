@@ -11,9 +11,9 @@ import timber.log.Timber
 
 /**
  * 方案配置內存緩存、鍵盤類型/兼容布局解析、以及物理鍵盤每頁候選數（`menu/page_size`）補丁管理。
- * 從 [Rime] 抽離，避免 JNI 門面類混雜配置解析與磁盤 I/O 邏輯。
+ * 從 [Hkrime] 抽離，避免 JNI 門面類混雜配置解析與磁盤 I/O 邏輯。
  */
-internal object RimeSchemaMeta {
+internal object HkrimeSchemaMeta {
     private val CACHE_NULL = Any()
     private val schemaRootCache = ConcurrentHashMap<String, Any>()
     private val schemaValueCache = ConcurrentHashMap<String, Any>()
@@ -63,15 +63,12 @@ internal object RimeSchemaMeta {
         if (cached != null) {
             return if (cached === CACHE_NULL) null else cached
         }
-        if (Rime.isDeploying || Rime.isMaintenancePending()) return null
-
         var root = schemaRootCache[schemaId]
         if (root == null) {
             var loaded: Any? = null
-            synchronized(Rime.ENGINE_LOCK) {
-                if (Rime.isDeploying || Rime.isMaintenancePending()) return null
+            synchronized(Hkrime.ENGINE_LOCK) {
                 try {
-                    loaded = Rime.schema_get_value(schemaId, "")
+                    loaded = Hkrime.schema_get_value(schemaId, "")
                 } catch (e: Exception) {
                     Timber.w(e, "schema_get_value root failed: %s", schemaId)
                 }
@@ -86,10 +83,9 @@ internal object RimeSchemaMeta {
         val value: Any? = if (root is Map<*, *>) {
             lookupPathInMap(root, key)
         } else {
-            synchronized(Rime.ENGINE_LOCK) {
-                if (Rime.isDeploying || Rime.isMaintenancePending()) return null
+            synchronized(Hkrime.ENGINE_LOCK) {
                 try {
-                    Rime.schema_get_value(schemaId, key)
+                    Hkrime.schema_get_value(schemaId, key)
                 } catch (e: Exception) {
                     Timber.w(e, "schema_get_value failed: %s/%s", schemaId, key)
                     null
@@ -135,8 +131,8 @@ internal object RimeSchemaMeta {
     }
 
     fun isMultiKeySpeller(): Boolean {
-        if (Rime.isHardwareModeActive()) return false
-        val schemaId = Rime.getSchemaId()
+        if (Hkrime.isHardwareModeActive()) return false
+        val schemaId = Hkrime.getSchemaId()
         val v = getSchemaValueCached(schemaId, "speller/multi_key")
         if (v is Boolean) return v
         if (v != null) return v.toString().toBoolean()
@@ -159,18 +155,19 @@ internal object RimeSchemaMeta {
     }
 
     fun isTwelveKeySchema(): Boolean {
-        if (Rime.isHardwareModeActive()) return false
+        if (Hkrime.isHardwareModeActive()) return false
         activeMultiKeyKeyboardOverride?.let { return it }
-        return KeyboardLayoutResolver.capabilitiesOf(getSchemaKeyboardType(Rime.getSchemaId()))
+        return KeyboardLayoutResolver.capabilitiesOf(getSchemaKeyboardType(Hkrime.getSchemaId()))
             .useTwelveKeySession
     }
 
     fun applyHardwarePageSize(pageSize: Int) {
-        if (Rime.isOnMessage()) return
+        if (Hkrime.isOnMessage()) return
         val clamped = pageSize.coerceIn(3, 9)
-        synchronized(Rime.ENGINE_LOCK) {
-            if (!Rime.isEngineReady()) return
-            val schemaId = Rime.getSchemaId()
+        com.hazukieq.hkrime.core.nativeengine.HkCoreEngineAdapter.setPageSize(clamped)
+        synchronized(Hkrime.ENGINE_LOCK) {
+            if (!Hkrime.isEngineReady()) return
+            val schemaId = Hkrime.getSchemaId()
             if (schemaId.isEmpty() || schemaId == ".default") return
             if (clamped == lastAppliedHardwarePageSize && schemaId == lastAppliedHardwarePageSchema) {
                 return
@@ -178,15 +175,15 @@ internal object RimeSchemaMeta {
             lastAppliedHardwarePageSize = clamped
             lastAppliedHardwarePageSchema = schemaId
             if (patchCompiledPageSize(schemaId, clamped)) {
-                Rime.select_schema("nill")
-                Rime.select_schema(schemaId)
-                Rime.getContexts()
+                Hkrime.select_schema("nill")
+                Hkrime.select_schema(schemaId)
+                Hkrime.getContexts()
             }
         }
     }
 
     private fun patchCompiledPageSize(schemaId: String, pageSize: Int): Boolean {
-        val file = File("${Rime.get_user_data_dir()}${File.separator}build", "$schemaId.schema.yaml")
+        val file = File("${Hkrime.get_user_data_dir()}${File.separator}build", "$schemaId.schema.yaml")
         if (!file.exists()) return false
         return try {
             val sb = StringBuilder()

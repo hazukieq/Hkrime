@@ -5,7 +5,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit
 import com.hazukieq.hkrime.core.multikey.CandidateSelection
 import com.hazukieq.hkrime.core.multikey.CompositionInput
@@ -202,14 +202,14 @@ class TextInputManager private constructor() :
         // Initialize main keyboard view
         mainKeyboardView = uiBinding.main.mainKeyboardView.also {
             it.setOnKeyboardActionListener(this)
-            it.setShowHint(!Rime.getOption("_hide_key_hint"))
-            it.setShowSymbol(!Rime.getOption("_hide_key_symbol"))
+            it.setShowHint(!Hkrime.getOption("_hide_key_hint"))
+            it.setShowSymbol(!Hkrime.getOption("_hide_key_symbol"))
             it.reset(trime)
         }
         // Initialize candidate bar
         // 固定候選欄現在是普通容器：不滾動、不左右滑（避免左滑誤開展開面板）。
         candidateRoot = uiBinding.main.candidateView.candidateRoot.also {
-            it.visibility = if (Rime.getOption("_hide_candidate")) View.GONE else View.VISIBLE
+            it.visibility = if (Hkrime.getOption("_hide_candidate")) View.GONE else View.VISIBLE
         }
 
         candidateView = uiBinding.main.candidateView.candidates.also {
@@ -452,7 +452,7 @@ class TextInputManager private constructor() :
             .orEmpty()
         if (atomSets.isNotEmpty()) {
             val multigraphs = runCatching {
-                com.hazukieq.hkrime.core.multikey.PhonologySpec.fromJson(Rime.getPhonologySpecJson()).multigraphs.toList()
+                com.hazukieq.hkrime.core.multikey.PhonologySpec.fromJson(Hkrime.getPhonologySpecJson()).multigraphs.toList()
             }.getOrDefault(emptyList())
             return@runCatching com.hazukieq.hkrime.core.multikey.MultiKeyProfile.forDynamicKeyboard(
                 keyboardId = keyboard.ifEmpty { "dynamic" },
@@ -491,17 +491,17 @@ class TextInputManager private constructor() :
                 if (prevProfile == MultiKeyProfile.Hakka12Key) {
                     TwelveKeyPreedit.updateTokenBindings(emptyMap())
                 }
-                com.hazukieq.hkrime.core.panel.InputPipeline.fromLoadedDirectSchema(Rime.getSchemaId())
+                com.hazukieq.hkrime.core.panel.InputPipeline.fromLoadedDirectSchema(Hkrime.getSchemaId())
             }
         }
         if (profile != null && profile != prevProfile) {
-            val bindings = Rime.getTokenBindings()
+            val bindings = Hkrime.getTokenBindings()
             MultiKeyTokenBindings.update(bindings)
             if (profile == MultiKeyProfile.Hakka12Key) {
                 TwelveKeyPreedit.updateTokenBindings(bindings)
             }
         }
-        Rime.setActiveMultiKeyKeyboard(pipeline.isMultiKey)
+        Hkrime.setActiveMultiKeyKeyboard(pipeline.isMultiKey)
         return pipeline
     }
 
@@ -777,7 +777,7 @@ class TextInputManager private constructor() :
             hideCandidatePanel()
             return
         }
-        if (!Rime.isComposing()) {
+        if (!Hkrime.isComposing()) {
             Trime.getService().requestHideSelf(0)
             return
         }
@@ -785,7 +785,7 @@ class TextInputManager private constructor() :
     }
 
     fun showCandidatePanel() {
-        if (!Rime.isComposing()) return
+        if (!Hkrime.isComposing()) return
         panelWanted = true
         if (isMultiKeyMode()) {
             // 保持鍵盤可見，完整快照到達才展示面板，不在主線程同步枚舉。
@@ -816,7 +816,7 @@ class TextInputManager private constructor() :
             val buildMs = (System.nanoTime() - t0) / 1_000_000L
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                 if (!panelWanted || !activeInputPipeline().isDirect) return@withContext
-                if (fullSnapshot.isEmpty || !Rime.isComposing()) {
+                if (fullSnapshot.isEmpty || !Hkrime.isComposing()) {
                     if (!showIfHidden) hideCandidatePanel()
                     return@withContext
                 }
@@ -840,7 +840,7 @@ class TextInputManager private constructor() :
 
     /** 展開面板滾動到底部點擊「全部」：後台按需枚舉至 CONFIRM_ALL_LIMIT（1000）。 */
     private fun loadAllPanelCandidates() {
-        if (!panelWanted || !isCandidatePanelShown() || !Rime.isComposing()) return
+        if (!panelWanted || !isCandidatePanelShown() || !Hkrime.isComposing()) return
         if (activeInputPipeline().isMultiKey) {
             multiKeyController?.refresh(immediate = true, full = true, loadAll = true)
             return
@@ -862,12 +862,12 @@ class TextInputManager private constructor() :
      * 由引擎建圖期 O(1) 原地重算活躍段並刷新面板，保留已選前綴與左列高亮。
      */
     private fun applyDirectRailFilter(filter: String, @Suppress("UNUSED_PARAMETER") reading: String) {
-        if (activeInputPipeline().isMultiKey || !Rime.isComposing()) return
+        if (activeInputPipeline().isMultiKey || !Hkrime.isComposing()) return
         directExpandJob?.cancel()
         withEngineLock {
             runCatching {
-                Rime.setProperty("hkrime_first_syllable", filter)
-                Rime.getContexts()
+                Hkrime.setProperty("hkrime_first_syllable", filter)
+                Hkrime.getContexts()
             }
         }
         lastDirectContextKey = ""
@@ -882,9 +882,9 @@ class TextInputManager private constructor() :
         if (activeInputPipeline().isDirect) {
             withEngineLock {
                 runCatching {
-                    if (!Rime.getProperty("hkrime_first_syllable").isNullOrEmpty()) {
-                        Rime.setProperty("hkrime_first_syllable", "")
-                        Rime.getContexts()
+                    if (!Hkrime.getProperty("hkrime_first_syllable").isNullOrEmpty()) {
+                        Hkrime.setProperty("hkrime_first_syllable", "")
+                        Hkrime.getContexts()
                     }
                 }
             }
@@ -896,7 +896,7 @@ class TextInputManager private constructor() :
         quickSheetPanelController?.hide()
         candidateView?.setPanelOpen(false)
         syncKeyboardSyllableSidebar()
-        if (Rime.isComposing()) {
+        if (Hkrime.isComposing()) {
             runCatching { trime.updateComposing() }
                 .onFailure { Timber.e(it, "%s: hide updateComposing failed", activePipelineLogTag()) }
         }
@@ -941,7 +941,7 @@ class TextInputManager private constructor() :
         syncKeyboardSyllableSidebar(snapshot)
         // 首選變化或上一幀未完成讀音渲染時補畫 preedit，使用已發布快照；
         // 同時同步嵌入式輸入框預覽（内部有等值去重，未變化時 0 開銷）。
-        if (Rime.isComposing() || composition.active) {
+        if (Hkrime.isComposing() || composition.active) {
             if (preferredChanged) {
                 refreshPreeditAfterSnapshot()
             } else {
@@ -1034,10 +1034,10 @@ class TextInputManager private constructor() :
                 if (item.index >= 0) {
                     // 快照 contextKey 已在同一引擎鎖內驗證；篩選後的 index 仍是原 menu 全局下標。
                     if (item.engineSpan != null) {
-                        runCatching { Rime.select_candidate(item.index); Rime.getContexts(); Rime.getCommit() }
+                        runCatching { Hkrime.select_candidate(item.index); Hkrime.getContexts(); Hkrime.getCommit() }
                     }
                 }
-                Rime.clearComposition()
+                Hkrime.clearComposition()
                 commitCompletedSelection()
             }
             setSegmentAnchor(composition.selectedText.lastOrNull())
@@ -1052,13 +1052,13 @@ class TextInputManager private constructor() :
             refreshTwelveKey()
             return
         }
-        val ok = runCatching { Rime.select_candidate(item.index) }.getOrDefault(false)
+        val ok = runCatching { Hkrime.select_candidate(item.index) }.getOrDefault(false)
         if (!ok) {
             Timber.w("%s: engine candidate %d not selectable", activePipelineLogTag(), item.index)
             refreshTwelveKey()
             return
         }
-        runCatching { Rime.getContexts() }
+        runCatching { Hkrime.getContexts() }
         // 使用者明確點選的非碼串候選，允許本次引擎 commit buffer 直通編輯器。
         rawEngineCommitAllowed = true
         activeEditorInstance.commitRimeText()
@@ -1072,7 +1072,7 @@ class TextInputManager private constructor() :
         runCatching { activeEditorInstance.commitText(completed.text, false) }
             .onSuccess {
                 // 這輪已提交：清掉已確認序列的會話屬性，下一次按鍵建菜單不能沿用舊過濾/簡拼開關。
-                Rime.setProperty(com.hazukieq.hkrime.core.multikey.InitialDisambiguation.PROPERTY, "")
+                Hkrime.setProperty(com.hazukieq.hkrime.core.multikey.InitialDisambiguation.PROPERTY, "")
                 multiKeyController?.phonetics = emptyList()
             }
             .onFailure { Timber.e(it, "%s: editor commit failed", activePipelineLogTag()) }
@@ -1101,64 +1101,19 @@ class TextInputManager private constructor() :
             return@withEngineLock false
         }
         if (!composition.active) {
-            return@withEngineLock if (isMultiKeyMode() && Rime.isComposing()) false else write()
+            return@withEngineLock if (isMultiKeyMode() && Hkrime.isComposing()) false else write()
         }
         val completed = composition.commitThrough(text, editor, write) ?: return@withEngineLock false
         PreeditPresentation.invalidate("")
-        Rime.setProperty(com.hazukieq.hkrime.core.multikey.InitialDisambiguation.PROPERTY, "")
+        Hkrime.setProperty(com.hazukieq.hkrime.core.multikey.InitialDisambiguation.PROPERTY, "")
         multiKeyController?.phonetics = emptyList()
         learnCompletedSelection(completed)
         true
     }
 
-    private fun learnCompletedSelection(completed: CompositionSession.Completion) {
-        val text = completed.text
-        runCatching {
-            var learned = false
-            completed.picks.forEach { pick ->
-                if (pick.text.isNotEmpty() && pick.reading.isNotBlank()) {
-                    if (Rime.learn_phrase(pick.text, pick.reading)) learned = true
-                }
-            }
-            val bigramWords = completed.picks.mapNotNull { it.text.takeIf(String::isNotEmpty) }
-            if (bigramWords.isNotEmpty()) {
-                if (Rime.record_bigram_sequence(bigramWords.toTypedArray())) learned = true
-            }
-            // 多段選字中相鄰短詞對（2..4 字）在馬爾可夫轉移累計滿 2 次時，自動升格為 userdb 整詞，
-            // 使 Poet 組句只需扣一次詞邊界懲罰，能正面壓過同碼普通話雙字詞（如「講分」vs「工分」）。
-            for (i in 0 until completed.picks.size - 1) {
-                val a = completed.picks[i]
-                val b = completed.picks[i + 1]
-                if (a.text.isEmpty() || b.text.isEmpty() || a.reading.isBlank() || b.reading.isBlank()) continue
-                val pairText = a.text + b.text
-                val cpCount = pairText.codePointCount(0, pairText.length)
-                if (cpCount in 2..4 && Rime.query_bigram_count(a.text, b.text) >= 2) {
-                    if (Rime.learn_phrase(pairText, "${a.reading.trim()} ${b.reading.trim()}")) {
-                        learned = true
-                    }
-                }
-            }
-            val readings = completed.picks.joinToString(" ") { it.reading }
-            val learnable = text.isNotEmpty() &&
-                completed.picks.isNotEmpty() &&
-                completed.picks.all { it.reading.isNotBlank() }
-            if (learnable) {
-                val now = System.currentTimeMillis()
-                // 逐字上屏（每段一次提交）也要能攒成詞：同一編輯器、時間窗內接續的提交併進同一條碼串，直接寫入原生 userdb。
-                val continues = completed.picks.size == 1 && runText.isNotEmpty() &&
-                    now - runAt <= RUN_WINDOW_MS && runText.length + text.length <= MAX_RUN_LENGTH
-                runCode = if (continues) runCode + completed.code else completed.code
-                runText = if (continues) runText + text else text
-                runReadings = if (continues) "$runReadings $readings" else readings
-                runAt = now
-                if (runText.length >= 2 && (text.length >= 2 || runText.length == 2 || completed.picks.size >= 2)) {
-                    if (Rime.learn_phrase(runText, runReadings.trim())) learned = true
-                }
-            } else {
-                resetLearnedRun()
-            }
-            if (learned) multiKeyController?.invalidateForEngine()
-        }.onFailure { Timber.e(it, "%s: post-commit learning failed", activePipelineLogTag()) }
+    private fun learnCompletedSelection(@Suppress("UNUSED_PARAMETER") completed: CompositionSession.Completion) {
+        // UserLexicon + Two-timescale Neural Cache learning is handled natively inside hkrime-core on commit.
+        multiKeyController?.invalidateForEngine()
     }
 
     /** 逐字組詞的接續緩衝：跨提交累積碼串/文字/讀音，逾時或換編輯器即斷開。 */
@@ -1181,23 +1136,23 @@ class TextInputManager private constructor() :
 
     private fun restoreTwelveKeyCode(code: String) {
         multiKeyController?.phonetics = composition.phonetics
-        Rime.setProperty(com.hazukieq.hkrime.core.multikey.InitialDisambiguation.PROPERTY,
+        Hkrime.setProperty(com.hazukieq.hkrime.core.multikey.InitialDisambiguation.PROPERTY,
             com.hazukieq.hkrime.core.multikey.PhoneticSelection.constraint(composition.phonetics))
         MultiKeyController.replayEngineCodeLocked(code, hakka12KeyHooks)
     }
 
     /** 原生 buffer 不等同於使用者完成選擇。拒絕意外提交並還原待選碼。 */
     fun consumeTwelveKeyEngineCommit(): Boolean = withEngineLock {
-        val committed = Rime.getCommit()
+        val committed = Hkrime.getCommit()
         val allowRaw = rawEngineCommitAllowed
         rawEngineCommitAllowed = false
         if (committed && allowRaw && !composition.active) {
-            activeEditorInstance.commitText(Rime.getCommitText(), false)
+            activeEditorInstance.commitText(Hkrime.getCommitText(), false)
         } else if (committed) {
             Timber.w("%s: blocked unsolicited engine commit; remaining=%s", activePipelineLogTag(), composition.remaining)
             restoreTwelveKeyCode(composition.remaining)
         } else {
-            val actual = Rime.RimeGetInput().orEmpty()
+            val actual = Hkrime.getInput().orEmpty()
             when {
                 actual.isEmpty() && composition.remaining.isNotEmpty() -> restoreTwelveKeyCode(composition.remaining)
                 // 標點/符號不是碼串：不進 12 鍵選擇日誌，等用戶明確點選後直通提交。
@@ -1214,15 +1169,15 @@ class TextInputManager private constructor() :
 
     /** 在引擎處理按鍵前保存預期碼，防止 auto_commit 清空後無法恢復剛按的鍵。 */
     fun beforeTwelveKeyEngineKey(event: IntArray) {
-        if (!isMultiKeyMode() || Rime.isAsciiMode() || event.isEmpty()) return
-        if (event.size > 1 && event[1] and Rime.META_RELEASE_ON != 0) return
+        if (!isMultiKeyMode() || Hkrime.isAsciiMode() || event.isEmpty()) return
+        if (event.size > 1 && event[1] and Hkrime.META_RELEASE_ON != 0) return
         onEditorSessionChanged()
         multiKeyController?.flushPendingRestoreLocked()
-        if (Rime.RimeGetInput().isNullOrEmpty() && composition.remaining.isNotEmpty()) {
+        if (Hkrime.getInput().isNullOrEmpty() && composition.remaining.isNotEmpty()) {
             restoreTwelveKeyCode(composition.remaining)
         }
-        val code = Rime.RimeGetInput().orEmpty()
-        val caret = runCatching { Rime.RimeGetCaretPos() }.getOrDefault(code.length)
+        val code = Hkrime.getInput().orEmpty()
+        val caret = runCatching { Hkrime.getCaretPos() }.getOrDefault(code.length)
         val intent = CompositionInput.beforeKey(code, caret, event[0], composition.canUndo)
         rawEngineCommitAllowed = intent.allowRawCommit
         composition.input(intent.code)
@@ -1233,7 +1188,7 @@ class TextInputManager private constructor() :
 
     /** 軟鍵盤與實體鍵盤共用；回車/空格只選一次，不強制提交尾碼。 */
     fun handleTwelveKeyKey(keyCode: Int): Boolean {
-        if (!isMultiKeyMode() || (!composition.active && !Rime.isComposing())) return false
+        if (!isMultiKeyMode() || (!composition.active && !Hkrime.isComposing())) return false
         if (keyCode == KeyEvent.KEYCODE_ESCAPE || keyCode == KeyEvent.KEYCODE_BACK) {
             cancelTwelveKeyComposition()
             trime.updateComposing()
@@ -1335,22 +1290,22 @@ class TextInputManager private constructor() :
      */
     fun handleComposingSpecialKey(keyCode: Int, metaState: Int): Boolean {
         if (metaState != 0) return false
-        if (keyCode == KeyEvent.KEYCODE_APOSTROPHE && (Rime.isComposing() || composition.active)) {
+        if (keyCode == KeyEvent.KEYCODE_APOSTROPHE && (Hkrime.isComposing() || composition.active)) {
             return withEngineLock {
                 if (isMultiKeyMode()) multiKeyController?.flushPendingRestoreLocked()
-                val input = Rime.RimeGetInput().orEmpty()
-                val caret = runCatching { Rime.RimeGetCaretPos() }.getOrDefault(input.length)
+                val input = Hkrime.getInput().orEmpty()
+                val caret = runCatching { Hkrime.getCaretPos() }.getOrDefault(input.length)
                 CompositionInput.shouldIgnoreDelimiter(input, caret, allowWhenEmpty = false)
             }
         }
-        if (keyCode == KeyEvent.KEYCODE_DEL && Rime.isComposing()) {
+        if (keyCode == KeyEvent.KEYCODE_DEL && Hkrime.isComposing()) {
             return withEngineLock {
                 if (isMultiKeyMode()) multiKeyController?.flushPendingRestoreLocked()
-                val input = Rime.RimeGetInput().orEmpty()
-                val caret = runCatching { Rime.RimeGetCaretPos() }.getOrDefault(input.length)
+                val input = Hkrime.getInput().orEmpty()
+                val caret = runCatching { Hkrime.getCaretPos() }.getOrDefault(input.length)
                 val count = CompositionInput.backspaceCount(input, caret)
                 if (count <= 1) return@withEngineLock false
-                if (isMultiKeyMode() && !Rime.isAsciiMode()) {
+                if (isMultiKeyMode() && !Hkrime.isAsciiMode()) {
                     onEditorSessionChanged()
                     rawEngineCommitAllowed = false
                     composition.input(CompositionInput.applyBackspace(input, caret))
@@ -1360,8 +1315,8 @@ class TextInputManager private constructor() :
                 }
                 val backEvent = Event.getRimeEvent(KeyEvent.KEYCODE_DEL, 0)
                 repeat(count) {
-                    if (!Rime.isComposing()) return@repeat
-                    Rime.onKey(backEvent)
+                    if (!Hkrime.isComposing()) return@repeat
+                    Hkrime.onKey(backEvent)
                 }
                 activeEditorInstance.commitRimeText()
                 true
@@ -1371,16 +1326,16 @@ class TextInputManager private constructor() :
         //    對齊搜狗等主流輸入法，清空無效編碼且不上屏原碼（直接為空）。
         if ((keyCode == KeyEvent.KEYCODE_SPACE || keyCode == KeyEvent.KEYCODE_ENTER) &&
             !isMultiKeyMode() &&
-            !Rime.isAsciiMode() &&
-            Rime.isComposing() &&
+            !Hkrime.isAsciiMode() &&
+            Hkrime.isComposing() &&
             activeInputPipeline() == com.hazukieq.hkrime.core.panel.InputPipeline.TABLE
         ) {
             val isEmptyTable = withEngineLock {
-                val cands = Rime.getCandidates()
+                val cands = Hkrime.getCandidates()
                 cands == null || cands.isEmpty()
             }
             if (isEmptyTable) {
-                withEngineLock { Rime.clearComposition() }
+                withEngineLock { Hkrime.clearComposition() }
                 hideCandidatePanel()
                 trime.updateComposing()
                 return true
@@ -1396,10 +1351,10 @@ class TextInputManager private constructor() :
             val hadSession = composition.active || isMultiKeyMode()
             composition.cancel()
             multiKeyController?.phonetics = emptyList()
-            Rime.setProperty(com.hazukieq.hkrime.core.multikey.InitialDisambiguation.PROPERTY, "")
+            Hkrime.setProperty(com.hazukieq.hkrime.core.multikey.InitialDisambiguation.PROPERTY, "")
             rawEngineCommitAllowed = false
             PreeditPresentation.invalidate("")
-            if (hadSession) Rime.clearComposition()
+            if (hadSession) Hkrime.clearComposition()
             multiKeyController?.invalidateForEngine()
         }
     }
@@ -1443,14 +1398,14 @@ class TextInputManager private constructor() :
     private fun pickDirectPanelCandidate(item: CandidatePanelAdapter.Item) {
         directExpandJob?.cancel()
         if (item.index < 0) {
-            withEngineLock { runCatching { Rime.commitComposition() } }
+            withEngineLock { runCatching { Hkrime.commitComposition() } }
             runCatching { activeEditorInstance.commitRimeText() }
                 .onFailure { Timber.e(it, "direct panel: commitRimeText failed") }
             return
         }
         if (item.index > 0) {
             val topText = withEngineLock {
-                runCatching { Rime.getCandidates()?.firstOrNull()?.text }.getOrNull()
+                runCatching { Hkrime.getCandidates()?.firstOrNull()?.text }.getOrNull()
             }
             if (topText != null && topText.length == item.text.length && topText != item.text) {
                 com.hazukieq.hkrime.core.panel.NeuralLmReranker.onCandidatePicked(
@@ -1462,8 +1417,8 @@ class TextInputManager private constructor() :
         }
         val ok = withEngineLock {
             runCatching {
-                val selected = Rime.select_candidate(item.index)
-                if (selected) Rime.getContexts()
+                val selected = Hkrime.select_candidate(item.index)
+                if (selected) Hkrime.getContexts()
                 selected
             }.getOrDefault(false)
         }
@@ -1477,12 +1432,12 @@ class TextInputManager private constructor() :
 
     /** 除錯：只印出分段信息，不再移動 caret / 改引擎狀態。 */
     fun debugCaretScan() {
-        val input = Rime.RimeGetInput() ?: return
+        val input = Hkrime.getInput() ?: return
         Timber.i(
             "caretScan input=[%s] caret=%s segs=%s",
             input,
-            Rime.RimeGetCaretPos(),
-            Rime.getRimeCompositionSegments().joinToString(","),
+            Hkrime.getCaretPos(),
+            Hkrime.getCompositionSegmentsList().joinToString(","),
         )
     }
 
@@ -1511,7 +1466,7 @@ class TextInputManager private constructor() :
     }
 
     private fun doOnCandidatesRefreshed() {
-        if (!Rime.isComposing() && !composition.active) setSegmentAnchor(null)
+        if (!Hkrime.isComposing() && !composition.active) setSegmentAnchor(null)
         if (isMultiKeyMode()) {
             // 按鍵後立即重建快照（不 debounce）；面板關閉時固定枚舉 64 條，
             // 面板打開才全量枚舉（按鍵卡頓的另一半原因：每鍵 600 條枚舉）。
@@ -1523,7 +1478,7 @@ class TextInputManager private constructor() :
             refreshTwelveKey()
             return
         }
-        if (!Rime.isComposing()) {
+        if (!Hkrime.isComposing()) {
             directBarItems = emptyList()
             candidateBarBinder?.clear()
             syncKeyboardSyllableSidebar(PanelSnapshot.EMPTY)
@@ -1562,10 +1517,10 @@ class TextInputManager private constructor() :
         maxCandidates: Int = PanelTuning.MAX_CANDIDATES,
     ): com.hazukieq.hkrime.core.panel.PanelSnapshot = withEngineLock {
         runCatching {
-            Rime.setProperty(com.hazukieq.hkrime.core.multikey.InitialDisambiguation.PROPERTY, "")
+            Hkrime.setProperty(com.hazukieq.hkrime.core.multikey.InitialDisambiguation.PROPERTY, "")
             val local = EngineLocalState.read()
             if (local.isEmpty) return@runCatching com.hazukieq.hkrime.core.panel.PanelSnapshot.EMPTY
-            val schemaId = Rime.getSchemaId()
+            val schemaId = Hkrime.getSchemaId()
             val pipeline = com.hazukieq.hkrime.core.panel.InputPipeline.fromLoadedDirectSchema(schemaId)
             val tableRailMode = com.hazukieq.hkrime.core.panel.TableRailMode.fromLoadedSchema(schemaId)
             DirectPanelSnapshotBuilder.build(
@@ -1677,11 +1632,11 @@ class TextInputManager private constructor() :
             tempAsciiMode = keyboardSwitcher.currentKeyboard.asciiMode
         }
         val targetAscii = tempAsciiMode
-        if (Rime.isInitialized()) {
-            targetAscii?.let { Rime.setOption("ascii_mode", it) }
-            isComposable = isComposable && !Rime.isEmpty()
+        if (Hkrime.isInitialized()) {
+            targetAscii?.let { Hkrime.setOption("ascii_mode", it) }
+            isComposable = isComposable && !Hkrime.isEmpty()
         } else if (targetAscii != null) {
-            // 僅延後同步 ascii_mode，不在首幀繪製前搶先啟動 Rime.get()
+            // 僅延後同步 ascii_mode，不在首幀繪製前搶先啟動 Hkrime.get()
             trime.setPendingAsciiModeAfterWarmup(targetAscii)
         }
     }
@@ -1705,7 +1660,7 @@ class TextInputManager private constructor() :
                 keyboardSwitcher.switchToKeyboard(keyboard)
                 trime.bindKeyboardToInputView()
             } else if (option.startsWith("_key_") && option.length > 5 && value) {
-                shouldUpdateRimeOption = false // 防止在 handleRimeNotification 中 setOption
+                shouldUpdateRimeOption = false // 防止在 handleNotification 中 setOption
                 val key = option.substring(5)
                 onEvent(Event(key))
                 shouldUpdateRimeOption = true
@@ -1727,7 +1682,7 @@ class TextInputManager private constructor() :
         multiKeyController?.invalidateForOptions()
         PreeditPresentation.invalidate(composition.selectedText, composition.phonetics)
         if (isMultiKeyMode()) {
-            if (Rime.isComposing()) refreshTwelveKey()
+            if (Hkrime.isComposing()) refreshTwelveKey()
         } else if (isCandidatePanelShown() || panelWanted) {
             lastDirectContextKey = ""
             refreshDirectPanel(showIfHidden = !isCandidatePanelShown(), preserveReading = true, reason = "option")
@@ -1744,19 +1699,19 @@ class TextInputManager private constructor() :
     override fun onRelease(keyEventCode: Int) {
         Timber.d(
             "\t<TrimeInput>\tonRelease() needSendUpRimeKey=" + needSendUpRimeKey + ", keyEventcode=" + keyEventCode +
-                ", Event.getRimeEvent=" + Event.getRimeEvent(keyEventCode, Rime.META_RELEASE_ON)
+                ", Event.getRimeEvent=" + Event.getRimeEvent(keyEventCode, Hkrime.META_RELEASE_ON)
         )
         if (needSendUpRimeKey) {
             // 按鍵釋放也會處理引擎與上下文，必須和後台枚舉共用引擎鎖。
             withEngineLock {
                 multiKeyController?.flushPendingRestoreLocked()
                 if (shouldUpdateRimeOption) {
-                    Rime.setOption("soft_cursors", true)
-                    Rime.setOption("_horizontal", trime.imeConfig.getBoolean("horizontal"))
+                    Hkrime.setOption("soft_cursors", true)
+                    Hkrime.setOption("_horizontal", trime.imeConfig.getBoolean("horizontal"))
                     shouldUpdateRimeOption = false
                 }
                 // todo 释放按键可能不对
-                val handled = Rime.onKey(Event.getRimeEvent(keyEventCode, Rime.META_RELEASE_ON))
+                val handled = Hkrime.onKey(Event.getRimeEvent(keyEventCode, Hkrime.META_RELEASE_ON))
                 if (handled || !isMultiKeyMode()) {
                     activeEditorInstance.commitRimeText()
                 }
@@ -1791,7 +1746,7 @@ class TextInputManager private constructor() :
             return
         }
         if (!event.commit.isNullOrEmpty()) {
-            // Directly commit the text and don't dispatch to Rime
+            // Directly commit the text and don't dispatch to Hkrime
             activeEditorInstance.commitText(event.commit, false)
             return
         }
@@ -1801,10 +1756,10 @@ class TextInputManager private constructor() :
         }
         when (event.code) {
             KeyEvent.KEYCODE_SWITCH_CHARSET -> { // Switch status
-                if (event.toggle == "ascii_mode" && !Rime.isAsciiMode() && composition.active) {
+                if (event.toggle == "ascii_mode" && !Hkrime.isAsciiMode() && composition.active) {
                     cancelTwelveKeyComposition()
                 }
-                Rime.toggleOption(event.toggle)
+                Hkrime.toggleOption(event.toggle)
                 activeEditorInstance.commitRimeText()
             }
             KeyEvent.KEYCODE_EISU -> { // Switch keyboard
@@ -1841,8 +1796,8 @@ class TextInputManager private constructor() :
                 if (!isMultiKeyMode() && composition.active) {
                     cancelTwelveKeyComposition()
                 }
-                /** Set ascii mode according to keyboard's settings, can not place into [Rime.handleRimeNotification] */
-                Rime.setOption("ascii_mode", keyboardSwitcher.asciiMode)
+                /** Set ascii mode according to keyboard's settings, can not place into [Hkrime.handleNotification] */
+                Hkrime.setOption("ascii_mode", keyboardSwitcher.asciiMode)
                 trime.bindKeyboardToInputView()
                 trime.updateComposing()
             }
@@ -1868,7 +1823,7 @@ class TextInputManager private constructor() :
                 val arg = String.format(
                     event.option,
                     activeEditorInstance.lastCommittedText,
-                    Rime.RimeGetInput(),
+                    Hkrime.getInput(),
                     activeEditorInstance.getTextBeforeCursor(1),
                     activeEditorInstance.getTextBeforeCursor(1024)
                 )
@@ -1907,18 +1862,18 @@ class TextInputManager private constructor() :
 
     private fun onTokenKeyLocked(atoms: Array<String>) {
         if (atoms.isEmpty()) return
-        if (Rime.isAsciiMode()) {
+        if (Hkrime.isAsciiMode()) {
             activeEditorInstance.commitText(atoms[0], false)
             return
         }
         if (isMultiKeyMode()) {
             onEditorSessionChanged()
             multiKeyController?.flushPendingRestoreLocked()
-            if (Rime.RimeGetInput().isNullOrEmpty() && composition.remaining.isNotEmpty()) {
+            if (Hkrime.getInput().isNullOrEmpty() && composition.remaining.isNotEmpty()) {
                 restoreTwelveKeyCode(composition.remaining)
             }
             val currentLen = maxOf(
-                Rime.RimeGetInput().orEmpty().length,
+                Hkrime.getInput().orEmpty().length,
                 composition.remaining.length,
             )
             if (currentLen >= com.hazukieq.hkrime.core.multikey.CompositionInput.MAX_CODE_LENGTH) {
@@ -1926,14 +1881,14 @@ class TextInputManager private constructor() :
                 return
             }
             val t0 = System.nanoTime()
-            Rime.pushTokenKey(atoms)
+            Hkrime.pushTokenKey(atoms)
             val t1 = System.nanoTime()
-            val bindings = Rime.getTokenBindings()
+            val bindings = Hkrime.getTokenBindings()
             MultiKeyTokenBindings.update(bindings)
             if (MultiKeyProfile.active == MultiKeyProfile.Hakka12Key) {
                 TwelveKeyPreedit.updateTokenBindings(bindings)
             }
-            val actual = Rime.RimeGetInput().orEmpty()
+            val actual = Hkrime.getInput().orEmpty()
             rawEngineCommitAllowed = false
             composition.input(actual)
             multiKeyController?.phonetics = composition.phonetics
@@ -1952,13 +1907,13 @@ class TextInputManager private constructor() :
             return
         }
         if (com.hazukieq.hkrime.core.multikey.CompositionInput.isCodeLimitReached(
-                Rime.RimeGetInput(),
+                Hkrime.getInput(),
             )
         ) {
             trime.notifyCodeLimitReached()
             return
         }
-        Rime.pushTokenKey(atoms)
+        Hkrime.pushTokenKey(atoms)
         activeEditorInstance.commitRimeText()
     }
 
@@ -1986,8 +1941,8 @@ class TextInputManager private constructor() :
     private fun onTextLocked(text: CharSequence?) {
         text ?: return
         if (isMultiKeyMode()) multiKeyController?.flushPendingRestoreLocked()
-        if (!text.startsWithAsciiChar() && Rime.isComposing() && !(isMultiKeyMode() && !Rime.isAsciiMode())) {
-            Rime.commitComposition()
+        if (!text.startsWithAsciiChar() && Hkrime.isComposing() && !(isMultiKeyMode() && !Hkrime.isAsciiMode())) {
+            Hkrime.commitComposition()
             activeEditorInstance.commitRimeText()
         }
         var textToParse = text
@@ -1998,23 +1953,23 @@ class TextInputManager private constructor() :
             when {
                 escapeTagMatcher.matches() -> {
                     target = escapeTagMatcher.group(1) ?: ""
-                    if (target.isNotEmpty() && target.all { it == '\'' } && (Rime.isComposing() || composition.active)) {
-                        val input = Rime.RimeGetInput().orEmpty()
-                        val caret = runCatching { Rime.RimeGetCaretPos() }.getOrDefault(input.length)
+                    if (target.isNotEmpty() && target.all { it == '\'' } && (Hkrime.isComposing() || composition.active)) {
+                        val input = Hkrime.getInput().orEmpty()
+                        val caret = runCatching { Hkrime.getCaretPos() }.getOrDefault(input.length)
                         if (CompositionInput.shouldIgnoreDelimiter(input, caret, allowWhenEmpty = false)) {
                             textToParse = textToParse.substring(target.length)
                             continue
                         }
-                        if (!isMultiKeyMode() && !Rime.isAsciiMode() &&
+                        if (!isMultiKeyMode() && !Hkrime.isAsciiMode() &&
                             activeInputPipeline() == com.hazukieq.hkrime.core.panel.InputPipeline.TABLE
                         ) {
-                            val sid = Rime.getSchemaId()
-                            val alpha = Rime.getSchemaValueCached(sid, "table/alphabet")?.toString().orEmpty()
-                            val tableDelim = Rime.getSchemaValueCached(sid, "table/delimiter")?.toString().orEmpty()
-                            val sentenceRaw = Rime.getSchemaValueCached(sid, "lexicon/sentence")
+                            val sid = Hkrime.getSchemaId()
+                            val alpha = Hkrime.getSchemaValueCached(sid, "table/alphabet")?.toString().orEmpty()
+                            val tableDelim = Hkrime.getSchemaValueCached(sid, "table/delimiter")?.toString().orEmpty()
+                            val sentenceRaw = Hkrime.getSchemaValueCached(sid, "lexicon/sentence")
                             val tableSentence = sentenceRaw == true ||
                                 sentenceRaw?.toString().equals("true", ignoreCase = true)
-                            val cands = Rime.getCandidates()
+                            val cands = Hkrime.getCandidates()
                             if ((!alpha.contains('\'') && !tableDelim.contains('\'') && !tableSentence) ||
                                 cands == null || cands.isEmpty()
                             ) {
@@ -2029,7 +1984,7 @@ class TextInputManager private constructor() :
                         }
                         val consumedLen = target.length
                         target = "'"
-                        if (isMultiKeyMode() && !Rime.isAsciiMode()) {
+                        if (isMultiKeyMode() && !Hkrime.isAsciiMode()) {
                             onEditorSessionChanged()
                             val intent = CompositionInput.beforeKey(input, caret, '\''.code, composition.canUndo)
                             rawEngineCommitAllowed = false
@@ -2038,16 +1993,16 @@ class TextInputManager private constructor() :
                             PreeditPresentation.invalidate(composition.selectedText, composition.phonetics)
                             multiKeyController?.invalidateForEngine()
                         }
-                        Rime.onText(target)
-                        if (!activeEditorInstance.commitRimeText() && !Rime.isComposing()) {
+                        Hkrime.onText(target)
+                        if (!activeEditorInstance.commitRimeText() && !Hkrime.isComposing()) {
                             activeEditorInstance.commitText(target)
                         }
                         trime.updateComposing()
                         textToParse = textToParse.substring(consumedLen)
                         continue
                     }
-                    Rime.onText(target)
-                    if (!activeEditorInstance.commitRimeText() && !Rime.isComposing()) {
+                    Hkrime.onText(target)
+                    if (!activeEditorInstance.commitRimeText() && !Hkrime.isComposing()) {
                         activeEditorInstance.commitText(target)
                     }
                     trime.updateComposing()
@@ -2075,7 +2030,7 @@ class TextInputManager private constructor() :
 
     private fun onCandidatePressedLocked(index: Int) {
         onPress(0)
-        if (isMultiKeyMode() && (Rime.isComposing() || composition.active ||
+        if (isMultiKeyMode() && (Hkrime.isComposing() || composition.active ||
                 currentSnapshot.hasCandidates || currentSnapshot.fallback != null)) {
             onTwelveKeyCandidatePressed(index)
             return
@@ -2083,21 +2038,21 @@ class TextInputManager private constructor() :
         if (isMultiKeyMode()) {
             // 未組字：候選條上的條目是方案開關
             if (index >= 0) {
-                Rime.toggleOption(index)
+                Hkrime.toggleOption(index)
                 trime.updateComposing()
             }
             return
         }
-        if (!Rime.isComposing()) {
+        if (!Hkrime.isComposing()) {
             if (index >= 0) {
-                Rime.toggleOption(index)
+                Hkrime.toggleOption(index)
                 trime.updateComposing()
             }
         } else if (true) {
             val barItem = directBarItems.getOrNull(index)
             if (barItem != null) {
                 if (barItem.index < 0) {
-                    Rime.commitComposition()
+                    Hkrime.commitComposition()
                     activeEditorInstance.commitRimeText()
                 } else {
                     if (barItem.index > 0) {
@@ -2110,16 +2065,16 @@ class TextInputManager private constructor() :
                             )
                         }
                     }
-                    if (Rime.select_candidate(barItem.index)) {
-                        Rime.getContexts()
+                    if (Hkrime.select_candidate(barItem.index)) {
+                        Hkrime.getContexts()
                         activeEditorInstance.commitRimeText()
                     }
                 }
-            } else if (Rime.selectCandidate(index)) {
+            } else if (Hkrime.selectCandidate(index)) {
                 activeEditorInstance.commitRimeText()
-            } else if (index == 0 && Rime.isComposing() && Rime.getCandidates().isNullOrEmpty()) {
+            } else if (index == 0 && Hkrime.isComposing() && Hkrime.getCandidates().isNullOrEmpty()) {
                 // 組字中無引擎候選（如五筆空碼 pphj）：點候選條上的編碼兜底項直接上屏原碼。
-                Rime.commitComposition()
+                Hkrime.commitComposition()
                 activeEditorInstance.commitRimeText()
             }
         } else if (index == 9) {
@@ -2209,7 +2164,7 @@ class TextInputManager private constructor() :
     override fun onCandidateLongClicked(index: Int) {
         // 12 鍵候選使用全局下標，當前禁用長按刪詞，避免以頁內位置誤刪。
         if (isMultiKeyMode()) return
-        Rime.deleteCandidate(index)
+        Hkrime.deleteCandidate(index)
         trime.updateComposing()
     }
 }

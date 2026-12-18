@@ -16,7 +16,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.core.panel.InputCodeSpan
 import com.hazukieq.hkrime.data.Config
 
@@ -232,7 +232,7 @@ class CandidatePanelAdapter(
             ?: withAlpha(ink, 0.08f)
         rippleColor = withAlpha(ink, 0.12f)
         wordTypeface = cfg?.getFont("candidate_font") ?: Typeface.DEFAULT
-        hideComment = runCatching { Rime.getOption("_hide_comment") }.getOrDefault(false)
+        hideComment = runCatching { Hkrime.getOption("_hide_comment") }.getOrDefault(false)
     }
 
     class VH(

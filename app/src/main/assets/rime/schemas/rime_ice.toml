@@ -1,0 +1,27 @@
+# Auto-migrated from rime_ice.schema.yaml to hkrime-core TOML
+[schema]
+id = "rime_ice"
+name = "雾凇拼音"
+script = "hans"
+paradigm = "phonology"
+
+[phonology]
+multigraph_initials = ["zh", "ch", "sh"]
+single_initials = ["b", "p", "m", "f", "d", "t", "n", "l", "g", "k", "h", "j", "q", "x", "r", "z", "c", "s", "y", "w"]
+zero_vowels = ["a", "e", "o"]
+vowels = ["a", "e", "i", "o", "u", "v"]
+syllabic_consonants = []
+codas = ["n", "ng", "r"]
+suffix_only = []
+delimiter = "'"
+abbrev_mode = "initial"
+abbrev_include_zero_vowels = true
+ignore_unused_alpha = true
+display_map = { "v" = "ü" }
+
+[lexicon]
+sources = [{ file = "cn_dicts/8105.tsv", tier = "core" }, { file = "cn_dicts/base.tsv", tier = "ext" }, { file = "cn_dicts/others.tsv", tier = "ext" }]
+user_dict = true
+sentence = true
+max_homophones = 7
+grammar_models = ["zh-hans.klm"]

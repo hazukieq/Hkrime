@@ -4,7 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import timber.log.Timber
 import java.io.File
 
@@ -86,7 +86,7 @@ object NativeCrashGuard {
     }
 
     /**
-     * 等待 Rime 引擎完成初始化與 schema 加載後再執行安全回退，
+     * 等待 Hkrime 引擎完成初始化與 schema 加載後再執行安全回退，
      * 避免在維護/啟動窗口（curSchema == ".default"）搶跑 selectSchema 導致 SchemaSpecValidator 誤報。
      */
     private fun applyRecoveryWhenReady(
@@ -97,11 +97,11 @@ object NativeCrashGuard {
     ) {
         handler.post {
             val deferred = runCatching {
-                if (Rime.isMaintenancePending()) {
+                if (Hkrime.isMaintenancePending()) {
                     true
                 } else {
-                    synchronized(Rime.ENGINE_LOCK) {
-                        val curSchema = Rime.getSchemaId()
+                    synchronized(Hkrime.ENGINE_LOCK) {
+                        val curSchema = Hkrime.getSchemaId()
                         if (curSchema.isNullOrBlank() || curSchema == ".default") {
                             true
                         } else {
@@ -111,10 +111,10 @@ object NativeCrashGuard {
                                     curSchema,
                                     SAFE_FALLBACK_SCHEMA,
                                 )
-                                Rime.selectSchema(SAFE_FALLBACK_SCHEMA)
+                                Hkrime.selectSchema(SAFE_FALLBACK_SCHEMA)
                             }
                             if (action.enableSafeAsciiMode) {
-                                Rime.setOption("ascii_mode", true)
+                                Hkrime.setOption("ascii_mode", true)
                             }
                             false
                         }

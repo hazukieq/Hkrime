@@ -15,7 +15,7 @@ import android.util.SparseArray
 import android.view.KeyEvent
 import com.blankj.utilcode.util.ActivityUtils
 import com.blankj.utilcode.util.IntentUtils
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.ime.core.Trime
 import timber.log.Timber

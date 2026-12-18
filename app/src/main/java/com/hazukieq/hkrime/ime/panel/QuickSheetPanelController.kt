@@ -20,13 +20,13 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.widget.ImageViewCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.data.Config
 import com.hazukieq.hkrime.ime.core.Trime
 import com.hazukieq.hkrime.ime.dialog.ImePickerDialogs
 import com.hazukieq.hkrime.settings.PrefMainActivity
-import com.hazukieq.hkrime.util.RimeUtils
+import com.hazukieq.hkrime.util.HkrimeUtils
 import com.hazukieq.hkrime.util.SchemaSpecValidator
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -211,8 +211,8 @@ class QuickSheetPanelController(
 
     private fun bindLayoutItems() {
         val cfg = runCatching { Config.get(context) }.getOrNull()
-        val schemaId = Rime.getSchemaId().orEmpty()
-        val schemaName = Rime.getSchemaName().orEmpty().ifEmpty { schemaId }
+        val schemaId = Hkrime.getSchemaId().orEmpty()
+        val schemaName = Hkrime.getSchemaName().orEmpty().ifEmpty { schemaId }
         val prefs = AppPrefs.defaultInstance().looks
         val overrideId = prefs.selectedKeyboardLayout(schemaId)
         val activeId = cfg?.resolvedDefaultLayoutId.orEmpty()
@@ -275,7 +275,7 @@ class QuickSheetPanelController(
             Triple("Emoji 联想", "候选附带表情", kb.globalEmojiEnabled),
             Triple("颜文字", "候选附带颜文字", kb.globalYwzEnabled),
         )
-        val schemaId = runCatching { Rime.getSchemaId() }.getOrNull()
+        val schemaId = runCatching { Hkrime.getSchemaId() }.getOrNull()
         if (ImePickerDialogs.supportsNeuralModelSwitch(schemaId)) {
             val useZh = kb.isSchemaNeuralMandarinEnabled(schemaId)
             defs.add(
@@ -302,7 +302,7 @@ class QuickSheetPanelController(
     }
 
     private fun buildSchemaNameMap(): Map<String, String> {
-        val avail = runCatching { Rime.get_available_schema_list() }.getOrNull().orEmpty()
+        val avail = runCatching { Hkrime.get_available_schema_list() }.getOrNull().orEmpty()
         val out = HashMap<String, String>(avail.size)
         for (m in avail) {
             val id = m["schema_id"]?.trim().orEmpty()
@@ -313,7 +313,7 @@ class QuickSheetPanelController(
     }
 
     private fun formatCompatKeyboards(schemaId: String): String {
-        val compatTypes = runCatching { Rime.getSchemaCompatibleKeyboardTypes(schemaId) }
+        val compatTypes = runCatching { Hkrime.getSchemaCompatibleKeyboardTypes(schemaId) }
             .getOrDefault(emptyList())
             .map { formatKeyboardType(it) }
             .distinct()
@@ -321,10 +321,10 @@ class QuickSheetPanelController(
     }
 
     private fun bindSchemaItems() {
-        val selectedList = runCatching { Rime.get_selected_schema_list() }.getOrNull().orEmpty()
-        val fallbackNames = runCatching { Rime.getSchemaNames() }.getOrNull() ?: emptyArray()
+        val selectedList = runCatching { Hkrime.get_selected_schema_list() }.getOrNull().orEmpty()
+        val fallbackNames = runCatching { Hkrime.getSchemaNames() }.getOrNull() ?: emptyArray()
         val nameById = buildSchemaNameMap()
-        val currentIdx = runCatching { Rime.getSchemaIndex() }.getOrDefault(-1)
+        val currentIdx = runCatching { Hkrime.getSchemaIndex() }.getOrDefault(-1)
 
         titleView.text = "输入方案"
         actionView.text = "管理方案"
@@ -348,7 +348,7 @@ class QuickSheetPanelController(
                 selected = isCurrent,
                 onClick = {
                     if (!isCurrent) {
-                        synchronized(Rime.ENGINE_LOCK) { Rime.selectSchema(idx) }
+                        synchronized(Hkrime.ENGINE_LOCK) { Hkrime.selectSchema(idx) }
                     }
                     hide()
                 },
@@ -357,14 +357,14 @@ class QuickSheetPanelController(
     }
 
     private fun openSchemaManage() {
-        val avail = runCatching { Rime.get_available_schema_list() }.getOrNull().orEmpty()
+        val avail = runCatching { Hkrime.get_available_schema_list() }.getOrNull().orEmpty()
         availableSchemas = avail.mapNotNull { m ->
             val id = m["schema_id"]?.trim().orEmpty()
             if (id.isEmpty()) null else id to (m["name"]?.trim().orEmpty().ifEmpty { id })
         }.sortedBy { it.first }
         initialEnabledSchemas.clear()
         pendingEnabledSchemas.clear()
-        runCatching { Rime.get_selected_schema_list() }.getOrNull().orEmpty()
+        runCatching { Hkrime.get_selected_schema_list() }.getOrNull().orEmpty()
             .mapNotNull { it["schema_id"]?.trim()?.takeIf { id -> id.isNotEmpty() } }
             .forEach {
                 initialEnabledSchemas.add(it)
@@ -422,8 +422,8 @@ class QuickSheetPanelController(
         savingSchemas = true
         refresh()
         ioScope.launch {
-            val userDir = runCatching { Rime.get_user_data_dir() }.getOrNull()?.takeIf { it.isNotBlank() }?.let { File(it) }
-            val sharedDir = runCatching { Rime.get_shared_data_dir() }.getOrNull()?.takeIf { it.isNotBlank() }?.let { File(it) }
+            val userDir = runCatching { Hkrime.get_user_data_dir() }.getOrNull()?.takeIf { it.isNotBlank() }?.let { File(it) }
+            val sharedDir = runCatching { Hkrime.get_shared_data_dir() }.getOrNull()?.takeIf { it.isNotBlank() }?.let { File(it) }
             val validIds = ArrayList<String>(chosen.size)
             val rejected = ArrayList<String>()
             var deployed = false
@@ -433,8 +433,8 @@ class QuickSheetPanelController(
                     if (check.valid) validIds.add(id) else rejected.add(check.formatMessage())
                 }
                 if (validIds.isNotEmpty() && validIds.toSet() != initialEnabledSchemas) {
-                    Rime.selectSchemas(validIds.toTypedArray())
-                    RimeUtils.deploy(context)
+                    Hkrime.selectSchemas(validIds.toTypedArray())
+                    HkrimeUtils.deploy(context)
                     deployed = true
                 }
             }

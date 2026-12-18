@@ -20,7 +20,7 @@ import androidx.core.graphics.ColorUtils
 import com.hazukieq.hkrime.data.Config
 
 /**
- * 直連 librime `RimeMenu` 的當前頁候選快照（純數據，便於單測）。
+ * 直連 librime `HkrimeMenu` 的當前頁候選快照（純數據，便於單測）。
  * 翻頁（- / = / PageUp / PageDown）、選中（↑ / ↓ / 1-9 / Space）與 preedit 編輯（← / →）
  * 全部由 librime 引擎原生處理，本結構只如實渲染引擎當前頁。
  */
@@ -68,7 +68,7 @@ data class HardwarePreedit(
 
 /**
  * 物理鍵盤接手模式下的「極速單視圖 Canvas 懸浮候選層」（類桌面端 ibus-rime / 小狼毫體驗）：
- * - 直接渲染 librime 引擎當前頁（`RimeMenu`），完全忠實反映引擎的翻頁、高亮與 preedit 游標；
+ * - 直接渲染 librime 引擎當前頁（`HkrimeMenu`），完全忠實反映引擎的翻頁、高亮與 preedit 游標；
  * - 單一自繪 `Canvas` View 掛載在 `InputMethod` 窗口 `decorView` 上（與觸屏 `TouchPreeditPopupWindow` 徹底隔離）：
  *   打字過程中 **零 View 分配、零 `requestLayout()`、零 `measure()`**，只觸發單次 `invalidate()`，
  *   將 UI 線程每幀耗時從 ~18ms 降至 <1ms（鎖定 120/144Hz 零掉幀）；
@@ -80,7 +80,7 @@ class HardwareCandidateOverlay(
 ) {
     private val handler = Handler(Looper.getMainLooper())
 
-    /** 點擊當前頁第 slotIndex（0-based）個候選時回調，直接轉給 `Rime.selectCandidate(slotIndex)`。 */
+    /** 點擊當前頁第 slotIndex（0-based）個候選時回調，直接轉給 `Hkrime.selectCandidate(slotIndex)`。 */
     var onSelectSlot: ((Int) -> Unit)? = null
 
     /** 點擊頁碼指示器時回調，向引擎發送 `Page_Down`。 */

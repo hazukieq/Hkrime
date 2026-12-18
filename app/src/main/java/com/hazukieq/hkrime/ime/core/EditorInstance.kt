@@ -7,7 +7,7 @@ import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.ime.enums.InlineModeType
 import com.hazukieq.hkrime.ime.text.TextInputManager
@@ -104,7 +104,7 @@ class EditorInstance(private val ims: InputMethodService) {
         lastInlineComposingText = ""
         recordUndoInsert(text.toString())
         com.hazukieq.hkrime.util.SentenceCorpusRecorder.onCommitText(
-            text, editorInfo, Rime.getSchemaId(),
+            text, editorInfo, Hkrime.getSchemaId(),
         )
         com.hazukieq.hkrime.core.panel.NeuralLmReranker.onCommitText(text)
         runCatching { ic.clearMetaKeyStates(KeyEvent.getModifierMetaStateMask()) }
@@ -112,16 +112,16 @@ class EditorInstance(private val ims: InputMethodService) {
     }
 
     /**
-     * Commits the text got from Rime.
+     * Commits the text got from Hkrime.
      */
     @JvmOverloads
     fun commitRimeText(updateUi: Boolean = true): Boolean {
-        if ((textInputManager.isMultiKeyMode() && !Rime.isAsciiMode()) || textInputManager.hasTwelveKeySession()) {
+        if ((textInputManager.isMultiKeyMode() && !Hkrime.isAsciiMode()) || textInputManager.hasTwelveKeySession()) {
             return textInputManager.consumeTwelveKeyEngineCommit()
         }
-        val ret = Rime.getCommit()
+        val ret = Hkrime.getCommit()
         if (ret) {
-            commitText(Rime.getCommitText())
+            commitText(Hkrime.getCommitText())
             lastInlineComposingText = ""
         }
         if (updateUi) {
@@ -139,22 +139,22 @@ class EditorInstance(private val ims: InputMethodService) {
         val composingText = when (inlineMode) {
             InlineModeType.INLINE_PREVIEW ->
                 if (isMultiKey) {
-                    val inp = Rime.RimeGetInput().orEmpty()
+                    val inp = Hkrime.getInput().orEmpty()
                     val preview = com.hazukieq.hkrime.core.multikey.PreeditPresentation.currentPreviewOrNull(inp)
                     if (preview == null) {
-                        val fallback = Rime.getComposingText().orEmpty()
+                        val fallback = Hkrime.getComposingText().orEmpty()
                         if (fallback.isEmpty()) return
                         fallback
                     } else {
                         preview
                     }
                 } else {
-                    Rime.getComposingText()
+                    Hkrime.getComposingText()
                 }
             InlineModeType.INLINE_COMPOSITION ->
                 com.hazukieq.hkrime.core.panel.TableDisplayXlit.apply(
-                    Rime.getSchemaId(),
-                    Rime.getCompositionText().orEmpty(),
+                    Hkrime.getSchemaId(),
+                    Hkrime.getCompositionText().orEmpty(),
                 )
             else -> ""
         }.orEmpty()

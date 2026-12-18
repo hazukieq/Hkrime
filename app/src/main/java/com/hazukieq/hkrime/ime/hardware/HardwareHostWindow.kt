@@ -17,7 +17,7 @@ import com.hazukieq.hkrime.ime.core.Trime
 /**
  * 外設模式的 `InputMethod`（`type=2011`）全屏透明畫布宿主：
  * - 職責單一：只管理全屏透明 `FrameLayout` 畫布、窗口透明/無動畫樣式、1px 非空底邊 Insets 區域穿透與窗口按鍵監聽；
- * - 不包含任何 Rime 引擎調度、候選排序或工具浮窗業務邏輯。
+ * - 不包含任何 Hkrime 引擎調度、候選排序或工具浮窗業務邏輯。
  */
 internal class HardwareHostWindow(
     private val service: Trime,

@@ -32,7 +32,7 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.NinePatchDrawable
 import android.os.SystemClock
 import android.util.TypedValue
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.ime.keyboard.BuiltinKeyboards
 import com.hazukieq.hkrime.ime.keyboard.Key
 import com.hazukieq.hkrime.ui.theme.ThemeJsonLoader
@@ -103,11 +103,18 @@ class Config @JvmOverloads constructor(
         when {
             isOverwrite -> copyFileOrDir("", true)
             isExist -> {
-                copyFileOrDir(engineSentinel, false)
-                // 同版覆蓋安裝也追加內置遷移版本，不覆蓋使用者詞典。
-                context.assets.list("$RIME/dicts").orEmpty()
-                    .filter { it.endsWith(".migrations.yaml") }
-                    .forEach { copyFileOrDir("dicts/$it", false) }
+                val hasCoreSchemas = File(sharedDataDir, "schemas/hakka.toml").isFile &&
+                    File(sharedDataDir, "conv/s2t_chars.tsv").isFile
+                if (!hasCoreSchemas) {
+                    // Upgrade from legacy librime data dir: fill in missing TOML/TSV assets without overwriting user files.
+                    copyFileOrDir("", false)
+                } else {
+                    copyFileOrDir(engineSentinel, false)
+                    // 同版覆蓋安裝也追加內置遷移版本，不覆蓋使用者詞典。
+                    context.assets.list("$RIME/dicts").orEmpty()
+                        .filter { it.endsWith(".migrations.yaml") }
+                        .forEach { copyFileOrDir("dicts/$it", false) }
+                }
             }
             else -> copyFileOrDir("", false)
         }
@@ -134,7 +141,7 @@ class Config @JvmOverloads constructor(
         Timber.d("%sRime.get", methodName)
         if (!isExist) {
             // 首次全新安裝需要同步解壓並全量部署
-            Rime.get(context, true)
+            Hkrime.get(context, true)
         }
         // 已有數據目錄時不在 onCreate 搶佔首幀 CPU/IO；由 Trime 在鍵盤首幀繪製完成後統一觸發後台引擎初始化。
         Timber.d("%sfinish", methodName)
@@ -243,8 +250,8 @@ class Config @JvmOverloads constructor(
     private fun init() {
         Timber.d("init() themeName=%s schema_id=%s (JSON/DSL pure-UI pipeline)", themeName, schemaIdValue)
         try {
-            val userDir = Rime.get_user_data_dir()
-            val sharedDir = Rime.get_shared_data_dir()
+            val userDir = Hkrime.get_user_data_dir()
+            val sharedDir = Hkrime.get_shared_data_dir()
 
             // 1) 纯本地强类型 JSON 主题加载（内置 Classic Apple + 可选 theme.json / themes/*.json），彻底脱离 librime C++
             fallbackColors = ThemeDefaults.defaultFallbackColors()
@@ -312,13 +319,13 @@ class Config @JvmOverloads constructor(
 
     fun reset() {
         Timber.d("reset()")
-        if (!Rime.isInitialized()) {
+        if (!Hkrime.isInitialized()) {
             // 引擎仍在後台線程初始化：絕不在主線程搶 ENGINE_LOCK 等 400ms，直接用上次持久化的方案立刻畫出鍵盤。
             val saved = appPrefs.general.lastActiveSchemaId
             if (saved.isNotEmpty()) schemaIdValue = saved
         } else {
-            val live = Rime.getSchemaId()
-            if ((live.isNullOrEmpty() || live == ".default") && Rime.isMaintenancePending()) {
+            val live = Hkrime.getSchemaId()
+            if ((live.isNullOrEmpty() || live == ".default") && Hkrime.isMaintenancePending()) {
                 val saved = appPrefs.general.lastActiveSchemaId
                 schemaIdValue = if (saved.isNotEmpty()) saved else live
             } else {
@@ -326,8 +333,8 @@ class Config @JvmOverloads constructor(
             }
         }
         val sid = schemaIdValue
-        if (sid != null && !Rime.isMaintenancePending()) {
-            mStyle = Rime.getSchemaValueCached(sid, "style") as? MutableMap<*, *>
+        if (sid != null && !Hkrime.isMaintenancePending()) {
+            mStyle = Hkrime.getSchemaValueCached(sid, "style") as? MutableMap<*, *>
         }
     }
 
@@ -395,31 +402,31 @@ class Config @JvmOverloads constructor(
 
     fun hasKey(s: String): Boolean = getValue(s) != null
 
-    /** 當前方案 ID（由 reset() 與 Rime 同步）。 */
+    /** 當前方案 ID（由 reset() 與 Hkrime 同步）。 */
     val schemaId: String?
         get() = schemaIdValue
 
     /** 當前方案聲明的鍵盤類型（缺省 qwerty）。冷啟動維護中回退上次持久化類型，避免閃出 26 鍵。 */
     val currentSchemaKeyboardType: String
         get() {
-            if (Rime.isMaintenancePending()) {
+            if (Hkrime.isMaintenancePending()) {
                 val savedType = appPrefs.general.lastActiveKeyboardType
                 if (savedType.isNotEmpty()) return savedType
             }
-            return Rime.getSchemaKeyboardType(schemaIdValue)
+            return Hkrime.getSchemaKeyboardType(schemaIdValue)
         }
 
     /** 按「用戶覆蓋 → 方案推薦 → 主題 keyboard.defaults → 同類型首項」解析當前方案默認布局（支持 compatible_types）。 */
     val resolvedDefaultLayoutId: String
         get() {
-            if (Rime.isMaintenancePending()) {
+            if (Hkrime.isMaintenancePending()) {
                 val savedLayout = appPrefs.general.lastActiveLayoutId
                 if (savedLayout.isNotEmpty()) return savedLayout
             }
             val sid = schemaIdValue
             val schemaType = currentSchemaKeyboardType
-            val compatTypes = Rime.getSchemaCompatibleKeyboardTypes(sid)
-            val schemaDef = sid?.let { Rime.getSchemaValueCached(it, "keyboard/default")?.toString() }
+            val compatTypes = Hkrime.getSchemaCompatibleKeyboardTypes(sid)
+            val schemaDef = sid?.let { Hkrime.getSchemaValueCached(it, "keyboard/default")?.toString() }
             val userSelected = appPrefs.looks.selectedKeyboardLayout(sid)
             val themeDefs = getValue("keyboard_defaults") as? Map<*, *>
             val resolved = KeyboardLayoutResolver.resolveDefaultLayout(
@@ -430,7 +437,7 @@ class Config @JvmOverloads constructor(
                 null,
                 compatTypes,
             )
-            if (!Rime.isMaintenancePending() &&
+            if (!Hkrime.isMaintenancePending() &&
                 !sid.isNullOrEmpty() &&
                 sid != ".default" &&
                 resolved != appPrefs.general.lastActiveLayoutId
@@ -442,7 +449,7 @@ class Config @JvmOverloads constructor(
 
     /** 列出當前可用內置且與指定方案 compatible_types 匹配的所有主鍵盤布局。 */
     fun getAvailableLayoutsForSchema(schemaId: String?): List<KeyboardLayoutResolver.LayoutInfo> =
-        KeyboardLayoutResolver.availableLayouts(Rime.getSchemaCompatibleKeyboardTypes(schemaId), null)
+        KeyboardLayoutResolver.availableLayouts(Hkrime.getSchemaCompatibleKeyboardTypes(schemaId), null)
 
     /** 列出當前可用內置且與當前方案 compatible_types 匹配的所有主鍵盤布局。 */
     val availableLayoutsForCurrentSchema: List<KeyboardLayoutResolver.LayoutInfo>
@@ -458,7 +465,7 @@ class Config @JvmOverloads constructor(
         schemaType: String?,
         schemaDefault: String?,
     ): String {
-        val compatTypes = Rime.getSchemaCompatibleKeyboardTypes(schemaId)
+        val compatTypes = Hkrime.getSchemaCompatibleKeyboardTypes(schemaId)
         val userSelected = appPrefs.looks.selectedKeyboardLayout(schemaId)
         val themeDefs = getValue("keyboard_defaults") as? Map<*, *>
         return KeyboardLayoutResolver.resolveDefaultLayout(

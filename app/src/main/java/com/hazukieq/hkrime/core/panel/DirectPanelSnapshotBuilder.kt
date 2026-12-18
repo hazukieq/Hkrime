@@ -1,6 +1,6 @@
 package com.hazukieq.hkrime.core.panel
 
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 
 /**
  * 26 鍵直出與碼表直出方案展開面板快照構建器（薄編排層）：
@@ -31,7 +31,7 @@ object DirectPanelSnapshotBuilder {
         val probeMore = maxCandidates >= PanelTuning.CONFIRM_RECOMMEND_LIMIT &&
             maxCandidates < PanelTuning.CONFIRM_ALL_LIMIT
         val fetchLimit = if (probeMore) maxCandidates + 1 else maxCandidates
-        val snapshot = runCatching { Rime.candidatesSnapshot(fetchLimit) }.getOrNull()
+        val snapshot = runCatching { Hkrime.candidatesSnapshot(fetchLimit) }.getOrNull()
         val hasEngineMore: Boolean
         val flat: List<CandidateItem> = if (snapshot != null) {
             hasEngineMore = probeMore && snapshot.size > maxCandidates
@@ -94,7 +94,7 @@ object DirectPanelSnapshotBuilder {
             candidatesOverride.take(maxCandidates)
         } else {
             val fetchLimit = if (probeMore) maxCandidates + 1 else maxCandidates
-            val snapshot = runCatching { Rime.candidatesSnapshot(fetchLimit) }.getOrNull()
+            val snapshot = runCatching { Hkrime.candidatesSnapshot(fetchLimit) }.getOrNull()
             if (snapshot != null) {
                 hasEngineMore = probeMore && snapshot.size > maxCandidates
                 snapshot.take(maxCandidates).mapIndexed { index, row ->
@@ -133,12 +133,12 @@ object DirectPanelSnapshotBuilder {
 
         val resolvedPipeline = pipeline ?: inferPipelineForTests(local, flat, mode)
         val nativeOptionsRaw = firstSyllableOptionsOverride ?: if (candidatesOverride == null) {
-            runCatching { Rime.getProperty(PinyinDirectRailStrategy.OPTIONS_PROPERTY) }.getOrNull()
+            runCatching { Hkrime.getProperty(PinyinDirectRailStrategy.OPTIONS_PROPERTY) }.getOrNull()
         } else {
             null
         }
         val activeRailFilter = activeRailFilterOverride ?: if (candidatesOverride == null) {
-            runCatching { Rime.getProperty(PinyinDirectRailStrategy.FILTER_PROPERTY) }.getOrDefault("")
+            runCatching { Hkrime.getProperty(PinyinDirectRailStrategy.FILTER_PROPERTY) }.getOrDefault("")
         } else {
             null
         }
@@ -191,7 +191,7 @@ object DirectPanelSnapshotBuilder {
         val groups = strategy.buildGroups(railCtx)
         val fallback = if (displayFlat.isEmpty() && local.remaining.isNotEmpty() && resolvedPipeline != InputPipeline.TABLE) {
             val mapped = if (candidatesOverride == null) {
-                TableDisplayXlit.apply(runCatching { Rime.getSchemaId() }.getOrNull(), local.remaining)
+                TableDisplayXlit.apply(runCatching { Hkrime.getSchemaId() }.getOrNull(), local.remaining)
             } else {
                 local.remaining
             }
@@ -200,7 +200,7 @@ object DirectPanelSnapshotBuilder {
             null
         }
         val preview = bar.firstOrNull()?.text.orEmpty()
-        val inline = runCatching { Rime.getCompositionPrefix() }.getOrDefault("") + preview
+        val inline = runCatching { Hkrime.getCompositionPrefix() }.getOrDefault("") + preview
         val hasMore = !degraded && hasEngineMore && maxCandidates < PanelTuning.CONFIRM_ALL_LIMIT
 
         return PanelSnapshot(
@@ -242,7 +242,7 @@ object DirectPanelSnapshotBuilder {
     }
 
     private fun singlePageFallback(): List<CandidateItem> =
-        (Rime.getCandidates() ?: emptyArray()).mapIndexedNotNull { idx, c ->
+        (Hkrime.getCandidates() ?: emptyArray()).mapIndexedNotNull { idx, c ->
             val t = c?.text ?: return@mapIndexedNotNull null
             CandidateItem(t, PanelSnapshotCommon.cleanComment(c.comment), idx, openccModified = c.opencc_modified)
         }

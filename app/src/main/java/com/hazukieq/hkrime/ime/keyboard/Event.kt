@@ -19,7 +19,7 @@
 package com.hazukieq.hkrime.ime.keyboard
 
 import android.view.KeyEvent
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.data.Config
 import com.hazukieq.hkrime.data.KeyboardLayoutResolver
 import com.hazukieq.hkrime.ime.core.Trime
@@ -189,7 +189,7 @@ class Event(
         if (s.isNullOrEmpty()) return ""
         return if (s.length == 1 && mKeyboard != null && mKeyboard.needUpCase()) {
             s.uppercase(Locale.getDefault())
-        } else if (s.length == 1 && mKeyboard != null && !Rime.isAsciiMode() && mKeyboard.isLabelUppercase) {
+        } else if (s.length == 1 && mKeyboard != null && !Hkrime.isAsciiMode() && mKeyboard.isLabelUppercase) {
             s.uppercase(Locale.getDefault())
         } else {
             s
@@ -240,7 +240,7 @@ class Event(
             val t = rawToggle
             if (!t.isNullOrEmpty()) {
                 val st = states
-                val idx = if (Rime.getOption(t)) 1 else 0
+                val idx = if (Hkrime.getOption(t)) 1 else 0
                 if (st != null && idx < st.size) {
                     return st[idx]?.toString().orEmpty()
                 }
@@ -276,7 +276,7 @@ class Event(
         if (!rawLabel.isNullOrEmpty()) return
         val c = code
         if (c == KeyEvent.KEYCODE_SPACE) {
-            rawLabel = Rime.getSchemaName()
+            rawLabel = Hkrime.getSchemaName()
         } else if (c > 0) {
             rawLabel = getDisplayLabel(c)
         }
@@ -403,14 +403,14 @@ class Event(
         // KeyboardEvent 从软键盘的按键 keycode（可能含有 mask）和 mask，分离出 rimekeycode 和 mask 构成的数组
         @JvmStatic
         fun getRimeEvent(code: Int, mask: Int): IntArray {
-            val i = RimeKeycode.get().getRimeCode(code)
+            val i = HkrimeKeycode.get().getRimeCode(code)
             var m = 0
-            if (hasModifier(mask, KeyEvent.META_SHIFT_ON)) m = m or Rime.META_SHIFT_ON
-            if (hasModifier(mask, KeyEvent.META_CTRL_ON)) m = m or Rime.META_CTRL_ON
-            if (hasModifier(mask, KeyEvent.META_ALT_ON)) m = m or Rime.META_ALT_ON
-            if (hasModifier(mask, KeyEvent.META_SYM_ON)) m = m or Rime.META_SYM_ON
-            if (hasModifier(mask, KeyEvent.META_META_ON)) m = m or Rime.META_META_ON
-            if (mask == Rime.META_RELEASE_ON) m = m or Rime.META_RELEASE_ON
+            if (hasModifier(mask, KeyEvent.META_SHIFT_ON)) m = m or Hkrime.META_SHIFT_ON
+            if (hasModifier(mask, KeyEvent.META_CTRL_ON)) m = m or Hkrime.META_CTRL_ON
+            if (hasModifier(mask, KeyEvent.META_ALT_ON)) m = m or Hkrime.META_ALT_ON
+            if (hasModifier(mask, KeyEvent.META_SYM_ON)) m = m or Hkrime.META_SYM_ON
+            if (hasModifier(mask, KeyEvent.META_META_ON)) m = m or Hkrime.META_META_ON
+            if (mask == Hkrime.META_RELEASE_ON) m = m or Hkrime.META_RELEASE_ON
             if (i != 0xffffff) {
                 Timber.d(
                     "<Event> getRimeEvent()\tcode=%d, mask=%d, name=%s\toutput key=%d, meta=%d",

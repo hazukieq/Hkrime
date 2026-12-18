@@ -1,7 +1,7 @@
 package com.hazukieq.hkrime.ime.hardware
 
 import android.view.KeyEvent
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.core.panel.CandidateItem
 import com.hazukieq.hkrime.core.panel.DirectPanelSnapshotBuilder
 import com.hazukieq.hkrime.core.panel.EngineLocalState
@@ -11,7 +11,7 @@ import com.hazukieq.hkrime.core.panel.PanelTuning
 
 /**
  * 物理鍵盤候選浮窗的數據源基類：
- * 嚴格隔離「原生 Rime 分頁」與「統一抽象層（RecommendationLayer）編排」兩條路線。
+ * 嚴格隔離「原生 Hkrime 分頁」與「統一抽象層（RecommendationLayer）編排」兩條路線。
  */
 abstract class HardwareCandidateSource {
 
@@ -23,7 +23,7 @@ abstract class HardwareCandidateSource {
 
     /**
      * 攔截組字態下的候選導航/選詞鍵（翻頁、上下移動高亮、數字鍵選詞、空格確認）。
-     * @return `true` 表示已消費並需刷新浮窗/上屏；`false` 表示交還給原生 `Rime.onKey`。
+     * @return `true` 表示已消費並需刷新浮窗/上屏；`false` 表示交還給原生 `Hkrime.onKey`。
      */
     open fun handleComposingKey(event: KeyEvent, vertical: Boolean = false): KeyAction = KeyAction.PASS_THROUGH
 
@@ -34,11 +34,11 @@ abstract class HardwareCandidateSource {
     open fun reset() {}
 
     enum class KeyAction {
-        /** 未消費，交由 `Rime.onKey` 處理。 */
+        /** 未消費，交由 `Hkrime.onKey` 處理。 */
         PASS_THROUGH,
         /** 已更新頁碼或高亮，只需刷新浮窗，無需提交文本。 */
         REFRESH_ONLY,
-        /** 已觸發選詞，需提交 Rime 文本並刷新組字態。 */
+        /** 已觸發選詞，需提交 Hkrime 文本並刷新組字態。 */
         COMMITTED,
     }
 
@@ -50,14 +50,14 @@ abstract class HardwareCandidateSource {
 }
 
 /**
- * 原生 Rime 分頁候選源：
- * 直接讀取 `Rime.getCandidates()` 與 `Rime.selectCandidate(slotIndex)`，
- * 供碼表（五筆/倉頡/拆字）及非音碼直出方案使用，完全保留桌面 Rime 原生分頁行為。
+ * 原生 Hkrime 分頁候選源：
+ * 直接讀取 `Hkrime.getCandidates()` 與 `Hkrime.selectCandidate(slotIndex)`，
+ * 供碼表（五筆/倉頡/拆字）及非音碼直出方案使用，完全保留桌面 Hkrime 原生分頁行為。
  */
 class NativePagedHardwareCandidateSource : HardwareCandidateSource() {
 
     override fun buildPage(): HardwareEnginePage {
-        val cands = Rime.getCandidates() ?: return HardwareEnginePage.EMPTY
+        val cands = Hkrime.getCandidates() ?: return HardwareEnginePage.EMPTY
         val items = ArrayList<HardwareEnginePage.Item>(cands.size)
         for (c in cands) {
             if (c == null) continue
@@ -69,17 +69,17 @@ class NativePagedHardwareCandidateSource : HardwareCandidateSource() {
                 ),
             )
         }
-        val labels = Rime.getSelectLabels()?.toList().orEmpty()
+        val labels = Hkrime.getSelectLabels()?.toList().orEmpty()
         return HardwareEnginePage(
             items = items,
-            highlightedIndex = Rime.getCandHighlightIndex(),
-            pageNo = Rime.getMenuPageNo(),
-            isLastPage = Rime.isMenuLastPage(),
+            highlightedIndex = Hkrime.getCandHighlightIndex(),
+            pageNo = Hkrime.getMenuPageNo(),
+            isLastPage = Hkrime.isMenuLastPage(),
             selectLabels = labels,
         )
     }
 
-    override fun selectSlot(slotIndex: Int): Boolean = Rime.selectCandidate(slotIndex)
+    override fun selectSlot(slotIndex: Int): Boolean = Hkrime.selectCandidate(slotIndex)
 
     override fun handleComposingKey(event: KeyEvent, vertical: Boolean): KeyAction {
         if (!vertical || event.isCtrlPressed || event.isAltPressed || event.isMetaPressed || event.isShiftPressed) {
@@ -87,11 +87,11 @@ class NativePagedHardwareCandidateSource : HardwareCandidateSource() {
         }
         return when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                Rime.onKey(com.hazukieq.hkrime.ime.keyboard.Event.getRimeEvent(KeyEvent.KEYCODE_PAGE_DOWN, 0))
+                Hkrime.onKey(com.hazukieq.hkrime.ime.keyboard.Event.getRimeEvent(KeyEvent.KEYCODE_PAGE_DOWN, 0))
                 KeyAction.REFRESH_ONLY
             }
             KeyEvent.KEYCODE_DPAD_LEFT -> {
-                Rime.onKey(com.hazukieq.hkrime.ime.keyboard.Event.getRimeEvent(KeyEvent.KEYCODE_PAGE_UP, 0))
+                Hkrime.onKey(com.hazukieq.hkrime.ime.keyboard.Event.getRimeEvent(KeyEvent.KEYCODE_PAGE_UP, 0))
                 KeyAction.REFRESH_ONLY
             }
             else -> KeyAction.PASS_THROUGH
@@ -103,7 +103,7 @@ class NativePagedHardwareCandidateSource : HardwareCandidateSource() {
  * 接入統一抽象層（[DirectPanelSnapshotBuilder] + `RecommendationLayer.direct`）的物理鍵盤候選源：
  * - 複用 26 鍵全拼/雙拼同一套推薦編排（覆蓋全碼整句 ≤2、淘汰半截拼句、詞長配額、OpenCC 顏文字沉底）；
  * - 內部維護抽象層分頁與高亮槽位，翻頁至首屏末尾時按需懶加載至 [PanelTuning.CONFIRM_ALL_LIMIT]；
- * - 數字鍵 / 空格 / 鼠標點擊按真實全局下標 `Rime.select_candidate(item.index)` 選詞，
+ * - 數字鍵 / 空格 / 鼠標點擊按真實全局下標 `Hkrime.select_candidate(item.index)` 選詞，
  *   並同步上報 [NeuralLmReranker.onCandidatePicked] 觸發端側上下文級糾錯學習。
  */
 class UnifiedHardwareCandidateSource : HardwareCandidateSource() {
@@ -165,7 +165,7 @@ class UnifiedHardwareCandidateSource : HardwareCandidateSource() {
         val globalPos = pageNo * pageSize + slotIndex
         val item = cachedItems.getOrNull(globalPos) ?: return false
         if (item.index < 0) {
-            Rime.commitComposition()
+            Hkrime.commitComposition()
             return true
         }
         if (globalPos > 0) {
@@ -178,9 +178,9 @@ class UnifiedHardwareCandidateSource : HardwareCandidateSource() {
                 )
             }
         }
-        val selected = Rime.select_candidate(item.index)
+        val selected = Hkrime.select_candidate(item.index)
         if (selected) {
-            Rime.getContexts()
+            Hkrime.getContexts()
         }
         return selected
     }
@@ -285,12 +285,12 @@ class UnifiedHardwareCandidateSource : HardwareCandidateSource() {
             reset()
             return
         }
-        val schemaId = runCatching { Rime.getSchemaId() }.getOrNull().orEmpty()
+        val schemaId = runCatching { Hkrime.getSchemaId() }.getOrNull().orEmpty()
         val sameContext = local.contextKey == cachedContextKey && schemaId == cachedSchemaId
         if (sameContext && (!forceLoadAll || loadedAll)) {
             return
         }
-        val labels = runCatching { Rime.getSelectLabels()?.toList() }.getOrNull()
+        val labels = runCatching { Hkrime.getSelectLabels()?.toList() }.getOrNull()
             ?.takeIf { it.isNotEmpty() }
             ?: DEFAULT_LABELS
         selectLabels = labels
@@ -318,7 +318,7 @@ class UnifiedHardwareCandidateSource : HardwareCandidateSource() {
     }
 }
 
-/** 物理鍵盤統一抽象層分頁純邏輯（無 Android/Rime 依賴，便於 JVM 單測）。 */
+/** 物理鍵盤統一抽象層分頁純邏輯（無 Android/Hkrime 依賴，便於 JVM 單測）。 */
 internal object HardwareCandidatePagination {
 
     data class PageSlice(

@@ -14,7 +14,7 @@ class CustomPhraseStoreTest {
     @Test
     fun parseAndSerializePreservesHeadersAndEntries() {
         val raw = """
-            # Rime table
+            # Hkrime table
             #@/db_name	custom_phrase
             #@/db_type	tabledb
             # 注释行保留
@@ -54,7 +54,7 @@ class CustomPhraseStoreTest {
         assertTrue(CustomPhraseStore.save(file, emptyList(), entries))
 
         val (hdr, loaded) = CustomPhraseStore.load(file)
-        assertTrue(hdr.any { it.startsWith("# Rime table") })
+        assertTrue(hdr.any { it.startsWith("# Hkrime table") })
         assertEquals(entries, loaded)
 
         val summary = CustomPhraseStore.summarize(file)

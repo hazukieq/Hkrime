@@ -6,7 +6,7 @@ import com.hazukieq.hkrime.core.panel.PanelSnapshot
 import com.hazukieq.hkrime.core.panel.PanelSnapshotCommon
 import com.hazukieq.hkrime.core.panel.PanelTuning
 
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.core.panel.CandidateItem
 import com.hazukieq.hkrime.core.panel.EngineCandidateSpan
 import com.hazukieq.hkrime.core.panel.Fallback
@@ -54,7 +54,7 @@ object MultiKeySnapshotBuilder {
             flat = candidatesOverride.take(maxCandidates)
         } else {
             val fetchLimit = if (probeMore) maxCandidates + 1 else maxCandidates
-            val snapshot = preFetchedSnapshot ?: runCatching { Rime.candidatesSnapshot(fetchLimit) }.getOrNull()
+            val snapshot = preFetchedSnapshot ?: runCatching { Hkrime.candidatesSnapshot(fetchLimit) }.getOrNull()
             if (snapshot != null) {
                 hasEngineMore = probeMore && snapshot.size > maxCandidates
                 flat = snapshot.take(maxCandidates).mapIndexed { index, row ->
@@ -71,7 +71,7 @@ object MultiKeySnapshotBuilder {
             } else {
                 degraded = true
                 hasEngineMore = false
-                val page = runCatching { Rime.getCandidatesWithoutSwitch() }.getOrNull().orEmpty()
+                val page = runCatching { Hkrime.getCandidatesWithoutSwitch() }.getOrNull().orEmpty()
                 flat = page.mapIndexed { index, cand ->
                     CandidateItem(
                         text = cand.text ?: "",
@@ -117,7 +117,7 @@ object MultiKeySnapshotBuilder {
             recommendRow + sidebarConfirm
         }
         val previewText = boundBar.firstOrNull { it.text.isNotEmpty() }?.text ?: ""
-        val inlineText = (preFetchedInlinePrefix ?: runCatching { Rime.getCompositionPrefix() }.getOrDefault("")) + previewText
+        val inlineText = (preFetchedInlinePrefix ?: runCatching { Hkrime.getCompositionPrefix() }.getOrDefault("")) + previewText
         val fallback = if (boundBar.isEmpty() && remaining.isNotEmpty()) {
             val raw = remaining.takeLast(PanelTuning.MAX_FALLBACK_CODE)
             val letters = buildString {
@@ -226,7 +226,7 @@ object MultiKeySnapshotBuilder {
             barEntries = bar,
             recommend = recommend,
             previewText = preview,
-            inlineText = runCatching { Rime.getCompositionPrefix() }.getOrDefault("") + preview,
+            inlineText = runCatching { Hkrime.getCompositionPrefix() }.getOrDefault("") + preview,
             contextKey = local.contextKey,
             rawPreedit = local.rawPreedit,
             initialChoices = PanelSnapshotCommon.phoneticLetterChoices(code, phonetics),
@@ -283,7 +283,7 @@ object MultiKeySnapshotBuilder {
             barEntries = bar,
             recommend = recommend,
             previewText = preview,
-            inlineText = runCatching { Rime.getCompositionPrefix() }.getOrDefault("") + preview,
+            inlineText = runCatching { Hkrime.getCompositionPrefix() }.getOrDefault("") + preview,
             contextKey = previous.contextKey,
             rawPreedit = previous.rawPreedit,
             initialChoices = PanelSnapshotCommon.phoneticLetterChoices(remaining, phonetics),

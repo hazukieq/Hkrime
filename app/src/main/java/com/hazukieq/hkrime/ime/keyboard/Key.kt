@@ -19,7 +19,7 @@ package com.hazukieq.hkrime.ime.keyboard
 
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.ime.enums.KeyEventType
 import com.hazukieq.hkrime.ui.keyboard.KeyRole
 import com.hazukieq.hkrime.ui.keyboard.KeySpec
@@ -240,7 +240,7 @@ class Key(private val mKeyboard: Keyboard) {
             return when (click?.shiftLock) {
                 "long" -> false
                 "click" -> true
-                else -> !Rime.isAsciiMode()
+                else -> !Hkrime.isAsciiMode()
             }
         }
 
@@ -250,26 +250,26 @@ class Key(private val mKeyboard: Keyboard) {
     fun sendBindings(type: Int): Boolean {
         val e = if (type != KeyEventType.CLICK.ordinal && type in 0 until EVENT_NUM) events[type] else null
         if (e != null) return true
-        if (events[KeyEventType.ASCII.ordinal] != null && Rime.isAsciiMode()) return false
+        if (events[KeyEventType.ASCII.ordinal] != null && Hkrime.isAsciiMode()) return false
         if (sendBindings) {
-            if (events[KeyEventType.PAGING.ordinal] != null && Rime.isPaging()) return true
-            if (events[KeyEventType.HAS_MENU.ordinal] != null && Rime.hasMenu()) return true
-            if (events[KeyEventType.COMPOSING.ordinal] != null && Rime.isComposing()) return true
+            if (events[KeyEventType.PAGING.ordinal] != null && Hkrime.isPaging()) return true
+            if (events[KeyEventType.HAS_MENU.ordinal] != null && Hkrime.hasMenu()) return true
+            if (events[KeyEventType.COMPOSING.ordinal] != null && Hkrime.isComposing()) return true
         }
         return false
     }
 
     private fun resolveEvent(): Event? {
-        if (events[KeyEventType.ASCII.ordinal] != null && Rime.isAsciiMode()) {
+        if (events[KeyEventType.ASCII.ordinal] != null && Hkrime.isAsciiMode()) {
             return events[KeyEventType.ASCII.ordinal]
         }
-        if (events[KeyEventType.PAGING.ordinal] != null && Rime.isPaging()) {
+        if (events[KeyEventType.PAGING.ordinal] != null && Hkrime.isPaging()) {
             return events[KeyEventType.PAGING.ordinal]
         }
-        if (events[KeyEventType.HAS_MENU.ordinal] != null && Rime.hasMenu()) {
+        if (events[KeyEventType.HAS_MENU.ordinal] != null && Hkrime.hasMenu()) {
             return events[KeyEventType.HAS_MENU.ordinal]
         }
-        if (events[KeyEventType.COMPOSING.ordinal] != null && Rime.isComposing()) {
+        if (events[KeyEventType.COMPOSING.ordinal] != null && Hkrime.isComposing()) {
             return events[KeyEventType.COMPOSING.ordinal]
         }
         return click
@@ -286,17 +286,17 @@ class Key(private val mKeyboard: Keyboard) {
     fun getEvent(i: Int): Event? {
         val e = if (i != KeyEventType.CLICK.ordinal && i in 0 until EVENT_NUM) events[i] else null
         if (e != null) return e
-        if (events[KeyEventType.ASCII.ordinal] != null && Rime.isAsciiMode()) {
+        if (events[KeyEventType.ASCII.ordinal] != null && Hkrime.isAsciiMode()) {
             return events[KeyEventType.ASCII.ordinal]
         }
         if (sendBindings) {
-            if (events[KeyEventType.PAGING.ordinal] != null && Rime.isPaging()) {
+            if (events[KeyEventType.PAGING.ordinal] != null && Hkrime.isPaging()) {
                 return events[KeyEventType.PAGING.ordinal]
             }
-            if (events[KeyEventType.HAS_MENU.ordinal] != null && Rime.hasMenu()) {
+            if (events[KeyEventType.HAS_MENU.ordinal] != null && Hkrime.hasMenu()) {
                 return events[KeyEventType.HAS_MENU.ordinal]
             }
-            if (events[KeyEventType.COMPOSING.ordinal] != null && Rime.isComposing()) {
+            if (events[KeyEventType.COMPOSING.ordinal] != null && Hkrime.isComposing()) {
                 return events[KeyEventType.COMPOSING.ordinal]
             }
         }
@@ -314,7 +314,7 @@ class Key(private val mKeyboard: Keyboard) {
             if (rawLabel.isNotEmpty() &&
                 event === click &&
                 events[KeyEventType.ASCII.ordinal] == null &&
-                !Rime.isAsciiMode()
+                !Hkrime.isAsciiMode()
             ) {
                 return rawLabel // 中文狀態顯示標籤
             }

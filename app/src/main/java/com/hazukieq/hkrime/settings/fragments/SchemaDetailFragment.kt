@@ -22,14 +22,14 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.blankj.utilcode.util.ToastUtils
 import com.hazukieq.hkrime.R
-import com.hazukieq.hkrime.core.Rime
-import com.hazukieq.hkrime.core.RimeSchemaMeta
+import com.hazukieq.hkrime.core.Hkrime
+import com.hazukieq.hkrime.core.HkrimeSchemaMeta
 import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.data.Config
 import com.hazukieq.hkrime.ime.core.Trime
 import com.hazukieq.hkrime.ime.dialog.ModernListDialog
 import com.hazukieq.hkrime.settings.components.KeyboardLayoutPickerDialog
-import com.hazukieq.hkrime.util.RimeUtils
+import com.hazukieq.hkrime.util.HkrimeUtils
 import com.hazukieq.hkrime.util.SchemaSpecValidator
 import com.hazukieq.hkrime.util.createLoadingDialog
 import java.io.File
@@ -89,9 +89,9 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
         savedInstanceState: Bundle?,
     ): View {
         val ctx = requireContext()
-        runCatching { Rime.get(ctx, false) }
+        runCatching { Hkrime.get(ctx, false) }
 
-        kbType = runCatching { Rime.getSchemaKeyboardType(schemaId) }.getOrDefault("qwerty")
+        kbType = runCatching { Hkrime.getSchemaKeyboardType(schemaId) }.getOrDefault("qwerty")
         kbDefault = readSchemaString("keyboard/default").orEmpty()
         val version = readSchemaString("schema/version").orEmpty()
         val description = readSchemaString("schema/description").orEmpty()
@@ -99,10 +99,10 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
         val dictName = readSchemaString("lexicon/dictionary").orEmpty()
         val script = readSchemaString("lexicon/script").orEmpty().ifEmpty { "hans" }
         val grammar = readSchemaString("lexicon/grammar").orEmpty()
-        val hasPhonology = runCatching { Rime.getSchemaValueCached(schemaId, "phonology") != null }.getOrDefault(false)
-        val hasDoublePinyin = runCatching { Rime.getSchemaValueCached(schemaId, "double_pinyin") != null }.getOrDefault(false)
-        val hasTable = runCatching { Rime.getSchemaValueCached(schemaId, "table") != null }.getOrDefault(false)
-        val sentenceSchema = RimeSchemaMeta.sentenceSchema(schemaId)
+        val hasPhonology = runCatching { Hkrime.getSchemaValueCached(schemaId, "phonology") != null }.getOrDefault(false)
+        val hasDoublePinyin = runCatching { Hkrime.getSchemaValueCached(schemaId, "double_pinyin") != null }.getOrDefault(false)
+        val hasTable = runCatching { Hkrime.getSchemaValueCached(schemaId, "table") != null }.getOrDefault(false)
+        val sentenceSchema = HkrimeSchemaMeta.sentenceSchema(schemaId)
         val multigraphs = readSchemaStringList("phonology/initials/multigraphs")
         val codas = readSchemaStringList("phonology/finals/codas")
         val suffixOnly = readSchemaStringList("phonology/finals/suffix_only")
@@ -256,8 +256,8 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
                 isChecked = kbPrefs.isSchemaGrammarEnabled(schemaId)
                 setOnCheckedChangeListener { _, isChecked ->
                     kbPrefs.setSchemaGrammarEnabled(schemaId, isChecked)
-                    if (schemaId == Rime.getSchemaId()) {
-                        runCatching { Rime.setOption("hkrime_grammar_off", !isChecked) }
+                    if (schemaId == Hkrime.getSchemaId()) {
+                        runCatching { Hkrime.setOption("hkrime_grammar_off", !isChecked) }
                     }
                 }
             }
@@ -292,8 +292,8 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
                     setOnCheckedChangeListener { _, isChecked ->
                         kbPrefs.setSchemaNeuralMandarinEnabled(schemaId, isChecked)
                         com.hazukieq.hkrime.core.panel.NeuralLmReranker.invalidateScoreCache()
-                        if (schemaId == Rime.getSchemaId()) {
-                            runCatching { Rime.syncGlobalSwitches() }
+                        if (schemaId == Hkrime.getSchemaId()) {
+                            runCatching { Hkrime.syncGlobalSwitches() }
                         }
                     }
                 }
@@ -538,11 +538,11 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
 
     private fun refreshActionCard(ctx: Context, accent: Int, accentSoft: Int, ink2: Int) {
         val selectedIds = runCatching {
-            Rime.get_selected_schema_list().mapNotNull { it["schema_id"] }
+            Hkrime.get_selected_schema_list().mapNotNull { it["schema_id"] }
         }.getOrDefault(emptyList())
         cachedSelectedIds = selectedIds
         val schemaEnabled = schemaId in selectedIds
-        val isActive = schemaId == runCatching { Rime.getSchemaId().orEmpty() }.getOrDefault("")
+        val isActive = schemaId == runCatching { Hkrime.getSchemaId().orEmpty() }.getOrDefault("")
 
         activateTitle?.text = if (isActive) "当前正在使用此方案" else "设为当前输入方案"
         activateSub?.text = when {
@@ -602,10 +602,10 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
     }
 
     private fun switchToSchema(targetId: String): Boolean = runCatching {
-        val list = Rime.get_selected_schema_list()
+        val list = Hkrime.get_selected_schema_list()
         val idx = list.indexOfFirst { it["schema_id"] == targetId }
         if (idx < 0) return false
-        val ok = Rime.selectSchema(idx)
+        val ok = Hkrime.selectSchema(idx)
         if (ok) {
             Trime.getServiceOrNull()?.initKeyboard()
         }
@@ -646,8 +646,8 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
         launch {
             try {
                 withContext(Dispatchers.IO) {
-                    Rime.select_schemas(nextIds.toTypedArray())
-                    RimeUtils.deploy(ctx)
+                    Hkrime.select_schemas(nextIds.toTypedArray())
+                    HkrimeUtils.deploy(ctx)
                 }
                 Trime.getServiceOrNull()?.initKeyboard()
             } catch (e: Exception) {
@@ -744,11 +744,11 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
         ).toInt()
 
     private fun readSchemaString(key: String): String? = runCatching {
-        Rime.getSchemaValueCached(schemaId, key)?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+        Hkrime.getSchemaValueCached(schemaId, key)?.toString()?.trim()?.takeIf { it.isNotEmpty() }
     }.getOrNull()
 
     private fun readSchemaBool(key: String): Boolean? = runCatching {
-        when (val v = Rime.getSchemaValueCached(schemaId, key)) {
+        when (val v = Hkrime.getSchemaValueCached(schemaId, key)) {
             is Boolean -> v
             is String -> v.trim().lowercase().let {
                 when (it) {
@@ -762,7 +762,7 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
     }.getOrNull()
 
     private fun readSchemaInt(key: String): Int? = runCatching {
-        when (val v = Rime.getSchemaValueCached(schemaId, key)) {
+        when (val v = Hkrime.getSchemaValueCached(schemaId, key)) {
             is Number -> v.toInt()
             is String -> v.trim().toIntOrNull()
             else -> null
@@ -775,7 +775,7 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
         launch(Dispatchers.IO) {
             val saved = TableSchemaConfigUpdater.updateFile(schemaId, tableKey, value)
             if (saved) {
-                RimeUtils.deploy(appCtx, full = false)
+                HkrimeUtils.deploy(appCtx, full = false)
             }
             withContext(Dispatchers.Main) {
                 if (saved) {
@@ -788,7 +788,7 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
     }
 
     private fun readSchemaStringList(key: String): List<String> = runCatching {
-        val raw = Rime.getSchemaValueCached(schemaId, key)
+        val raw = Hkrime.getSchemaValueCached(schemaId, key)
         when (raw) {
             is List<*> -> raw.mapNotNull { it?.toString()?.trim()?.takeIf { s -> s.isNotEmpty() } }
             is String -> raw.trim().takeIf { it.isNotEmpty() }?.let { listOf(it) } ?: emptyList()
@@ -810,7 +810,7 @@ internal object TableSchemaConfigUpdater {
 
     fun resolveSchemaFile(schemaId: String, userDataDir: String? = null): File? {
         val dir = userDataDir?.takeIf { it.isNotBlank() && it != "." }
-            ?: runCatching { Rime.get_user_data_dir() }.getOrNull()
+            ?: runCatching { Hkrime.get_user_data_dir() }.getOrNull()
                 ?.takeIf { it.isNotBlank() && it != "." && File(it).isDirectory }
             ?: "/sdcard/hkrime"
         val inSchemas = File(dir, "schemas/$schemaId.schema.yaml")

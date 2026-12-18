@@ -22,7 +22,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.ime.core.Trime
 
@@ -763,7 +763,7 @@ class OnctCustomRulesDialog(
 
     private fun saveAndNotify(rules: List<OnctCustomRule>) {
         AppPrefs.defaultInstance().keyboard.onctCustomRules = OnctCustomRule.serializeList(rules)
-        Rime.syncGlobalSwitches()
+        Hkrime.syncGlobalSwitches()
         Trime.getServiceOrNull()?.resetCandidate()
         onUpdated()
     }

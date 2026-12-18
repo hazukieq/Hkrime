@@ -22,15 +22,15 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import com.hazukieq.hkrime.core.Rime
-import com.hazukieq.hkrime.util.RimeUtils
+import com.hazukieq.hkrime.core.Hkrime
+import com.hazukieq.hkrime.util.HkrimeUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.io.File
 
 /**
- * Rime `stabledb` (`custom_phrase.txt`) 单条自定义短语模型。
+ * Hkrime `stabledb` (`custom_phrase.txt`) 单条自定义短语模型。
  *
  * 标准行格式：`文本\t编码\t权重`（默认权重 1）。
  */
@@ -45,7 +45,7 @@ data class CustomPhraseEntry(
  */
 object CustomPhraseStore {
     private val DEFAULT_HEADER = listOf(
-        "# Rime table",
+        "# Hkrime table",
         "#@/db_name\tcustom_phrase",
         "#@/db_type\ttabledb",
         "#@/rime_version\t1.7.3",
@@ -54,7 +54,7 @@ object CustomPhraseStore {
 
     fun resolveFile(userDataDir: String? = null): File {
         val dir = userDataDir?.takeIf { it.isNotBlank() && it != "." }
-            ?: runCatching { Rime.get_user_data_dir() }.getOrNull()
+            ?: runCatching { Hkrime.get_user_data_dir() }.getOrNull()
                 ?.takeIf { it.isNotBlank() && it != "." && File(it).isDirectory }
             ?: "/sdcard/hkrime"
         val dictsFile = File(dir, "dicts/custom_phrase.txt")
@@ -411,7 +411,7 @@ class CustomPhraseDialog(
             if (dirty) {
                 val appCtx = context.applicationContext
                 CoroutineScope(Dispatchers.IO).launch {
-                    runCatching { RimeUtils.deploy(appCtx, full = false) }
+                    runCatching { HkrimeUtils.deploy(appCtx, full = false) }
                 }
             }
         }

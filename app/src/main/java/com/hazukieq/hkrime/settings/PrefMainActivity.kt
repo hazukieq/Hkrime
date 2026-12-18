@@ -20,7 +20,7 @@ import com.hazukieq.hkrime.databinding.PrefActivityBinding
 import com.hazukieq.hkrime.ime.core.Trime
 import com.hazukieq.hkrime.settings.fragments.PrefFragment
 import com.hazukieq.hkrime.setup.SetupActivity
-import com.hazukieq.hkrime.util.RimeUtils
+import com.hazukieq.hkrime.util.HkrimeUtils
 import com.hazukieq.hkrime.util.createLoadingDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
@@ -136,7 +136,7 @@ class PrefMainActivity :
         Trime.getServiceOrNull()?.initKeyboard()
         launch {
             try {
-                RimeUtils.deploy(this@PrefMainActivity)
+                HkrimeUtils.deploy(this@PrefMainActivity)
             } catch (ex: Exception) {
                 Timber.e(ex, "Deploy Exception")
             } finally {
@@ -203,7 +203,7 @@ class PrefMainActivity :
                 launch {
                     ToastUtils.showShort(R.string.external_storage_permission_granted)
                     delay(500)
-                    RimeUtils.deploy(this@PrefMainActivity)
+                    HkrimeUtils.deploy(this@PrefMainActivity)
                 }
             } else {
                 // Permission request was denied

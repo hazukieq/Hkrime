@@ -10,7 +10,7 @@ import timber.log.Timber
  * 優先 userDataDir，缺失回退 assets；遞歸展開 import_tables 並去重、限制深度。
  * 字表解析僅使用 YAML 頭結束後本體。進程啟動時載入，部署後須重啟才能重建 App 索引。
  */
-object RimeDictSource {
+object HkrimeDictSource {
 
     private const val DICT_SUFFIX = ".dict.yaml"
     private const val MAX_IMPORT_DEPTH = 4
@@ -70,7 +70,7 @@ object RimeDictSource {
         val base = normalizeName(name)
         val size = dictSizeBytes(context, base)
         if (size > maxBytes) {
-            Timber.i("RimeDictSource: skip large dict %s (%d bytes > %d)", base, size, maxBytes)
+            Timber.i("HkrimeDictSource: skip large dict %s (%d bytes > %d)", base, size, maxBytes)
             return null
         }
         val reader = dictFile(base)?.let { file ->

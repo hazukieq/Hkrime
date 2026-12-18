@@ -18,7 +18,7 @@ import android.view.inputmethod.CursorAnchorInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import androidx.core.view.WindowCompat
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.core.multikey.CompositionInput
 import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.data.KeyboardLayoutResolver
@@ -35,7 +35,7 @@ import com.hazukieq.hkrime.ime.keyboard.Key
  *   - `-` / `=` / `PageUp` / `PageDown` / `,` / `.` 由引擎 `key_binder` + `selector` 翻頁；
  *   - `1`–`9` / `Space` / `Enter` / `Esc` / `BackSpace` / `Delete` / `Tab` / `Ctrl+...` 均由引擎原生處理；
  *   - `Shift_L` / `Shift_R` 按下與釋放直傳引擎 `ascii_composer`，中英切換時在光標旁彈出 macOS 風格狀態膠囊。
- * - 懸浮候選窗直接渲染引擎 `RimeMenu` 當前頁，並同步用戶設定的每頁候選數（3..9）至方案 `menu/page_size`。
+ * - 懸浮候選窗直接渲染引擎 `HkrimeMenu` 當前頁，並同步用戶設定的每頁候選數（3..9）至方案 `menu/page_size`。
  */
 class HardwareKeyboardController(
     private val service: Trime,
@@ -70,7 +70,7 @@ class HardwareKeyboardController(
         AppPrefs.defaultInstance().keyboard.hwCandidateOrientation == "vertical"
 
     private fun activeCandidateSource(): HardwareCandidateSource {
-        val schemaId = runCatching { Rime.getSchemaId() }.getOrNull()
+        val schemaId = runCatching { Hkrime.getSchemaId() }.getOrNull()
         val pipeline = com.hazukieq.hkrime.core.panel.InputPipeline.fromLoadedDirectSchema(schemaId)
         return if (HardwareCandidateSource.shouldUseUnifiedLayer(pipeline)) {
             unifiedCandidateSource
@@ -82,7 +82,7 @@ class HardwareKeyboardController(
     private val candidateOverlay = HardwareCandidateOverlay(service).apply {
         onSelectSlot = { slotIndex -> selectCandidateOnCurrentPage(slotIndex) }
         onNextPage = {
-            val handled = synchronized(Rime.ENGINE_LOCK) {
+            val handled = synchronized(Hkrime.ENGINE_LOCK) {
                 activeCandidateSource().nextPage()
             }
             if (handled) {
@@ -217,7 +217,7 @@ class HardwareKeyboardController(
      */
     fun isSchemaSupportedForHardware(schemaId: String?): Boolean {
         if (schemaId.isNullOrBlank() || schemaId == ".default") return false
-        val compat = Rime.getSchemaCompatibleKeyboardTypes(schemaId)
+        val compat = Hkrime.getSchemaCompatibleKeyboardTypes(schemaId)
         return KeyboardLayoutResolver.supportsPhysicalKeyboard(compat)
     }
 
@@ -309,10 +309,10 @@ class HardwareKeyboardController(
         composable = resolveComposable(info)
         service.textInputManager?.isComposable = composable
 
-        if (!Rime.isInitialized()) {
-            // 絕不在主線程同步啟動 Rime.get()，交由後台線程預熱，就緒後回調 refreshAfterEngineReady
-            com.hazukieq.hkrime.core.RimeEngineExecutor.post {
-                Rime.get(service.applicationContext, false)
+        if (!Hkrime.isInitialized()) {
+            // 絕不在主線程同步啟動 Hkrime.get()，交由後台線程預熱，就緒後回調 refreshAfterEngineReady
+            com.hazukieq.hkrime.core.HkrimeEngineExecutor.post {
+                Hkrime.get(service.applicationContext, false)
                 handler.post { com.hazukieq.hkrime.ime.core.Trime.onAsyncEngineReady() }
             }
             return
@@ -321,16 +321,16 @@ class HardwareKeyboardController(
         // 物理鍵盤模式下固定同步 `_horizontal` 與每頁候選數（3..9），重載操作全部走後台引擎線程，絕不阻塞主線程
         val horizontal = !isVerticalLayout()
         val desiredPageSize = AppPrefs.defaultInstance().keyboard.hwCandidateCount
-        com.hazukieq.hkrime.core.RimeEngineExecutor.post {
-            synchronized(Rime.ENGINE_LOCK) {
-                Rime.setOption("_horizontal", horizontal)
+        com.hazukieq.hkrime.core.HkrimeEngineExecutor.post {
+            synchronized(Hkrime.ENGINE_LOCK) {
+                Hkrime.setOption("_horizontal", horizontal)
             }
-            Rime.applyHardwarePageSize(desiredPageSize)
+            Hkrime.applyHardwarePageSize(desiredPageSize)
         }
 
-        if (composable && !Rime.isComposing()) {
+        if (composable && !Hkrime.isComposing()) {
             // 仿 macOS：點擊進入輸入框時在光標旁短暫顯示當前中/英狀態小圖標
-            showModeIndicator(Rime.isAsciiMode())
+            showModeIndicator(Hkrime.isAsciiMode())
         }
     }
 
@@ -347,12 +347,12 @@ class HardwareKeyboardController(
         if (cursorRect.isEmpty) {
             requestCursorAnchorUpdates(ic)
         }
-        if (composable && !Rime.isComposing()) {
+        if (composable && !Hkrime.isComposing()) {
             val pending = pendingModeIndicatorAscii
             if (pending != null) {
                 onHostWindowReady()
             } else if (!modeIndicatorOverlay.isShowing && (restarting || !indicatorShownForCurrentInput)) {
-                showModeIndicator(Rime.isAsciiMode())
+                showModeIndicator(Hkrime.isAsciiMode())
             }
         }
     }
@@ -387,7 +387,7 @@ class HardwareKeyboardController(
 
     /** 引擎透過 OptionEvent（如 Shift / CapsLock / Ctrl+Shift+2）切換中英文時彈出 macOS 狀態膠囊。 */
     fun onAsciiModeChanged(asciiMode: Boolean) {
-        if (!isActive() || !composable || Rime.isComposing()) return
+        if (!isActive() || !composable || Hkrime.isComposing()) return
         showModeIndicator(asciiMode)
     }
 
@@ -518,7 +518,7 @@ class HardwareKeyboardController(
         newSelStart: Int,
         newSelEnd: Int,
     ) {
-        if (!isActive() || !composable || Rime.isComposing()) return
+        if (!isActive() || !composable || Hkrime.isComposing()) return
         if (isSymbolShowing || isClipboardShowing || isMenuShowing) return
         if (newSelStart != newSelEnd) return
         if (newSelStart == oldSelStart && newSelEnd == oldSelEnd) return
@@ -527,12 +527,12 @@ class HardwareKeyboardController(
 
         if (now - lastCursorUpdateUptimeMs <= RECENT_CURSOR_WINDOW_MS && !cursorRect.isEmpty) {
             // 游標座標剛於數毫秒前抵達：直接於新光標下方彈出
-            showModeIndicator(Rime.isAsciiMode())
+            showModeIndicator(Hkrime.isAsciiMode())
         } else {
             // 先清空舊座標並主動向宿主補要一次最新游標，待 onUpdateCursorAnchorInfo 到達後精準彈出
             cursorRect.setEmpty()
             requestCursorAnchorUpdates(service.currentInputConnection)
-            showModeIndicator(Rime.isAsciiMode())
+            showModeIndicator(Hkrime.isAsciiMode())
         }
     }
 
@@ -540,7 +540,7 @@ class HardwareKeyboardController(
      * 按鍵直連 librime 引擎（對齊 ibus-rime）：
      * - 修飾鍵（Shift_L / Shift_R / Ctrl / Alt）：按下傳 `(keysym, 0)` 給引擎 `ascii_composer`，
      *   並返回 `false` 讓 Android 維持修飾狀態以支援組合鍵。
-     * - 一般按鍵：直接轉為 X11/Rime `(keysym, mask)` 交由 librime 處理；
+     * - 一般按鍵：直接轉為 X11/Hkrime `(keysym, mask)` 交由 librime 處理；
      *   若引擎消費（返回 `true`），則提交引擎產出的文字並刷新懸浮候選層。
      */
     fun onKeyDown(event: KeyEvent): Boolean {
@@ -606,14 +606,14 @@ class HardwareKeyboardController(
         lastKeyEventUptimeMs = SystemClock.uptimeMillis()
 
         // 未組字時，導航/刪除/回車/返回鍵直接交給宿主應用
-        if (!Rime.isComposing() && isHostPassThroughWhenIdle(keyCode) && !hasCtrlOrAlt(event)) {
+        if (!Hkrime.isComposing() && isHostPassThroughWhenIdle(keyCode) && !hasCtrlOrAlt(event)) {
             return false
         }
 
         // 組字態下先交由當前候選源處理統一抽象層的分頁/高亮/數字選詞/空格確認
-        if (Rime.isComposing() && !Rime.isAsciiMode()) {
+        if (Hkrime.isComposing() && !Hkrime.isAsciiMode()) {
             val vertical = isVerticalLayout()
-            val action = synchronized(Rime.ENGINE_LOCK) {
+            val action = synchronized(Hkrime.ENGINE_LOCK) {
                 val res = activeCandidateSource().handleComposingKey(event, vertical = vertical)
                 if (res == HardwareCandidateSource.KeyAction.COMMITTED) {
                     service.activeEditorInstance.commitRimeText(updateUi = false)
@@ -627,7 +627,7 @@ class HardwareKeyboardController(
             }
         }
 
-        val mappedKeyCode = if (Rime.isComposing() && keyCode == KeyEvent.KEYCODE_BACK) {
+        val mappedKeyCode = if (Hkrime.isComposing() && keyCode == KeyEvent.KEYCODE_BACK) {
             KeyEvent.KEYCODE_ESCAPE
         } else {
             keyCode
@@ -637,11 +637,11 @@ class HardwareKeyboardController(
         val handled = sendEngineKey(rimeEvent, refreshIfHandled = true)
         if (handled) {
             consumedDownKeys.add(keyCode)
-        } else if ((candidateOverlay.isShowing || Rime.isComposing()) && event.unicodeChar in 0x20..0x7E) {
+        } else if ((candidateOverlay.isShowing || Hkrime.isComposing()) && event.unicodeChar in 0x20..0x7E) {
             // 可列印字符直通宿主（如 CapsLock/Shift 切入英文直出態）：若仍有殘留組字或候選懸窗，立即清理並收起。
-            synchronized(Rime.ENGINE_LOCK) {
-                if (Rime.isComposing()) {
-                    Rime.clearComposition()
+            synchronized(Hkrime.ENGINE_LOCK) {
+                if (Hkrime.isComposing()) {
+                    Hkrime.clearComposition()
                 }
             }
             service.updateComposing()
@@ -661,15 +661,15 @@ class HardwareKeyboardController(
         if (!composable) return false
 
         if (isAsciiSwitchKey(keyCode)) {
-            val prevAscii = Rime.isAsciiMode()
-            val prevComposing = Rime.isComposing()
-            val rimeEvent = Event.getRimeEvent(keyCode, Rime.META_RELEASE_ON)
+            val prevAscii = Hkrime.isAsciiMode()
+            val prevComposing = Hkrime.isComposing()
+            val rimeEvent = Event.getRimeEvent(keyCode, Hkrime.META_RELEASE_ON)
             val handled = sendEngineKey(rimeEvent, refreshIfHandled = false)
-            val newAscii = Rime.isAsciiMode()
-            if (handled || prevComposing != Rime.isComposing() || newAscii != prevAscii) {
+            val newAscii = Hkrime.isAsciiMode()
+            if (handled || prevComposing != Hkrime.isComposing() || newAscii != prevAscii) {
                 service.updateComposing()
             }
-            if (newAscii != prevAscii && !Rime.isComposing()) {
+            if (newAscii != prevAscii && !Hkrime.isComposing()) {
                 showModeIndicator(newAscii)
             }
             return false
@@ -700,7 +700,7 @@ class HardwareKeyboardController(
 
     fun refreshComposing(ic: InputConnection?) {
         handler.removeCallbacks(retryShowRunnable)
-        if (!Rime.isComposing()) {
+        if (!Hkrime.isComposing()) {
             unifiedCandidateSource.reset()
             candidateOverlay.dismiss()
             // 關鍵守衛：狀態膠囊或工具懸浮層正在顯示/等待附著時，絕不可誤殺錨點窗口。
@@ -739,10 +739,10 @@ class HardwareKeyboardController(
     }
 
     private fun mapKeyEventToRime(event: KeyEvent, mappedKeyCode: Int): IntArray? {
-        // 帶 Ctrl / Alt / Meta 組合鍵時，走標準 KeyEvent -> RimeKeycode 映射以保留修飾位（如 Ctrl+p/n/b/f/Shift+2）
+        // 帶 Ctrl / Alt / Meta 組合鍵時，走標準 KeyEvent -> HkrimeKeycode 映射以保留修飾位（如 Ctrl+p/n/b/f/Shift+2）
         if (hasCtrlOrAlt(event) || event.isMetaPressed) {
             val rimeEvent = Event.getRimeEvent(mappedKeyCode, event.metaState)
-            return if (Rime.isVoidKeycode(rimeEvent[0])) null else rimeEvent
+            return if (Hkrime.isVoidKeycode(rimeEvent[0])) null else rimeEvent
         }
         // 非組合鍵的可列印 ASCII（0x21..0x7E：字母、數字、- = , . ' ; ! ? 等），
         // X11 / librime keysym 直接等於其 ASCII 碼位，與 ibus-rime 完全一致。
@@ -752,18 +752,18 @@ class HardwareKeyboardController(
         }
         // 方向鍵、翻頁鍵、空格（含 Shift+Space）、回車、退格、Delete、Home/End、Tab、Escape、F1..F12
         val rimeEvent = Event.getRimeEvent(mappedKeyCode, event.metaState)
-        return if (Rime.isVoidKeycode(rimeEvent[0])) null else rimeEvent
+        return if (Hkrime.isVoidKeycode(rimeEvent[0])) null else rimeEvent
     }
 
     private fun sendEngineKey(rimeEvent: IntArray, refreshIfHandled: Boolean = true): Boolean {
         val handled: Boolean
         val committed: Boolean
-        synchronized(Rime.ENGINE_LOCK) {
-            if (!Rime.isAsciiMode() && Rime.isComposing()) {
+        synchronized(Hkrime.ENGINE_LOCK) {
+            if (!Hkrime.isAsciiMode() && Hkrime.isComposing()) {
                 val allowAppend =
-                    (rimeEvent[1] and (Rime.META_RELEASE_ON or Rime.META_CTRL_ON or Rime.META_ALT_ON)) == 0
+                    (rimeEvent[1] and (Hkrime.META_RELEASE_ON or Hkrime.META_CTRL_ON or Hkrime.META_ALT_ON)) == 0
                 if (CompositionInput.shouldBlockOverLimit(
-                        Rime.RimeGetInput(),
+                        Hkrime.getInput(),
                         rimeEvent[0],
                         allowAppend,
                     )
@@ -772,7 +772,7 @@ class HardwareKeyboardController(
                     return true
                 }
             }
-            handled = Rime.onKey(rimeEvent)
+            handled = Hkrime.onKey(rimeEvent)
             committed = service.activeEditorInstance.commitRimeText(updateUi = false)
         }
         if ((handled || committed) && refreshIfHandled) {
@@ -783,7 +783,7 @@ class HardwareKeyboardController(
 
     private fun selectCandidateOnCurrentPage(slotIndex: Int): Boolean {
         val ok: Boolean
-        synchronized(Rime.ENGINE_LOCK) {
+        synchronized(Hkrime.ENGINE_LOCK) {
             ok = activeCandidateSource().selectSlot(slotIndex)
             if (ok) {
                 service.activeEditorInstance.commitRimeText(updateUi = false)
@@ -796,8 +796,8 @@ class HardwareKeyboardController(
     }
 
     private fun buildStructuredPreedit(): HardwarePreedit {
-        val comp = Rime.getComposition()
-        val raw = comp?.text?.takeIf { it.isNotEmpty() } ?: Rime.getComposingText().orEmpty()
+        val comp = Hkrime.getComposition()
+        val raw = comp?.text?.takeIf { it.isNotEmpty() } ?: Hkrime.getComposingText().orEmpty()
         if (comp == null || raw.isEmpty()) {
             return HardwarePreedit(raw)
         }
@@ -813,7 +813,7 @@ class HardwareKeyboardController(
     }
 
     private fun buildEnginePage(): HardwareEnginePage =
-        synchronized(Rime.ENGINE_LOCK) {
+        synchronized(Hkrime.ENGINE_LOCK) {
             activeCandidateSource().buildPage()
         }
 
@@ -838,7 +838,7 @@ class HardwareKeyboardController(
     }
 
     private fun showModeIndicatorNow(asciiMode: Boolean, allowFallbackPosition: Boolean = false) {
-        if (!isActive() || Rime.isComposing()) {
+        if (!isActive() || Hkrime.isComposing()) {
             pendingModeIndicatorAscii = null
             return
         }
@@ -884,8 +884,8 @@ class HardwareKeyboardController(
         handler.removeCallbacks(retryToolRunnable)
         pendingModeIndicatorAscii = null
         modeIndicatorOverlay.dismiss()
-        if (Rime.isComposing()) {
-            Rime.clearComposition()
+        if (Hkrime.isComposing()) {
+            Hkrime.clearComposition()
             candidateOverlay.dismiss()
             service.activeEditorInstance.updateComposingText()
         }
@@ -929,25 +929,25 @@ class HardwareKeyboardController(
         if (!isSchemaSupportedForHardware(schemaId)) return
         val horizontal = !isVerticalLayout()
         val desiredPageSize = AppPrefs.defaultInstance().keyboard.hwCandidateCount
-        // 切換方案可能加載 17MB 大詞庫與重建 ONCT，一律放到 RimeEngineExecutor 後台執行，防止主線程 ANR
-        com.hazukieq.hkrime.core.RimeEngineExecutor.post {
-            val changed = synchronized(Rime.ENGINE_LOCK) {
-                if (Rime.getSchemaId() == schemaId) return@synchronized false
-                val selected = runCatching { Rime.get_selected_schema_list() }.getOrNull().orEmpty()
+        // 切換方案可能加載 17MB 大詞庫與重建 ONCT，一律放到 HkrimeEngineExecutor 後台執行，防止主線程 ANR
+        com.hazukieq.hkrime.core.HkrimeEngineExecutor.post {
+            val changed = synchronized(Hkrime.ENGINE_LOCK) {
+                if (Hkrime.getSchemaId() == schemaId) return@synchronized false
+                val selected = runCatching { Hkrime.get_selected_schema_list() }.getOrNull().orEmpty()
                 val idx = selected.indexOfFirst { it["schema_id"]?.toString() == schemaId }
-                val ok = if (idx >= 0) Rime.selectSchema(idx) else false
+                val ok = if (idx >= 0) Hkrime.selectSchema(idx) else false
                 if (ok) {
-                    Rime.setOption("_horizontal", horizontal)
+                    Hkrime.setOption("_horizontal", horizontal)
                 }
                 ok
             }
             if (changed) {
-                Rime.applyHardwarePageSize(desiredPageSize)
+                Hkrime.applyHardwarePageSize(desiredPageSize)
                 handler.post {
                     unifiedCandidateSource.reset()
                     service.updateComposing()
-                    if (isActive() && composable && !Rime.isComposing()) {
-                        showModeIndicator(Rime.isAsciiMode())
+                    if (isActive() && composable && !Hkrime.isComposing()) {
+                        showModeIndicator(Hkrime.isAsciiMode())
                     }
                 }
             }
@@ -982,8 +982,8 @@ class HardwareKeyboardController(
         }
         Thread({
             val ids = LinkedHashSet<String>()
-            synchronized(Rime.ENGINE_LOCK) {
-                val selected = runCatching { Rime.get_selected_schema_list() }.getOrNull().orEmpty()
+            synchronized(Hkrime.ENGINE_LOCK) {
+                val selected = runCatching { Hkrime.get_selected_schema_list() }.getOrNull().orEmpty()
                 for (m in selected) {
                     val id = m["schema_id"]?.toString()
                     if (!id.isNullOrBlank()) ids.add(id)
@@ -999,31 +999,31 @@ class HardwareKeyboardController(
                 }
             }
             if (ids.isNotEmpty()) {
-                Rime.select_schemas(ids.toTypedArray())
+                Hkrime.select_schemas(ids.toTypedArray())
                 kotlinx.coroutines.runBlocking {
-                    com.hazukieq.hkrime.util.RimeUtils.deploy(service)
+                    com.hazukieq.hkrime.util.HkrimeUtils.deploy(service)
                 }
                 if (enable && switchAfterEnable) {
-                    synchronized(Rime.ENGINE_LOCK) {
-                        val updated = runCatching { Rime.get_selected_schema_list() }.getOrNull().orEmpty()
+                    synchronized(Hkrime.ENGINE_LOCK) {
+                        val updated = runCatching { Hkrime.get_selected_schema_list() }.getOrNull().orEmpty()
                         val idx = updated.indexOfFirst { it["schema_id"]?.toString() == schemaId }
                         if (idx >= 0) {
-                            Rime.selectSchema(idx)
+                            Hkrime.selectSchema(idx)
                         }
-                        Rime.setOption("_horizontal", !isVerticalLayout())
+                        Hkrime.setOption("_horizontal", !isVerticalLayout())
                     }
                 } else {
-                    synchronized(Rime.ENGINE_LOCK) {
-                        Rime.setOption("_horizontal", !isVerticalLayout())
+                    synchronized(Hkrime.ENGINE_LOCK) {
+                        Hkrime.setOption("_horizontal", !isVerticalLayout())
                     }
                 }
-                Rime.applyHardwarePageSize(AppPrefs.defaultInstance().keyboard.hwCandidateCount)
+                Hkrime.applyHardwarePageSize(AppPrefs.defaultInstance().keyboard.hwCandidateCount)
             }
             handler.post {
                 service.updateComposing()
                 onDone()
-                if (enable && switchAfterEnable && isActive() && composable && !Rime.isComposing()) {
-                    showModeIndicator(Rime.isAsciiMode())
+                if (enable && switchAfterEnable && isActive() && composable && !Hkrime.isComposing()) {
+                    showModeIndicator(Hkrime.isAsciiMode())
                 }
             }
         }, "hw-schema-toggle").start()
@@ -1036,8 +1036,8 @@ class HardwareKeyboardController(
                 prefs.keyboard.hwCandidateOrientation =
                     if (prefs.keyboard.hwCandidateOrientation == "vertical") "horizontal" else "vertical"
                 prefs.sync()
-                synchronized(Rime.ENGINE_LOCK) {
-                    Rime.setOption("_horizontal", !isVerticalLayout())
+                synchronized(Hkrime.ENGINE_LOCK) {
+                    Hkrime.setOption("_horizontal", !isVerticalLayout())
                 }
                 service.updateComposing()
                 return
@@ -1048,10 +1048,10 @@ class HardwareKeyboardController(
                 prefs.keyboard.hwCandidateCount = next
                 prefs.sync()
                 unifiedCandidateSource.reset()
-                com.hazukieq.hkrime.core.RimeEngineExecutor.post {
-                    Rime.applyHardwarePageSize(next)
-                    synchronized(Rime.ENGINE_LOCK) {
-                        Rime.getContexts()
+                com.hazukieq.hkrime.core.HkrimeEngineExecutor.post {
+                    Hkrime.applyHardwarePageSize(next)
+                    synchronized(Hkrime.ENGINE_LOCK) {
+                        Hkrime.getContexts()
                     }
                     handler.post { service.updateComposing() }
                 }
@@ -1080,8 +1080,8 @@ class HardwareKeyboardController(
         }
         com.hazukieq.hkrime.ime.dialog.ImePickerDialogs.toggleGlobalEnhancement(switchIndex)
         unifiedCandidateSource.reset()
-        synchronized(Rime.ENGINE_LOCK) {
-            Rime.getContexts()
+        synchronized(Hkrime.ENGINE_LOCK) {
+            Hkrime.getContexts()
         }
         service.updateComposing()
     }
@@ -1121,21 +1121,21 @@ class HardwareKeyboardController(
         service.textInputManager?.isComposable = composable
         val horizontal = !isVerticalLayout()
         val desiredPageSize = AppPrefs.defaultInstance().keyboard.hwCandidateCount
-        com.hazukieq.hkrime.core.RimeEngineExecutor.post {
-            synchronized(Rime.ENGINE_LOCK) {
-                Rime.setOption("_horizontal", horizontal)
+        com.hazukieq.hkrime.core.HkrimeEngineExecutor.post {
+            synchronized(Hkrime.ENGINE_LOCK) {
+                Hkrime.setOption("_horizontal", horizontal)
             }
-            Rime.applyHardwarePageSize(desiredPageSize)
+            Hkrime.applyHardwarePageSize(desiredPageSize)
         }
-        if (composable && !Rime.isComposing()) {
+        if (composable && !Hkrime.isComposing()) {
             requestCursorAnchorUpdates(ic)
-            showModeIndicator(Rime.isAsciiMode())
+            showModeIndicator(Hkrime.isAsciiMode())
         }
     }
 
     private fun resolveComposable(info: EditorInfo?): Boolean {
         if (info == null) return false
-        if (Rime.isEmpty() && !Rime.isMaintenancePending()) return false
+        if (Hkrime.isEmpty() && !Hkrime.isMaintenancePending()) return false
         val cls = info.inputType and InputType.TYPE_MASK_CLASS
         if (cls != InputType.TYPE_CLASS_TEXT) return false
         val variation = info.inputType and InputType.TYPE_MASK_VARIATION
@@ -1193,7 +1193,7 @@ class HardwareKeyboardController(
         private const val RECENT_CURSOR_WINDOW_MS = 120L
 
         /**
-         * 外設模式唯一開關判定（O(1)、零 Rime/Configuration 依賴）：
+         * 外設模式唯一開關判定（O(1)、零 Hkrime/Configuration 依賴）：
          * 開啟即強制接手並隱藏軟鍵盤，徹底消除國產 ROM `Configuration.keyboard` 誤報與冷啟動軟鍵盤閃現。
          */
         @JvmStatic

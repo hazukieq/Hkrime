@@ -4,7 +4,7 @@ import com.hazukieq.hkrime.core.panel.CandidateItem
 import com.hazukieq.hkrime.core.panel.CandidateRanking
 import com.hazukieq.hkrime.core.panel.SyllableGroup
 
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import timber.log.Timber
 
 /**
@@ -156,7 +156,7 @@ object PerfGate {
 
     /** 引擎枚舉成本（只讀；沒有組字時跳過）。 */
     private fun measureEngine() {
-        val composing = runCatching { Rime.isComposing() }.getOrDefault(false)
+        val composing = runCatching { Hkrime.isComposing() }.getOrDefault(false)
         if (!composing) {
             Timber.i("perfgate: op=engine skipped=not-composing")
             return
@@ -164,8 +164,8 @@ object PerfGate {
         val t0 = System.nanoTime()
         var count = 0
         repeat(ENGINE_ROUNDS) {
-            count += synchronized(Rime.ENGINE_LOCK) {
-                runCatching { Rime.candidatesSnapshot(TwelveKeySnapshotBuilder.MAX_CANDIDATES) }
+            count += synchronized(Hkrime.ENGINE_LOCK) {
+                runCatching { Hkrime.candidatesSnapshot(TwelveKeySnapshotBuilder.MAX_CANDIDATES) }
                     .getOrNull()?.size ?: 0
             }
         }

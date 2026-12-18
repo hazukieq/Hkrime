@@ -195,7 +195,7 @@ object BuiltinKeyboards {
         putSwitch("Keyboard_kaomoji", "^_^", "kaomoji")
         putSwitch("Keyboard_bqrw", "符", "symbols")
 
-        // 8) Numeric pad digits (0..9): use direct commit so digits always bypass Rime
+        // 8) Numeric pad digits (0..9): use direct commit so digits always bypass Hkrime
         for (d in 0..9) {
             putIfAbsent("num_$d", "label" to d.toString(), "commit" to d.toString(), "functional" to "false")
         }

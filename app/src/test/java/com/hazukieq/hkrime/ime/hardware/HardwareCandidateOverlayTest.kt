@@ -136,7 +136,7 @@ class HardwareCandidateOverlayTest {
                 isAlt = false,
             ),
         )
-        // 單純 Ctrl+. 留給 Rime 中英標點切換，不誤觸剪切板
+        // 單純 Ctrl+. 留給 Hkrime 中英標點切換，不誤觸剪切板
         assertEquals(
             null,
             HardwareKeyboardController.resolveToolShortcut(

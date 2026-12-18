@@ -24,7 +24,7 @@ import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.hazukieq.hkrime.R
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.ime.dialog.ModernListDialog
 
@@ -175,7 +175,7 @@ class HardwareKeyboardFragment : Fragment() {
                 prefs.keyboard.hwCandidateCount = count
                 prefs.sync()
                 refreshCandidateSummaries(ctx, orientEntries, orientValues)
-                Thread({ Rime.applyHardwarePageSize(count) }, "hw-page-size").start()
+                Thread({ Hkrime.applyHardwarePageSize(count) }, "hw-page-size").start()
             }.show()
         }
         candCard.addView(countRow)

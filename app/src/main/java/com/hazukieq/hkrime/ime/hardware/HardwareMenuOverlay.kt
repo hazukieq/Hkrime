@@ -18,7 +18,7 @@ import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.data.Config
 
@@ -28,7 +28,7 @@ import com.hazukieq.hkrime.data.Config
  * - 頂部四標籤：
  *   - `方案`：僅列出物理鍵盤支援的 26 鍵方案（含已啟用與未啟用），
  *     `Enter`/`1-9`/點擊可切換（未啟用則自動啟用並部署後切換），`Space` 或點右側狀態膠囊可開啟/關閉方案；
- *   - `開關`：切換當前方案的 Rime switches（簡繁、標點、顏文字、表情等），支援連續切換不關閉；
+ *   - `開關`：切換當前方案的 Hkrime switches（簡繁、標點、顏文字、表情等），支援連續切換不關閉；
  *   - `主題`：即時切換當前配色方案；
  *   - `說明`：隨手可查的外設模式操作與快捷鍵速覽；
  * - 全鍵盤操作：`Tab`/`←`/`→` 切頁、`↑`/`↓` 選中、`Enter`/`1-9` 確認、`Space` 啟停方案或切開關、`Esc` 關閉。
@@ -49,7 +49,7 @@ class HardwareMenuOverlay(
      */
     var onToggleSchemaEnabled: ((schemaId: String, enable: Boolean, switchAfterEnable: Boolean, onDone: () -> Unit) -> Unit)? = null
 
-    /** 切換當前方案第 switchIndex 個 Rime 開關時回調。 */
+    /** 切換當前方案第 switchIndex 個 Hkrime 開關時回調。 */
     var onToggleSwitch: ((Int) -> Unit)? = null
 
     /** 切換主題配色方案時回調（參數為 colorKey）。 */
@@ -355,12 +355,12 @@ class HardwareMenuOverlay(
     private fun refreshData(resetSelection: Boolean) {
         val built = ArrayList<MenuRow>()
         if (activeTab == TAB_SCHEMA) {
-            val currentId = synchronized(Rime.ENGINE_LOCK) { Rime.getSchemaId().orEmpty() }
+            val currentId = synchronized(Hkrime.ENGINE_LOCK) { Hkrime.getSchemaId().orEmpty() }
             val available = runCatching {
-                synchronized(Rime.ENGINE_LOCK) { Rime.get_available_schema_list() }
+                synchronized(Hkrime.ENGINE_LOCK) { Hkrime.get_available_schema_list() }
             }.getOrNull().orEmpty()
             val selected = runCatching {
-                synchronized(Rime.ENGINE_LOCK) { Rime.get_selected_schema_list() }
+                synchronized(Hkrime.ENGINE_LOCK) { Hkrime.get_selected_schema_list() }
             }.getOrNull().orEmpty()
             val selectedIds = LinkedHashSet<String>()
             for (m in selected) {

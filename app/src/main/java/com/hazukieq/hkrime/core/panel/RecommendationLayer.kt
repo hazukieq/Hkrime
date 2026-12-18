@@ -1,6 +1,6 @@
 package com.hazukieq.hkrime.core.panel
 
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.core.multikey.CandidateSelection
 
 /**
@@ -359,7 +359,7 @@ internal object RecommendationLayer {
         remaining: String,
         inputBinder: CandidateSelection.InputBinder,
         maxCuts: Int = 3,
-        segmentsRaw: String? = runCatching { Rime.getProperty(SENTENCE_SEGMENTS_PROPERTY) }.getOrNull(),
+        segmentsRaw: String? = runCatching { Hkrime.getProperty(SENTENCE_SEGMENTS_PROPERTY) }.getOrNull(),
     ): List<CandidateItem> {
         val text = bestSentence.text
         val n = text.length

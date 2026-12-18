@@ -33,7 +33,7 @@ class CandidateBarBinder(private val candidateView: Candidate?) {
     }
 
     /**
-     * 非 12 鍵模式由候選條讀 Rime.getCandidates，仍關閉固定條讀音提示。
+     * 非 12 鍵模式由候選條讀 Hkrime.getCandidates，仍關閉固定條讀音提示。
      */
     fun clear() {
         lastEntries = null

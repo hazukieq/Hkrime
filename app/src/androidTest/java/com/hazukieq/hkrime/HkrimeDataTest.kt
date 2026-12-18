@@ -3,7 +3,7 @@ package com.hazukieq.hkrime
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.data.Config
 import org.junit.Assert.assertEquals
@@ -18,17 +18,17 @@ import java.io.File
  * 覆盖点：
  * 1. 首次启动部署：assets/rime 下所有文件（含恢复的 15 个 opencc *.txt 与后续整合的客家话方案/词典）
  *    被复制到 sharedDataDir（/sdcard/Android/data/<pkg>/files/rime）；
- * 2. OpenCC 词典转换：Rime.get(context, true) -> OpenCCDictManager.internalDeploy()
+ * 2. OpenCC 词典转换：Hkrime.get(context, true) -> OpenCCDictManager.internalDeploy()
  *    把 assets 里的 *.txt 转成 librime / OpenCC 需要的 *.ocd2；
- * 3. OpenCC 实际转换：Rime.openccConvert() 用 s2t.json / t2s.json 逐行验证简繁互转；
+ * 3. OpenCC 实际转换：Hkrime.openccConvert() 用 s2t.json / t2s.json 逐行验证简繁互转；
  * 4. 方案可部署：build/ 下生成 hakka_jiugong 对应的 *.bin。
  *
  * 运行：./gradlew connectedDebugAndroidTest
  */
 @RunWith(AndroidJUnit4::class)
-class RimeDataTest {
+class HkrimeDataTest {
 
-    private val tag = "RimeDataTest"
+    private val tag = "HkrimeDataTest"
 
     @Test
     fun deployAndOpenccWorks() {
@@ -53,11 +53,11 @@ class RimeDataTest {
             (File(sharedDir, "opencc").list()?.size ?: -1) + " ocd2=" +
             (File(sharedDir, "opencc").list()?.count { it.endsWith(".ocd2") } ?: -1))
 
-        // 无论是否是首次，强制一次完整部署：Rime.destroy() 后以 full_check=true 重新初始化，
+        // 无论是否是首次，强制一次完整部署：Hkrime.destroy() 后以 full_check=true 重新初始化，
         // 这会调用 OpenCCDictManager.internalDeploy()（把 opencc/*.txt 转成 *.ocd2）再部署 librime。
         inst.runOnMainSync {
-            Rime.destroy()
-            Rime.get(ctx, true)
+            Hkrime.destroy()
+            Hkrime.get(ctx, true)
         }
         Log.i(tag, "after force deploy: ocd2=" +
             (File(sharedDir, "opencc").list()?.count { it.endsWith(".ocd2") } ?: -1))
@@ -90,27 +90,27 @@ class RimeDataTest {
             bins.any { it.name == "hakka.table.bin" })
 
         // 5) OpenCC 版本 + 实际转换
-        val version = Rime.get_opencc_version()
+        val version = Hkrime.get_opencc_version()
         Log.i(tag, "opencc version=$version")
         assertTrue("opencc version empty", !version.isNullOrEmpty())
 
-        val s2t = Rime.openccConvert("汉字", "s2t.json")
+        val s2t = Hkrime.openccConvert("汉字", "s2t.json")
         Log.i(tag, "s2t(\u6c49\u5b57)=$s2t")
         assertEquals("s2t conversion wrong", "漢字", s2t)
 
-        val t2s = Rime.openccConvert("漢字", "t2s.json")
+        val t2s = Hkrime.openccConvert("漢字", "t2s.json")
         Log.i(tag, "t2s(\u6f22\u5b57)=$t2s")
         assertEquals("t2s conversion wrong", "汉字", t2s)
 
-        val s2tw = Rime.openccConvert("软件", "s2tw.json")
+        val s2tw = Hkrime.openccConvert("软件", "s2tw.json")
         Log.i(tag, "s2tw(\u8f6f\u4ef6)=$s2tw")
         assertEquals("s2tw conversion wrong", "軟件", s2tw)
 
-        val s2twp = Rime.openccConvert("软件", "s2twp.json")
+        val s2twp = Hkrime.openccConvert("软件", "s2twp.json")
         Log.i(tag, "s2twp(\u8f6f\u4ef6)=$s2twp")
         assertEquals("s2twp conversion wrong", "軟體", s2twp)
 
-        val schemas = Rime.getSchemaNames()
+        val schemas = Hkrime.getSchemaNames()
         Log.i(tag, "schema list=${schemas?.toList()}")
         assertTrue("no schema loaded", !schemas.isNullOrEmpty())
 
@@ -132,15 +132,15 @@ class RimeDataTest {
         //    说明：OpenCC 一个词条可以有多个值（text 词典里用空格分隔），
         //    librime 的 simplifier 会把 Values() 全部作为候选展示（见 librime
         //    src/rime/gear/simplifier.cc: Opencc::ConvertWord）。
-        //    Rime.openccConvert() 走的是 OpenCC SimpleConverter，只取第一个值，
+        //    Hkrime.openccConvert() 走的是 OpenCC SimpleConverter，只取第一个值，
         //    因此这里只能验证「配置可加载、转换不崩溃」，词条多值语义由
         //    script/verify-rime-assets.py 静态校验。
         assertTrue("ywz.ocd2 missing after deploy", File(openccDir, "ywz.ocd2").exists())
         assertTrue("lenth.ocd2 missing after deploy", File(openccDir, "lenth.ocd2").exists())
-        val ywz = Rime.openccConvert("不屑", "ywz.json")
+        val ywz = Hkrime.openccConvert("不屑", "ywz.json")
         Log.i(tag, "ywz(不屑)=$ywz")
         assertTrue("ywz.json failed to load (conversion returned null)", ywz != null)
-        val lenth = Rime.openccConvert("qq", "lenth.json")
+        val lenth = Hkrime.openccConvert("qq", "lenth.json")
         Log.i(tag, "lenth(qq)=$lenth")
         assertTrue("lenth.json failed to load (conversion returned null)", lenth != null)
     }

@@ -44,7 +44,7 @@ class TrimeApplication : Application() {
             // 進程標記供性能門禁隔離當前進程的按鍵延遲樣本。
             Timber.i("perfgate: process-start t=%d", System.currentTimeMillis())
             runCatching { com.hazukieq.hkrime.util.LogFileTree.flushNow() }
-            // UI 先行：任何模式下都不在 Application.onCreate 提前預載 TwelveKeyPreedit / Rime / NeuralLM，
+            // UI 先行：任何模式下都不在 Application.onCreate 提前預載 TwelveKeyPreedit / Hkrime / NeuralLM，
             // 避免首幀鍵盤繪製期間搶佔大核與磁盤 I/O；統一由 Trime 在首幀落地後觸發。
             // 把本進程啟動前後的 logcat 也抓一段寫進文件（release 包同樣有效）。
             Thread {

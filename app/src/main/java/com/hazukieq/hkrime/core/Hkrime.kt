@@ -21,6 +21,7 @@ package com.hazukieq.hkrime.core
 import android.content.Context
 import android.os.Looper
 import com.hazukieq.hkrime.core.multikey.PreeditPresentation
+import com.hazukieq.hkrime.core.nativeengine.HkCoreEngineAdapter
 import com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit
 import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.data.opencc.OpenccModule
@@ -33,14 +34,14 @@ import timber.log.Timber
 /**
  * librime JNI 門面與線程安全會話 API。
  *
- * 配置緩存/布局解析見 [RimeSchemaMeta]；啟動維護/事件路由見 [RimeLifecycle]。
- * 注意：6 個嵌套 JNI 結構體與 60 個 `@JvmStatic external fun` 及 `handleRimeNotification`
+ * 配置緩存/布局解析見 [HkrimeSchemaMeta]；啟動維護/事件路由見 [HkrimeLifecycle]。
+ * 注意：6 個嵌套 JNI 結構體與 60 個 `@JvmStatic external fun` 及 `handleNotification`
  * 的類名、字段名、簽名均與 `rime-jni/glue/jni-utils.h` 嚴格綁定，修改須同步 C++。
  */
-object Rime {
+object Hkrime {
 
-    /** Rime 編碼區（C++ JNI 反射目標：`Rime$RimeComposition`） */
-    class RimeComposition {
+    /** Hkrime 編碼區（C++ JNI 反射目標：`Hkrime$HkrimeComposition`） */
+    class HkrimeComposition {
         @JvmField var length: Int = 0
         @JvmField var cursor_pos: Int = 0
         @JvmField var sel_start: Int = 0
@@ -74,7 +75,7 @@ object Rime {
                 return String(b, 0, safeUtf8Length(b, sel_end), StandardCharsets.UTF_8).length
             }
 
-        internal fun copy(): RimeComposition = RimeComposition().also { c ->
+        internal fun copy(): HkrimeComposition = HkrimeComposition().also { c ->
             c.length = length
             c.cursor_pos = cursor_pos
             c.sel_start = sel_start
@@ -103,45 +104,45 @@ object Rime {
         }
     }
 
-    /** Rime 候選項（C++ JNI 反射目標：`Rime$RimeCandidate`） */
-    class RimeCandidate {
+    /** Hkrime 候選項（C++ JNI 反射目標：`Hkrime$HkrimeCandidate`） */
+    class HkrimeCandidate {
         @JvmField var text: String? = null
         @JvmField var comment: String? = null
         @JvmField var opencc_modified: Boolean = false
     }
 
-    /** Rime 候選區（C++ JNI 反射目標：`Rime$RimeMenu`） */
-    class RimeMenu {
+    /** Hkrime 候選區（C++ JNI 反射目標：`Hkrime$HkrimeMenu`） */
+    class HkrimeMenu {
         @JvmField var page_size: Int = 0
         @JvmField var page_no: Int = 0
         @JvmField var is_last_page: Boolean = false
         @JvmField var highlighted_candidate_index: Int = 0
         @JvmField var num_candidates: Int = 0
-        @JvmField var candidates: Array<RimeCandidate>? = null
+        @JvmField var candidates: Array<HkrimeCandidate>? = null
         @JvmField var select_keys: String? = null
     }
 
-    /** Rime 上屏字符串（C++ JNI 反射目標：`Rime$RimeCommit`） */
-    class RimeCommit {
+    /** Hkrime 上屏字符串（C++ JNI 反射目標：`Hkrime$HkrimeCommit`） */
+    class HkrimeCommit {
         @JvmField var data_size: Int = 0
         @JvmField var text: String? = null
     }
 
-    /** Rime 環境（C++ JNI 反射目標：`Rime$RimeContext`） */
-    class RimeContext {
+    /** Hkrime 環境（C++ JNI 反射目標：`Hkrime$HkrimeContext`） */
+    class HkrimeContext {
         @JvmField var data_size: Int = 0
-        @JvmField var composition: RimeComposition? = null
-        @JvmField var menu: RimeMenu? = null
+        @JvmField var composition: HkrimeComposition? = null
+        @JvmField var menu: HkrimeMenu? = null
         @JvmField var commit_text_preview: String? = null
         @JvmField var select_labels: Array<String>? = null
 
         fun size(): Int = menu?.num_candidates ?: 0
 
-        fun getCandidates(): Array<RimeCandidate>? = if (size() == 0) null else menu?.candidates
+        fun getCandidates(): Array<HkrimeCandidate>? = if (size() == 0) null else menu?.candidates
     }
 
-    /** Rime 狀態（C++ JNI 反射目標：`Rime$RimeStatus`） */
-    class RimeStatus {
+    /** Hkrime 狀態（C++ JNI 反射目標：`Hkrime$HkrimeStatus`） */
+    class HkrimeStatus {
         @JvmField var data_size: Int = 0
         @JvmField var schema_id: String? = null
         @JvmField var schema_name: String? = null
@@ -154,26 +155,26 @@ object Rime {
         @JvmField var is_ascii_punct: Boolean = false
     }
 
-    /** Rime 方案開關表 */
-    class RimeSchema(schemaId: String) {
+    /** Hkrime 方案開關表 */
+    class HkrimeSchema(schemaId: String) {
         var schema: MutableMap<String, Any?> = HashMap()
         var switches: MutableList<MutableMap<String, Any?>> = ArrayList()
 
         init {
-            Timber.d("RimeSchema() start")
+            Timber.d("HkrimeSchema() start")
             val schemaObj = getSchemaValueCached(schemaId, "schema")
             @Suppress("UNCHECKED_CAST")
             if (schemaObj is MutableMap<*, *>) {
-                Timber.d("RimeSchema() switch")
+                Timber.d("HkrimeSchema() switch")
                 schema = schemaObj as MutableMap<String, Any?>
                 val swObj = getSchemaValueCached(schemaId, "switches")
                 if (swObj is List<*>) {
                     switches = ArrayList(swObj as List<MutableMap<String, Any?>>)
                     check()
-                    Timber.d("RimeSchema() menu")
+                    Timber.d("HkrimeSchema() menu")
                     val menuObj = getSchemaValueCached(schemaId, "menu")
                     if (menuObj is Map<*, *>) {
-                        Timber.d("RimeSchema() menu.page_size=%s", menuObj["page_size"])
+                        Timber.d("HkrimeSchema() menu.page_size=%s", menuObj["page_size"])
                     }
                 }
             }
@@ -184,13 +185,13 @@ object Rime {
             switches.removeAll { !it.containsKey("states") }
         }
 
-        fun getCandidates(): Array<RimeCandidate>? {
+        fun getCandidates(): Array<HkrimeCandidate>? {
             if (switches.isEmpty()) return null
             return Array(switches.size) { i ->
                 val o = switches[i]
                 val states = o["states"] as? List<*>
                 val value = (o["value"] as? Int) ?: 0
-                RimeCandidate().apply {
+                HkrimeCandidate().apply {
                     text = states?.getOrNull(value)?.toString().orEmpty()
                     comment = if (o.containsKey("options")) {
                         ""
@@ -242,19 +243,14 @@ object Rime {
         }
     }
 
-    // 必須在任何 native 靜態欄位（如 META_SHIFT_ON）初始化之前載入動態庫。
-    init {
-        System.loadLibrary("rime_jni")
-    }
-
     @JvmField val ENGINE_LOCK: Any = Any()
 
-    @JvmField val META_SHIFT_ON: Int = get_modifier_by_name("Shift")
-    @JvmField val META_CTRL_ON: Int = get_modifier_by_name("Control")
-    @JvmField val META_ALT_ON: Int = get_modifier_by_name("Alt")
-    @JvmField val META_SYM_ON: Int = get_modifier_by_name("Super")
-    @JvmField val META_META_ON: Int = get_modifier_by_name("Meta")
-    @JvmField val META_RELEASE_ON: Int = get_modifier_by_name("Release")
+    @JvmField val META_SHIFT_ON: Int = HkCoreEngineAdapter.MOD_SHIFT
+    @JvmField val META_CTRL_ON: Int = HkCoreEngineAdapter.MOD_CTRL
+    @JvmField val META_ALT_ON: Int = HkCoreEngineAdapter.MOD_ALT
+    @JvmField val META_SYM_ON: Int = HkCoreEngineAdapter.MOD_SUPER
+    @JvmField val META_META_ON: Int = HkCoreEngineAdapter.MOD_ALT
+    @JvmField val META_RELEASE_ON: Int = HkCoreEngineAdapter.MOD_RELEASE
 
     @Volatile private var sActive: Boolean = false
     @Volatile private var sInitialized: Boolean = false
@@ -262,10 +258,10 @@ object Rime {
     @Volatile internal var isDeploying: Boolean = false
     @Volatile private var keyboardRebindPending: Boolean = false
 
-    @Volatile private var mCommit: RimeCommit = RimeCommit()
-    @Volatile private var mContext: RimeContext = RimeContext()
-    @Volatile private var mStatus: RimeStatus = RimeStatus()
-    @Volatile private var mSchema: RimeSchema? = null
+    @Volatile private var mCommit: HkrimeCommit = HkrimeCommit()
+    @Volatile private var mContext: HkrimeContext = HkrimeContext()
+    @Volatile private var mStatus: HkrimeStatus = HkrimeStatus()
+    @Volatile private var mSchema: HkrimeSchema? = null
     @Volatile private var mSchemaList: List<*>? = null
 
     private val mOnMessage: ThreadLocal<Boolean> = object : ThreadLocal<Boolean>() {
@@ -277,7 +273,7 @@ object Rime {
     internal fun setMaintenancePending(value: Boolean) { maintenancePending = value }
     internal fun setKeyboardRebindPending(value: Boolean) { keyboardRebindPending = value }
     internal fun setSchemaList(list: List<*>?) { mSchemaList = list }
-    internal fun setActiveSchema(schema: RimeSchema?) { mSchema = schema }
+    internal fun setActiveSchema(schema: HkrimeSchema?) { mSchema = schema }
 
     internal fun isEngineReady(): Boolean =
         !isDeploying && !maintenancePending && mSchema != null && mSchemaList != null
@@ -295,7 +291,7 @@ object Rime {
 
     @JvmStatic
     @JvmOverloads
-    fun get(context: Context?, full_check: Boolean = false): Rime {
+    fun get(context: Context?, full_check: Boolean = false): Hkrime {
         if (sInitialized && sActive) return this
         synchronized(ENGINE_LOCK) {
             if (!sActive) {
@@ -308,7 +304,7 @@ object Rime {
     }
 
     private fun initEngine(fullCheck: Boolean) {
-        RimeSchemaMeta.clearCache()
+        HkrimeSchemaMeta.clearCache()
         Timber.d("\t<TrimeInit>\tRime.initEngine\t")
         mOnMessage.set(false)
         val appPrefs = AppPrefs.defaultInstance()
@@ -321,20 +317,20 @@ object Rime {
         set_notification_handler()
         if (maintenancePending) {
             mSchemaList = emptyList<Any>()
-            Timber.w("Rime.init: maintenance pending, deferred session creation")
+            Timber.w("Hkrime.init: maintenance pending, deferred session creation")
             return
         }
         if (!find_session() && create_session() == 0) {
             Timber.wtf("Error creating rime session")
             return
         }
-        RimeLifecycle.initSchema()
+        HkrimeLifecycle.initSchema()
         Timber.d("\t<TrimeInit>\tRime.initEngine\tfinish")
     }
 
     @JvmStatic
     fun check(full_check: Boolean) {
-        RimeLifecycle.checkMaintenance(full_check)
+        HkrimeLifecycle.checkMaintenance(full_check)
     }
 
     @JvmStatic
@@ -346,10 +342,10 @@ object Rime {
 
     @JvmStatic
     fun destroy() {
-        RimeLifecycle.clearMainCallbacks()
+        HkrimeLifecycle.clearMainCallbacks()
         if (Looper.myLooper() == Looper.getMainLooper() && maintenancePending) {
-            Timber.w("Rime.destroy: maintenance still running, deferring destroy to RimeEngineExecutor")
-            RimeEngineExecutor.post { destroy() }
+            Timber.w("Hkrime.destroy: maintenance still running, deferring destroy to HkrimeEngineExecutor")
+            HkrimeEngineExecutor.post { destroy() }
             return
         }
         if (Looper.myLooper() != Looper.getMainLooper()) {
@@ -364,10 +360,10 @@ object Rime {
             com.hazukieq.hkrime.core.panel.NeuralLmReranker.activateSchema(null, false)
             mSchema = null
             mSchemaList = null
-            mContext = RimeContext()
-            mStatus = RimeStatus()
-            mCommit = RimeCommit()
-            RimeSchemaMeta.clearCache()
+            mContext = HkrimeContext()
+            mStatus = HkrimeStatus()
+            mCommit = HkrimeCommit()
+            HkrimeSchemaMeta.clearCache()
         }
     }
 
@@ -375,7 +371,7 @@ object Rime {
     fun syncGlobalSwitches() {
         synchronized(ENGINE_LOCK) {
             if (!isEngineReady()) return
-            RimeLifecycle.syncGlobalSwitchesLocked(getSchemaId())
+            HkrimeLifecycle.syncGlobalSwitchesLocked(getSchemaId())
             refreshStatus()
         }
     }
@@ -385,7 +381,7 @@ object Rime {
             val schema = mSchema
             if (schema == null || mSchemaList == null) return false
             schema.getValue()
-            val next = RimeStatus()
+            val next = HkrimeStatus()
             val ok = get_status(next)
             if (ok) mStatus = next
             return ok
@@ -429,7 +425,7 @@ object Rime {
     fun getRawPreedit(): String = mContext.composition?.preedit.orEmpty()
 
     @JvmStatic
-    fun getComposition(): RimeComposition? {
+    fun getComposition(): HkrimeComposition? {
         val ctx = mContext
         val composition = ctx.composition ?: return null
         val preedit = composition.preedit ?: return composition
@@ -437,7 +433,7 @@ object Rime {
             val cs = ctx.getCandidates()
             val engineText = cs?.firstOrNull()?.text
             val engineComment = cs?.firstOrNull()?.comment
-            val decoded = PreeditPresentation.render(preedit, RimeGetInput(), engineText, engineComment)
+            val decoded = PreeditPresentation.render(preedit, getInput(), engineText, engineComment)
             if (DiagLog.verbose) {
                 DiagLog.d("preedit", "raw=[$preedit] engine=[$engineText/$engineComment] decoded=[$decoded]")
             }
@@ -448,7 +444,7 @@ object Rime {
                 }
             }
         } else {
-            val rawInput = RimeGetInput()
+            val rawInput = getInput()
             if (rawInput.indexOf('\'') >= 0) {
                 val restored = TwelveKeyPreedit.restoreDelimiters(preedit, rawInput)
                 if (restored != preedit) {
@@ -480,7 +476,7 @@ object Rime {
     fun getCommit(): Boolean {
         synchronized(ENGINE_LOCK) {
             if (!isEngineReady()) return false
-            val next = RimeCommit()
+            val next = HkrimeCommit()
             val ok = get_commit(next)
             if (ok) mCommit = next
             return ok
@@ -490,7 +486,7 @@ object Rime {
     @JvmStatic
     fun getContexts() {
         synchronized(ENGINE_LOCK) {
-            val next = RimeContext()
+            val next = HkrimeContext()
             if (get_context(next)) mContext = next
             refreshStatus()
         }
@@ -549,6 +545,16 @@ object Rime {
     }
 
     @JvmStatic
+    fun confirmSpan(token: String, spanLen: Int): Boolean {
+        synchronized(ENGINE_LOCK) {
+            if (!isEngineReady() || token.isEmpty() || spanLen <= 0) return false
+            val ok = HkCoreEngineAdapter.confirmSpan(token, spanLen)
+            getContexts()
+            return ok
+        }
+    }
+
+    @JvmStatic
     fun setTokenInput(handles: String): Boolean {
         synchronized(ENGINE_LOCK) {
             if (!isEngineReady()) return false
@@ -590,10 +596,10 @@ object Rime {
 
     // ---- 候選操作 ----
 
-    @JvmStatic fun getCandidates(): Array<RimeCandidate>? = mContext.getCandidates()
+    @JvmStatic fun getCandidates(): Array<HkrimeCandidate>? = mContext.getCandidates()
 
     @JvmStatic
-    fun getCandidatesWithoutSwitch(): Array<RimeCandidate>? =
+    fun getCandidatesWithoutSwitch(): Array<HkrimeCandidate>? =
         if (isComposing()) mContext.getCandidates() else null
 
     @JvmStatic
@@ -657,11 +663,10 @@ object Rime {
 
     @JvmStatic
     fun candidatesSnapshot(maxCount: Int): List<Array<String>> {
-        val packed = synchronized(ENGINE_LOCK) {
+        synchronized(ENGINE_LOCK) {
             if (!isEngineReady()) return emptyList()
-            enumerate_candidates_packed(maxCount)
+            return HkCoreEngineAdapter.enumerateCandidatesRows(maxCount)
         }
-        return PackedCandidates.parse(packed)
     }
 
     // ---- 選項、屬性與編碼游標 ----
@@ -720,21 +725,21 @@ object Rime {
     }
 
     @JvmStatic
-    fun RimeGetInput(): String {
+    fun getInput(): String {
         synchronized(ENGINE_LOCK) {
             return get_input().orEmpty()
         }
     }
 
     @JvmStatic
-    fun getRimeCompositionSegments(): IntArray {
+    fun getCompositionSegmentsList(): IntArray {
         synchronized(ENGINE_LOCK) {
             return getCompositionSegments() ?: IntArray(0)
         }
     }
 
     @JvmStatic
-    fun RimeGetCaretPos(): Int {
+    fun getCaretPos(): Int {
         synchronized(ENGINE_LOCK) {
             if (!isEngineReady()) return 0
             return get_caret_pos()
@@ -742,7 +747,7 @@ object Rime {
     }
 
     @JvmStatic
-    fun RimeSetCaretPos(caret_pos: Int) {
+    fun setCaretPos(caret_pos: Int) {
         synchronized(ENGINE_LOCK) {
             if (!isEngineReady()) return
             set_caret_pos(caret_pos)
@@ -750,7 +755,7 @@ object Rime {
         }
     }
 
-    // ---- 方案與元數據（委託 RimeSchemaMeta） ----
+    // ---- 方案與元數據（委託 HkrimeSchemaMeta） ----
 
     @JvmStatic
     fun getSchemaId(): String {
@@ -760,22 +765,22 @@ object Rime {
         }
     }
 
-    @JvmStatic fun clearSchemaConfigCache() = RimeSchemaMeta.clearCache()
+    @JvmStatic fun clearSchemaConfigCache() = HkrimeSchemaMeta.clearCache()
     @JvmStatic fun getSchemaValueCached(schemaId: String?, key: String?): Any? =
-        RimeSchemaMeta.getSchemaValueCached(schemaId, key)
+        HkrimeSchemaMeta.getSchemaValueCached(schemaId, key)
     @JvmStatic fun getSchemaKeyboardType(schemaId: String?): String =
-        RimeSchemaMeta.getSchemaKeyboardType(schemaId)
+        HkrimeSchemaMeta.getSchemaKeyboardType(schemaId)
     @JvmStatic fun setActiveMultiKeyKeyboard(multiKey: Boolean?) {
-        RimeSchemaMeta.activeMultiKeyKeyboardOverride = multiKey
+        HkrimeSchemaMeta.activeMultiKeyKeyboardOverride = multiKey
     }
     @JvmStatic fun getSchemaCompatibleKeyboardTypes(schemaId: String?): List<String> =
-        RimeSchemaMeta.getSchemaCompatibleKeyboardTypes(schemaId)
+        HkrimeSchemaMeta.getSchemaCompatibleKeyboardTypes(schemaId)
     @JvmStatic fun isHardwareModeActive(): Boolean =
         HardwareKeyboardController.isHardwareModeEnabled()
-    @JvmStatic fun isMultiKeySpeller(): Boolean = RimeSchemaMeta.isMultiKeySpeller()
-    @JvmStatic fun isTwelveKeySchema(): Boolean = RimeSchemaMeta.isTwelveKeySchema()
+    @JvmStatic fun isMultiKeySpeller(): Boolean = HkrimeSchemaMeta.isMultiKeySpeller()
+    @JvmStatic fun isTwelveKeySchema(): Boolean = HkrimeSchemaMeta.isTwelveKeySchema()
     @JvmStatic fun applyHardwarePageSize(pageSize: Int) =
-        RimeSchemaMeta.applyHardwarePageSize(pageSize)
+        HkrimeSchemaMeta.applyHardwarePageSize(pageSize)
 
     @JvmStatic fun isEmpty(): Boolean = getSchemaId() == ".default"
 
@@ -808,7 +813,7 @@ object Rime {
         Timber.d("selectSchema() schema_id=%s", schema_id)
         val validation = SchemaSpecValidator.logAndCheckLoaded(schema_id)
         if (!validation.valid) {
-            RimeLifecycle.notifyRejectedSchema(validation.formatMessage())
+            HkrimeLifecycle.notifyRejectedSchema(validation.formatMessage())
             return false
         }
         synchronized(ENGINE_LOCK) {
@@ -841,117 +846,80 @@ object Rime {
 
     /** C++ JNI 回調入口（嚴禁改名或改參數簽名）：`(Ljava/lang/String;Ljava/lang/String;)V` */
     @JvmStatic
-    fun handleRimeNotification(message_type: String?, message_value: String?) {
+    fun handleNotification(message_type: String?, message_value: String?) {
         mOnMessage.set(true)
         try {
-            RimeLifecycle.dispatchNotification(message_type, message_value)
+            HkrimeLifecycle.dispatchNotification(message_type, message_value)
         } finally {
             mOnMessage.set(false)
         }
     }
 
-    // ---- 60 個 C++ JNI 原生方法聲明（與 librime_jni.so 導出符號嚴格 1:1 對應） ----
+    // ---- 由 HkCoreEngineAdapter (libhkrime_jni.so) 驅動的底層接口（零 librime 依賴） ----
 
-    // init
-    @JvmStatic external fun setup(shared_data_dir: String?, user_data_dir: String?)
-    @JvmStatic external fun set_notification_handler()
-
-    // entry and exit
-    @JvmStatic external fun initialize(shared_data_dir: String?, user_data_dir: String?)
-    @JvmStatic external fun finalize1()
-    @JvmStatic external fun start_maintenance(full_check: Boolean): Boolean
-    @JvmStatic external fun is_maintenance_mode(): Boolean
-    @JvmStatic external fun join_maintenance_thread()
-
-    // deployment
-    @JvmStatic external fun deploy_config_file(file_name: String?, version_key: String?): Boolean
-    @JvmStatic external fun sync_user_data(): Boolean
+    // init & lifecycle
+    @JvmStatic fun setup(@Suppress("UNUSED_PARAMETER") shared_data_dir: String?, @Suppress("UNUSED_PARAMETER") user_data_dir: String?) {}
+    @JvmStatic fun set_notification_handler() {}
+    @JvmStatic fun initialize(shared_data_dir: String?, user_data_dir: String?) {
+        HkCoreEngineAdapter.initialize(shared_data_dir, user_data_dir)
+    }
+    @JvmStatic fun finalize1() = HkCoreEngineAdapter.destroy()
+    @JvmStatic fun start_maintenance(full_check: Boolean): Boolean = HkCoreEngineAdapter.deploy(full_check)
+    @JvmStatic fun is_maintenance_mode(): Boolean = false
+    @JvmStatic fun join_maintenance_thread() {}
+    @JvmStatic fun sync_user_data(): Boolean = HkCoreEngineAdapter.flush()
 
     // session management
-    @JvmStatic external fun create_session(): Int
-    @JvmStatic external fun find_session(): Boolean
-    @JvmStatic external fun destroy_session(): Boolean
+    @JvmStatic fun create_session(): Int = if (HkCoreEngineAdapter.createSession()) 1 else 0
+    @JvmStatic fun find_session(): Boolean = HkCoreEngineAdapter.hasSession()
+    @JvmStatic fun destroy_session(): Boolean = HkCoreEngineAdapter.destroySession()
 
-    // input
-    @JvmStatic external fun process_key(keycode: Int, mask: Int): Boolean
-    @JvmStatic external fun commit_composition(): Boolean
-    @JvmStatic external fun clear_composition()
+    // input & output
+    @JvmStatic fun process_key(keycode: Int, mask: Int): Boolean = HkCoreEngineAdapter.processKey(keycode, mask)
+    @JvmStatic fun commit_composition(): Boolean = HkCoreEngineAdapter.commitComposition()
+    @JvmStatic fun clear_composition() = HkCoreEngineAdapter.clearComposition()
+    @JvmStatic fun get_commit(commit: HkrimeCommit?): Boolean = HkCoreEngineAdapter.consumeCommit(commit)
+    @JvmStatic fun get_context(context: HkrimeContext?): Boolean = HkCoreEngineAdapter.fillContext(context)
+    @JvmStatic fun get_status(status: HkrimeStatus?): Boolean = HkCoreEngineAdapter.fillStatus(status)
 
-    // output
-    @JvmStatic external fun get_commit(commit: RimeCommit?): Boolean
-    @JvmStatic external fun get_context(context: RimeContext?): Boolean
-    @JvmStatic external fun get_status(status: RimeStatus?): Boolean
+    // runtime options & schemas
+    @JvmStatic fun set_option(option: String?, value: Boolean) = HkCoreEngineAdapter.setOption(option, value)
+    @JvmStatic fun get_option(option: String?): Boolean = HkCoreEngineAdapter.getOption(option)
+    @JvmStatic fun set_property(prop: String?, value: String?) = HkCoreEngineAdapter.setProperty(prop, value)
+    @JvmStatic fun get_property(prop: String?): String? = HkCoreEngineAdapter.getProperty(prop)
+    @JvmStatic fun get_schema_list(): List<*>? = HkCoreEngineAdapter.selectedSchemas()
+    @JvmStatic fun get_current_schema(): String? = HkCoreEngineAdapter.currentSchema()
+    @JvmStatic fun select_schema(schema_id: String?): Boolean = HkCoreEngineAdapter.selectSchema(schema_id)
+    @JvmStatic fun schema_get_value(name: String?, key: String?): Any? = HkCoreEngineAdapter.schemaGetValue(name, key)
 
-    // runtime options
-    @JvmStatic external fun set_option(option: String?, value: Boolean)
-    @JvmStatic external fun get_option(option: String?): Boolean
-    @JvmStatic external fun set_property(prop: String?, value: String?)
-    @JvmStatic external fun get_property(prop: String?): String?
-    @JvmStatic external fun get_schema_list(): List<*>?
-    @JvmStatic external fun get_current_schema(): String?
-    @JvmStatic external fun select_schema(schema_id: String?): Boolean
+    // input inspection & multikey primitives
+    @JvmStatic fun simulate_key_sequence(key_sequence: String?): Boolean = HkCoreEngineAdapter.simulateKeySequence(key_sequence)
+    @JvmStatic fun get_input(): String? = HkCoreEngineAdapter.rawInput()
+    @JvmStatic fun get_caret_pos(): Int = HkCoreEngineAdapter.caretPos()
+    @JvmStatic fun set_caret_pos(@Suppress("UNUSED_PARAMETER") caret_pos: Int) {}
+    @JvmStatic fun getCompositionSegments(): IntArray? = IntArray(0)
+    @JvmStatic fun query_syllable_chars(syllable: String?, limit: Int): Array<String>? = HkCoreEngineAdapter.querySyllableChars(syllable, limit)
+    @JvmStatic fun push_token_key(tokens: Array<String>?): Boolean = HkCoreEngineAdapter.pushTokenKey(tokens)
+    @JvmStatic fun set_token_input(handles: String?): Boolean = HkCoreEngineAdapter.setTokenInput(handles)
+    @JvmStatic fun get_token_bindings(): String? = HkCoreEngineAdapter.tokenBindingsPacked()
+    @JvmStatic fun get_phonology_spec(): String? = HkCoreEngineAdapter.phonologySpecJson()
 
-    // configuration
-    @JvmStatic external fun schema_get_value(name: String?, key: String?): Any?
+    // candidate selection
+    @JvmStatic fun select_candidate(index: Int): Boolean = HkCoreEngineAdapter.selectCandidate(index)
+    @JvmStatic fun select_candidate_on_current_page(index: Int): Boolean = HkCoreEngineAdapter.selectCandidateOnCurrentPage(index)
+    @JvmStatic fun delete_candidate_on_current_page(@Suppress("UNUSED_PARAMETER") index: Int): Boolean = false
+    @JvmStatic fun get_librime_version(): String = "hkrime-core 2.0"
 
-    // testing & input inspection
-    @JvmStatic external fun simulate_key_sequence(key_sequence: String?): Boolean
-    @JvmStatic external fun get_input(): String?
-    @JvmStatic external fun get_caret_pos(): Int
-    @JvmStatic external fun getCompositionSegments(): IntArray?
-    @JvmStatic external fun enumerate_candidates_packed(maxCount: Int): String?
+    // module dirs & key_table
+    @JvmStatic fun get_shared_data_dir(): String? = HkCoreEngineAdapter.sharedDataDir()
+    @JvmStatic fun get_user_data_dir(): String? = HkCoreEngineAdapter.userDataDir()
+    @JvmStatic fun get_sync_dir(): String? = HkCoreEngineAdapter.syncDir()
+    @JvmStatic fun debug_enumerate_info(): String? = "hkrime-core"
+    @JvmStatic fun get_modifier_by_name(name: String?): Int = HkCoreEngineAdapter.modifierByName(name)
+    @JvmStatic fun get_keycode_by_name(name: String?): Int = HkCoreEngineAdapter.keycodeByName(name)
 
-    // learning & multikey primitives
-    @JvmStatic external fun learn_phrase(text: String?, readings: String?): Boolean
-    @JvmStatic external fun record_bigram_sequence(words: Array<String>?): Boolean
-    @JvmStatic external fun query_bigram_count(prev: String?, next: String?): Int
-    @JvmStatic external fun query_syllable_chars(syllable: String?, limit: Int): Array<String>?
-    @JvmStatic external fun push_token_key(tokens: Array<String>?): Boolean
-    @JvmStatic external fun set_token_input(handles: String?): Boolean
-    @JvmStatic external fun get_token_bindings(): String?
-    @JvmStatic external fun get_phonology_spec(): String?
-
-    // neural LM reranker
-    @JvmStatic external fun neural_lm_load(modelPath: String?): Boolean
-    @JvmStatic external fun neural_lm_record_commit(langId: Int, prefix: String?, committedWord: String?)
-    @JvmStatic external fun neural_lm_record_correction(
-        langId: Int,
-        prefix: String?,
-        winner: String?,
-        loser: String?,
-        strength: Float,
-    )
-    @JvmStatic external fun neural_lm_score_candidates(
-        langId: Int,
-        prefix: String?,
-        candidates: Array<String>?,
-        matchTypes: IntArray?,
-        isUserFlags: IntArray?,
-        keyAmbiguity: Float,
-    ): FloatArray?
-
-    @JvmStatic external fun set_caret_pos(caret_pos: Int)
-    @JvmStatic external fun select_candidate(index: Int): Boolean
-    @JvmStatic external fun select_candidate_on_current_page(index: Int): Boolean
-    @JvmStatic external fun delete_candidate_on_current_page(index: Int): Boolean
-    @JvmStatic external fun get_librime_version(): String
-
-    // module dirs
-    @JvmStatic external fun get_shared_data_dir(): String?
-    @JvmStatic external fun get_user_data_dir(): String?
-    @JvmStatic external fun get_sync_dir(): String?
-    @JvmStatic external fun debug_enumerate_info(): String?
-
-    // key_table
-    @JvmStatic external fun get_modifier_by_name(name: String?): Int
-    @JvmStatic external fun get_keycode_by_name(name: String?): Int
-
-    // customize setting
-    @JvmStatic external fun get_available_schema_list(): List<Map<String?, String?>>
-    @JvmStatic external fun get_selected_schema_list(): List<Map<String?, String?>>
-    @JvmStatic external fun select_schemas(schema_id_list: Array<String>?): Boolean
-
-    // opencc
-    @JvmStatic external fun get_opencc_version(): String
-    @JvmStatic external fun opencc_convert(line: String?, name: String?): String?
+    // schema selection
+    @JvmStatic fun get_available_schema_list(): List<Map<String?, String?>> = HkCoreEngineAdapter.listSchemas()
+    @JvmStatic fun get_selected_schema_list(): List<Map<String?, String?>> = HkCoreEngineAdapter.selectedSchemas()
+    @JvmStatic fun select_schemas(schema_id_list: Array<String>?): Boolean = HkCoreEngineAdapter.setSelectedSchemas(schema_id_list)
 }

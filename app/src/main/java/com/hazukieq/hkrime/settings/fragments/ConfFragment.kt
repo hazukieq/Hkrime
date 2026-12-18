@@ -9,7 +9,7 @@ import androidx.preference.PreferenceFragmentCompat
 import com.hazukieq.hkrime.R
 import com.hazukieq.hkrime.settings.components.ResetAssetsDialog
 import com.hazukieq.hkrime.settings.tunePreferenceList
-import com.hazukieq.hkrime.util.RimeUtils
+import com.hazukieq.hkrime.util.HkrimeUtils
 import com.hazukieq.hkrime.util.createLoadingDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
@@ -40,7 +40,7 @@ class ConfFragment : PreferenceFragmentCompat(), CoroutineScope by MainScope() {
                 val progressDialog = createLoadingDialog(requireContext(), R.string.sync_progress)
                 launch {
                     try {
-                        RimeUtils.sync(requireContext())
+                        HkrimeUtils.sync(requireContext())
                     } catch (ex: Exception) {
                         Timber.e(ex, "Sync Exception")
                     } finally {

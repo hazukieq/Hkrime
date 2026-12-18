@@ -22,9 +22,9 @@ import android.content.Context
 import com.hazukieq.hkrime.BuildConfig
 import android.content.Intent
 import android.content.IntentFilter
-import com.hazukieq.hkrime.core.Rime
-import com.hazukieq.hkrime.util.RimeUtils.deploy
-import com.hazukieq.hkrime.util.RimeUtils.sync
+import com.hazukieq.hkrime.core.Hkrime
+import com.hazukieq.hkrime.util.HkrimeUtils.deploy
+import com.hazukieq.hkrime.util.HkrimeUtils.sync
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
@@ -70,7 +70,7 @@ class IntentReceiver : BroadcastReceiver(), CoroutineScope by MainScope() {
                 // 測試/性能門禁：adb shell am broadcast -a com.hazukieq.hkrime.debug.perfgate
                 com.hazukieq.hkrime.core.twelvekey.PerfGate.run()
             }
-            Intent.ACTION_SHUTDOWN -> Rime.destroy()
+            Intent.ACTION_SHUTDOWN -> Hkrime.destroy()
             else -> return
         }
     }

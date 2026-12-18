@@ -14,7 +14,7 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import android.view.View
 import com.hazukieq.hkrime.R
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.ime.core.Trime
 import com.hazukieq.hkrime.ime.dialog.ModernListDialog
@@ -70,7 +70,7 @@ class KeyboardFragment :
             AppPrefs.Keyboard.ONCT_FUZZY_N_NG,
             AppPrefs.Keyboard.ONCT_CORRECTIONS,
             AppPrefs.Keyboard.ONCT_CUSTOM_RULES -> {
-                Rime.syncGlobalSwitches()
+                Hkrime.syncGlobalSwitches()
                 trime?.resetCandidate()
                 refreshOnctCustomRulesSummary()
             }

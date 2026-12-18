@@ -1,7 +1,7 @@
 package com.hazukieq.hkrime.core.multikey
 
-import com.hazukieq.hkrime.core.Rime
-import com.hazukieq.hkrime.core.RimeEngineExecutor
+import com.hazukieq.hkrime.core.Hkrime
+import com.hazukieq.hkrime.core.HkrimeEngineExecutor
 import com.hazukieq.hkrime.core.panel.EngineLocalState
 import com.hazukieq.hkrime.core.panel.PanelSnapshot
 import com.hazukieq.hkrime.core.panel.PanelSnapshotCommon
@@ -69,7 +69,7 @@ class MultiKeyController(
         pendingRestore = null
         val (code, confirmed) = pending
         val constraint = PhoneticSelection.constraint(confirmed)
-        Rime.setProperty(InitialDisambiguation.PROPERTY, constraint)
+        Hkrime.setProperty(InitialDisambiguation.PROPERTY, constraint)
         replayEngineCodeLocked(code, hakka12KeyHooks)
     }
 
@@ -146,7 +146,7 @@ class MultiKeyController(
     fun refresh(immediate: Boolean = false, full: Boolean = false, loadAll: Boolean = false) {
         val gen = ++generation
         refreshJob?.cancel()
-        refreshJob = scope.launch(RimeEngineExecutor.dispatcher) {
+        refreshJob = scope.launch(HkrimeEngineExecutor.dispatcher) {
             if (!immediate) delay(DEBOUNCE_MS)
             val activeAtStart = MultiKeyProfile.active
             // 只有客語 12 鍵才等待客語詞典索引就緒；9 鍵拼音與動態多鍵零等待、零觸達客語字表。
@@ -167,8 +167,8 @@ class MultiKeyController(
                         val profile = MultiKeyProfile.active
                         val confirmed = phonetics
                         val constraint = PhoneticSelection.constraint(confirmed)
-                        if (Rime.getProperty(InitialDisambiguation.PROPERTY).orEmpty() != constraint) {
-                            Rime.setProperty(InitialDisambiguation.PROPERTY, constraint)
+                        if (Hkrime.getProperty(InitialDisambiguation.PROPERTY).orEmpty() != constraint) {
+                            Hkrime.setProperty(InitialDisambiguation.PROPERTY, constraint)
                         }
                         val local = EngineLocalState.read()
                         if (local.isEmpty) {
@@ -199,8 +199,8 @@ class MultiKeyController(
                                     limit >= PanelTuning.CONFIRM_RECOMMEND_LIMIT &&
                                     limit < PanelTuning.CONFIRM_ALL_LIMIT
                                 val fetchLimit = if (probeMore) limit + 1 else limit
-                                offLockRaw = runCatching { Rime.candidatesSnapshot(fetchLimit) }.getOrNull()
-                                offLockPrefix = runCatching { Rime.getCompositionPrefix() }.getOrDefault("")
+                                offLockRaw = runCatching { Hkrime.candidatesSnapshot(fetchLimit) }.getOrNull()
+                                offLockPrefix = runCatching { Hkrime.getCompositionPrefix() }.getOrDefault("")
                                 offLockLimit = limit
                                 offLockConfirmed = confirmed
                                 offLockProfile = profile
@@ -309,14 +309,14 @@ class MultiKeyController(
         fallbackRetryJob = scope.launch {
             delay(FALLBACK_RETRY_MS)
             if (gen != generation) return@launch
-            if (!Rime.isComposing()) return@launch
+            if (!Hkrime.isComposing()) return@launch
             refresh(immediate = true)
         }
     }
 
     companion object {
         private const val BAR_CANDIDATES = PanelTuning.BAR_CANDIDATES
-        val ENGINE_LOCK: Any = Rime.ENGINE_LOCK
+        val ENGINE_LOCK: Any = Hkrime.ENGINE_LOCK
         private const val CACHE_CAPACITY = 8
         private const val FALLBACK_RETRY_MS = 90L
         private const val MAX_FALLBACK_RETRIES = 3
@@ -341,11 +341,11 @@ class MultiKeyController(
             if (hiddenAt <= 0L || (now - hiddenAt) < IDLE_WARMUP_THRESHOLD_MS) return
             if ((now - lastWarmupMs) < IDLE_WARMUP_THRESHOLD_MS) return
             lastWarmupMs = now
-            RimeEngineExecutor.post {
+            HkrimeEngineExecutor.post {
                 runCatching {
                     synchronized(ENGINE_LOCK) {
-                        if (!Rime.isComposing()) {
-                            Rime.query_syllable_chars("a", 1)
+                        if (!Hkrime.isComposing()) {
+                            Hkrime.query_syllable_chars("a", 1)
                         }
                     }
                 }
@@ -354,17 +354,17 @@ class MultiKeyController(
 
         /** 在 ENGINE_LOCK 內按當前 speller 類型（Token-Set 句柄 / 傳統鍵碼）重放待選原碼。 */
         fun replayEngineCodeLocked(code: String, hakkaHooks: Hakka12KeyHooks? = null) {
-            if (Rime.isMultiKeySpeller() || MultiKeyTokenBindings.isActive()) {
-                if (code.isEmpty()) Rime.clearComposition() else Rime.setTokenInput(code)
-                val bindings = Rime.getTokenBindings()
+            if (Hkrime.isMultiKeySpeller() || MultiKeyTokenBindings.isActive()) {
+                if (code.isEmpty()) Hkrime.clearComposition() else Hkrime.setTokenInput(code)
+                val bindings = Hkrime.getTokenBindings()
                 MultiKeyTokenBindings.update(bindings)
                 if (MultiKeyProfile.active == MultiKeyProfile.Hakka12Key) {
                     hakkaHooks?.syncTokenBindings(bindings)
                 }
             } else {
-                Rime.clearComposition()
-                if (code.isNotEmpty()) Rime.onText(code)
-                Rime.getContexts()
+                Hkrime.clearComposition()
+                if (code.isNotEmpty()) Hkrime.onText(code)
+                Hkrime.getContexts()
             }
         }
     }

@@ -4,11 +4,11 @@ import android.app.Dialog
 import android.content.Context
 import com.blankj.utilcode.util.ToastUtils
 import com.hazukieq.hkrime.R
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.data.AppPrefs
 import com.hazukieq.hkrime.data.Config
 import com.hazukieq.hkrime.ime.core.Trime
-import com.hazukieq.hkrime.util.RimeUtils
+import com.hazukieq.hkrime.util.HkrimeUtils
 import com.hazukieq.hkrime.util.SchemaSpecValidator
 import com.hazukieq.hkrime.util.createLoadingDialog
 import kotlinx.coroutines.CoroutineScope
@@ -56,11 +56,11 @@ class SchemaPickerDialog(
     }
 
     /**
-     * 讀方案列表前先初始化 Rime 的實際資料目錄，避免未初始化 deployer 的空路徑。
+     * 讀方案列表前先初始化 Hkrime 的實際資料目錄，避免未初始化 deployer 的空路徑。
      */
     private fun availableSchemaList(): List<Map<String?, String?>> = runCatching {
-        Rime.get(context, false)
-        Rime.get_available_schema_list()
+        Hkrime.get(context, false)
+        Hkrime.get_available_schema_list()
     }.getOrElse {
         Timber.w(it, "SchemaPickerDialog: get_available_schema_list failed")
         emptyList()
@@ -113,7 +113,7 @@ class SchemaPickerDialog(
             if (schemaMapList.isNullOrEmpty()) return
         }
         schemaMapList!!.sortedWith(SortByName())
-        val selectedSchemas = Rime.get_selected_schema_list()
+        val selectedSchemas = Hkrime.get_selected_schema_list()
         val selectedIds = ArrayList<String>()
         schemaMapList!!.size.let {
             schemaNames = arrayOfNulls(it)
@@ -160,8 +160,8 @@ class SchemaPickerDialog(
         }
         if (validIds.isNotEmpty()) {
             val schemaIdList = validIds.toTypedArray()
-            Rime.select_schemas(schemaIdList)
-            RimeUtils.deploy(context)
+            Hkrime.select_schemas(schemaIdList)
+            HkrimeUtils.deploy(context)
             // 部署後方案清單可能變了（當前方案被停用時引擎會回退到清單第一項），
             // 但輸入法的鍵盤/候選 UI 不會自己跟著換：這裡補一次重綁。
             // 與 SchemaEvent 通知走同一個入口（initKeyboard = reset + bind + updateComposing）。

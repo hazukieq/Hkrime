@@ -2,7 +2,7 @@ package com.hazukieq.hkrime.core.panel
 
 import com.hazukieq.hkrime.core.multikey.MultiKeyProfile
 
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.core.multikey.InitialDisambiguation
 import com.hazukieq.hkrime.core.multikey.PhoneticSelection
 
@@ -49,18 +49,18 @@ data class EngineLocalState(
     companion object {
         /** 只讀引擎 input / segments / remaining，不做候選枚舉；調用方需持 ENGINE_LOCK。 */
         fun read(): EngineLocalState {
-            val input = runCatching { Rime.RimeGetInput() }.getOrNull().orEmpty()
-            if (input.isEmpty() || !runCatching { Rime.isComposing() }.getOrDefault(false)) {
+            val input = runCatching { Hkrime.getInput() }.getOrNull().orEmpty()
+            if (input.isEmpty() || !runCatching { Hkrime.isComposing() }.getOrDefault(false)) {
                 return EngineLocalState("", 0, "", "")
             }
-            val segs = runCatching { Rime.getRimeCompositionSegments() }.getOrNull() ?: IntArray(0)
+            val segs = runCatching { Hkrime.getCompositionSegmentsList() }.getOrNull() ?: IntArray(0)
             val consumedEnd = consumedEndOf(segs, input)
             return EngineLocalState(
                 input = input,
                 consumedEnd = consumedEnd,
                 remaining = remainingOf(input, consumedEnd),
                 segmentsKey = segs.joinToString(","),
-                rawPreedit = Rime.getRawPreedit().orEmpty(),
+                rawPreedit = Hkrime.getRawPreedit().orEmpty(),
             )
         }
 

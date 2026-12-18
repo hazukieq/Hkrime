@@ -90,3 +90,7 @@
     void *(**On*Event);
     void *(**On*Listener);
     }
+
+# Keep hkrime-core JNI bridge and SoA snapshot constructor
+-keep class com.hazukieq.hkrime.core.nativeengine.HkCoreNative { *; }
+-keep class com.hazukieq.hkrime.core.nativeengine.HkSnapshotData { *; }

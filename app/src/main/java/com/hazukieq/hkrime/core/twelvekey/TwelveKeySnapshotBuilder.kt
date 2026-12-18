@@ -19,7 +19,7 @@ import com.hazukieq.hkrime.core.panel.TwelveKeySnapshot
 
 import com.hazukieq.hkrime.util.DiagLog
 import com.hazukieq.hkrime.BuildConfig
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.core.panel.EngineLocalState
 import timber.log.Timber
 
@@ -115,7 +115,7 @@ object TwelveKeySnapshotBuilder {
         } else {
             __enumStartNs = System.nanoTime()
             val fetchLimit = if (probeMore) maxCandidates + 1 else maxCandidates
-            val snapshot = preFetchedSnapshot ?: runCatching { Rime.candidatesSnapshot(fetchLimit) }.getOrNull()
+            val snapshot = preFetchedSnapshot ?: runCatching { Hkrime.candidatesSnapshot(fetchLimit) }.getOrNull()
             __enumMs = (System.nanoTime() - __enumStartNs) / 1_000_000
             if (__enumMs >= 8) DiagLog.d("perf", "enum=${__enumMs}ms code=$input n=${snapshot?.size ?: -1}")
 
@@ -211,13 +211,13 @@ object TwelveKeySnapshotBuilder {
         val previewText = barWithPrefix.firstOrNull { it.text.isNotEmpty() }?.text ?: ""
         // 已選前綴（librime context 裡尚未 commit 的字）+ 第一條候選 = 嵌入式預覽全文
         // App 側暫存的字（兜底逐段選字）也要算進嵌入式預覽，否則選中的字在輸入框裡看不到。
-        val inlineText = (preFetchedInlinePrefix ?: runCatching { Rime.getCompositionPrefix() }.getOrDefault("")) + previewText
+        val inlineText = (preFetchedInlinePrefix ?: runCatching { Hkrime.getCompositionPrefix() }.getOrDefault("")) + previewText
         // 兜底按引擎和字典候選是否可用判斷，不能把面板關閉的空 groups 當成無候選。
         val fallback = if (shouldShowFallback(barWithPrefix.size, remaining)) {
             val raw = remaining.takeLast(MAX_FALLBACK_CODE)
-            val dbg = runCatching { Rime.debug_enumerate_info() }.getOrElse { "n/a(${it.javaClass.simpleName})" }
+            val dbg = runCatching { Hkrime.debug_enumerate_info() }.getOrElse { "n/a(${it.javaClass.simpleName})" }
             Timber.i("twelvekey: fallback remaining=%s flat=%d composing=%b %s",
-                remaining, flat.size, runCatching { Rime.isComposing() }.getOrDefault(false), dbg)
+                remaining, flat.size, runCatching { Hkrime.isComposing() }.getOrDefault(false), dbg)
             Fallback(rawCode = raw, letters = if (mapFallbackLetters) toLetters(raw) else raw)
         } else {
             null
@@ -340,7 +340,7 @@ object TwelveKeySnapshotBuilder {
             groups = groups, fallback = null, degradedToSinglePage = degraded,
             barEntries = bar, recommend = recommend,
             previewText = preview,
-            inlineText = runCatching { Rime.getCompositionPrefix() }.getOrDefault("") + preview,
+            inlineText = runCatching { Hkrime.getCompositionPrefix() }.getOrDefault("") + preview,
             contextKey = local.contextKey, rawPreedit = local.rawPreedit,
             initialChoices = letters,
             initial = selectedLetter(code, phonetics),
@@ -503,8 +503,8 @@ object TwelveKeySnapshotBuilder {
                 emptyList()
             } else {
                 runCatching {
-                    synchronized(Rime.ENGINE_LOCK) {
-                        Rime.query_syllable_chars(syllable, perSyllableLimit)?.toList()
+                    synchronized(Hkrime.ENGINE_LOCK) {
+                        Hkrime.query_syllable_chars(syllable, perSyllableLimit)?.toList()
                     }
                 }.getOrNull().orEmpty()
             }
@@ -628,7 +628,7 @@ object TwelveKeySnapshotBuilder {
      * 已選/已確認（status>=2）段的最大 end，使用 raw input 的 UTF-8 字節偏移。
      */
     fun consumedEnd(input: String): Int {
-        val segs = runCatching { Rime.getRimeCompositionSegments() }.getOrNull() ?: return 0
+        val segs = runCatching { Hkrime.getCompositionSegmentsList() }.getOrNull() ?: return 0
         return consumedEndOf(segs, input)
     }
 
@@ -676,7 +676,7 @@ object TwelveKeySnapshotBuilder {
     }
 
     private fun singlePageFallback(): List<Pair<String, String>> {
-        val page = runCatching { Rime.getCandidatesWithoutSwitch() }.getOrNull() ?: return emptyList()
+        val page = runCatching { Hkrime.getCandidatesWithoutSwitch() }.getOrNull() ?: return emptyList()
         return page.map { (it.text ?: "") to (it.comment ?: "") }
     }
 

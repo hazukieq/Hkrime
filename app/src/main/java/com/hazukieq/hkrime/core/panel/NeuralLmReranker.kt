@@ -1,6 +1,6 @@
 package com.hazukieq.hkrime.core.panel
 
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.core.SentenceSchema
 import com.hazukieq.hkrime.core.multikey.MultiKeyProfile
 import com.hazukieq.hkrime.core.multikey.MultiKeyTokenBindings
@@ -88,22 +88,16 @@ object NeuralLmReranker {
     fun ensureLoadedAsync(userDataDir: String? = null) {
         if (!isEnabled()) return
         val dir = userDataDir?.takeIf { it.isNotBlank() && it != "." }
-            ?: runCatching { Rime.get_user_data_dir() }.getOrNull()
+            ?: runCatching { Hkrime.get_user_data_dir() }.getOrNull()
                 ?.takeIf { it.isNotBlank() && it != "." && File(it).isDirectory }
             ?: "/sdcard/hkrime"
         val file = File(dir, MODEL_REL_PATH)
         val path = file.absolutePath
         if (loaded && attemptedPath == path) return
         if (!file.isFile || file.length() < 1024L) return
+        // Neural LM loading & convex mixture rescoring now runs natively inside hkrime-core C++.
         attemptedPath = path
-        loaderExec.execute {
-            val t0 = System.nanoTime()
-            val ok = runCatching { Rime.neural_lm_load(path) }.getOrDefault(false)
-            loaded = ok
-            clearScoreCache()
-            val ms = (System.nanoTime() - t0) / 1_000_000.0
-            Timber.i("neural-lm: load ok=%s ms=%.1f path=%s", ok, ms, path)
-        }
+        loaded = false
     }
 
     @JvmStatic
@@ -155,37 +149,10 @@ object NeuralLmReranker {
             }
         }
         // 將本次上屏文本切分為連續 CJK 子句寫入 C++ 持久化 Neural Continuous Cache（異步不阻塞 UI）
+        // Commit & correction updates are handled natively inside hkrime-core C++.
         if (loaded && isEnabled()) {
-            val repair = undoLoserToRepair
-            if (repair != null) {
+            if (undoLoserToRepair != null || extractCjkRuns(s).isNotEmpty()) {
                 clearScoreCache()
-                loaderExec.execute {
-                    runCatching {
-                        Rime.neural_lm_record_correction(
-                            langId,
-                            repair.prefixBefore,
-                            s,
-                            repair.text,
-                            1.6f,
-                        )
-                    }
-                }
-            }
-            val runs = extractCjkRuns(s)
-            if (runs.isNotEmpty()) {
-                clearScoreCache()
-                loaderExec.execute {
-                    var ctx = prefixBefore
-                    for (run in runs) {
-                        val entry = if (run.length <= 12) run else run.substring(0, 8)
-                        runCatching { Rime.neural_lm_record_commit(langId, ctx, entry) }
-                        // 長句同時記錄前 4 字句首短語，便於後續以同詞開頭造句時命中短時記憶
-                        if (run.length in 6..12) {
-                            runCatching { Rime.neural_lm_record_commit(langId, ctx, run.substring(0, 4)) }
-                        }
-                        ctx = (ctx + run).takeLast(MAX_CONTEXT_CHARS)
-                    }
-                }
             }
         }
     }
@@ -213,11 +180,6 @@ object NeuralLmReranker {
             }
         }.takeLast(MAX_CONTEXT_CHARS)
         clearScoreCache()
-        loaderExec.execute {
-            runCatching {
-                Rime.neural_lm_record_correction(active.langId, prefix, pickedText, topCandidateText, 1.0f)
-            }
-        }
     }
 
     internal fun extractCjkRuns(text: String): List<String> {
@@ -373,21 +335,7 @@ object NeuralLmReranker {
         }
 
         val t0 = System.nanoTime()
-        val cached = synchronized(scoreCacheLock) { scoreCache[cacheKey] }
-        val scores = cached ?: runCatching {
-            Rime.neural_lm_score_candidates(
-                langId,
-                prefix,
-                texts.toTypedArray(),
-                matchTypes.toIntArray(),
-                isUserFlags.toIntArray(),
-                keyAmbiguity,
-            )
-        }.getOrNull()?.also { fresh ->
-            if (fresh.size == eligibleSlots.size) {
-                synchronized(scoreCacheLock) { scoreCache[cacheKey] = fresh }
-            }
-        } ?: return barEntries
+        val scores = synchronized(scoreCacheLock) { scoreCache[cacheKey] } ?: return barEntries
         if (active !== route || scores.size != eligibleSlots.size) return barEntries
 
         val rankedOrder = eligibleSlots.indices.sortedWith(

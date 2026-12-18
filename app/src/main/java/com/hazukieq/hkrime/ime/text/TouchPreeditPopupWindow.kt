@@ -17,7 +17,7 @@ import android.view.WindowManager
 import android.widget.PopupWindow
 import androidx.core.graphics.ColorUtils
 import com.blankj.utilcode.util.BarUtils
-import com.hazukieq.hkrime.core.Rime
+import com.hazukieq.hkrime.core.Hkrime
 import com.hazukieq.hkrime.core.multikey.PreeditPresentation
 import com.hazukieq.hkrime.data.Config
 import com.hazukieq.hkrime.data.KeyboardLayoutResolver
@@ -272,16 +272,16 @@ class TouchPreeditPopupWindow(private val appContext: Context) {
     }
 
     private fun buildLiveDisplayState(): TouchPreeditDisplayState {
-        val comp = Rime.getComposition() ?: return TouchPreeditDisplayState.EMPTY
-        val schemaId = Rime.getSchemaId()
+        val comp = Hkrime.getComposition() ?: return TouchPreeditDisplayState.EMPTY
+        val schemaId = Hkrime.getSchemaId()
         val raw = com.hazukieq.hkrime.core.panel.TableDisplayXlit.apply(schemaId, comp.text.orEmpty())
         if (raw.isEmpty()) return TouchPreeditDisplayState.EMPTY
         val caps = KeyboardLayoutResolver.capabilitiesOf(
-            Rime.getSchemaKeyboardType(schemaId),
+            Hkrime.getSchemaKeyboardType(schemaId),
         )
         val materialize = caps.materializePreeditFromCandidate && !caps.useTwelveKeySession
         val topComment = if (materialize) {
-            Rime.getCandidates()?.firstOrNull()?.comment
+            Hkrime.getCandidates()?.firstOrNull()?.comment
         } else {
             null
         }

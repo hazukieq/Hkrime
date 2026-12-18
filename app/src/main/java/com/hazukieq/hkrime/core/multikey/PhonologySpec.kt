@@ -1,7 +1,7 @@
 package com.hazukieq.hkrime.core.multikey
 
 /**
- * 當前方案由 librime 引擎編譯並經 JNI（`Rime.getPhonologySpecJson()`）導出的語音學規格。
+ * 當前方案由 librime 引擎編譯並經 JNI（`Hkrime.getPhonologySpecJson()`）導出的語音學規格。
  *
  * 術語邊界（單一事實源）：
  * - Schema 層（`phonology:`）只聲明語言學事實：`multigraphs`、`singles`、`zeroVowels`、

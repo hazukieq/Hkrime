@@ -293,7 +293,7 @@ class HardwareSymbolOverlay(
                 }
                 return true
             }
-            else -> return true // 打開期間吞掉其他按鍵，避免誤打進宿主或 Rime
+            else -> return true // 打開期間吞掉其他按鍵，避免誤打進宿主或 Hkrime
         }
     }
 
