@@ -232,6 +232,34 @@ sealed interface MultiKeyProfile {
 
         private val maxSyllableLen: Int = syllables.maxOf { it.length }
 
+        private val mandarinSyllableWeights: Map<String, Long> by lazy {
+            val weights = HashMap<String, Long>(512)
+            val file = com.hazukieq.hkrime.core.HkrimeDictSource.dictFile("cn_dicts/chars")
+                ?: com.hazukieq.hkrime.core.AppSchemaConfig.resolveDataDirs()
+                    .map { java.io.File(it, "dicts/cn_dicts/chars.tsv") }
+                    .firstOrNull { it.isFile }
+                ?: java.io.File("src/main/assets/rime/dicts/cn_dicts/chars.tsv").takeIf { it.isFile }
+                ?: java.io.File("app/src/main/assets/rime/dicts/cn_dicts/chars.tsv").takeIf { it.isFile }
+            val reader = file?.bufferedReader(Charsets.UTF_8) ?: runCatching {
+                com.hazukieq.hkrime.ime.core.Trime.getServiceOrNull()?.assets
+                    ?.open("rime/dicts/cn_dicts/chars.tsv")
+                    ?.bufferedReader(Charsets.UTF_8)
+            }.getOrNull()
+            reader?.use { r ->
+                r.forEachLine { raw ->
+                    if (raw.isEmpty() || raw[0] == '#') return@forEachLine
+                    val t1 = raw.indexOf('\t')
+                    if (t1 <= 0) return@forEachLine
+                    val t2 = raw.indexOf('\t', t1 + 1)
+                    val syl = (if (t2 > t1) raw.substring(t1 + 1, t2) else raw.substring(t1 + 1)).trim()
+                    if (syl.isEmpty()) return@forEachLine
+                    val w = if (t2 > t1) raw.substring(t2 + 1).trim().toLongOrNull() ?: 1L else 1L
+                    weights[syl] = (weights[syl] ?: 0L) + w
+                }
+            }
+            weights
+        }
+
         private fun isCodeLetter(c: Char): Boolean =
             if (MultiKeyTokenBindings.isActive()) MultiKeyTokenBindings.isBoundHandle(c)
             else c in '2'..'9'
@@ -310,16 +338,24 @@ sealed interface MultiKeyProfile {
         override fun syllablesCompletingPrefix(pending: String): List<String> {
             val clean = pending.filter { isCodeLetter(it) }
             if (clean.isEmpty()) return emptyList()
-            val out = ArrayList<String>()
-            val seen = HashSet<String>()
+            val bestKeyLen = HashMap<String, Int>()
             val maxLen = minOf(maxSyllableLen, clean.length)
-            for (len in maxLen downTo 1) {
+            for (len in 1..maxLen) {
                 val hits = exactSyllablesForClean(clean.substring(0, len))
                 for (s in hits) {
-                    if (seen.add(s)) out.add(s)
+                    bestKeyLen[s] = len
                 }
             }
-            return out
+            if (bestKeyLen.isEmpty()) return emptyList()
+            val comparator = if (currentSyllableSortMode() == "alpha") {
+                compareBy<Map.Entry<String, Int>> { it.key }
+            } else {
+                val weights = mandarinSyllableWeights
+                compareByDescending<Map.Entry<String, Int>> { weights[it.key] ?: 0L }
+                    .thenByDescending { it.value }
+                    .thenBy { it.key }
+            }
+            return bestKeyLen.entries.sortedWith(comparator).map { it.key }
         }
 
         override fun syllablesByInitials(initials: List<String>): List<String> {
@@ -604,6 +640,14 @@ sealed interface MultiKeyProfile {
         var active: MultiKeyProfile = Hakka12Key
 
         private val dynamicCache = java.util.concurrent.ConcurrentHashMap<String, Dynamic>()
+
+        @Volatile
+        internal var syllableSortModeOverrideForTest: String? = null
+
+        internal fun currentSyllableSortMode(): String =
+            syllableSortModeOverrideForTest ?: runCatching {
+                com.hazukieq.hkrime.data.AppPrefs.defaultInstance().keyboard.leftRailSyllableSort
+            }.getOrDefault("weight")
 
         /** 根據主題 YAML 鍵盤按鍵的 `atoms` 列表構建並緩存動態 N 鍵配置（如 14 鍵 / 16 鍵 / 18 鍵）。 */
         fun forDynamicKeyboard(

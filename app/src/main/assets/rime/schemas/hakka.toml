@@ -8,6 +8,7 @@ layouts = ["12key", "qwerty", "physic"]
 
 [phonology]
 multigraph_initials = ["th", "nz", "ng"]
+initial_only_tokens = ["th", "nz", "ng"]
 single_initials = ["b", "c", "d", "f", "g", "h", "j", "k", "l", "m", "n", "p", "q", "s", "t", "v", "z"]
 zero_vowels = ["a", "e", "i", "o", "u"]
 vowels = ["a", "e", "i", "o", "u"]

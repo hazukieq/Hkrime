@@ -534,6 +534,14 @@ class TextInputManager private constructor() :
         )
     }
 
+    /** 設置頁切換音節推進排序模式後立即清空多鍵快照緩存並按需重刷。 */
+    fun onSyllableSortChanged() {
+        multiKeyController?.invalidateForOptions()
+        if (isMultiKeyMode() && (composition.active || Hkrime.isComposing())) {
+            refreshTwelveKey()
+        }
+    }
+
     /** 主題/配色/深淺模式切換時即時同步展開面板、符號面板、編輯面板與剪切板面板。 */
     fun applyTheme() {
         candidatePanelController?.applyTheme()

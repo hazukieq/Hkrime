@@ -87,6 +87,7 @@ internal object AppSchemaConfig {
         val ph = extractSection(toml, "phonology")
         if (ph.isBlank()) return ""
         val multigraphs = extractStringList(ph, "multigraph_initials")
+        val initialOnly = extractStringList(ph, "initial_only_tokens")
         val singles = extractStringList(ph, "single_initials")
         val zeroVowels = extractStringList(ph, "zero_vowels")
         val syllabic = extractStringList(ph, "syllabic_consonants")
@@ -100,7 +101,7 @@ internal object AppSchemaConfig {
             append(",\"zeroVowels\":").append(toJsonArray(zeroVowels))
             append(",\"syllabicConsonants\":").append(toJsonArray(syllabic))
             append(",\"suffixOnly\":").append(toJsonArray(suffixOnly))
-            append(",\"initialOnlyTokens\":").append(toJsonArray(multigraphs))
+            append(",\"initialOnlyTokens\":").append(toJsonArray(initialOnly))
             append(",\"abbrevEnabled\":").append(abbrevMode != "none")
             append(",\"abbrevIncludeZeroVowels\":").append(abbrevZero)
             append(",\"toneMode\":\"none\",\"toneRepresentation\":\"suffix\"}")

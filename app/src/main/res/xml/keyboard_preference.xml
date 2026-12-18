@@ -74,7 +74,7 @@
             android:entries="@array/keyboard__left_rail_syllable_sort_entries"
             android:entryValues="@array/keyboard__left_rail_syllable_sort_values"
             android:key="keyboard__left_rail_syllable_sort"
-            android:title="展开面板左列同键长音节排序"
+            android:title="音节推进列音节排序"
             app:iconSpaceReserved="false"
             app:useSimpleSummaryProvider="true" />
     </PreferenceCategory>

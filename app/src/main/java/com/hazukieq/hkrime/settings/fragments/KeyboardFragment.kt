@@ -61,6 +61,9 @@ class KeyboardFragment :
             "keyboard__inline_preedit" -> {
                 trime?.loadConfig()
             }
+            AppPrefs.Keyboard.LEFT_RAIL_SYLLABLE_SORT -> {
+                trime?.invalidateSyllableSort()
+            }
             AppPrefs.Keyboard.GLOBAL_TRADITIONAL,
             AppPrefs.Keyboard.GLOBAL_EMOJI,
             AppPrefs.Keyboard.GLOBAL_YWZ,

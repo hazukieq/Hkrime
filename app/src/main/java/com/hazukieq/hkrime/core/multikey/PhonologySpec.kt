@@ -78,7 +78,11 @@ data class PhonologySpec(
                 lists[m.groupValues[1]] = items
             }
             val multigraphs = lists["multigraphs"].orEmpty()
-            val initialOnly = lists["initialOnlyTokens"]?.takeIf { it.isNotEmpty() } ?: multigraphs
+            val initialOnly = if ("initialOnlyTokens" in lists) {
+                lists["initialOnlyTokens"].orEmpty()
+            } else {
+                multigraphs
+            }
             return PhonologySpec(
                 present = bools["present"] == true,
                 multigraphs = multigraphs,

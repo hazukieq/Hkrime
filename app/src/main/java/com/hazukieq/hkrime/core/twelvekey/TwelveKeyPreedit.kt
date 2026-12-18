@@ -46,6 +46,7 @@ object TwelveKeyPreedit {
         if (next == activePhonology) return
         activePhonology = next
         tokenCodeCache.clear()
+        if (syllableSet.isNotEmpty()) rebuildVariantTrie()
     }
 
     /**
@@ -81,6 +82,7 @@ object TwelveKeyPreedit {
         var exactMain: ArrayList<Entry>? = null
         var exactUniverseNonSuffix: Boolean = false
         var exactUniverseAny: Boolean = false
+        var isAtomicOnset: Boolean = false
     }
 
     @Volatile
@@ -169,7 +171,9 @@ object TwelveKeyPreedit {
         var any = false
         for (tok in steps[stepIdx]) {
             if (tok.isEmpty()) continue
+            if (pos > 0 && (tok.length > 1 || isInitialOnlyToken(tok))) continue
             if (variant.startsWith(tok, pos)) {
+                if (pos > 0 && variant.substring(0, pos + tok.length) in activePhonology.initialOnlyTokens) continue
                 if (matchStepsNextChars(variant, steps, stepIdx + 1, pos + tok.length, exact, outNext)) {
                     any = true
                     if (exact) return true
@@ -869,19 +873,16 @@ object TwelveKeyPreedit {
             }
         }
         if (bestKeyLen.isEmpty()) return emptyList()
-        // 左列音節推進按「消費鍵長由長到短倒序」為主序；同鍵長由設置 `keyboard__left_rail_syllable_sort` 決定：
-        // - `weight`（默認）：按該音節在詞典中的單字權重總和（sum_weight）降序 → 條目數降序 → 字母序；
-        // - `alpha`：按純字母序（便於固定肌肉記憶）。
-        val sortMode = runCatching {
-            com.hazukieq.hkrime.data.AppPrefs.defaultInstance().keyboard.leftRailSyllableSort
-        }.getOrDefault("weight")
+        // 音節推進列排序模式（設置項 `keyboard__left_rail_syllable_sort`，不關聯當前首位聯想詞）：
+        // - `weight`（默認）：全局按該音節單字詞典總權重（sum_weight）降序 → 收錄字數降序 → 消費鍵長降序 → 字母序；
+        // - `alpha`：全局按純字母序（`a→z`）排列。
+        val sortMode = com.hazukieq.hkrime.core.multikey.MultiKeyProfile.currentSyllableSortMode()
         val comparator = if (sortMode == "alpha") {
-            compareByDescending<Map.Entry<String, Int>> { it.value }
-                .thenBy { it.key }
+            compareBy<Map.Entry<String, Int>> { it.key }
         } else {
-            compareByDescending<Map.Entry<String, Int>> { it.value }
-                .thenByDescending { entry -> syllableWeightSum[entry.key] ?: 0L }
+            compareByDescending<Map.Entry<String, Int>> { entry -> syllableWeightSum[entry.key] ?: 0L }
                 .thenByDescending { entry -> syllableFreq[entry.key] ?: 0 }
+                .thenByDescending { it.value }
                 .thenBy { it.key }
         }
         return bestKeyLen.entries.sortedWith(comparator).map { it.key }
@@ -1128,6 +1129,21 @@ object TwelveKeyPreedit {
                 }
             }
         }
+        for (tok in activePhonology.initialOnlyTokens) {
+            if (tok.isEmpty()) continue
+            var cur = root
+            var valid = true
+            for (i in 0 until tok.length) {
+                val ch = tok[i]
+                if (ch !in 'a'..'z') {
+                    valid = false
+                    break
+                }
+                val idx = ch - 'a'
+                cur = cur.children[idx] ?: SyllableTrieNode().also { cur.children[idx] = it }
+            }
+            if (valid) cur.isAtomicOnset = true
+        }
         variantTrieRoot = root
         val byInit = HashMap<String, MutableList<String>>(32)
         syllableSet.forEach { syll ->
@@ -1137,13 +1153,14 @@ object TwelveKeyPreedit {
     }
 
     private fun stepTrieNode(node: SyllableTrieNode, tok: String): SyllableTrieNode? {
-        if (node !== variantTrieRoot && isInitialOnlyToken(tok)) return null
+        if (node !== variantTrieRoot && (tok.length > 1 || isInitialOnlyToken(tok))) return null
         var cur: SyllableTrieNode = node
         for (i in 0 until tok.length) {
             val ch = tok[i]
             if (ch !in 'a'..'z') return null
             cur = cur.children[ch - 'a'] ?: return null
         }
+        if (node !== variantTrieRoot && cur.isAtomicOnset) return null
         return cur
     }
 

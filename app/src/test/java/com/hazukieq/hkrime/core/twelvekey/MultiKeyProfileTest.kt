@@ -17,7 +17,9 @@ class MultiKeyProfileTest {
 
     @After
     fun tearDown() {
+        MultiKeyProfile.syllableSortModeOverrideForTest = null
         TwelveKeyPreedit.updateTokenBindings(emptyMap())
+        TwelveKeyPreedit.updatePhonology(com.hazukieq.hkrime.core.multikey.PhonologySpec.DEFAULT_HAKKA)
         MultiKeyProfile.active = MultiKeyProfile.Hakka12Key
     }
 
@@ -193,5 +195,67 @@ class MultiKeyProfileTest {
             TwelveKeyPreedit.updateTokenBindings(emptyMap())
             MultiKeyProfile.active = prev
         }
+    }
+
+    @Test
+    fun hakka12KeyAtomicOnsetBlocksCrossKeyNgWhileKeepingCodaNg() {
+        OfflineDictionary.load()
+        MultiKeyProfile.active = MultiKeyProfile.Hakka12Key
+        TwelveKeyPreedit.updatePhonology(com.hazukieq.hkrime.core.multikey.PhonologySpec.DEFAULT_HAKKA)
+        TwelveKeyPreedit.updateTokenBindings(
+            mapOf(
+                'A' to listOf("ng"),
+                'B' to listOf("m", "n", "o"),
+                'C' to listOf("g", "h", "i"),
+                'D' to listOf("a", "b", "c"),
+                'E' to listOf("v", "u", "r"),
+            ),
+        )
+        // ni hau (mno + ghi + ghi + abc + vur) -> 絕不跨鍵拼出 ngia / ngh / ngi / ng
+        val niHau = MultiKeyProfile.Hakka12Key.syllablesCompletingPrefix("BCCDE")
+        assertTrue("應命中 mi 與 ni: $niHau", "mi" in niHau && "ni" in niHau)
+        for (bad in listOf("ngia", "ngh", "ngi", "ng")) {
+            assertFalse("不應由 mno+ghi 跨鍵拼出專屬聲母 $bad: $niHau", bad in niHau)
+        }
+
+        // 按專屬 ng 鍵 ('A') + ghi + abc -> 正常出 ngia / ngi / ngh / ng
+        val withNgKey = MultiKeyProfile.Hakka12Key.syllablesCompletingPrefix("ACD")
+        assertTrue("按專屬 ng 鍵應命中 ngia: $withNgKey", "ngia" in withNgKey)
+
+        // 韻尾 -ng (mno + abc + mno + ghi -> mang) 正常工作
+        val mang = MultiKeyProfile.Hakka12Key.syllablesCompletingPrefix("BDBC")
+        assertTrue("單字母韻尾 -ng (mang) 應保留: $mang", "mang" in mang)
+    }
+
+    @Test
+    fun syllableSortModeWeightVsAlphaAcrossHakkaAndMandarin() {
+        OfflineDictionary.load()
+        MultiKeyProfile.active = MultiKeyProfile.Hakka12Key
+        val hakkaCode = "4ia4" // 含 mi/ni(2鍵高頻 CV) 與 mia/nia/niam(3~4鍵低頻)
+
+        MultiKeyProfile.syllableSortModeOverrideForTest = "weight"
+        val hakkaWeight = MultiKeyProfile.Hakka12Key.syllablesCompletingPrefix(hakkaCode)
+        assertTrue("按常用度時 mi 應排在 mia 之前: $hakkaWeight", hakkaWeight.indexOf("mi") in 0 until hakkaWeight.indexOf("mia"))
+        assertTrue("按常用度時 ni 應排在 niam 之前: $hakkaWeight", hakkaWeight.indexOf("ni") in 0 until hakkaWeight.indexOf("niam"))
+
+        MultiKeyProfile.syllableSortModeOverrideForTest = "alpha"
+        val hakkaAlpha = MultiKeyProfile.Hakka12Key.syllablesCompletingPrefix(hakkaCode)
+        assertEquals("按字母序時應全局嚴格 a→z: $hakkaAlpha", hakkaAlpha.sorted(), hakkaAlpha)
+
+        // 普通話 9 鍵同時接入兩種全局排序，且空的 initialOnlyTokens 允许 z+h 拼出 zh*
+        val mandarinSpec = com.hazukieq.hkrime.core.multikey.PhonologySpec.fromJson(
+            """{"present":true,"multigraphs":["zh","ch","sh"],"initialOnlyTokens":[],"zeroVowels":["a","e","o"]}""",
+        )
+        assertFalse(mandarinSpec.isInitialOnlyToken("zh"))
+
+        MultiKeyProfile.active = MultiKeyProfile.Mandarin9Key
+        MultiKeyProfile.syllableSortModeOverrideForTest = "weight"
+        val manWeight = MultiKeyProfile.Mandarin9Key.syllablesCompletingPrefix("9426")
+        assertTrue("9鍵應正常拼入 zhan/zhao（z+h不應被誤攔截）: $manWeight", "zhan" in manWeight && "zhao" in manWeight)
+        assertTrue("9鍵按常用度時高頻短音節 yi 應排在 zha 前: $manWeight", manWeight.indexOf("yi") in 0 until manWeight.indexOf("zha"))
+
+        MultiKeyProfile.syllableSortModeOverrideForTest = "alpha"
+        val manAlpha = MultiKeyProfile.Mandarin9Key.syllablesCompletingPrefix("9426")
+        assertEquals("9鍵按字母序應全局嚴格 a→z: $manAlpha", manAlpha.sorted(), manAlpha)
     }
 }

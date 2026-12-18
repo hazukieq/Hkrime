@@ -302,6 +302,12 @@ open class Trime : LifecycleInputMethodService() {
         }
     }
 
+    fun invalidateSyllableSort() {
+        if (::textInputManager.isInitialized) {
+            textInputManager.onSyllableSortChanged()
+        }
+    }
+
     fun resetCandidate() {
         mCandidateRoot?.let { root ->
             loadBackground()
