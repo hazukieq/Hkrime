@@ -1,10 +1,13 @@
-# Auto-migrated from hakka.schema.yaml to hkrime-core TOML
 [schema]
 id = "hakka"
 name = "高峰客语"
+version = "2.0.0"
+author = ["叶月绘梨依", "Uncle光"]
+description = "高峰客家话音码方案（支持 12 键 / 26 键自由切换）"
 script = "hans"
 paradigm = "phonology"
 layouts = ["12key", "qwerty", "physic"]
+default_layout = "jiugong_simp"
 
 [phonology]
 multigraph_initials = ["th", "nz", "ng"]

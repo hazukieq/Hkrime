@@ -1,11 +1,6 @@
 package com.hazukieq.hkrime.core
 
 import com.hazukieq.hkrime.data.KeyboardLayoutResolver
-import java.io.BufferedReader
-import java.io.File
-import java.io.FileReader
-import java.io.FileWriter
-import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import timber.log.Timber
 
@@ -165,56 +160,7 @@ internal object HkrimeSchemaMeta {
         if (Hkrime.isOnMessage()) return
         val clamped = pageSize.coerceIn(3, 9)
         com.hazukieq.hkrime.core.nativeengine.HkCoreEngineAdapter.setPageSize(clamped)
-        synchronized(Hkrime.ENGINE_LOCK) {
-            if (!Hkrime.isEngineReady()) return
-            val schemaId = Hkrime.getSchemaId()
-            if (schemaId.isEmpty() || schemaId == ".default") return
-            if (clamped == lastAppliedHardwarePageSize && schemaId == lastAppliedHardwarePageSchema) {
-                return
-            }
-            lastAppliedHardwarePageSize = clamped
-            lastAppliedHardwarePageSchema = schemaId
-            if (patchCompiledPageSize(schemaId, clamped)) {
-                Hkrime.select_schema("nill")
-                Hkrime.select_schema(schemaId)
-                Hkrime.getContexts()
-            }
-        }
-    }
-
-    private fun patchCompiledPageSize(schemaId: String, pageSize: Int): Boolean {
-        val file = File("${Hkrime.get_user_data_dir()}${File.separator}build", "$schemaId.schema.yaml")
-        if (!file.exists()) return false
-        return try {
-            val sb = StringBuilder()
-            var changed = false
-            val sep = System.lineSeparator()
-            BufferedReader(FileReader(file)).use { br ->
-                var line: String?
-                while (br.readLine().also { line = it } != null) {
-                    val cur = line!!
-                    if (!changed && cur.trim().startsWith("page_size:")) {
-                        val colon = cur.indexOf(':')
-                        val trimmedVal = cur.substring(colon + 1).trim()
-                        if (pageSize.toString() == trimmedVal) return false
-                        sb.append(cur, 0, colon + 1).append(' ').append(pageSize).append(sep)
-                        changed = true
-                    } else {
-                        sb.append(cur).append(sep)
-                    }
-                }
-            }
-            if (!changed) return false
-            val tmpFile = File(file.parentFile, "${file.name}.tmp")
-            FileWriter(tmpFile).use { it.write(sb.toString()) }
-            if (!tmpFile.renameTo(file)) {
-                FileWriter(file).use { it.write(sb.toString()) }
-                tmpFile.delete()
-            }
-            true
-        } catch (e: IOException) {
-            Timber.w(e, "patchCompiledPageSize failed for %s", schemaId)
-            false
-        }
+        lastAppliedHardwarePageSize = clamped
+        lastAppliedHardwarePageSchema = Hkrime.getSchemaId()
     }
 }

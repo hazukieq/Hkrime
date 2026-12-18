@@ -1,7 +1,9 @@
-# Auto-migrated from rime_ice.schema.yaml to hkrime-core TOML
 [schema]
 id = "rime_ice"
 name = "雾凇拼音"
+version = "2.0.0"
+author = ["Dvel"]
+description = "雾凇拼音·普通话音码方案（支持 26 键 / 9 键自由切换）"
 script = "hans"
 paradigm = "phonology"
 layouts = ["qwerty", "9key", "physic"]

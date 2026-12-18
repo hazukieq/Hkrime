@@ -921,16 +921,7 @@ class Config @JvmOverloads constructor(
                 if (n == "cn_dicts") return "dicts"
                 return null
             }
-            if (n.endsWith(".schema.yaml")) return "schemas"
-            if (n.endsWith(".custom.yaml")) {
-                if (n == "default.custom.yaml" ||
-                    n == "user.custom.yaml" ||
-                    n == "installation.custom.yaml"
-                ) {
-                    return null
-                }
-                return "schemas"
-            }
+            if (n.endsWith(".toml")) return "schemas"
             if (n.endsWith(".dict.yaml") ||
                 n.endsWith(".tsv") ||
                 n == "custom_phrase.txt" ||
@@ -959,6 +950,12 @@ class Config @JvmOverloads constructor(
                     n.endsWith(".reverse.bin") || n.endsWith(".schema.yaml") ||
                     n == "default.yaml"
                 ) {
+                    runCatching { f.delete() }
+                }
+            }
+            root.resolve("schemas").listFiles()?.forEach { f ->
+                val n = f.name
+                if (n.endsWith(".schema.yaml") || n.endsWith(".custom.yaml")) {
                     runCatching { f.delete() }
                 }
             }

@@ -1,6 +1,7 @@
 package com.hazukieq.hkrime.util
 
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,98 +18,66 @@ class SchemaSpecValidatorTest {
     }
 
     @Test
-    fun allBuiltinAssetsSchemasPassV2Spec() {
+    fun allBuiltinAssetsSchemasPassTomlSpec() {
         val dir = assetsRimeDir()
-        val builtinIds = listOf(
-            "hakka",
-            "rime_ice",
-        )
+        val builtinIds = listOf("hakka", "rime_ice")
         for (id in builtinIds) {
             val res = SchemaSpecValidator.validateSchemaFiles(dir, null, id)
-            assertTrue("Expected $id to pass v2 spec, but failed: ${res.formatMessage()}", res.valid)
+            assertTrue("Expected $id to pass TOML spec, but failed: ${res.formatMessage()}", res.valid)
         }
+        // Builtin assets must no longer carry legacy .schema.yaml files.
+        val schemasDir = File(dir, "schemas")
+        val legacyYaml = schemasDir.listFiles()?.filter { it.name.endsWith(".schema.yaml") }.orEmpty()
+        assertTrue("Legacy .schema.yaml files must be removed: $legacyYaml", legacyYaml.isEmpty())
     }
 
     @Test
-    fun v2TableSchemaIpaYunlongPasses() {
-        val ipaV2 = """
-            schema:
-              schema_id: ipa_yunlong
-              name: 雲龍國際音標
-            keyboard:
-              type: qwerty
-            table:
-              alphabet: "!'()+-./0123456789:<=>?HL[\\]^`abcdefghijklmnopqrstuvwxyz|~"
-              initials: "!()/0123456789:?HL\\]abcdefghijklmnopqrstuvwxyz|"
-              auto_select: true
-            lexicon:
-              dictionary: ipa_yunlong
-              user_dict: false
-              sentence: false
-              strip_completion_prefix: "~"
+    fun tomlTableSchemaPasses() {
+        val wubiToml = """
+            [schema]
+            id = "wubi86"
+            name = "五笔86"
+            paradigm = "table"
+            layouts = ["wubi", "physic"]
+
+            [table]
+            alphabet = "abcdefghijklmnopqrstuvwxy"
+            max_code_length = 4
+            auto_select = true
+            completion = true
+
+            [lexicon]
+            sources = [{ file = "wubi86.tsv", tier = "core" }]
+            sentence = false
         """.trimIndent()
-        val res = SchemaSpecValidator.validateYamlText("ipa_yunlong", ipaV2)
-        assertTrue("Expected v2 table schema to pass: ${res.formatMessage()}", res.valid)
+        val res = SchemaSpecValidator.validateTomlText("wubi86", wubiToml)
+        assertTrue("Expected TOML table schema to pass: ${res.formatMessage()}", res.valid)
+        assertEquals("wubi", res.keyboardType)
     }
 
     @Test
-    fun legacySpellerAndEngineSchemasAreRejected() {
-        val legacySchema = """
-            schema:
-              schema_id: old_pinyin
-              name: "旧式方案"
-            keyboard:
-              type: qwerty
-            engine:
-              processors:
-                - speller
-            speller:
-              alphabet: zyxwvutsrqponmlkjihgfedcba
-            translator:
-              dictionary: old_pinyin
-        """.trimIndent()
-        val res = SchemaSpecValidator.validateYamlText("old_pinyin", legacySchema)
-        assertFalse(res.valid)
-        assertTrue("Reasons should mention forbidden legacy sections: ${res.reasons}",
-            res.reasons.any { it.contains("speller") && it.contains("engine") && it.contains("translator") })
-    }
-
-    @Test
-    fun schemaMissingLexiconOrKeyboardTypeIsRejected() {
+    fun incompleteOrMissingTomlSchemaIsRejected() {
         val incomplete = """
-            schema:
-              schema_id: broken
-              name: "缺字段方案"
-            phonology:
-              initials:
-                singles: [b, p, m, f]
-        """.trimIndent()
-        val res = SchemaSpecValidator.validateYamlText("broken", incomplete)
-        assertFalse(res.valid)
-        assertTrue(res.reasons.any { it.contains("keyboard/type") })
-        assertTrue(res.reasons.any { it.contains("lexicon/dictionary") })
-    }
+            [schema]
+            id = "broken"
+            name = "缺词库方案"
+            paradigm = "phonology"
 
-    @Test
-    fun v2MultiKeyInheritancePasses() {
-        val parentQwerty = """
-            keyboard:
-              type: qwerty
-            phonology:
-              initials:
-                multigraphs: [zh, ch, sh]
-                singles: [b, p, m, f]
-            lexicon:
-              dictionary: rime_ice
+            [phonology]
+            single_initials = ["b", "p", "m", "f"]
         """.trimIndent()
-        val child9Key = """
-            __include: rime_ice_qwerty.schema.yaml:/
-            keyboard:
-              type: 9key
-        """.trimIndent()
-        val res = SchemaSpecValidator.validateYamlText("custom_9key", child9Key) { file ->
-            if (file == "rime_ice_qwerty.schema.yaml") parentQwerty else null
+        val res = SchemaSpecValidator.validateTomlText("broken", incomplete)
+        assertFalse(res.valid)
+        assertTrue(res.reasons.any { it.contains("lexicon") })
+
+        val dir = java.nio.file.Files.createTempDirectory("hkrime-no-yaml-").toFile()
+        try {
+            val schemasDir = File(dir, "schemas").apply { mkdirs() }
+            File(schemasDir, "legacy.schema.yaml").writeText("schema:\n  schema_id: legacy\n")
+            val missing = SchemaSpecValidator.validateSchemaFiles(dir, null, "legacy")
+            assertFalse("Legacy .schema.yaml without .toml must be rejected", missing.valid)
+        } finally {
+            dir.deleteRecursively()
         }
-        assertTrue("Unexpected failure: ${res.formatMessage()}", res.valid)
     }
 }

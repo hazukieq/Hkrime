@@ -315,7 +315,7 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
                 })
             }
         } else if (hasTable) {
-            // 非音码（v2 table: 码表）方案原生声明式选项：直接更新 schema.yaml 中 table: 区块并增量部署
+            // 码表方案选项：直接更新 schemas/<schema_id>.toml 中 [table] 区块并实时生效 + 增量部署
             val autoSelectInit = readSchemaBool("table/auto_select")
                 ?: readSchemaBool("speller/auto_select")
                 ?: false
@@ -769,7 +769,7 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
         }
     }.getOrNull()
 
-    /** 直接更新 `<schema_id>.toml`（优先）或 `.schema.yaml` 中 `[table]`/`table:` 区块对应项并实时生效 + 增量部署。 */
+    /** 直接更新 `schemas/<schema_id>.toml` 中 `[table]` 区块对应项并实时生效 + 增量部署。 */
     private fun updateTableSchemaOption(ctx: Context, tableKey: String, value: String, label: String) {
         val appCtx = ctx.applicationContext
         if (schemaId == Hkrime.getSchemaId()) {
@@ -789,7 +789,7 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
                 if (saved) {
                     ToastUtils.showShort("已更新「$label」并重新部署")
                 } else {
-                    ToastUtils.showShort("未找到可写入的 $schemaId 方案配置文件")
+                    ToastUtils.showShort("未找到可写入的 schemas/$schemaId.toml")
                 }
             }
         }
@@ -812,7 +812,7 @@ class SchemaDetailFragment : Fragment(), CoroutineScope by MainScope() {
 }
 
 /**
- * 原地更新 v2 声明式 `*.schema.yaml` 中 `table:` 区块的标量配置项（不破坏其他区块与注释）。
+ * 原地更新 `schemas/<schema_id>.toml` 中 `[table]` 区块的标量配置项（不破坏其他区块与注释）。
  */
 internal object TableSchemaConfigUpdater {
 
@@ -821,25 +821,15 @@ internal object TableSchemaConfigUpdater {
             ?: runCatching { Hkrime.get_user_data_dir() }.getOrNull()
                 ?.takeIf { it.isNotBlank() && it != "." && File(it).isDirectory }
             ?: "/sdcard/hkrime"
-        val inSchemasToml = File(dir, "schemas/$schemaId.toml")
-        if (inSchemasToml.isFile) return inSchemasToml
-        val inSchemasYaml = File(dir, "schemas/$schemaId.schema.yaml")
-        if (inSchemasYaml.isFile) return inSchemasYaml
-        val inRootYaml = File(dir, "$schemaId.schema.yaml")
-        if (inRootYaml.isFile) return inRootYaml
-        return null
+        return File(dir, "schemas/$schemaId.toml").takeIf { it.isFile }
     }
 
     fun updateFile(schemaId: String, key: String, value: String, userDataDir: String? = null): Boolean {
         val file = resolveSchemaFile(schemaId, userDataDir) ?: return false
         return runCatching {
             val raw = file.readText(Charsets.UTF_8)
-            val updated = if (file.name.endsWith(".toml")) {
-                val tomlKey = if (key == "enable_completion") "completion" else key
-                upsertTomlTableKey(raw, tomlKey, value)
-            } else {
-                upsertTableKey(raw, key, value)
-            }
+            val tomlKey = if (key == "enable_completion") "completion" else key
+            val updated = upsertTomlTableKey(raw, tomlKey, value)
             val tmp = File(file.parentFile, "${file.name}.tmp")
             tmp.writeText(updated, Charsets.UTF_8)
             if (!tmp.renameTo(file)) {
@@ -878,37 +868,6 @@ internal object TableSchemaConfigUpdater {
             insertAt--
         }
         lines.add(insertAt, "$key = $value")
-        return lines.joinToString("\n")
-    }
-
-    fun upsertTableKey(raw: String, key: String, value: String): String {
-        val lines = raw.replace("\r\n", "\n").split('\n').toMutableList()
-        val tableHeaderIdx = lines.indexOfFirst { it.trimEnd() == "table:" }
-        if (tableHeaderIdx < 0) {
-            if (lines.isNotEmpty() && lines.last().isNotEmpty()) lines.add("")
-            lines.add("table:")
-            lines.add("  $key: $value")
-            return lines.joinToString("\n")
-        }
-        var sectionEnd = tableHeaderIdx + 1
-        while (sectionEnd < lines.size) {
-            val line = lines[sectionEnd]
-            if (line.isNotEmpty() && !line[0].isWhitespace() && !line.startsWith("#")) break
-            sectionEnd++
-        }
-        val keyRegex = Regex("^(\\s+)${Regex.escape(key)}\\s*:.*$")
-        for (i in (tableHeaderIdx + 1) until sectionEnd) {
-            val m = keyRegex.matchEntire(lines[i])
-            if (m != null) {
-                lines[i] = "${m.groupValues[1]}$key: $value"
-                return lines.joinToString("\n")
-            }
-        }
-        var insertAt = sectionEnd
-        while (insertAt > tableHeaderIdx + 1 && lines[insertAt - 1].isBlank()) {
-            insertAt--
-        }
-        lines.add(insertAt, "  $key: $value")
         return lines.joinToString("\n")
     }
 }

@@ -109,8 +109,7 @@ internal object AppSchemaConfig {
     }
 
     /**
-     * Resolves schema metadata combining pure decoding fields from `<schemaId>.toml`
-     * with mobile-only keyboard layout declarations from `<schemaId>.schema.yaml` (if present).
+     * Resolves schema metadata directly from native hkrime-core `<schemaId>.toml`.
      */
     fun getSchemaValue(
         schemaId: String?,
@@ -121,7 +120,6 @@ internal object AppSchemaConfig {
         if (schemaId.isNullOrEmpty() || schemaId == ".default") return null
         val dirs = resolveDataDirs(userDir, sharedDir)
         val toml = readFile(dirs, "schemas/$schemaId.toml") ?: return null
-        val yaml = readFile(dirs, "schemas/$schemaId.schema.yaml")
 
         val schemaSec = extractSection(toml, "schema")
         val phSec = extractSection(toml, "phonology")
@@ -130,8 +128,13 @@ internal object AppSchemaConfig {
         val lexSec = extractSection(toml, "lexicon")
 
         val name = extractString(schemaSec, "name") ?: schemaId
+        val version = extractString(schemaSec, "version")
+        val authors = extractStringList(schemaSec, "author")
+        val description = extractString(schemaSec, "description")
         val script = extractString(schemaSec, "script") ?: "hans"
         val paradigm = extractString(schemaSec, "paradigm") ?: "phonology"
+        val declaredLayouts = extractStringList(schemaSec, "layouts")
+        val kbDefault = extractString(schemaSec, "default_layout")
         val sentence = extractBool(lexSec, "sentence") ?: (paradigm != "table")
         val primaryDict = Regex("""file\s*=\s*"([^"]+)"""").find(lexSec)?.groupValues?.get(1)
             ?.substringAfterLast('/')
@@ -139,42 +142,36 @@ internal object AppSchemaConfig {
             ?.takeIf { it.isNotEmpty() }
             ?: schemaId
 
-        // Mobile-only keyboard declarations belong to App side (read from mobile schema yaml or sensible defaults)
-        var kbType: String? = null
-        var kbDefault: String? = null
-        var compatTypes: List<String> = emptyList()
-        var railMode: String? = null
-        if (yaml != null) {
-            kbType = Regex("""(?m)^\s*type:\s*([a-zA-Z0-9_]+)""").find(yaml)?.groupValues?.get(1)
-            kbDefault = Regex("""(?m)^\s*default:\s*([a-zA-Z0-9_]+)""").find(yaml)?.groupValues?.get(1)
-            val rawCompat = Regex("""(?m)^\s*compatible_types:\s*\[([^\]]*)\]""").find(yaml)?.groupValues?.get(1)
-            if (rawCompat != null) {
-                compatTypes = rawCompat.split(',').map { it.trim().trim('"', '\'') }.filter { it.isNotEmpty() }
-            }
-            railMode = Regex("""(?m)^\s*rail_mode:\s*([a-zA-Z0-9_]+)""").find(yaml)?.groupValues?.get(1)
+        val kbType = declaredLayouts.firstOrNull() ?: when {
+            schemaId == "hakka" -> "12key"
+            paradigm == "table" && schemaId.contains("stroke") -> "stroke"
+            paradigm == "table" -> "wubi"
+            else -> "qwerty"
         }
-        if (kbType == null) {
-            kbType = when {
-                schemaId == "hakka" -> "12key"
-                paradigm == "table" && schemaId.contains("stroke") -> "stroke"
-                paradigm == "table" -> "wubi"
-                else -> "qwerty"
-            }
-        }
-        if (compatTypes.isEmpty()) {
-            compatTypes = when {
+        val compatTypes = declaredLayouts.ifEmpty {
+            when {
                 schemaId == "hakka" -> listOf("12key", "qwerty", "physic")
                 schemaId == "rime_ice" -> listOf("qwerty", "9key", "physic")
                 paradigm == "phonology" -> listOf(kbType, "qwerty", "physic").distinct()
                 else -> listOf(kbType, "physic").distinct()
             }
         }
+        val railMode = if (tblSec.isNotBlank()) extractString(tblSec, "rail_mode") else null
 
         val kbMap = hashMapOf<String, Any?>("type" to kbType, "compatible_types" to compatTypes)
         if (!kbDefault.isNullOrEmpty()) kbMap["default"] = kbDefault
 
+        val schemaMap = hashMapOf<String, Any?>(
+            "schema_id" to schemaId,
+            "name" to name,
+            "paradigm" to paradigm,
+        )
+        if (!version.isNullOrEmpty()) schemaMap["version"] = version
+        if (authors.isNotEmpty()) schemaMap["author"] = authors
+        if (!description.isNullOrEmpty()) schemaMap["description"] = description
+
         val root = hashMapOf<String, Any?>(
-            "schema" to hashMapOf<String, Any?>("schema_id" to schemaId, "name" to name, "paradigm" to paradigm),
+            "schema" to schemaMap,
             "keyboard" to kbMap,
             "lexicon" to hashMapOf<String, Any?>(
                 "dictionary" to primaryDict,
@@ -186,6 +183,13 @@ internal object AppSchemaConfig {
             root["phonology"] = hashMapOf<String, Any?>(
                 "present" to true,
                 "delimiter" to (extractString(phSec, "delimiter") ?: "'"),
+                "initials" to hashMapOf<String, Any?>(
+                    "multigraphs" to extractStringList(phSec, "multigraph_initials"),
+                ),
+                "finals" to hashMapOf<String, Any?>(
+                    "codas" to extractStringList(phSec, "codas"),
+                    "suffix_only" to extractStringList(phSec, "suffix_only"),
+                ),
             )
         }
         if (dpSec.isNotBlank()) {
