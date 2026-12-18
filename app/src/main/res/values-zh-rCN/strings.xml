@@ -25,8 +25,8 @@
     <string name="pref_wiki">维基教程</string>
     <string name="pref_issues">问题反馈</string>
     <string name="settings__about_title">关于</string>
-    <string name="about__librime_version">RIME版本</string>
-    <string name="about__opencc_version">OpenCC版本</string>
+    <string name="about__librime_version">核心引擎</string>
+    <string name="about__opencc_version">繁简转换</string>
     <string name="about__changelog">更新日志</string>
     <string name="about__licensing_title">许可证</string>
     <string name="pref_credits">贡献代码</string>

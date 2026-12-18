@@ -55,8 +55,8 @@ python3 tools/build_offline_wiki.py
 本项目的方言音系词汇、整句解码与端侧神经精排参考了以下学术成果与开源项目，完整文献列表见 [CITATIONS.md](CITATIONS.md)（应用内「关于 → 学术参考与致谢」同步收录）：
 
 - **客家方言与音韵**：广西大学硕士学位论文《玉林市高峰镇客家方言研究》（数字化整理参考 [Yulin-gaofeng-hakka](https://github.com/hazukieq/Yulin-gaofeng-hakka)）、《廣韻》、Ferguson (1959) *Diglossia*。
-- **输入法解码与语言模型**：Chen & Lee (2000) 拼音统计解码、Heafield (2011 / 2013) KenLM & Modified Kneser-Ney、Cho et al. (2014) GRU、Devlin et al. (2014) Self-Normalization、Grave et al. (2017) Continuous Cache、Li et al. (2018) L2-SP。
-- **开源项目与词库**：[Trime](https://github.com/osfans/trime)、[KenLM](https://github.com/kpu/kenlm)、[toml++](https://github.com/marzer/tomlplusplus)、[雾凇拼音 rime-ice](https://github.com/iDvel/rime-ice)、[Rime / librime](https://github.com/rime/librime)（历史架构参考）。
+- **输入法解码与语言模型**：Stone (1961) Linear Opinion Pool 多词典融合、Chen & Lee (2000) 拼音统计解码、Heafield (2011 / 2013) KenLM & Modified Kneser-Ney、Cho et al. (2014) GRU、Devlin et al. (2014) Self-Normalization、Grave et al. (2017) Continuous Cache、Li et al. (2018) L2-SP。
+- **开源项目与词库**：[Trime](https://github.com/osfans/trime)、[KenLM](https://github.com/kpu/kenlm)、[toml++](https://github.com/marzer/tomlplusplus)、[雾凇拼音 rime-ice](https://github.com/iDvel/rime-ice)、[OpenCC](https://github.com/BYVoid/OpenCC)（简繁词表来源参考）、[Rime / librime](https://github.com/rime/librime)（历史架构参考）。
 - **著作权与方案归属**：应用图标所有者与客语输入方案（`hakka`）作者为 **叶月绘梨依**。
 
 ## AI 辅助

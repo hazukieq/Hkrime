@@ -116,27 +116,18 @@
 </head>
 <body>
     <p class="intro">
-        客语输入法（Hkrime）基于开源社区构建，向以下上游项目与开源软件库致谢。
+        客语输入法（Hkrime）基于开源社区构建，核心解码引擎为纯 C++17 原生实现 <code>hkrime-core</code>。谨向以下上游项目、内嵌原生组件与开源库致谢。
     </p>
 
-    <h2>上游项目与输入引擎</h2>
+    <h2>上游项目与原生引擎组件</h2>
 
     <div class="card">
         <div class="row">
             <span class="name">Trime（同文输入法）</span>
             <span class="badge">GPL-3.0</span>
         </div>
-        <div class="desc">Android 平台 Rime 输入法框架（本项目基于 v3.2.7 演进）</div>
+        <div class="desc">Android 输入法客户端 UI 与框架基础（本项目基于 v3.2.7 演进）</div>
         <div class="meta">Copyright © 2015-present osfans · <a href="https://github.com/osfans/trime">github.com/osfans/trime</a></div>
-    </div>
-
-    <div class="card">
-        <div class="row">
-            <span class="name">librime (1.17.0)</span>
-            <span class="badge">BSD-3-Clause</span>
-        </div>
-        <div class="desc">中州韵输入法核心引擎</div>
-        <div class="meta">Copyright © Rime Developers · <a href="https://github.com/rime/librime">github.com/rime/librime</a></div>
     </div>
 
     <div class="card">
@@ -144,8 +135,28 @@
             <span class="name">KenLM</span>
             <span class="badge">LGPL-2.1</span>
         </div>
-        <div class="desc">高性能量化 Trie n-gram 语言模型与零复制 mmap 查询引擎（用于 hakka.klm / zh-hans.klm）</div>
+        <div class="desc">内嵌精简查询子集：高性能量化 Trie n-gram 语言模型与零复制 mmap 查询（用于 hakka.klm / zh-hans.klm）</div>
         <div class="meta">Copyright © Kenneth Heafield · <a href="https://github.com/kpu/kenlm">github.com/kpu/kenlm</a></div>
+    </div>
+
+    <div class="card">
+        <div class="row">
+            <span class="name">toml++ (toml.hpp)</span>
+            <span class="badge">MIT</span>
+        </div>
+        <div class="desc">单头文件 C++17 TOML 解析库（用于 hkrime-core 原生 schemas/*.toml 方案解析）</div>
+        <div class="meta">Copyright © Mark Gillard · <a href="https://github.com/marzer/tomlplusplus">github.com/marzer/tomlplusplus</a></div>
+    </div>
+
+    <h2>词库与历史参考致谢</h2>
+
+    <div class="card">
+        <div class="row">
+            <span class="name">雾凇拼音（rime-ice）</span>
+            <span class="badge">GPL-3.0</span>
+        </div>
+        <div class="desc">现代汉语拼音基础字词库来源（已转为极简 TSV 词典）</div>
+        <div class="meta"><a href="https://github.com/iDvel/rime-ice">github.com/iDvel/rime-ice</a></div>
     </div>
 
     <div class="card">
@@ -153,55 +164,17 @@
             <span class="name">OpenCC（开放中文转换）</span>
             <span class="badge">Apache-2.0</span>
         </div>
-        <div class="desc">简繁中文与异体字转换引擎</div>
+        <div class="desc">简繁中文转换词表来源参考（已转为原生 conv/*.tsv 由 hkrime-core 直接加载）</div>
         <div class="meta">Copyright © Carbo Kuo (BYVoid) · <a href="https://github.com/BYVoid/OpenCC">github.com/BYVoid/OpenCC</a></div>
     </div>
 
-    <h2>原生 C++ 依赖库</h2>
-
     <div class="card">
         <div class="row">
-            <span class="name">Boost C++ Libraries</span>
-            <span class="badge">BSL-1.0</span>
-        </div>
-        <div class="desc">librime 底层算法、容器与正则表达式支持</div>
-        <div class="meta"><a href="https://www.boost.org/">boost.org</a></div>
-    </div>
-
-    <div class="card">
-        <div class="row">
-            <span class="name">yaml-cpp</span>
-            <span class="badge">MIT</span>
-        </div>
-        <div class="desc">Rime 方案与配置 YAML 解析器</div>
-        <div class="meta">Copyright © Jesse Beder · <a href="https://github.com/jbeder/yaml-cpp">github.com/jbeder/yaml-cpp</a></div>
-    </div>
-
-    <div class="card">
-        <div class="row">
-            <span class="name">LevelDB</span>
+            <span class="name">Rime / librime</span>
             <span class="badge">BSD-3-Clause</span>
         </div>
-        <div class="desc">用户词库键值存储引擎</div>
-        <div class="meta">Copyright © The LevelDB Authors · <a href="https://github.com/google/leveldb">github.com/google/leveldb</a></div>
-    </div>
-
-    <div class="card">
-        <div class="row">
-            <span class="name">marisa-trie</span>
-            <span class="badge">BSD-2-Clause / LGPL-2.1</span>
-        </div>
-        <div class="desc">紧凑型静态前缀树词典索引</div>
-        <div class="meta">Copyright © Susumu Yata · <a href="https://github.com/s-yata/marisa-trie">github.com/s-yata/marisa-trie</a></div>
-    </div>
-
-    <div class="card">
-        <div class="row">
-            <span class="name">Google glog</span>
-            <span class="badge">BSD-3-Clause</span>
-        </div>
-        <div class="desc">原生引擎运行与部署诊断日志</div>
-        <div class="meta">Copyright © Google Inc. · <a href="https://github.com/google/glog">github.com/google/glog</a></div>
+        <div class="desc">输入法方案与状态机设计历史架构参考</div>
+        <div class="meta">Copyright © Rime Developers · <a href="https://github.com/rime/librime">github.com/rime/librime</a></div>
     </div>
 
     <h2>Android 与 Kotlin 依赖库</h2>
@@ -211,7 +184,7 @@
             <span class="name">AndroidX &amp; Material Components</span>
             <span class="badge">Apache-2.0</span>
         </div>
-        <div class="desc">Core KTX、AppCompat、Preference KTX、ConstraintLayout、ViewPager2、Fragment KTX、Material Design Components</div>
+        <div class="desc">Core KTX、AppCompat、Preference KTX、ConstraintLayout、ViewPager2、Fragment KTX、ProfileInstaller、Material Design Components</div>
         <div class="meta">Copyright © The Android Open Source Project · <a href="https://developer.android.com/jetpack/androidx">developer.android.com/jetpack/androidx</a></div>
     </div>
 
@@ -329,7 +302,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.</pre>
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.</pre>
         </details>
     </div>
 </body>

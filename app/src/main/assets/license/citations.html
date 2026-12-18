@@ -66,7 +66,7 @@
 </head>
 <body>
     <div class="highlight">
-        hkrime 的方言音系/词汇规范、整句解码、端侧神经精排与公开版语言模型建立在以下学术论文与开源项目之上，谨致谢意。
+        hkrime 的方言音系/词汇规范、多词典分层融合、整句解码、端侧神经精排与公开版语言模型建立在以下学术论文与开源项目之上，谨致谢意。
     </div>
 
     <h2>一、客家方言与汉语音韵研究</h2>
@@ -85,8 +85,12 @@
         </div>
     </div>
 
-    <h2>二、输入法解码与语言模型论文</h2>
+    <h2>二、输入法解码、词典融合与语言模型论文</h2>
     <div class="card">
+        <div class="item">
+            <div class="title">Stone, M. (1961). The Opinion Pool. Ann. Math. Statist., 32(4), 1339–1342.</div>
+            <div class="desc">线性意见池（Linear Opinion Pool）概率融合理论，用于 [lexicon].sources 多词典分层平滑归一化与 mix 混合。</div>
+        </div>
         <div class="item">
             <div class="title">Chen &amp; Lee (2000). A New Statistical Approach to Chinese Pinyin Input. ACL 2000.</div>
             <div class="desc">中文音码整句统计解码与词图 Viterbi / Beam 搜索基础架构。</div>
@@ -116,12 +120,16 @@
     <h2>三、核心开源项目与语料致谢</h2>
     <div class="card">
         <div class="item">
-            <div class="title">Rime / librime（BSD-3-Clause）· Trime（GPL-3.0）· OpenCC（Apache-2.0）</div>
-            <div class="desc">核心输入法引擎、Android 客户端架构与简繁/Emoji/颜文字转换框架。</div>
+            <div class="title">Trime（GPL-3.0）· KenLM（LGPL-2.1）· toml++（MIT）</div>
+            <div class="desc">Android 客户端基础架构、内嵌量化 Trie 统计语言模型查询，以及原生 TOML 方案解析。</div>
         </div>
         <div class="item">
-            <div class="title">雾凇拼音 rime-ice（GPL-3.0）· Qwen 通义千问（Apache-2.0）</div>
-            <div class="desc">现代汉语拼音基础词库与公开版方言语言模型语料蒸馏校验辅助。</div>
+            <div class="title">雾凇拼音 rime-ice（GPL-3.0）· OpenCC（Apache-2.0）· Rime / librime（BSD-3-Clause）</div>
+            <div class="desc">现代汉语拼音基础词库、简繁转换词表来源参考（已转为原生 TSV），以及历史输入法架构设计参考。</div>
+        </div>
+        <div class="item">
+            <div class="title">Qwen 通义千问（Apache-2.0）</div>
+            <div class="desc">公开版方言语言模型蒸馏与校验语料辅助。</div>
         </div>
     </div>
 
