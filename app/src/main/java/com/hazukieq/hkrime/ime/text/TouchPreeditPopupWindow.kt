@@ -276,10 +276,11 @@ class TouchPreeditPopupWindow(private val appContext: Context) {
         val schemaId = Hkrime.getSchemaId()
         val raw = com.hazukieq.hkrime.core.panel.TableDisplayXlit.apply(schemaId, comp.text.orEmpty())
         if (raw.isEmpty()) return TouchPreeditDisplayState.EMPTY
+        val isMultiKeySession = Hkrime.isTwelveKeySchema()
         val caps = KeyboardLayoutResolver.capabilitiesOf(
             Hkrime.getSchemaKeyboardType(schemaId),
         )
-        val materialize = caps.materializePreeditFromCandidate && !caps.useTwelveKeySession
+        val materialize = caps.materializePreeditFromCandidate && !isMultiKeySession
         val topComment = if (materialize) {
             Hkrime.getCandidates()?.firstOrNull()?.comment
         } else {
@@ -292,7 +293,7 @@ class TouchPreeditPopupWindow(private val appContext: Context) {
             materializeFromCandidate = materialize,
             topCandidateComment = topComment,
         )
-        if (!caps.useTwelveKeySession) return base
+        if (!isMultiKeySession) return base
         val ul = PreeditPresentation.confirmedUnderlineRange(base.text) ?: return base
         return base.copy(underlineStart = ul.first, underlineEnd = ul.second)
     }

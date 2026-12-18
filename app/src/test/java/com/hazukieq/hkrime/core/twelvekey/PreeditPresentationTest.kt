@@ -141,4 +141,26 @@ class PreeditPresentationTest {
             com.hazukieq.hkrime.core.twelvekey.TwelveKeyPreedit.updateTokenBindings(prev)
         }
     }
+
+    @Test fun nineKeyUndoPhoneticRendersRestoredPreeditDespiteStaleEngineRaw() {
+        val prevProfile = com.hazukieq.hkrime.core.multikey.MultiKeyProfile.active
+        try {
+            com.hazukieq.hkrime.core.multikey.MultiKeyProfile.active =
+                com.hazukieq.hkrime.core.multikey.MultiKeyProfile.Mandarin9Key
+            val cachedNiHao = frame(code = "64426", text = "你好", reading = "ni hao", raw = "ni hao")
+            assertTrue(PreeditPresentation.publish(cachedNiHao, ""))
+            assertEquals(
+                "ni hao",
+                PreeditPresentation.render(
+                    raw = "mi gao",
+                    input = "64426",
+                    engineText = "米糕",
+                    engineComment = "mi gao",
+                ),
+            )
+        } finally {
+            PreeditPresentation.invalidate("")
+            com.hazukieq.hkrime.core.multikey.MultiKeyProfile.active = prevProfile
+        }
+    }
 }
