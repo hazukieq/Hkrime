@@ -91,11 +91,11 @@
 
 ## 四、内置键盘布局与自定义符号词库
 
-### 1. 内置键盘布局类型（`keyboard/type` 匹配表）
+### 1. 内置键盘布局类型（`[schema].layouts` 匹配表）
 
-在方案的 `*.schema.yaml` 中声明 `keyboard/type` 与 `compatible_types`，系统会自动匹配对应的内置布局（严禁跨类型混选）：
+在方案的 `schemas/*.toml` 中通过 `[schema]` 的 `layouts` 与 `default_layout` 声明键盘类型，系统会自动匹配对应的内置布局（严禁跨类型混选）：
 
-| `type` 取值 | 内置布局 ID | 说明 |
+| `layouts` 取值 | 内置布局 ID | 说明 |
 |---|---|---|
 | `12key` | `hakka_12key`（旧别名 `jiugong_simp`） | 12 键多键音码（左侧固定标点/音节推进侧边栏） |
 | `9key` | `pinyin_9key` | 9 键 T9 多键拼音（左侧固定标点/音节推进侧边栏） |

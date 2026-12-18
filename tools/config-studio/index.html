@@ -812,15 +812,15 @@
     <div class="brand-badge">客</div>
     <div>
       <h1>hkrime 配置工坊</h1>
-      <p>零代码可视化编辑、实时预览与一键导出（Theme v6 JSON · Keyboard Kotlin DSL · Schema v2）</p>
+      <p>零代码可视化编辑、实时预览与一键导出（Theme v6 JSON · Keyboard Kotlin DSL · hkrime-core TOML）</p>
     </div>
   </div>
   <div class="tabs">
     <button class="tab-btn active" id="tab-theme-btn" onclick="switchTab('theme')">主题与配色</button>
     <button class="tab-btn" id="tab-layout-btn" onclick="switchTab('layout')">键盘构建 (DSL)</button>
-    <button class="tab-btn" id="tab-schema-btn" onclick="switchTab('schema')">输入方案 (v2)</button>
+    <button class="tab-btn" id="tab-schema-btn" onclick="switchTab('schema')">输入方案 (TOML)</button>
   </div>
-  <div class="spec-pill">v6 JSON · Kotlin DSL · Schema v2</div>
+  <div class="spec-pill">v6 JSON · Kotlin DSL · Native TOML</div>
 </header>
 
 <main>
@@ -1079,7 +1079,7 @@
           </select>
         </div>
         <div class="field hidden" id="ck-custom-type-wrap">
-          <label>自定义 type 标识 <span class="hint">与方案 keyboard/type 对应</span></label>
+          <label>自定义 type 标识 <span class="hint">与方案 [schema] layouts 对应</span></label>
           <input type="text" id="ck-custom-type" value="14key" placeholder="如 14key" oninput="renderLayoutStudio()" />
         </div>
         <div class="grid-3">
@@ -1186,13 +1186,13 @@
     </div>
   </section>
 
-  <!-- ==================== TAB 2: SCHEMA STUDIO ==================== -->
+  <!-- ==================== TAB 2: SCHEMA STUDIO (hkrime-core Native TOML) ==================== -->
   <section id="view-schema" class="workspace hidden">
     <div>
       <div class="panel">
         <h2 class="panel-title">
-          <span>1. 选择模板与基本信息（Schema v2 声明式）</span>
-          <span class="panel-sub">零 speller / 零 engine / 零正则</span>
+          <span>1. 选择模板与基本信息（hkrime-core 原生 TOML）</span>
+          <span class="panel-sub">放置于 /sdcard/hkrime/schemas/*.toml</span>
         </h2>
         <div class="preset-row" id="schema-presets">
           <button class="chip active" onclick="loadSchemaPreset('hakka', this)">高峰客语 (12/26键)</button>
@@ -1203,7 +1203,7 @@
         </div>
         <div class="grid-2">
           <div class="field">
-            <label>方案 ID (schema_id) <span class="hint">英文/数字/下划线</span></label>
+            <label>方案 ID (id) <span class="hint">英文/数字/下划线</span></label>
             <input type="text" id="s-id" value="hakka" oninput="renderSchema()" />
           </div>
           <div class="field">
@@ -1211,28 +1211,28 @@
             <input type="text" id="s-name" value="高峰客语" oninput="renderSchema()" />
           </div>
           <div class="field">
-            <label>版本号</label>
+            <label>版本号 (version)</label>
             <input type="text" id="s-ver" value="2.0.0" oninput="renderSchema()" />
           </div>
           <div class="field">
-            <label>作者 <span class="hint">逗号分隔多人</span></label>
+            <label>作者 (author) <span class="hint">逗号分隔多人</span></label>
             <input type="text" id="s-author" value="叶月绘梨依, Uncle光" oninput="renderSchema()" />
           </div>
         </div>
         <div class="field">
           <label>方案简介 (description)</label>
-          <input type="text" id="s-desc" value="高峰客家话音码方案（ONCT 音位槽原生解码，兼容 12 键 / 26 键）" oninput="renderSchema()" />
+          <input type="text" id="s-desc" value="高峰客家话音码方案（支持 12 键 / 26 键自由切换）" oninput="renderSchema()" />
         </div>
       </div>
 
       <div class="panel">
         <h2 class="panel-title">
-          <span>2. 键盘适配（一语言一方案）</span>
-          <span id="hw-badge" class="spec-pill">支持外设物理键盘</span>
+          <span>2. 范式与键盘适配（一语言一方案）</span>
+          <span id="hw-badge" class="spec-pill">✓ 支持外设物理键盘</span>
         </h2>
         <div class="grid-3">
           <div class="field">
-            <label>方案范式</label>
+            <label>方案范式 (paradigm)</label>
             <select id="s-paradigm" onchange="onParadigmChange()">
               <option value="phonology">音码 (phonology)</option>
               <option value="double_pinyin">双拼 (double_pinyin)</option>
@@ -1240,7 +1240,7 @@
             </select>
           </div>
           <div class="field">
-            <label>默认键盘类型 (type)</label>
+            <label>首选键盘类型 (layouts 首项)</label>
             <select id="s-kb-type" onchange="renderSchema()">
               <option value="12key">12key (12键)</option>
               <option value="qwerty">qwerty (26键)</option>
@@ -1251,12 +1251,12 @@
             </select>
           </div>
           <div class="field">
-            <label>默认布局名 (可选)</label>
+            <label>默认布局名 (default_layout)</label>
             <input type="text" id="s-kb-default" value="hakka_12key" placeholder="留空自动匹配" oninput="renderSchema()" />
           </div>
         </div>
         <div class="field">
-          <label>兼容键盘类型 (compatible_types) <span class="hint">包含 physic 或 26 键类型（qwerty/wubi/bopomofo）即支持外设物理键盘</span></label>
+          <label>兼容键盘列表 (layouts) <span class="hint">包含 physic 或 26 键类型（qwerty/wubi/bopomofo）即支持外设物理键盘</span></label>
           <div class="check-row" id="s-compat-row">
             <label class="check-item"><input type="checkbox" value="12key" checked onchange="renderSchema()"> 12key</label>
             <label class="check-item"><input type="checkbox" value="qwerty" checked onchange="renderSchema()"> qwerty</label>
@@ -1271,14 +1271,18 @@
 
       <!-- 3A. Phonology -->
       <div class="panel" id="sec-phonology">
-        <h2 class="panel-title"><span>3. 语音学规格（phonology）</span><span class="panel-sub">逗号分隔，自动去重</span></h2>
+        <h2 class="panel-title"><span>3. 音系规格（[phonology]）</span><span class="panel-sub">逗号分隔，自动去重</span></h2>
         <div class="grid-2">
           <div class="field">
-            <label>多字母声母 (multigraphs) <span class="hint">整体不拆分</span></label>
+            <label>多字母声母 (multigraph_initials) <span class="hint">整体不拆分</span></label>
             <input type="text" id="p-multi" value="th, nz, ng" oninput="renderSchema()" />
           </div>
           <div class="field">
-            <label>单字母声母 (singles)</label>
+            <label>仅作声母单元 (initial_only_tokens) <span class="hint">可选</span></label>
+            <input type="text" id="p-init-only" value="th, nz, ng" oninput="renderSchema()" />
+          </div>
+          <div class="field">
+            <label>单字母声母 (single_initials)</label>
             <input type="text" id="p-singles" value="b, c, d, f, g, h, j, k, l, m, n, p, q, s, t, v, z" oninput="renderSchema()" />
           </div>
           <div class="field">
@@ -1291,48 +1295,49 @@
           </div>
           <div class="field">
             <label>成音节鼻音 (syllabic_consonants)</label>
-            <input type="text" id="p-syll" value="m, ng" oninput="renderSchema()" />
-          </div>
-          <div class="field">
-            <label>词尾后缀 (suffix_only)</label>
-            <input type="text" id="p-suf" value="r" oninput="renderSchema()" />
+            <input type="text" id="p-syll" value="m, ng, mh, nh, ngh, hng, hngh, qngh" oninput="renderSchema()" />
           </div>
           <div class="field">
             <label>韵尾 (codas)</label>
             <input type="text" id="p-codas" value="m, n, ng, p, t, k" oninput="renderSchema()" />
           </div>
           <div class="field">
-            <label>声调模式 (tones.mode)</label>
-            <select id="p-tone-mode" onchange="renderSchema()">
-              <option value="none">none（不打声调）</option>
-              <option value="optional">optional（声调可选）</option>
-              <option value="required">required（必须打声调）</option>
-            </select>
+            <label>词尾后缀 (suffix_only)</label>
+            <input type="text" id="p-suf" value="r" oninput="renderSchema()" />
+          </div>
+          <div class="field">
+            <label>分词符 (delimiter)</label>
+            <input type="text" id="p-delim" value="'" maxlength="1" oninput="renderSchema()" />
+          </div>
+          <div class="field">
+            <label>展示映射 (display_map) <span class="hint">如 v=ü，留空省略</span></label>
+            <input type="text" id="p-dmap" value="" placeholder="例如 v=ü" oninput="renderSchema()" />
           </div>
         </div>
-        <div class="field" id="p-tones-wrap" style="display:none;">
-          <label>声调列表 <span class="hint">格式：1, 2, 3, 4（自动生成 tone1..N）</span></label>
-          <input type="text" id="p-tones" value="1, 2, 3, 4" oninput="renderSchema()" />
-        </div>
         <div class="check-row">
-          <label class="check-item"><input type="checkbox" id="p-abbrev" checked onchange="renderSchema()"> 允许声母简拼</label>
+          <label class="check-item"><input type="checkbox" id="p-abbrev" checked onchange="renderSchema()"> 允许声母简拼 (abbrev_mode = "initial")</label>
           <label class="check-item"><input type="checkbox" id="p-abbrev-zv" onchange="renderSchema()"> 零声母参与简拼</label>
         </div>
       </div>
 
       <!-- 3B. Double Pinyin -->
       <div class="panel hidden" id="sec-double-pinyin">
-        <h2 class="panel-title"><span>3. 双拼映射（double_pinyin）</span><span class="panel-sub">自动编译双拼 preedit 与 prism</span></h2>
-        <div class="grid-2">
+        <h2 class="panel-title"><span>3. 双拼映射（[double_pinyin]）</span><span class="panel-sub">hkrime-core 原生双拼表驱动</span></h2>
+        <div class="grid-3">
           <div class="field">
-            <label>零声母模式 (zero_initial)</label>
+            <label>复用音码底座 (base_phonology)</label>
+            <input type="text" id="dp-base" value="rime_ice" placeholder="如 rime_ice" oninput="renderSchema()" />
+          </div>
+          <div class="field">
+            <label>零声母规则 (zero_initial_rule)</label>
             <select id="dp-zero" onchange="renderSchema()">
               <option value="self" selected>self（小鹤 / 自然码）</option>
+              <option value="repeat_or_o">repeat_or_o（通用兼容）</option>
               <option value="o">o（微软 / 搜狗）</option>
             </select>
           </div>
           <div class="field">
-            <label>翘舌声母映射（真实声母:按键）</label>
+            <label>翘舌声母映射（声母:按键）</label>
             <input type="text" id="dp-init" value="zh:v, ch:i, sh:u" oninput="renderSchema()" />
           </div>
         </div>
@@ -1344,7 +1349,7 @@
 
       <!-- 3C. Table -->
       <div class="panel hidden" id="sec-table">
-        <h2 class="panel-title"><span>3. 形码 / 笔画设置（table）</span></h2>
+        <h2 class="panel-title"><span>3. 形码 / 笔画设置（[table]）</span></h2>
         <div class="grid-2">
           <div class="field">
             <label>编码字母表 (alphabet)</label>
@@ -1355,30 +1360,36 @@
             <input type="number" id="tb-maxlen" value="4" min="0" max="16" oninput="renderSchema()" />
           </div>
           <div class="field">
-            <label>预览字符转写原串 (display_xlit.from)</label>
+            <label>预览字符映射原串 <span class="hint">转为 display_map</span></label>
             <input type="text" id="tb-xfrom" value="" placeholder="笔画可填 hspnz" oninput="renderSchema()" />
           </div>
           <div class="field">
-            <label>预览字符转写目标 (display_xlit.to)</label>
-            <input type="text" id="tb-xto" value="" placeholder="笔画可填 一丨丿丶乙" oninput="renderSchema()" />
+            <label>预览字符映射目标 <span class="hint">与原串逐字对应</span></label>
+            <input type="text" id="tb-xto" value="" placeholder="笔画可填 ⼀⼁⼃⼂⼄" oninput="renderSchema()" />
           </div>
         </div>
         <div class="check-row">
-          <label class="check-item"><input type="checkbox" id="tb-auto" onchange="renderSchema()"> 满码唯一自动上屏</label>
-          <label class="check-item"><input type="checkbox" id="tb-comp" checked onchange="renderSchema()"> 开启编码补全</label>
+          <label class="check-item"><input type="checkbox" id="tb-auto" onchange="renderSchema()"> 满码唯一自动上屏 (auto_select)</label>
+          <label class="check-item"><input type="checkbox" id="tb-comp" checked onchange="renderSchema()"> 开启编码补全 (completion)</label>
         </div>
       </div>
 
       <!-- 4. Lexicon -->
       <div class="panel">
-        <h2 class="panel-title"><span>4. 词典与语言模型（lexicon）</span></h2>
-        <div class="grid-3">
+        <h2 class="panel-title"><span>4. 词典与语言模型（[lexicon]）</span><span class="panel-sub">极简 TSV 词库 + KenLM</span></h2>
+        <div class="grid-2">
           <div class="field">
-            <label>词典名 (dictionary)</label>
-            <input type="text" id="l-dict" value="hakka" oninput="renderSchema()" />
+            <label>TSV 词典文件列表 (sources) <span class="hint">逗号分隔，相对 dicts/</span></label>
+            <input type="text" id="l-sources" value="hakka_chars.tsv, hakka_words.tsv, hakka_general.tsv" oninput="renderSchema()" />
           </div>
           <div class="field">
-            <label>词典底字 (script)</label>
+            <label>语法模型 (grammar_models) <span class="hint">逗号分隔 .klm 文件名</span></label>
+            <input type="text" id="l-gram" value="zh-hans.klm, hakka.klm" placeholder="留空不挂载" oninput="renderSchema()" />
+          </div>
+        </div>
+        <div class="grid-3">
+          <div class="field">
+            <label>词典底字 ([schema].script)</label>
             <select id="l-script" onchange="renderSchema()">
               <option value="hans">hans（简体）</option>
               <option value="hant">hant（繁体）</option>
@@ -1386,22 +1397,24 @@
           </div>
           <div class="field">
             <label>同音字上限 (max_homophones)</label>
-            <input type="number" id="l-homo" value="7" min="1" max="20" oninput="renderSchema()" />
+            <input type="number" id="l-homo" value="24" min="1" max="32" oninput="renderSchema()" />
+          </div>
+          <div class="field">
+            <label>神经语言槽位 (neural_lang_id)</label>
+            <select id="l-nlang" onchange="renderSchema()">
+              <option value="0">0（普通话 / 通用）</option>
+              <option value="1" selected>1（方言 / 客语槽位）</option>
+            </select>
           </div>
         </div>
-        <div class="field">
-          <label>语法模型 (grammar，可选) <span class="hint">不含 .gram 后缀</span></label>
-          <input type="text" id="l-gram" value="hakka-zh-hans" placeholder="留空不挂载" oninput="renderSchema()" />
-        </div>
         <div class="check-row">
-          <label class="check-item"><input type="checkbox" id="l-userdict" checked onchange="renderSchema()"> 开启用户词库学习</label>
-          <label class="check-item"><input type="checkbox" id="l-sentence" checked onchange="renderSchema()"> 开启整句联想</label>
-          <label class="check-item"><input type="checkbox" id="l-wordcomp" onchange="renderSchema()"> 词组补全</label>
+          <label class="check-item"><input type="checkbox" id="l-userdict" checked onchange="renderSchema()"> 开启用户词库学习 (*.hkudb)</label>
+          <label class="check-item"><input type="checkbox" id="l-sentence" checked onchange="renderSchema()"> 开启整句联想 (sentence)</label>
         </div>
       </div>
     </div>
 
-    <!-- 右侧：校验 + YAML 输出 -->
+    <!-- 右侧：校验 + TOML 输出 -->
     <div class="sticky-right">
       <div class="panel">
         <h2 class="panel-title"><span>规范合规实时校验</span></h2>
@@ -1409,12 +1422,12 @@
       </div>
       <div class="panel">
         <h2 class="panel-title">
-          <span>生成的方案文件：<code id="schema-filename">hakka.schema.yaml</code></span>
+          <span>生成的方案文件：<code id="schema-filename">hakka.toml</code></span>
         </h2>
         <div class="action-bar">
-          <button class="btn btn-primary" onclick="copyText('schema-yaml')">复制方案 YAML</button>
-          <button class="btn" onclick="downloadSchema()">下载 *.schema.yaml</button>
-          <button class="btn" onclick="downloadDictTemplate()">下载配套 *.dict.yaml 模板</button>
+          <button class="btn btn-primary" onclick="copyText('schema-yaml')">复制方案 TOML</button>
+          <button class="btn" onclick="downloadSchema()">下载 *.toml</button>
+          <button class="btn" onclick="downloadDictTemplate()">下载配套 *.tsv 模板</button>
         </div>
         <pre class="code-box" id="schema-yaml"></pre>
       </div>
@@ -2757,11 +2770,10 @@ function generateKotlinRegisterSnippet(cfg) {
     `//    app/src/main/java/com/hazukieq/hkrime/ime/keyboard/BuiltinKeyboards.kt`,
     `        KeyboardLayoutResolver.LayoutInfo(${ktStr(cfg.id)}, ${ktStr(cfg.name)}, ${ktTypeExpr(cfg.type)}),`,
     ``,
-    `// 3) 在你的方案 *.schema.yaml 中声明 keyboard 绑定：`,
-    `// keyboard:`,
-    `//   type: ${cfg.type}`,
-    `//   default_layout: ${cfg.id}`,
-    `//   compatible_types: [${cfg.type}, qwerty]`,
+    `// 3) 在你的方案 schemas/<id>.toml 的 [schema] 区块中声明布局绑定：`,
+    `// [schema]`,
+    `// layouts = ["${cfg.type}", "qwerty", "physic"]`,
+    `// default_layout = "${cfg.id}"`,
     ``,
     `// 4) 编译安装验证：`,
     `// cd hkrime && JAVA_HOME=$HOME/openjdk/openjdk17 ./gradlew assembleDebug`,
@@ -2993,6 +3005,14 @@ function onParadigmChange() {
   renderSchema();
 }
 
+function tomlStr(s) {
+  return '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+}
+
+function tomlArr(list) {
+  return '[' + list.map(tomlStr).join(', ') + ']';
+}
+
 function loadSchemaPreset(name, btn) {
   document.querySelectorAll('#schema-presets .chip').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
@@ -3001,78 +3021,87 @@ function loadSchemaPreset(name, btn) {
     document.getElementById('s-name').value = '高峰客语';
     document.getElementById('s-ver').value = '2.0.0';
     document.getElementById('s-author').value = '叶月绘梨依, Uncle光';
-    document.getElementById('s-desc').value = '高峰客家话音码方案（ONCT 音位槽原生解码，兼容 12 键 / 26 键）';
+    document.getElementById('s-desc').value = '高峰客家话音码方案（支持 12 键 / 26 键自由切换）';
     document.getElementById('s-paradigm').value = 'phonology';
     document.getElementById('s-kb-type').value = '12key';
     document.getElementById('s-kb-default').value = 'hakka_12key';
-    setCompatChecks(['12key', 'qwerty']);
+    setCompatChecks(['12key', 'qwerty', 'physic']);
     document.getElementById('p-multi').value = 'th, nz, ng';
+    document.getElementById('p-init-only').value = 'th, nz, ng';
     document.getElementById('p-singles').value = 'b, c, d, f, g, h, j, k, l, m, n, p, q, s, t, v, z';
     document.getElementById('p-zvw').value = 'a, e, i, o, u';
     document.getElementById('p-vowels').value = 'a, e, i, o, u';
-    document.getElementById('p-syll').value = 'm, ng';
-    document.getElementById('p-suf').value = 'r';
+    document.getElementById('p-syll').value = 'm, ng, mh, nh, ngh, hng, hngh, qngh';
     document.getElementById('p-codas').value = 'm, n, ng, p, t, k';
-    document.getElementById('p-tone-mode').value = 'none';
+    document.getElementById('p-suf').value = 'r';
+    document.getElementById('p-delim').value = "'";
+    document.getElementById('p-dmap').value = '';
     document.getElementById('p-abbrev').checked = true;
     document.getElementById('p-abbrev-zv').checked = false;
-    document.getElementById('l-dict').value = 'hakka';
+    document.getElementById('l-sources').value = 'hakka_chars.tsv, hakka_words.tsv, hakka_general.tsv';
     document.getElementById('l-script').value = 'hans';
-    document.getElementById('l-homo').value = 7;
-    document.getElementById('l-gram').value = 'hakka-zh-hans';
+    document.getElementById('l-homo').value = 24;
+    document.getElementById('l-gram').value = 'zh-hans.klm, hakka.klm';
+    document.getElementById('l-nlang').value = '1';
     document.getElementById('l-userdict').checked = true;
     document.getElementById('l-sentence').checked = true;
-    document.getElementById('l-wordcomp').checked = false;
   } else if (name === 'rime_ice') {
     document.getElementById('s-id').value = 'rime_ice';
     document.getElementById('s-name').value = '雾凇拼音';
     document.getElementById('s-ver').value = '2.0.0';
     document.getElementById('s-author').value = 'Dvel';
-    document.getElementById('s-desc').value = '雾凇拼音·普通话音码方案（ONCT 音位槽原生解码，兼容 26 键 / 9 键）';
+    document.getElementById('s-desc').value = '雾凇拼音·普通话音码方案（支持 26 键 / 9 键自由切换）';
     document.getElementById('s-paradigm').value = 'phonology';
     document.getElementById('s-kb-type').value = 'qwerty';
     document.getElementById('s-kb-default').value = '';
-    setCompatChecks(['qwerty', '9key']);
+    setCompatChecks(['qwerty', '9key', 'physic']);
     document.getElementById('p-multi').value = 'zh, ch, sh';
+    document.getElementById('p-init-only').value = '';
     document.getElementById('p-singles').value = 'b, p, m, f, d, t, n, l, g, k, h, j, q, x, r, z, c, s, y, w';
     document.getElementById('p-zvw').value = 'a, e, o';
     document.getElementById('p-vowels').value = 'a, e, i, o, u, v';
-    document.getElementById('p-syll').value = '';
-    document.getElementById('p-suf').value = '';
+    document.getElementById('p-syll').value = 'm, n, ng, hm, hng';
     document.getElementById('p-codas').value = 'n, ng, r';
-    document.getElementById('p-tone-mode').value = 'none';
+    document.getElementById('p-suf').value = '';
+    document.getElementById('p-delim').value = "'";
+    document.getElementById('p-dmap').value = 'v=ü';
     document.getElementById('p-abbrev').checked = true;
     document.getElementById('p-abbrev-zv').checked = true;
-    document.getElementById('l-dict').value = 'rime_ice';
+    document.getElementById('l-sources').value = 'cn_dicts/chars.tsv, cn_dicts/words.tsv';
     document.getElementById('l-script').value = 'hans';
     document.getElementById('l-homo').value = 7;
-    document.getElementById('l-gram').value = '';
+    document.getElementById('l-gram').value = 'zh-hans.klm';
+    document.getElementById('l-nlang').value = '0';
     document.getElementById('l-userdict').checked = true;
     document.getElementById('l-sentence').checked = true;
-    document.getElementById('l-wordcomp').checked = true;
   } else if (name === 'double_pinyin') {
-    document.getElementById('s-id').value = 'xiaohe_sp';
+    document.getElementById('s-id').value = 'double_pinyin_flypy';
     document.getElementById('s-name').value = '小鹤双拼';
     document.getElementById('s-ver').value = '2.0.0';
     document.getElementById('s-author').value = '自定义作者';
-    document.getElementById('s-desc').value = '声明式小鹤双拼方案（原生 preedit 展开与 prism 编译）';
+    document.getElementById('s-desc').value = '原生声明式小鹤双拼方案（复用雾凇词库与语言模型）';
     document.getElementById('s-paradigm').value = 'double_pinyin';
     document.getElementById('s-kb-type').value = 'qwerty';
     document.getElementById('s-kb-default').value = '';
     setCompatChecks(['qwerty', 'physic']);
+    document.getElementById('dp-base').value = 'rime_ice';
     document.getElementById('dp-zero').value = 'self';
     document.getElementById('dp-init').value = 'zh:v, ch:i, sh:u';
     dpFinals = { ...DP_XIAOHE_FINALS };
     initDpGrid();
-    document.getElementById('l-dict').value = 'rime_ice';
-    document.getElementById('l-gram').value = '';
+    document.getElementById('l-sources').value = 'cn_dicts/chars.tsv, cn_dicts/words.tsv';
+    document.getElementById('l-script').value = 'hans';
+    document.getElementById('l-homo').value = 10;
+    document.getElementById('l-gram').value = 'zh-hans.klm';
+    document.getElementById('l-nlang').value = '0';
+    document.getElementById('l-userdict').checked = true;
     document.getElementById('l-sentence').checked = true;
   } else if (name === 'wubi') {
     document.getElementById('s-id').value = 'wubi86';
     document.getElementById('s-name').value = '五笔86';
     document.getElementById('s-ver').value = '2.0.0';
     document.getElementById('s-author').value = '自定义作者';
-    document.getElementById('s-desc').value = '声明式五笔形码方案（支持外设物理键盘与顶功连打）';
+    document.getElementById('s-desc').value = '原生声明式五笔形码方案（支持顶功连打与外设物理键盘）';
     document.getElementById('s-paradigm').value = 'table';
     document.getElementById('s-kb-type').value = 'wubi';
     document.getElementById('s-kb-default').value = '';
@@ -3083,15 +3112,19 @@ function loadSchemaPreset(name, btn) {
     document.getElementById('tb-xto').value = '';
     document.getElementById('tb-auto').checked = true;
     document.getElementById('tb-comp').checked = true;
-    document.getElementById('l-dict').value = 'wubi86';
+    document.getElementById('l-sources').value = 'wubi86.tsv';
+    document.getElementById('l-script').value = 'hans';
+    document.getElementById('l-homo').value = 16;
     document.getElementById('l-gram').value = '';
+    document.getElementById('l-nlang').value = '0';
+    document.getElementById('l-userdict').checked = true;
     document.getElementById('l-sentence').checked = false;
   } else if (name === 'stroke') {
-    document.getElementById('s-id').value = 'my_stroke';
+    document.getElementById('s-id').value = 'stroke';
     document.getElementById('s-name').value = '五笔画';
     document.getElementById('s-ver').value = '2.0.0';
     document.getElementById('s-author').value = '自定义作者';
-    document.getElementById('s-desc').value = '声明式五笔画方案（横竖撇捺折）';
+    document.getElementById('s-desc').value = '原生声明式五笔画方案（横竖撇捺折）';
     document.getElementById('s-paradigm').value = 'table';
     document.getElementById('s-kb-type').value = 'stroke';
     document.getElementById('s-kb-default').value = 'stroke_9key';
@@ -3099,11 +3132,15 @@ function loadSchemaPreset(name, btn) {
     document.getElementById('tb-alpha').value = 'hspnz';
     document.getElementById('tb-maxlen').value = 0;
     document.getElementById('tb-xfrom').value = 'hspnz';
-    document.getElementById('tb-xto').value = '一丨丿丶乙';
+    document.getElementById('tb-xto').value = '⼀⼁⼃⼂⼄';
     document.getElementById('tb-auto').checked = false;
     document.getElementById('tb-comp').checked = true;
-    document.getElementById('l-dict').value = 'my_stroke';
+    document.getElementById('l-sources').value = 'stroke.tsv';
+    document.getElementById('l-script').value = 'hans';
+    document.getElementById('l-homo').value = 16;
     document.getElementById('l-gram').value = '';
+    document.getElementById('l-nlang').value = '0';
+    document.getElementById('l-userdict').checked = true;
     document.getElementById('l-sentence').checked = false;
   }
   onParadigmChange();
@@ -3119,32 +3156,29 @@ function renderSchema() {
   const kbType = document.getElementById('s-kb-type').value;
   const kbDefault = document.getElementById('s-kb-default').value.trim();
   const compat = Array.from(document.querySelectorAll('#s-compat-row input:checked')).map(c => c.value);
-  if (!compat.includes(kbType)) compat.unshift(kbType);
+  const layouts = [kbType, ...compat.filter(t => t !== kbType)];
 
-  const hwSupported = compat.some(t => ['physic', 'qwerty', 'wubi', 'bopomofo', 'english'].includes(t));
+  const hwSupported = layouts.some(t => ['physic', 'qwerty', 'wubi', 'bopomofo', 'english'].includes(t));
   const hwBadge = document.getElementById('hw-badge');
   hwBadge.textContent = hwSupported ? '✓ 支持外设物理键盘' : '仅触屏模式（不含 physic / 26 键）';
   hwBadge.style.background = hwSupported ? 'var(--ok-soft)' : 'var(--warn-soft)';
   hwBadge.style.color = hwSupported ? 'var(--ok)' : 'var(--warn)';
 
-  const toneMode = document.getElementById('p-tone-mode').value;
-  document.getElementById('p-tones-wrap').style.display = toneMode === 'none' ? 'none' : 'block';
-
-  const dict = document.getElementById('l-dict').value.trim();
+  const sources = splitCsv(document.getElementById('l-sources').value);
   const script = document.getElementById('l-script').value;
-  const homo = +document.getElementById('l-homo').value || 7;
-  const gram = document.getElementById('l-gram').value.trim();
+  const homo = +document.getElementById('l-homo').value || 10;
+  const grams = splitCsv(document.getElementById('l-gram').value);
+  const nlang = parseInt(document.getElementById('l-nlang').value, 10) || 0;
   const userdict = document.getElementById('l-userdict').checked;
   const sentence = document.getElementById('l-sentence').checked;
-  const wordcomp = document.getElementById('l-wordcomp').checked;
 
-  // Validate
+  // Validate against hkrime-core & SchemaSpecValidator rules
   const errors = [];
-  if (!sid || !/^[a-z0-9_]+$/.test(sid)) errors.push('schema_id 必须为小写英文字母、数字或下划线（如 my_hakka）。');
+  if (!sid || !/^[a-z0-9_]+$/.test(sid)) errors.push('schema.id 必须为小写英文字母、数字或下划线（如 my_hakka）。');
   if (!sname) errors.push('请填写方案中文名 (name)。');
-  if (!dict) errors.push('请填写词典名 (lexicon.dictionary)。');
+  if (sources.length === 0) errors.push('请至少填写一个 TSV 词典文件 (lexicon.sources)。');
   if (paradigm === 'phonology' && splitCsv(document.getElementById('p-vowels').value).length === 0) {
-    errors.push('音码方案必须至少填写一个元音 (finals.vowels)。');
+    errors.push('音码方案必须至少填写一个元音 (phonology.vowels)。');
   }
   if (paradigm === 'table' && !document.getElementById('tb-alpha').value.trim()) {
     errors.push('形码方案必须填写编码字母表 (table.alphabet)。');
@@ -3154,94 +3188,113 @@ function renderSchema() {
   if (errors.length) {
     valBox.innerHTML = `<div class="alert alert-err"><b>校验未通过：</b><br>${errors.join('<br>')}</div>`;
   } else {
-    valBox.innerHTML = `<div class="alert alert-ok">✓ 符合 hkrime v2 声明式方案规范（零 speller / 零 engine / 零正则）</div>`;
+    valBox.innerHTML = `<div class="alert alert-ok">✓ 符合 hkrime-core 原生 TOML 方案规范（放置于 <code>/sdcard/hkrime/schemas/${sid}.toml</code>）</div>`;
   }
 
-  document.getElementById('schema-filename').textContent = (sid || 'my_schema') + '.schema.yaml';
+  document.getElementById('schema-filename').textContent = (sid || 'my_schema') + '.toml';
 
-  let y = `# hkrime v2 声明式方案（由 hkrime 配置工坊自动生成，零 speller、零 engine、零正则）
-# encoding: utf-8
-
-schema:
-  schema_id: ${sid || 'my_schema'}
-  name: ${sname || '未命名方案'}
-  version: "${sver}"
+  let out = `# hkrime-core 原生声明式方案（由 hkrime 配置工坊自动生成）
+[schema]
+id = ${tomlStr(sid || 'my_schema')}
+name = ${tomlStr(sname || '未命名方案')}
+version = ${tomlStr(sver)}
 `;
-  if (sauthors.length) {
-    y += `  author:\n` + sauthors.map(a => `    - ${a}`).join('\n') + '\n';
-  }
-  if (sdesc) y += `  description: ${sdesc}\n`;
-
-  y += `\nkeyboard:\n  type: ${kbType}\n`;
-  if (kbDefault) y += `  default: ${kbDefault}\n`;
-  y += `  compatible_types: [${compat.join(', ')}]\n`;
+  if (sauthors.length) out += `author = ${tomlArr(sauthors)}\n`;
+  if (sdesc) out += `description = ${tomlStr(sdesc)}\n`;
+  out += `script = ${tomlStr(script)}\n`;
+  out += `paradigm = ${tomlStr(paradigm)}\n`;
+  out += `layouts = ${tomlArr(layouts)}\n`;
+  if (kbDefault) out += `default_layout = ${tomlStr(kbDefault)}\n`;
 
   if (paradigm === 'phonology') {
     const multi = splitCsv(document.getElementById('p-multi').value);
+    const initOnly = splitCsv(document.getElementById('p-init-only').value);
     const singles = splitCsv(document.getElementById('p-singles').value);
     const zvw = splitCsv(document.getElementById('p-zvw').value);
     const vowels = splitCsv(document.getElementById('p-vowels').value);
     const syll = splitCsv(document.getElementById('p-syll').value);
-    const suf = splitCsv(document.getElementById('p-suf').value);
     const codas = splitCsv(document.getElementById('p-codas').value);
+    const suf = splitCsv(document.getElementById('p-suf').value);
+    const delim = document.getElementById('p-delim').value || "'";
+    const dmapRaw = splitCsv(document.getElementById('p-dmap').value);
     const abbrev = document.getElementById('p-abbrev').checked;
     const abbrevZv = document.getElementById('p-abbrev-zv').checked;
-    const tones = toneMode === 'none' ? [] : splitCsv(document.getElementById('p-tones').value);
 
-    y += `\nphonology:\n  initials:\n`;
-    y += `    multigraphs: [${multi.join(', ')}]\n`;
-    y += `    singles: [${singles.join(', ')}]\n`;
-    y += `    zero_vowels: [${zvw.join(', ')}]\n`;
-    y += `  finals:\n`;
-    y += `    vowels: [${vowels.join(', ')}]\n`;
-    y += `    syllabic_consonants: [${syll.join(', ')}]\n`;
-    y += `    suffix_only: [${suf.join(', ')}]\n`;
-    y += `    codas: [${codas.join(', ')}]\n`;
-    y += `  tones:\n    mode: ${toneMode}\n    representation: suffix\n`;
-    if (tones.length === 0) {
-      y += `    symbols: []\n`;
-    } else {
-      y += `    symbols:\n`;
-      tones.forEach((t, i) => {
-        y += `      - { id: tone${i + 1}, mark: "${t}", input: "${t}" }\n`;
-      });
+    out += `\n[phonology]\n`;
+    out += `multigraph_initials = ${tomlArr(multi)}\n`;
+    if (initOnly.length) out += `initial_only_tokens = ${tomlArr(initOnly)}\n`;
+    out += `single_initials = ${tomlArr(singles)}\n`;
+    out += `zero_vowels = ${tomlArr(zvw)}\n`;
+    out += `vowels = ${tomlArr(vowels)}\n`;
+    out += `syllabic_consonants = ${tomlArr(syll)}\n`;
+    out += `codas = ${tomlArr(codas)}\n`;
+    out += `suffix_only = ${tomlArr(suf)}\n`;
+    out += `delimiter = ${tomlStr(delim)}\n`;
+    out += `abbrev_mode = ${tomlStr(abbrev ? 'initial' : 'none')}\n`;
+    out += `abbrev_include_zero_vowels = ${abbrevZv}\n`;
+    out += `ignore_unused_alpha = true\n`;
+    const dmapEntries = dmapRaw.map(p => p.split('=').map(x => x.trim())).filter(kv => kv.length === 2 && kv[0] && kv[1]);
+    if (dmapEntries.length) {
+      out += `display_map = { ${dmapEntries.map(([k, v]) => `${tomlStr(k)} = ${tomlStr(v)}`).join(', ')} }\n`;
     }
-    y += `  abbrev:\n    enabled: ${abbrev}\n    mode: initial\n    include_zero_vowels: ${abbrevZv}\n    exclude: [${suf.join(', ')}]\n`;
-    y += `  constraints:\n    initial_only_tokens: auto\n`;
   } else if (paradigm === 'double_pinyin') {
+    const basePh = document.getElementById('dp-base').value.trim();
     const zero = document.getElementById('dp-zero').value.trim() || 'self';
     const inits = splitCsv(document.getElementById('dp-init').value);
-    y += `\ndouble_pinyin:\n  zero_initial: ${zero}\n  expand_preedit: true\n  initials:\n`;
+    out += `\n[double_pinyin]\n`;
+    if (basePh) out += `base_phonology = ${tomlStr(basePh)}\n`;
+    out += `zero_initial_rule = ${tomlStr(zero)}\n`;
+    out += `ignore_unused_alpha = true\n`;
+    out += `[double_pinyin.initials]\n`;
     inits.forEach(pair => {
       const [k, v] = pair.split(':').map(s => s.trim());
-      if (k && v) y += `    ${k}: ${v}\n`;
+      if (k && v) out += `${tomlStr(k)} = ${tomlStr(v)}\n`;
     });
-    y += `  finals:\n`;
+    out += `[double_pinyin.finals]\n`;
     'qwertyuiopasdfghjklzxcvbnm'.split('').forEach(ch => {
       const vals = splitCsv(dpFinals[ch]);
       vals.forEach(fin => {
-        if (fin && fin !== ch) y += `    ${fin}: ${ch}\n`;
+        if (fin) out += `${tomlStr(fin)} = ${tomlStr(ch)}\n`;
       });
     });
   } else if (paradigm === 'table') {
     const alpha = document.getElementById('tb-alpha').value.trim();
     const maxlen = +document.getElementById('tb-maxlen').value || 0;
-    const xfrom = document.getElementById('tb-xfrom').value.trim();
-    const xto = document.getElementById('tb-xto').value.trim();
+    const xfrom = Array.from(document.getElementById('tb-xfrom').value.trim());
+    const xto = Array.from(document.getElementById('tb-xto').value.trim());
     const auto = document.getElementById('tb-auto').checked;
     const comp = document.getElementById('tb-comp').checked;
-    y += `\ntable:\n  alphabet: "${alpha}"\n  max_code_length: ${maxlen}\n  auto_select: ${auto}\n  enable_completion: ${comp}\n`;
-    if (xfrom && xto) {
-      y += `  display_xlit:\n    from: "${xfrom}"\n    to: "${xto}"\n`;
+    out += `\n[table]\n`;
+    out += `alphabet = ${tomlStr(alpha)}\n`;
+    out += `max_code_length = ${maxlen}\n`;
+    out += `auto_select = ${auto}\n`;
+    out += `completion = ${comp}\n`;
+    out += `ignore_unused_alpha = true\n`;
+    if (xfrom.length && xfrom.length === xto.length) {
+      const pairs = xfrom.map((k, idx) => `${tomlStr(k)} = ${tomlStr(xto[idx])}`);
+      out += `display_map = { ${pairs.join(', ')} }\n`;
     }
   }
 
-  y += `\nlexicon:\n  dictionary: ${dict || 'my_dict'}\n  script: ${script}\n  user_dict: ${userdict}\n  sentence: ${sentence}\n`;
-  if (wordcomp) y += `  word_completion: true\n`;
-  if (paradigm !== 'table') y += `  max_homophones: ${homo}\n`;
-  if (gram) y += `  grammar: ${gram}\n`;
+  out += `\n[lexicon]\n`;
+  if (sources.length <= 1) {
+    const f = sources[0] || ((sid || 'my_dict') + '.tsv');
+    out += `sources = [{ file = ${tomlStr(f)}, tier = "core" }]\n`;
+  } else {
+    out += `sources = [\n`;
+    sources.forEach((f, idx) => {
+      const tier = idx === 0 ? 'core' : (f.includes('words') && sid === 'hakka' ? 'dialect' : 'ext');
+      out += `  { file = ${tomlStr(f)}, tier = ${tomlStr(tier)} },\n`;
+    });
+    out += `]\n`;
+  }
+  out += `user_dict = ${userdict}\n`;
+  out += `sentence = ${sentence}\n`;
+  out += `max_homophones = ${homo}\n`;
+  if (grams.length) out += `grammar_models = ${tomlArr(grams)}\n`;
+  if (nlang > 0) out += `neural_lang_id = ${nlang}\n`;
 
-  document.getElementById('schema-yaml').textContent = y;
+  document.getElementById('schema-yaml').textContent = out;
 }
 
 function downloadSchema() {
@@ -3250,20 +3303,25 @@ function downloadSchema() {
 }
 
 function downloadDictTemplate() {
-  const dict = document.getElementById('l-dict').value.trim() || 'my_dict';
-  const content = `# encoding: utf-8
----
-name: ${dict}
-version: "1.0"
-sort: by_weight
-use_preset_vocabulary: false
-...
-
+  const sources = splitCsv(document.getElementById('l-sources').value);
+  const first = sources[0] || ((document.getElementById('s-id').value.trim() || 'my_dict') + '.tsv');
+  const baseName = first.split('/').pop() || 'my_dict.tsv';
+  const paradigm = document.getElementById('s-paradigm').value;
+  const content = paradigm === 'table'
+    ? `# hkrime-core 极简纯文本码表词典（放置于 /sdcard/hkrime/dicts/${first}）
+# 格式：词条<Tab>编码[<Tab>权重]（以 # 开头为注释，无需 YAML 文件头）
+工\ta\t1000
+式\taa\t800
+一\th\t1000
+`
+    : `# hkrime-core 极简纯文本音码词典（放置于 /sdcard/hkrime/dicts/${first}）
+# 格式：词条<Tab>读音[<Tab>权重]（音节间用空格分隔，无需 YAML 文件头）
 你\tngi\t1000
 好\tho\t1000
 你好\tngi ho\t1200
+客家话\thak ga fa\t900
 `;
-  downloadFile(dict + '.dict.yaml', content);
+  downloadFile(baseName, content);
 }
 
 // ==================== BOOT ====================

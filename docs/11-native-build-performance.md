@@ -2,51 +2,46 @@
 
 ## 构建边界
 
-`rime-jni` 独立构建 librime 1.17.0（直接合入维护）、合并插件和 JNI 胶水，App Gradle 只负责打包。
+`../hkrime-core` 为零外部依赖纯 C++17 核心引擎，`../rime-jni` 将其封装为 Android JNI 动态库 `libhkrime_jni.so`，App Gradle 只负责打包。
 唯一当前构建入口是 `../rime-jni/script/build.sh`，必须 Release。
 
 | 项 | 配置 |
 |---|---|
 | C++ | C++17 |
-| NDK | `24.0.8215888` |
-| CMake | SDK `3.22.1`，Ninja |
-| Android | `android-21`、arm64-v8a |
-| 引擎 | 已直接合入 `rime-jni/librime/` 维护的 librime `1.17.0` 本体（无外部 `00*.patch` 队列） |
-| 插件 | 仅保留 `lotem/librime-octagram`（已裁剪 Lua、charcode 与 libiconv） |
-| 依赖 | `third_party/`：`boost`、`capnproto`、`snappy`；`librime/deps/`：`leveldb`、`yaml-cpp`、`glog`、`opencc`（含内置 `marisa-0.2.6`） |
-| 日志 | `ENABLE_LOGGING=ON`，写 userDataDir/logs |
+| NDK | Android NDK 28+（默认支持 16 KB 页对齐 `-Wl,-z,max-page-size=16384`） |
+| CMake | CMake 3.18+，Ninja |
+| Android ABI | `arm64-v8a`、`x86_64`（建议 `--abi all` 同步更新双 ABI） |
+| 引擎 | `../hkrime-core`（内置 `toml.hpp` 与精简 KenLM，零 Boost / OpenCC / LevelDB / yaml-cpp / glog 依赖） |
+| 产物 | `../hkrime/app/libs/<abi>/libhkrime_jni.so`（`arm64-v8a` 约 2.06 MB） |
 
-## 准备和重建
+> 旧版 `librime 1.17.0` JNI 工程已冻结于 `rime-jni` 分支 `freeze/librime-1.17-jni` 与标签 `snapshot/pre-hkrime-core-20261218`。
 
-`script/setup-deps.sh` 准备第三方依赖源码、拉取 `plugins/librime-octagram`、自动应用 `patches/octagram/*.patch` 并复制到 `librime/plugins/librime-octagram`。已有依赖目录会跳过 clone。
-
-在 `rime-jni/` 执行：
+## 构建与回归
 
 ```bash
-./script/setup-deps.sh
-./script/build.sh --build-type Release
+# 1. 在主机端运行 hkrime-core C++ 回归测试（45/45）
+cd ../hkrime-core
+cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release
+cmake --build build-release --parallel 4
+(cd build-release && ctest --parallel 4 --output-on-failure)
+
+# 2. 构建并安装 Android 双 ABI Release 动态库（自动校验 25/25 JNI 符号与 16 KB ELF LOAD 对齐）
+cd ../rime-jni
+./script/build.sh --abi all
 ```
 
-`build.sh` 使用 `build-arm64-v8a`，strip 后默认复制到 `../hkrime/app/libs/arm64-v8a/`
-并生成 sha256 文件。`--out-dir <dir>` 指定额外输出，`--no-install` 禁止默认安装。
-不要在日常 App 改动中重建库。当前库指纹、实际对齐与接口见 [02](02-jni-so.md)。
+`build.sh` 支持 `--abi arm64-v8a|x86_64|all` 与 `--no-install`。不要在日常纯 App/主题改动中重建库。当前库指纹、ELF 对齐与 25 个接口见 [02](02-jni-so.md)。
 
 ## 完整验证链
 
-改 Native 后：提交 `rime-jni` 源码（若改 octagram 插件则同步 `patches/octagram/`）→ PC 单元与覆盖测试 → Release 重建 → JNI 符号校验 → App 构建 →
-安装并恢复 appops/IME → 12 键及全字母方案验收 → 性能门禁。
-改 preedit/分组还须重新生成真实语料并跑 RealCorpusTest。
+改 Native 后：`hkrime-core` CTest（45/45）→ `rime-jni/script/build.sh --abi all` Release 重建与符号/对齐校验 → App JVM 单测（288/288）与 `assembleDebug` → 安装并恢复 appops/IME → 12 键/9 键/26 键/双拼/形码实机验收 → 性能门禁。
 
 ## 性能定位
 
-先跑 [性能门禁](13-perf-gate.md)，区分解码、段组、分组折叠、枚举和 UI 发布成本。
-Native 耗时通过 `onkey() keycode=…` 到 `process_key result=` 的日志差定位；
-单键超过 150ms 作为异常线索。必要时在目标设备记录 simpleperf：
+先跑 [性能门禁](13-perf-gate.md)，区分解码、段组、分组折叠、快照生成与 UI 发布成本。必要时在目标设备记录 simpleperf：
 
 ```bash
 adb -s <serial> shell simpleperf record --app com.hazukieq.hkrime -f 400 -g --duration 90
 ```
 
-重点区分 `Table::Query` 搜索预算、`user_dict` DFS、候选枚举、JNI 分配与 UI 等锁。
-packed 枚举减少逐候选 JNI 分配，但不取消引擎搜索成本；限流 64 也不等于整条按键链已异步。
-引擎内置定制与预算见 [15](15-librime-local-mods.md)。
+重点关注 `SyllableSegmenter` 建图、`DecodeSyllableGraph` 束搜索、`HkCoreEngineAdapter.refreshSnapshot` 耗时与 `Hkrime.ENGINE_LOCK` 锁竞争。

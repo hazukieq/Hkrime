@@ -1,4 +1,6 @@
-# librime 内置定制与引擎架构
+# librime 内置定制与引擎架构（历史归档）
+
+> **历史归档说明**：本文记录旧版 `librime 1.17.0` 冻结基线（`rime-jni` 分支 `freeze/librime-1.17-jni`）的本地定制能力。当前现行引擎已全面切换至零外部依赖的纯 C++17 **`hkrime-core`**，请优先查阅 `../../hkrime-core/README.md`、[02 JNI 契约](02-jni-so.md) 与 [11 Native 构建与性能](11-native-build-performance.md)。
 
 `rime-jni/librime/` 基于 librime 1.17.0 并已**直接合入 `rime-jni` 仓库维护**（脱离上游关联，不再以 `patches/00*.patch` 补丁序列维护）；`librime/deps/` 与 `plugins/librime-octagram` 仍由 `rime-jni/script/setup-deps.sh` 管理。
 

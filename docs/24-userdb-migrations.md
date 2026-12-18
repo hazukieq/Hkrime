@@ -1,4 +1,6 @@
-# 用户词库的版本迁移与回滚
+# 用户词库的版本迁移与回滚（历史归档）
+
+> **历史归档说明**：本文记录旧版 `BinaryUserDb`（`*.userdb.bin` + `hakka.migrations.yaml`）的迁移与回滚机制。当前 `hkrime-core` 已切换至原子持久化 **`userdb/<schema_id>.hkudb`**（`hkrime-core/src/dict/user_lexicon.*`），详见 [07 引擎数据、繁简与联想](07-opencc-and-rime-data.md) 与 `../../hkrime-core/README.md`。
 
 ## 使用范围
 

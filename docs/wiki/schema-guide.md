@@ -1,7 +1,7 @@
-# 零基础方案与词典编写指南
+# 零基础方案与词典编写指南（原生 TOML + 极简 TSV）
 
-> 本文面向**无编程基础**的用户。如果你以前听说过 Rime 的「正则表达式」「speller」「translator」「engine」觉得头大——好消息是：**在 hkrime v2 方案规范里，这些全部不用你写！**  
-> 你只需要像填一份表格一样，填好「方案名、键盘类型、声母韵母、词典名」，引擎会自动帮你编译好全部规则。
+> 本文面向**无编程基础**的用户。在 **hkrime-core 原生引擎**中，彻底淘汰了老式 Rime 繁琐的 `speller`、`engine`、`translator`、正则表达式以及带 YAML 文件头的 `.dict.yaml`——  
+> 你只需要像填表一样写一份极简的 **`schemas/<id>.toml`** 和纯文本 **`dicts/<词库>.tsv`**，引擎就能原生编译出高性能词典（`build/*.hkdict`），开箱支持 12 键 / 9 键 / 26 键 / 外设物理键盘、整句联想、模糊音与自动学习闭环。
 
 ---
 
@@ -9,9 +9,9 @@
 
 打个比方，输入法就像一家餐厅：
 
-- **词典（`*.dict.yaml`）** = **菜单库**：里面记录了所有「字/词」和它对应的「拼音」（例如 `客家话	hak ga fa`）。
-- **方案（`*.schema.yaml`）** = **点菜规则**：告诉输入法这门语言有哪些声母和韵母、支持 12 键/9 键/26 键里的哪几种键盘、要不要开启简拼和整句联想。
-- **自定义短语（`custom_phrase.txt`）** = **快捷口令**：自己加几个常用词或固定句子，一打编码直接置顶出现。
+- **词典（`dicts/*.tsv`）** = **菜单库**：极简纯文本，每行记录「词条 + Tab + 读音/编码（+ 可选 Tab + 词频）」，无需任何 YAML 头部。
+- **方案（`schemas/*.toml`）** = **点菜规则**：告诉引擎这门语言有哪些声母和韵母、适配 12 键/9 键/26 键/物理键盘中的哪几种、挂哪几本 `.tsv` 词典和 `.klm` 语言模型。
+- **自定义短语（`dicts/custom_phrase.tsv`）** = **快捷口令**：自己加几个常用词、邮箱或固定句子，一打编码直接置顶出现。
 
 ---
 
@@ -19,273 +19,245 @@
 
 ### 方法 A：加少量常用词 / 邮箱 / 地址（推荐，最简单）
 
-1. 用文本编辑器打开 `/sdcard/hkrime/dicts/custom_phrase.txt`。
-2. 在文件末尾另起一行，按 **「文字」+「Tab 键」+「编码」+「Tab 键」+「权重数字」** 的格式添加：
+直接在 App 内打开 **设置 → 输入与按键 → 管理自定义短语** 即可图形化增删改并自动增量部署；也可以手动编辑 `/sdcard/hkrime/dicts/custom_phrase.tsv`：
+
+1. 在文件末尾另起一行，按 **「文字」+「Tab 键」+「编码」+「Tab 键」+「权重数字」** 的格式添加：
    ```text
    我的邮箱@example.com	yx	100
    高峰客家话	gfkh	100
    ```
    - 权重数字越大，排得越靠前（一般写 `100` 就够了）。
-3. 保存文件 → 打开 **hkrime 设置 → 点击「部署」**，完成！
+2. 保存文件 → 打开 **hkrime 设置 → 点击「部署」**，完成！
 
 ### 方法 B：批量给方言/拼音词典加字加词
 
-1. 打开对应的词典文件，比如客语主词典 `/sdcard/hkrime/dicts/hakka.dict.yaml`。
-2. 拉到文件末尾，照着上面的格式另起一行添加（注意**词、读音、词频之间用 Tab 键分隔**，音节之间用**空格**分隔）：
+1. 打开对应的 `.tsv` 词典文件，比如客语核心词表 `/sdcard/hkrime/dicts/hakka_words.tsv` 或普通话词表 `/sdcard/hkrime/dicts/cn_dicts/words.tsv`。
+2. 拉到文件末尾另起一行添加（**词、读音、词频之间用 Tab 键分隔**，音节之间用**英文空格**分隔；以 `#` 开头的行自动视为注释）：
    ```text
    食朝	sit zau	500
    转屋家	zon vuk ga	800
    ```
-3. 保存文件 → 打开 **hkrime 设置 → 点击「部署」**，引擎会自动重新建表。
+3. 保存文件 → 打开 **hkrime 设置 → 点击「部署」**，引擎会自动检测文件指纹并重新编译 `build/*.hkdict`。
 
 > [!NOTE]
-> 如果你只知道词、不知道该写多少词频，可以省略第三列，或者统一写 `100`。
+> 如果你只知道词和读音、不知道该填多少词频，**可以省略第三列**（仅写两列 `词条<Tab>读音`），或统一写 `100`。若需要给文读/白读等不同读音分别入库，直接多写一行不同读音即可；平时手动拼出并选中的新组合也会通过 `userdb/*.hkudb` 自动学习并置前。
 
 ---
 
-## 三、认识 hkrime v2 声明式方案（像填表一样写方案）
+## 三、认识 hkrime-core 原生 TOML 方案（像填表一样写方案）
 
-在 hkrime 里，一个方案文件（例如 `my_dialect.schema.yaml`）只需要填 **4 个区块**：
+一个标准方案文件 `schemas/<id>.toml` 只需要 **3 个区块**：
 
-```yaml
-schema:        # 1. 方案身份证（英文 ID、中文显示名、作者、简介）
-keyboard:      # 2. 适配什么键盘（12键 / 9键 / 26键 / 五笔 / 笔画）
-phonology:     # 3. 语音规则（这门语言有哪些声母、韵母、声调、简拼）
-lexicon:       # 4. 词典与智能功能（挂哪本词典、简繁、整句、用户学习）
+```toml
+[schema]        # 1. 方案身份证、底字简繁、范式（phonology / double_pinyin / table）与兼容键盘 layouts
+[phonology]     # 2. 核心范式区块（[phonology] / [double_pinyin] / [table] 三选一）
+[lexicon]       # 3. TSV 词典列表、用户词库、整句开关与 KenLM 语法模型
 ```
 
 ### 「一语言一方案」设计（强烈推荐）
 
-在老输入法里，同一个语言往往要拆成「XX 12 键」「XX 26 键」两个方案，切键盘还要切方案。  
-在 hkrime 里，**只需要写一个方案**，在 `keyboard:` 里把兼容的键盘类型都写进 `compatible_types` 即可：
+无需把同一种语言拆成「XX 12 键」「XX 26 键」两个方案。只需在 `[schema]` 的 `layouts` 中列出该方案支持的全部键盘类型，用户即可在键盘上随时一键切换：
 
-```yaml
-keyboard:
-  type: 12key                               # 默认打开哪种触屏键盘
-  default: hakka_12key                      # （可选）默认键盘布局名
-  compatible_types: [12key, qwerty, physic] # 允许自由切换 12 键 / 26 键，并显式声明外设物理键盘支持
+```toml
+[schema]
+id = "hakka"
+name = "高峰客语"
+script = "hans"
+paradigm = "phonology"
+layouts = ["12key", "qwerty", "physic"]   # 首项为默认触屏类型；包含 qwerty/physic 即支持外设物理键盘
+default_layout = "hakka_12key"            # （可选）默认布局 ID
 ```
 
 > [!TIP]
 > **外设物理键盘规范（`physic` 与全 26 键支持）**：
-> - 所有 26 键/全键盘类型（`qwerty`、`wubi`、`bopomofo`、`english`——涵盖音码、双拼、五笔、仓颉、拆字、注音、英文等）在连接蓝牙/磁吸物理键盘时**全部自动支持**桌面级外设悬浮候选窗；
-> - 也可在 `compatible_types` 中显式写入 **`physic`**（兼容 `physical`）明确标记该方案支持外设物理键盘接手模式；
-> - 仅纯触屏多键方案（`12key`、`9key`、`stroke`、`number` 且未声明 `qwerty`/`physic`）不会进入外设接手模式。
+> - `layouts` 中包含 **`physic`** 或任意 26 键全键盘类型（`qwerty`、`wubi`、`bopomofo`、`english`）的方案，在连接蓝牙/磁吸键盘时自动进入桌面级外设悬浮候选窗模式；
+> - 仅纯触屏多键方案（如单独声明 `["12key"]` / `["9key"]` / `["stroke"]`）不会接管外设物理键盘。
+> **运行时模糊音与纠错**：无需手改方案文件，直接在 **设置 → 语音与纠错** 中勾选声母/韵尾模糊音（如 `z/zh`、`c/ch`、`s/sh`、`n/l`、`in/ing` 等）与常见手误纠错，引擎会实时编译规则生效。
 
 ---
 
 ## 四、4 套可直接复制套用的完整模板
 
-### 模板 1：音码/方言方案（客语、粤语、闽南语、普通话通用）
+也可以直接用浏览器打开可视化配置工坊 `tools/config-studio/index.html` → **「输入方案 (TOML)」** 填表一键生成。
 
-下面是一个真实可用的客语方案示例（参考内置 [hakka.schema.yaml](../../app/src/main/assets/rime/schemas/hakka.schema.yaml)）：
+### 模板 1：音码 / 方言方案（客语、粤语、闽南语、普通话通用）
 
-```yaml
-# encoding: utf-8
+参考内置 [hakka.toml](../../app/src/main/assets/rime/schemas/hakka.toml) 与 [rime_ice.toml](../../app/src/main/assets/rime/schemas/rime_ice.toml)：
 
-schema:
-  schema_id: my_hakka          # 必须和文件名 my_hakka.schema.yaml 一致，只能用英文/数字/下划线
-  name: 我的客语               # 方案菜单里显示给用户看的中文名
-  version: "2.0.0"
-  author:
-    - 你的名字
-  description: 自定义客语音码方案（支持 12 键与 26 键）
+```toml
+[schema]
+id = "my_hakka"
+name = "我的客语"
+version = "2.0.0"
+author = ["你的名字"]
+description = "自定义客语音码方案（支持 12 键与 26 键）"
+script = "hans"
+paradigm = "phonology"
+layouts = ["12key", "qwerty", "physic"]
+default_layout = "hakka_12key"
 
-keyboard:
-  type: 12key                  # 默认键盘：12key / 9key / qwerty
-  default: hakka_12key         # 默认布局：12键用 hakka_12key，9键用 pinyin_9key，26键用 letter
-  compatible_types: [12key, qwerty]
+[phonology]
+# 多字母声母：按整体处理，不会拆成两个单字母（客语 th/nz/ng，普通话 zh/ch/sh）
+multigraph_initials = ["th", "nz", "ng"]
+# 仅作声母的单元（不会出现在韵尾）
+initial_only_tokens = ["th", "nz", "ng"]
+# 单字母声母
+single_initials = ["b", "c", "d", "f", "g", "h", "j", "k", "l", "m", "n", "p", "q", "s", "t", "v", "z"]
+# 允许零声母开头的元音
+zero_vowels = ["a", "e", "i", "o", "u"]
+# 所有元音字母
+vowels = ["a", "e", "i", "o", "u"]
+# 可独立成音节的鼻音（没有就写 []）
+syllabic_consonants = ["m", "ng"]
+# 韵尾字母（入声 -p/-t/-k、鼻尾 -m/-n/-ng 等）
+codas = ["m", "n", "ng", "p", "t", "k"]
+# 只能出现在词尾的后缀音（如儿化 r，没有就写 []）
+suffix_only = ["r"]
+delimiter = "'"
+abbrev_mode = "initial"              # "initial" 开启声母简拼，"none" 关闭
+abbrev_include_zero_vowels = false   # 零声母是否参与单字母简拼
+ignore_unused_alpha = true
+# display_map = { "v" = "ü" }        # （可选）展示映射，如普通话把 v 显示为 ü
 
-phonology:
-  initials:
-    # 多字母声母：按整体处理，不会拆成两个单字母（如客语 th/nz/ng，普通话 zh/ch/sh）
-    multigraphs: [th, nz, ng]
-    # 单字母声母
-    singles: [b, c, d, f, g, h, j, k, l, m, n, p, q, s, t, v, z]
-    # 允许零声母开头的元音（没有声母直接以元音拼写的音节）
-    zero_vowels: [a, e, i, o, u]
-  finals:
-    # 所有元音字母
-    vowels: [a, e, i, o, u]
-    # 可以独立成音节的鼻音（如客语的 m、ng，没有就写 []）
-    syllabic_consonants: [m, ng]
-    # 只能出现在词尾的后缀音（如儿化 r，没有就写 []）
-    suffix_only: [r]
-    # 韵尾字母（入声 -p/-t/-k、鼻尾 -m/-n/-ng 等）
-    codas: [m, n, ng, p, t, k]
-  tones:
-    mode: none                 # none=不打声调；optional=声调可选；required=必须打声调
-    representation: suffix     # 声调写在音节末尾
-    symbols: []                # 不打声调就留空 []
-  abbrev:
-    enabled: true              # 是否允许只打声母（简拼）
-    mode: initial              # 按声母简拼
-    include_zero_vowels: false # 零声母音节是否参与单字母简拼
-    exclude: [r]               # 不参与简拼的特殊后缀
-  constraints:
-    initial_only_tokens: auto  # 自动约束只作声母的单元（如 th/nz）不出现在韵尾
-
-lexicon:
-  dictionary: my_hakka         # 对应词典文件名 my_hakka.dict.yaml（不写 .dict.yaml 后缀）
-  script: hans                 # 词典底字是简体填 hans，繁体填 hant（简繁转换会自动适配）
-  user_dict: true              # 开启个人用词习惯学习
-  sentence: true               # 开启整句联想
-  max_homophones: 24           # 单个音节参与造句的同音字数上限（建议 12~24）
-  # 语法模型由引擎自动发现 models/*.klm（KenLM）或 *.gram（Octagram）
+[lexicon]
+sources = [
+  { file = "my_hakka_chars.tsv", tier = "core", mix = 0.50 },
+  { file = "my_hakka_words.tsv", tier = "dialect", mix = 0.32 },
+  { file = "my_hakka_general.tsv", tier = "ext", mix = 0.18 },
+]
+user_dict = true
+sentence = true
+max_homophones = 24
+grammar_models = ["zh-hans.klm", "hakka.klm"]
+neural_lang_id = 1                   # 0 = 普通话/通用槽位，1 = 客语/方言槽位
 ```
-
-#### 如果你的方言需要「可选声调」或「拼写别名」怎么填？
-
-1. **可选声调**（比如打 `ma` 或 `ma1` 都能出字）：
-   ```yaml
-   tones:
-     mode: optional
-     representation: suffix
-     symbols:
-       - { id: tone1, mark: "1", input: "1" }
-       - { id: tone2, mark: "2", input: "2" }
-       - { id: tone3, mark: "3", input: "3" }
-       - { id: tone4, mark: "4", input: "4" }
-   ```
-2. **拼写别名**（比如普通话里 `lv` 自动等价于 `lü`、`nve` 等价于 `nue`）：
-   ```yaml
-   aliases:
-     - { from: ve, to: ue, after: [n, l], bidirectional: true, display: from }
-     - { from: u, to: v, after: [j, q, x, y], match: prefix, bidirectional: true, display: from }
-   ```
 
 ---
 
-### 模板 2：双拼方案（如自然码 / 小鹤双拼）
+### 模板 2：双拼方案（以小鹤双拼为例）
 
-不需要写复杂的双拼推导正则，只需把 `phonology:` 换成 `double_pinyin:` 键位表即可：
+无需写推导正则，用 `[double_pinyin]` 声明映射表，并通过 `base_phonology = "rime_ice"` 直接复用雾凇词库与语言模型：
 
-```yaml
-# encoding: utf-8
+```toml
+[schema]
+id = "double_pinyin_flypy"
+name = "小鹤双拼"
+version = "2.0.0"
+description = "原生声明式小鹤双拼方案"
+script = "hans"
+paradigm = "double_pinyin"
+layouts = ["qwerty", "physic"]
 
-schema:
-  schema_id: my_double_pinyin
-  name: 我的双拼
-  version: "2.0.0"
-  description: 声明式双拼方案
+[double_pinyin]
+base_phonology = "rime_ice"          # 直接继承 rime_ice 的词库与模型
+zero_initial_rule = "self"           # 小鹤/自然码填 "self"，微软/搜狗填 "o"
+ignore_unused_alpha = true
 
-keyboard:
-  type: qwerty
-  compatible_types: [qwerty, physic]
+[double_pinyin.initials]
+"zh" = "v"
+"ch" = "i"
+"sh" = "u"
 
-double_pinyin:
-  # 零声母规则：小鹤/自然码填 self，微软/搜狗填 o
-  zero_initial: self
-  expand_preedit: true
-  # 声母映射：真实声母 -> 按键字母
-  initials:
-    zh: v
-    ch: i
-    sh: u
-  # 韵母映射：真实韵母 -> 按键字母
-  finals:
-    iu: q
-    ei: w
-    uan: r
-    ue: t
-    ve: t
-    un: y
-    uo: o
-    ie: p
-    ong: s
-    iong: s
-    ai: d
-    en: f
-    eng: g
-    ang: h
-    an: j
-    ing: k
-    uai: k
-    iang: l
-    uang: l
-    ou: z
-    ia: x
-    ua: x
-    ao: c
-    ui: v
-    in: b
-    iao: n
-    ian: m
+[double_pinyin.finals]
+"iu" = "q"
+"ei" = "w"
+"e" = "e"
+"uan" = "r"
+"ue" = "t"
+"ve" = "t"
+"un" = "y"
+"u" = "u"
+"i" = "i"
+"uo" = "o"
+"o" = "o"
+"ie" = "p"
+"a" = "a"
+"ong" = "s"
+"iong" = "s"
+"ai" = "d"
+"en" = "f"
+"eng" = "g"
+"ang" = "h"
+"an" = "j"
+"ing" = "k"
+"uai" = "k"
+"iang" = "l"
+"uang" = "l"
+"ou" = "z"
+"ia" = "x"
+"ua" = "x"
+"ao" = "c"
+"ui" = "v"
+"v" = "v"
+"in" = "b"
+"iao" = "n"
+"ian" = "m"
 
-lexicon:
-  dictionary: rime_ice
-  script: hans
-  user_dict: true
-  sentence: true
+[lexicon]
+sources = [
+  { file = "cn_dicts/chars.tsv", tier = "core", mix = 0.52 },
+  { file = "cn_dicts/words.tsv", tier = "ext", mix = 0.48 },
+]
+user_dict = true
+sentence = true
+max_homophones = 10
+grammar_models = ["zh-hans.klm"]
 ```
 
 ---
 
 ### 模板 3：形码 / 五笔 / 笔画方案
 
-不需要 `phonology:`，改用 `table:` 区块声明编码字母表和最大码长：
+改用 `[table]` 区块声明字母表、最大码长、自动上屏与补全提示（可在 App 方案详情页实时微调）：
 
-```yaml
-# encoding: utf-8
+```toml
+[schema]
+id = "my_wubi"
+name = "我的五笔"
+version = "2.0.0"
+description = "原生声明式形码方案"
+script = "hans"
+paradigm = "table"
+layouts = ["wubi", "physic"]         # 笔画方案填 ["stroke"]，并可加 default_layout = "stroke_9key"
 
-schema:
-  schema_id: my_wubi
-  name: 我的五笔
-  version: "2.0.0"
-  description: 声明式形码方案
+[table]
+alphabet = "abcdefghijklmnopqrstuvwxy"   # 笔画方案填 "hspnz"
+max_code_length = 4                      # 0 表示不限码长
+auto_select = true                       # 满码唯一或顶功时是否自动上屏
+completion = true                        # 是否开启编码补全提示
+ignore_unused_alpha = true
+# 笔画方案可加上展示映射：
+# display_map = { "h" = "⼀", "s" = "⼁", "p" = "⼃", "n" = "⼂", "z" = "⼄" }
 
-keyboard:
-  type: wubi                   # 五笔填 wubi，笔画填 stroke
-  compatible_types: [wubi]     # 笔画填 [stroke]
-
-table:
-  alphabet: "abcdefghijklmnopqrstuvwxy"   # 允许输入的按键字母（笔画方案填 "hspnz"）
-  max_code_length: 4                      # 最大码长（五笔 4 码，笔画可填 0 表示不限）
-  auto_select: false                      # 满码唯一时是否自动上屏
-  enable_completion: true                 # 是否显示编码补全提示
-  # display_xlit:                         # （可选）把字母转成笔画符号显示在预览栏
-  #   from: "hspnz"
-  #   to: "一丨丿丶乙"
-
-lexicon:
-  dictionary: my_wubi
-  script: hans
-  user_dict: true
-  sentence: false
+[lexicon]
+sources = [{ file = "my_wubi.tsv", tier = "core" }]
+user_dict = true
+sentence = false
+max_homophones = 16
 ```
 
 ---
 
-### 模板 4：配套词典文件头部（`my_hakka.dict.yaml`）
+### 模板 4：极简纯文本词典（`dicts/my_hakka.tsv`）
 
-每个新方案都需要至少一本同名（或 `lexicon.dictionary` 指定的）词典文件。新建 `my_hakka.dict.yaml`，把下面这段粘在最前面，下面接着写词条：
+没有任何 YAML 文件头，直接写词条即可（UTF-8 编码，`#` 开头为注释）：
 
-```yaml
-# encoding: utf-8
----
-name: my_hakka
-version: "1.0"
-sort: by_weight
-use_preset_vocabulary: false
-...
-
+```text
+# 格式：词条<Tab>读音/编码[<Tab>权重]
 你	ngi	1000
 好	ho	1000
 你好	ngi ho	1200
 客家话	hak ga fa	900
 ```
 
-> [!IMPORTANT]
-> `...` 那一行**绝对不能少**！它是 YAML 文件头和下方词条正文的分界线。
-
 ---
 
 ## 五、把新方案放进输入法并启用（4 步搞定）
 
-1. 把写好的 `my_hakka.schema.yaml` 放进 `/sdcard/hkrime/schemas/`，把 `my_hakka.dict.yaml` 放进 `/sdcard/hkrime/dicts/`。
+1. 把写好的 `my_hakka.toml` 放进 `/sdcard/hkrime/schemas/`，把配套 `.tsv` 词典放进 `/sdcard/hkrime/dicts/`。
 2. 打开 **hkrime 设置 → 输入方案**（或在键盘快捷面板点「管理方案」）。
-3. 勾选你刚放进去的新方案，点击保存（系统会自动校验格式并部署）。
-4. 在键盘左下角/快捷面板切换到你的新方案即可开始打字！
+3. 勾选你刚放进去的新方案并保存（App 会自动执行 TOML 规范预检并触发引擎编译 `build/*.hkdict`）。
+4. 在键盘或快捷面板切换到你的新方案即可开始打字！
 
 ---
 
@@ -293,8 +265,9 @@ use_preset_vocabulary: false
 
 | 现象 | 常见原因 | 解决办法 |
 |---|---|---|
-| 勾选方案时提示「格式校验未通过」 | 写了老式 Rime 字段（如 `speller`、`engine`、`xlit`、`derive/[abc]/2/`） | hkrime v2 严禁混写旧版手工 `speller/engine/xlit`，按本文模板精简成 4 个区块即可 |
-| 部署后方案列表里找不到新方案 | 文件名与 `schema_id` 不一致，或后缀不是 `.schema.yaml` | 确认 `schema_id: abc` 对应的文件名严格叫 `abc.schema.yaml` |
-| 打字完全不出候选字 | `lexicon.dictionary` 写错，或词典里缺少 `...` 分界线，或用了空格代替 Tab | 检查词典文件名，确认词条的「字、音、频」之间用 **Tab 键**隔开 |
-| 某些多字母声母（如 `th`、`ng`）老是被拆错 | 漏写进 `phonology.initials.multigraphs` | 把所有多字母声母统一写进 `multigraphs: [...]` |
-| 部署报错 YAML syntax error | 用了中文冒号 `：`、冒号后漏了空格、或者混用了 Tab 缩进 | 全部换成英文冒号加空格（`: `）和 2 格英文空格缩进 |
+| 勾选方案时提示「拒绝加载不合规方案」 | 缺少 `[schema]` / `[lexicon]`，或未在 `[phonology]` / `[double_pinyin]` / `[table]` 中三选一 | 对照本文模板或用 `tools/config-studio/index.html` 实时校验导出 |
+| 放进去 `.schema.yaml` 看不到 | 已全面收敛至原生 `.toml` 方案，不再兼容旧版 `.schema.yaml` | 将方案改写为 `schemas/<id>.toml`，词典改为极简 `dicts/*.tsv` |
+| 部署后方案列表里找不到新方案 | 文件名与 `[schema].id` 不一致，或后缀不是 `.toml` | 确认 `id = "abc"` 对应的文件名严格叫 `schemas/abc.toml` |
+| 打字完全不出候选字 | `[lexicon].sources` 里的 `.tsv` 路径不对，或用了空格代替 Tab | 确认文件在 `/sdcard/hkrime/dicts/` 下，且词条与读音之间用 **Tab 键**隔开 |
+| 多字母声母（如 `th`、`ng`）被拆错 | 漏写进 `[phonology].multigraph_initials` | 把所有多字母声母统一写进 `multigraph_initials = [...]` |
+| 方案无法解析 | TOML 漏写英文双引号、用了中文引号或数组括号未闭合 | 确认所有字符串均用英文双引号 `""`，括号成对闭合 |

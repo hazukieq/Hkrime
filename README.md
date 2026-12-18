@@ -2,25 +2,24 @@
 
 ![KenLM + Neural LM 方言整句联想与端侧神经精排海报](docs/images/hkrime-klm-neural-poster.png)
 
-hkrime 是基于 Trime v3.2.7 的 Android 客家话输入法，包名与 namespace 为
-`com.hazukieq.hkrime`。App 使用 Kotlin/Java 和 Android View；Rime 引擎由相邻的
-`rime-jni` 工程独立构建，Gradle 直接打包 `app/libs/arm64-v8a/librime_jni.so`。
+hkrime 是面向 Android 与 Linux 桌面的全方案通用客家话/多语言输入法，Android 客户端基于 Trime v3.2.7 UI 演进，包名与 namespace 为 `com.hazukieq.hkrime`。核心解码引擎已全面切换至零外部依赖的原生 C++17 引擎 **`hkrime-core`**，Android 端通过相邻的 `rime-jni` 工程独立构建 `app/libs/<abi>/libhkrime_jni.so`（仅约 2.0 MB，彻底移除旧版 `librime` / Boost / OpenCC / LevelDB / yaml-cpp / glog 依赖）。
 
 ## 功能
 
-- **全方案 v2 声明式架构**：内置客语统一方案 `hakka`（`[12key, qwerty, physic]`）、雾凇拼音 `rime_ice`（`[qwerty, 9key, physic]`），原生支持音码 `phonology:`、双拼 `double_pinyin:` 与形码 `table:` 方案（如五笔86、小鹤双拼），码表详情页直接支持顶功、补全提示与最大码长调节。
-- **双层语言模型与端侧神经精排**：内置公开版 KenLM 模型（`hakka.klm` / `zh-hans.klm`，零个人数据），支持热加载可选端侧 INT8 双语 GRU 模型（`models/hkrime_bilingual_lm.bin`），具备在线自修复、独立记忆桶隔离（方言 / 普通话神经底座随时切换）与动态 `UserBigramGrammar`；训练脚本 `tools/lm/` 开源并支持 `--public-release` 复现。
-- **统一候选区抽象层与单页吸附滚动**：26 键、9 键、12 键与外设音码统一走 `RecommendationLayer` 抽象层（整句限流、词长配额、单字模式全量补齐、OpenCC 颜文字沉底）；固定候选条支持最多 48 项单页吸附横向滚动，多键支持左右解耦确认面板与下划线悬浮 preedit。
+- **原生 TOML 声明式方案 + 极简 TSV 词库**：内置客语统一方案 `hakka.toml`（`["12key", "qwerty", "physic"]`）与雾凇拼音 `rime_ice.toml`（`["qwerty", "9key", "physic"]`），原生支持音码 `[phonology]`、双拼 `[double_pinyin]`（如小鹤双拼）与形码 `[table]`（五笔、笔画、音标、拆字等），词库采用极简纯文本 `.tsv`（零 YAML 头，自动编译为 mmap 零拷贝 `build/*.hkdict`），彻底移除 `.schema.yaml` / `default.yaml` / `default.custom.yaml` 历史遗留。
+- **统一整句解码、KenLM + 端侧 INT8 神经精排与模糊音**：内置公开版 KenLM 模型（`models/hakka.klm` / `models/zh-hans.klm`，零个人数据），支持热加载可选端侧 INT8 双语 GRU 模型（`models/hkrime_bilingual_lm.bin`），具备在线自修复、独立记忆桶隔离（方言 / 普通话神经底座随时切换）、原子持久化用户词库（`userdb/*.hkudb`）与运行时数据驱动模糊音/纠错规则。
+- **全方案音码双形态与统一候选区抽象层**：26 键音码/双拼走直出管线（`DirectPanelSnapshotBuilder`，含首音节推进与单字筛选），非 26 键多键（9 键 / 12 键 / 14～18 键动态多键）走通用多键管线（`MultiKeyController`，共享逐段确认、侧边栏音节推进、DEL 逐级撤回与下划线悬浮 preedit）；统一走 `RecommendationLayer` 抽象层（整句限流、词长配额、单字模式补齐、颜文字沉底）。
 - **外设物理键盘桌面级体验**：显式 `physic` 规范支持全部 26 键/全键盘方案；`Ctrl + Shift + /` 悬浮菜单实时切换方案、神经模型底座、横/竖排候选窗、每页候选数与输入框内显示；横排/竖排方向键完全对称。
-- **简繁转换与实用工具**：自定义短语图形化增删改（自动增量部署）、简繁转换、Emoji/颜文字、剪贴板、编辑面板（含 IME 侧撤销栈）与 v6 JSON 配色主题（内置 8 套配色 + `theme.json` 自定义），用户数据默认位于 `/sdcard/hkrime`。
+- **原生繁简转换、联想与实用工具**：原生 TSV 繁简转换（`conv/*.tsv`）与 Emoji/颜文字联想（`assoc/*.tsv`）、自定义短语图形化增删改（`dicts/custom_phrase.tsv`，自动增量部署）、剪贴板、编辑面板（含 IME 侧撤销栈）与 v6 JSON 配色主题（内置 8 套配色 + `theme.json` 自定义），用户数据默认位于 `/sdcard/hkrime`。
 
 ## 用户 Wiki（零基础入门）
 
-面向**无编程基础**用户的配置指南，直接套用模板即可加词、写方言/双拼/形码方案或自定义主题配色：
+面向**无编程基础**用户的配置指南，直接套用模板即可加词、写方言/双拼/形码 `.toml` 方案与 `.tsv` 词库，或自定义主题配色与键盘布局：
 
 - **在线完整版**：[GitHub Wiki（零基础完整指南）](https://github.com/hazukieq/Hkrime/wiki)
-- **可视化配置工坊**：[tools/config-studio/index.html](tools/config-studio/index.html)（单文件静态网页，浏览器直接打开即可可视编辑预览并一键导出 Theme v5.1 / Schema v2 YAML）
-- 仓库内分章版：[用户 Wiki 首页](docs/wiki/README.md) · [方案与词典编写指南](docs/wiki/schema-guide.md) · [自定义键盘布局指南](docs/wiki/keyboard-guide.md) · [主题与配色自定义指南](docs/wiki/theme-guide.md)
+- **可视化配置工坊**：[tools/config-studio/index.html](tools/config-studio/index.html)（单文件静态网页，浏览器直接打开即可可视编辑预览并一键导出 Theme v6 JSON / Keyboard Kotlin DSL / 原生 `.toml` 方案与 `.tsv` 词典模板）
+- 仓库内分章版：[用户 Wiki 首页](docs/wiki/README.md) · [方案与词典编写指南](docs/wiki/schema-guide.md) · [主题与配色自定义指南](docs/wiki/theme-guide.md) · [自定义键盘布局指南](docs/wiki/keyboard-guide.md)
+- 应用内离线版：执行 `python3 tools/build_offline_wiki.py` 从 `docs/wiki/*.md` 同步构建 `app/src/main/assets/wiki/index.html`
 
 ## 构建与安装
 
@@ -41,14 +40,11 @@ adb -s <serial> shell ime set com.hazukieq.hkrime/.TrimeImeService
 ## 开发
 
 先读工作区 `../AGENTS.md`，再读 [文档索引](docs/README.md) 和 [贡献指南](CONTRIBUTING.md)。
-只改 App、资源或主题时不重编 JNI；JNI 只通过 `../rime-jni/script/build.sh` 进行 Release 构建。
-当前引擎为直接合入 `rime-jni/librime/` 维护的 librime 1.17.0（内置 v2 方案编译器、ONCT 音位槽解码器、长句剪枝与双层语法等定制能力）。
+只改 App、资源或主题时不重编 JNI；修改 `../hkrime-core` 或 `../rime-jni` 时，先在 `../hkrime-core` 跑 `ctest`，再通过 `../rime-jni/script/build.sh --abi all` 进行 Release 构建并验收符号与 16 KB ELF 页对齐。
 
 ```bash
 ./gradlew :app:testDebugUnitTest
-python3 script/verify-rime-assets.py
-python3 tools/panel_probe.py selftest
-./script/verify-jni-symbols.sh
+python3 tools/build_offline_wiki.py
 ```
 
 仓库没有自动构建 workflow。不要运行 `spotlessApply`。
@@ -60,7 +56,7 @@ python3 tools/panel_probe.py selftest
 
 - **客家方言与音韵**：广西大学硕士学位论文《玉林市高峰镇客家方言研究》（数字化整理参考 [Yulin-gaofeng-hakka](https://github.com/hazukieq/Yulin-gaofeng-hakka)）、《廣韻》、Ferguson (1959) *Diglossia*。
 - **输入法解码与语言模型**：Chen & Lee (2000) 拼音统计解码、Heafield (2011 / 2013) KenLM & Modified Kneser-Ney、Cho et al. (2014) GRU、Devlin et al. (2014) Self-Normalization、Grave et al. (2017) Continuous Cache、Li et al. (2018) L2-SP。
-- **开源项目与词库**：[Rime / librime](https://github.com/rime/librime)、[Trime](https://github.com/osfans/trime)、[OpenCC](https://github.com/BYVoid/OpenCC)、[雾凇拼音 rime-ice](https://github.com/iDvel/rime-ice)、[Qwen](https://github.com/QwenLM/Qwen)。
+- **开源项目与词库**：[Trime](https://github.com/osfans/trime)、[KenLM](https://github.com/kpu/kenlm)、[toml++](https://github.com/marzer/tomlplusplus)、[雾凇拼音 rime-ice](https://github.com/iDvel/rime-ice)、[Rime / librime](https://github.com/rime/librime)（历史架构参考）。
 - **著作权与方案归属**：应用图标所有者与客语输入方案（`hakka`）作者为 **叶月绘梨依**。
 
 ## AI 辅助

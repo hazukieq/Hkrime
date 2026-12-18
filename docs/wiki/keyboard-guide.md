@@ -14,7 +14,7 @@
 |---|---|---|
 | **1. 定义布局 DSL** | `hkrime/app/src/main/java/com/hazukieq/hkrime/ui/keyboard/BuiltinKeyboardSpecs.kt` | 用 `keyboard(...) { ... }` 声明行、按键、权重、音素集与侧边栏，并在 `byId()` 中注册映射 |
 | **2. 注册布局目录** | `hkrime/app/src/main/java/com/hazukieq/hkrime/ime/keyboard/BuiltinKeyboards.kt` | 在 `typingCatalog` 中登记 `LayoutInfo(id, name, type)`，让设置页与方案自动发现 |
-| **3. 方案绑定类型** | `/sdcard/hkrime/schemas/<你的方案>.schema.yaml` | 在 `keyboard:` 节点声明 `type` 与 `default_layout`，即可自动匹配该键盘 |
+| **3. 方案绑定类型** | `/sdcard/hkrime/schemas/<你的方案>.toml` | 在 `[schema]` 区块声明 `layouts` 与 `default_layout`，即可自动匹配该键盘 |
 
 ---
 
@@ -26,7 +26,7 @@
    - 从左侧 **组件面板 (Palette)** 点击或直接拖拽按键到任意行；
    - 在手机等比画布中直接拖拽排序、跨行移动，点击任意键在右侧 **Inspector** 编辑 `label`、`weight`、`atoms`、`click`、`long`、`composing`、`hint`、`role`；
    - 非 26 键布局可在右侧 **布局属性** 中勾选 **「左侧系统保留列（`SyllableSidebarSpec`）」**，自定义起始行、结束行与宽度占比（`10% ~ 24%`）。
-4. 画布下方实时输出通过规范校验的 **Kotlin DSL**，点击 **「接入注册代码」** 即可查看对应的 `byId`、`typingCatalog` 与 `*.schema.yaml` 绑定片段，支持一键复制或下载 `.kt` 文件。
+4. 画布下方实时输出通过规范校验的 **Kotlin DSL**，点击 **「接入注册代码」** 即可查看对应的 `byId`、`typingCatalog` 与 `schemas/*.toml` 绑定片段，支持一键复制或下载 `.kt` 文件。
 
 ---
 
@@ -40,7 +40,7 @@
 |---|---|---|---|
 | `id` | `String` | 必填 | 键盘唯一标识（小写字母/数字/下划线，禁止覆写 `english` / `number`） |
 | `name` | `String` | 必填 | 设置页显示的中文名称 |
-| `type` | `String` | 必填 | 键盘类型：内置常量 `TYPE_12KEY` / `TYPE_9KEY` / `TYPE_QWERTY` / `TYPE_WUBI` / `TYPE_STROKE` / `TYPE_BOPOMOFO` / `TYPE_PHYSIC`（显式外设物理键盘标识，仅用于方案 `compatible_types` 声明），或任意自定义字符串（如 `"14key"`） |
+| `type` | `String` | 必填 | 键盘类型：内置常量 `TYPE_12KEY` / `TYPE_9KEY` / `TYPE_QWERTY` / `TYPE_WUBI` / `TYPE_STROKE` / `TYPE_BOPOMOFO` / `TYPE_PHYSIC`（显式外设物理键盘标识，仅用于方案 `layouts` 声明），或任意自定义字符串（如 `"14key"`） |
 | `asciiMode` | `Int` | `0` | `0` = 中文/Rime 输入态，`1` = 英文/直出态 |
 | `resetAsciiMode` | `Boolean` | `true` | 切回该键盘时是否重置 `ascii_mode` |
 | `asciiKeyboard` | `String?` | `"english"` | 中英切换时对应的英文键盘 ID（`asciiMode = 1` 时设为 `null`） |
@@ -140,17 +140,16 @@ val hakka14Key: KeyboardSpec by lazy {
 KeyboardLayoutResolver.LayoutInfo("hakka_14key", "客语 · 十四键", "14key"),
 ```
 
-**第 3 步**：在方案文件 `/sdcard/hkrime/schemas/hakka.schema.yaml` 中声明兼容类型（或设为默认布局）：
+**第 3 步**：在方案文件 `/sdcard/hkrime/schemas/hakka.toml` 的 `[schema]` 区块中声明兼容类型（或设为默认布局）：
 
-```yaml
-keyboard:
-  type: 14key
-  default_layout: hakka_14key
-  compatible_types: [14key, 12key, qwerty]
+```toml
+[schema]
+layouts = ["14key", "12key", "qwerty", "physic"]
+default_layout = "hakka_14key"
 ```
 
 > [!TIP]
-> **全方案自动适配多键引擎**：只要按键使用 `atoms(...)` 声明了多音素集合，hkrime 的通用多键管线（`core/multikey/`）与原生 ONCT 解码器会自动按运行时 `token_atoms` 计算 `keyAmbiguity`，无需修改任何 C++ 或多键控制器代码即可开箱获得逐段确认、侧边栏音节推进、长句加速与 DEL 逐级撤回能力！
+> **全方案自动适配多键引擎**：只要按键使用 `atoms(...)` 声明了多音素集合，hkrime 的通用多键管线（`core/multikey/`）与 `hkrime-core` 原生音节图解码器会自动按运行时 `token_atoms` 适配，无需修改任何 C++ 或多键控制器代码即可开箱获得逐段确认、侧边栏音节推进、长句加速与 DEL 逐级撤回能力！
 
 ---
 
@@ -222,7 +221,7 @@ adb install -r app/build/outputs/apk/debug/trime-3.2.7-debug.apk
 
 | 现象 | 原因 | 解决办法 |
 |---|---|---|
-| 设置页布局列表看不到新键盘 | 漏掉了 `BuiltinKeyboards.typingCatalog` 注册，或当前方案的 `keyboard/type` / `compatible_types` 未包含该 `type` | 检查 `BuiltinKeyboards.kt` 中的 `type` 与方案 YAML 中的 `keyboard/type` 是否完全一致（全小写） |
+| 设置页布局列表看不到新键盘 | 漏掉了 `BuiltinKeyboards.typingCatalog` 注册，或当前方案的 `[schema].layouts` 未包含该 `type` | 检查 `BuiltinKeyboards.kt` 中的 `type` 与方案 TOML 中的 `layouts` 是否完全一致（全小写） |
 | 多键按键按下没出音节或报错 | 错把多键音素写进 `click`（如旧式数字 `1`..`9`）而不是 `atoms` | 多键音素键必须使用 `atoms("标签", "a,b,c")` 声明 |
 | 左侧系统侧边栏把第一列按键挤变形 | 开启 `syllableSidebar` 后仍在 `row` 里手动放了左侧标点键 | 开启 `syllableSidebar` 时，`startRow..endRow` 的 `row { ... }` 里**不要**再放左侧标点键，系统会自动留出 `widthPercent` 槽位 |
 | 某一行按键看起来太高或太矮 | 5 行键盘未适当调小数字行 `heightWeight` | 可通过 `row(heightWeight = 0.82f) { ... }` 微调单行相对高度 |

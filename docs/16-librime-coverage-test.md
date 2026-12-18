@@ -1,4 +1,6 @@
-# PC 覆盖与真实语料测试
+# PC 覆盖与真实语料测试（历史归档）
+
+> **历史归档说明**：本文记录旧版 `librime 1.17.0`（`rime-jni/host-test`）时代的 PC 覆盖流程。当前 `hkrime-core` 的原生 C++ 回归测试（45 项 GoogleTest + ASan/UBSan + Benchmark）请查阅 `../../hkrime-core/tests/README.md` 与 [11 Native 构建与性能](11-native-build-performance.md)。
 
 `rime-jni/host-test` 使用当前 librime 源码构建 PC Release 测试，依赖系统 boost、glog、
 yaml-cpp、leveldb、marisa、OpenCC 等。Android 库不参与 PC 链接。
