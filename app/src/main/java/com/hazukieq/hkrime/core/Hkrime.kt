@@ -482,6 +482,16 @@ object Hkrime {
     }
 
     @JvmStatic
+    fun flushAsync() {
+        HkrimeEngineExecutor.post {
+            synchronized(ENGINE_LOCK) {
+                if (!isEngineReady()) return@post
+                HkCoreEngineAdapter.flush()
+            }
+        }
+    }
+
+    @JvmStatic
     fun getCommit(): Boolean {
         synchronized(ENGINE_LOCK) {
             if (!isEngineReady()) return false

@@ -671,6 +671,7 @@ open class Trime : LifecycleInputMethodService() {
         windowHelper.resetNoticeGate()
         SentenceCorpusRecorder.onEditorBoundary()
         NeuralLmReranker.onEditorBoundary()
+        Hkrime.flushAsync()
         LogFileTree.flushNow()
         if (isHardwareKeyboardModeActive) {
             super.onFinishInputView(finishingInput)
