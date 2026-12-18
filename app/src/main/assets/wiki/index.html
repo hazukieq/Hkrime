@@ -157,32 +157,27 @@
     background: var(--surface);
   }
   table {
-    width: max-content;
-    min-width: 100%;
+    width: 100%;
     border-collapse: collapse;
     font-size: 12.5px;
     line-height: 1.5;
   }
   th, td {
-    padding: 9px 12px;
+    padding: 8px 10px;
     border-bottom: 1px solid var(--border);
     text-align: left;
     vertical-align: top;
+    word-break: break-word;
+    overflow-wrap: anywhere;
   }
   th {
     background: var(--code-bg);
     font-weight: 600;
-    white-space: nowrap;
     color: var(--text);
   }
-  td {
-    min-width: 84px;
-    max-width: 240px;
-    word-break: break-word;
-  }
   td:first-child {
-    white-space: nowrap;
     font-weight: 500;
+    min-width: 72px;
   }
   tbody tr:nth-child(even) {
     background: color-mix(in srgb, var(--code-bg) 45%, transparent);
@@ -196,77 +191,67 @@
 </nav>
 <main>
   <article class="page active" id="page-home">
-<h1>hkrime 用户 Wiki（零基础入门）</h1>
-<p>欢迎来到 <strong>hkrime</strong> 用户指南！本套文档面向<strong>没有编程基础</strong>的普通用户，用尽量直白的语言和可直接复制修改的模板，带你学会自己加词、编写方言/拼音/双拼/形码方案、调整键盘外观和配色，以及可视化定制键盘布局。</p>
+<h1>hkrime 用户指南</h1>
+<p>本指南提供可直接套用的配置模板，帮助你完成加词、编写输入方案与词典、定制主题配色及设计键盘布局。</p>
 <hr>
-<h2>目录导航</h2>
-<div class="table-wrap"><table><thead><tr><th>指南</th><th>你能学到什么</th><th>适合人群</th></tr></thead><tbody><tr><td><a href="#tab-schema" onclick="switchTab('schema');return false;">方案与词典编写指南</a></td><td>给词典加词、编写原生 <code>.toml</code> 方言/拼音/双拼/形码方案与极简 <code>.tsv</code> 词库、配置 12 键/9 键/26 键与物理键盘</td><td>想加词、改方言拼音、移植自己方案的用户</td></tr><tr><td><a href="#tab-theme" onclick="switchTab('theme');return false;">主题与配色自定义指南</a></td><td>调整键盘高度/字号/圆角、制作自己的浅色/深色配色、自定义符号分类词库</td><td>想换颜色、调手感、扩充符号面板的用户</td></tr><tr><td><a href="#tab-keyboard" onclick="switchTab('keyboard');return false;">自定义键盘布局指南（Kotlin DSL）</a></td><td>使用可视化配置工坊拖拽设计键盘并导出 Kotlin DSL、配置侧边栏与多键音素集、编译接入方案</td><td>想定制键位、设计多键方言键盘或 5 行全键盘的用户</td></tr></tbody></table></div>
+<h2>目录</h2>
+<div class="table-wrap"><table><thead><tr><th>指南</th><th>内容</th></tr></thead><tbody><tr><td><a href="#tab-schema" onclick="switchTab('schema');return false;">方案与词典</a></td><td>添加词条、编写 <code>.toml</code> 方案（音码 / 双拼 / 形码）与 <code>.tsv</code> 词库、外设键盘配置</td></tr><tr><td><a href="#tab-theme" onclick="switchTab('theme');return false;">主题与配色</a></td><td>调整键盘高度、圆角与字号，制作浅色/深色配色，自定义符号分类</td></tr><tr><td><a href="#tab-keyboard" onclick="switchTab('keyboard');return false;">键盘布局</a></td><td>使用可视化配置工坊导出 Kotlin DSL、配置侧边栏与多键音素集</td></tr></tbody></table></div>
 <hr>
-<h2>开始前的 3 个基础常识</h2>
-<h3>1. 配置文件按「引擎数据」与「App 外观/面板」清晰分治</h3>
-<p>打开手机「文件管理」→ 内部存储 → <strong><code>hkrime</code></strong>（完整路径通常是 <code>/sdcard/hkrime</code>）。<br>你会看到两类文件，各司其职、互不干扰（不再需要旧版 <code>default.yaml</code> / <code>default.custom.yaml</code> / <code>*.schema.yaml</code> / <code>*.dict.yaml</code>）：</p>
-<p><strong>① <code>hkrime-core</code> 原生引擎数据（TOML / TSV / 模型，改完点「部署」生效）</strong></p>
-<ul><li><code>schemas/*.toml</code>：<strong>输入方案</strong>（原生声明式规范，支持音码 <code>[phonology]</code>、双拼 <code>[double_pinyin]</code>、形码 <code>[table]</code> 与 <code>physic</code> 外设标识）</li><li><code>dicts/*.tsv</code>：<strong>极简纯文本词典</strong>（每行 <code>词条&lt;Tab&gt;读音/编码[&lt;Tab&gt;词频]</code>，无繁琐文件头）</li><li><code>dicts/custom_phrase.tsv</code>：<strong>自定义短语</strong>（可在 <strong>设置 → 键盘 → 管理自定义短语</strong> 中直接可视化增删改并自动增量部署）</li><li><code>conv/*.tsv</code> / <code>assoc/*.tsv</code>：<strong>繁简转换表</strong>与 <strong>Emoji / 颜文字联想表</strong></li><li><code>models/*.klm</code> / <code>models/hkrime_bilingual_lm.bin</code>：<strong>KenLM 语法模型与可选端侧双语神经精排模型</strong>（APK 已内置公开版 <code>hakka.klm</code> / <code>zh-hans.klm</code>；将 <code>hkrime_bilingual_lm.bin</code> 放入 <code>models/</code> 即可热加载端侧 INT8 神经精排与独立记忆桶自学习）</li><li><code>userdb/*.hkudb</code> / <code>userdb/neural_cache.bin</code>：<strong>个人学习词库与在线神经缓存</strong>（由引擎自动读写，换机时备份 <code>userdb/</code> 即可带走词频记忆）</li></ul>
-<p><strong>② App 外观与面板数据（纯 JSON / TXT，不经引擎、切配色或重启即生效）</strong></p>
-<ul><li><code>theme.json</code> / <code>themes/*.json</code>：<strong>主题与配色</strong>（内置 8 套配色、圆角、高度、自定义 <code>#RRGGBB</code> 色板）</li><li><code>symbols/*.txt</code>：<strong>符号/表情/颜文字分类词库</strong>（新增 <code>.txt</code> 即自动新增底部标签页）</li></ul>
-<div class="callout callout-tip"><strong>外设物理键盘提示</strong>：连接蓝牙或磁吸键盘时，支持全部 26 键/全键盘方案及显式声明 <code>physic</code> 的方案；按 <code>Ctrl + Shift + /</code> 可实时切换方案、神经模型底座、横/竖排候选窗与每页候选数（横排 <code>←/→</code> 选词、<code>↑/↓</code> 翻页；竖排 <code>↑/↓</code> 选词、<code>←/→</code> 翻页）。<br><strong>修改前先备份！</strong> 不确定会不会改坏时，把原文件复制一份重命名为 <code>xxx.toml.bak</code> 或 <code>xxx.tsv.bak</code> 放在旁边，改坏了改回原名即可秒还原。</div>
-<h3>2. 用什么软件编辑这些文件？</h3>
-<p>这些 <code>.toml</code>、<code>.tsv</code>、<code>.json</code> 和 <code>.txt</code> 文件本质上都是<strong>纯文本文件</strong>，不需要任何专业开发软件：</p>
-<ul><li><strong>可视化生成（最省心）</strong>：用电脑浏览器直接打开项目自带的 <code>tools/config-studio/index.html</code>，填表即可实时预览并一键导出 <code>theme.json</code>、<code>KeyboardSpec</code> Kotlin DSL、原生 <code>*.toml</code> 方案和 <code>*.tsv</code> 词典模板。</li><li><strong>手机上编辑</strong>：MT 管理器、QuickEdit、Acode、ES 文件浏览器自带编辑器等（保存时确认编码是 <strong>UTF-8</strong>）。</li><li><strong>电脑上编辑</strong>：Windows 记事本、VS Code、Notepad++、macOS 文本编辑（纯文本模式），改完传回手机 <code>/sdcard/hkrime/</code> 即可。</li></ul>
-<h3>3. 改完文件怎么让输入法生效？</h3>
-<div class="table-wrap"><table><thead><tr><th>你修改了什么</th><th>怎么让它生效</th></tr></thead><tbody><tr><td>方案（<code>schemas/*.toml</code>）、词典（<code>dicts/*.tsv</code>）、自定义短语（<code>dicts/custom_phrase.tsv</code>）</td><td>打开 <strong>hkrime 设置</strong>，点击右上角 <strong>「部署」</strong>（或在 <strong>数据与高级</strong> 中触发部署），引擎会自动将 <code>.tsv</code> 重建为 <code>build/*.hkdict</code> 并生效</td></tr><tr><td>主题与配色（<code>theme.json</code> / <code>themes/*.json</code>）</td><td>在输入法快捷面板重新点一下配色，或在系统里重启输入法即可生效（无需部署引擎）</td></tr><tr><td>符号分类（<code>symbols/*.txt</code>）</td><td>重新打开键盘符号面板即可生效</td></tr></tbody></table></div>
+<h2>基础说明</h2>
+<h3>1. 数据目录结构</h3>
+<p>数据默认位于 <code>/sdcard/hkrime</code>，分为引擎数据与外观数据两类：</p>
+<p><strong>引擎数据（修改后在设置中点击「部署」生效）</strong></p>
+<ul><li><code>schemas/*.toml</code>：输入方案（支持 <code>[phonology]</code>、<code>[double_pinyin]</code>、<code>[table]</code>）</li><li><code>dicts/*.tsv</code>：纯文本词典（每行 <code>词条&lt;Tab&gt;读音/编码[&lt;Tab&gt;词频]</code>）</li><li><code>dicts/custom_phrase.tsv</code>：自定义短语（可在 <strong>设置 → 键盘 → 管理自定义短语</strong> 直接编辑）</li><li><code>conv/*.tsv</code> / <code>assoc/*.tsv</code>：繁简转换表与 Emoji / 颜文字联想表</li><li><code>models/*.klm</code> / <code>models/hkrime_bilingual_lm.bin</code>：KenLM 语法模型与可选端侧双语神经精排模型</li><li><code>userdb/*.hkudb</code> / <code>userdb/neural_cache.bin</code>：个人词频学习库与在线缓存（换机备份此目录即可）</li></ul>
+<p><strong>外观与符号数据（切配色或重启输入法生效，无需部署）</strong></p>
+<ul><li><code>theme.json</code> / <code>themes/*.json</code>：尺寸、圆角、字号与 <code>#RRGGBB</code> 语义色板</li><li><code>symbols/*.txt</code>：符号/表情/颜文字分类词库（新增 <code>.txt</code> 自动增加标签页）</li></ul>
+<div class="callout callout-tip"><strong>外设物理键盘</strong>：连接蓝牙/磁吸键盘时，支持全部 26 键方案及声明 <code>physic</code> 的方案。按 <code>Ctrl + Shift + /</code> 可实时切换方案、神经底座、横/竖排候选窗与每页候选数（横排 <code>←/→</code> 选词、<code>↑/↓</code> 翻页；竖排 <code>↑/↓</code> 选词、<code>←/→</code> 翻页）。</div>
+<h3>2. 编辑方式</h3>
+<ul><li><strong>可视化配置工坊（推荐）</strong>：用电脑浏览器打开 <code>tools/config-studio/index.html</code>，填表实时预览并导出 <code>theme.json</code>、<code>KeyboardSpec</code> Kotlin DSL、<code>*.toml</code> 方案与 <code>*.tsv</code> 词典模板。</li><li><strong>直接编辑</strong>：用任意纯文本编辑器（UTF-8 编码）修改对应文件即可。修改前建议先复制一份备份。</li></ul>
+<h3>3. 改完文件怎么让输入法生效</h3>
+<div class="table-wrap"><table><thead><tr><th>修改内容</th><th>生效方式</th></tr></thead><tbody><tr><td>方案与词典（<code>schemas/*.toml</code>、<code>dicts/*.tsv</code>）</td><td>打开 <strong>hkrime 设置</strong> 点击 <strong>「部署」</strong>，等待提示完成</td></tr><tr><td>自定义短语（<code>dicts/custom_phrase.tsv</code>）</td><td>设置页保存后自动增量部署，手动改文件则点击 <strong>「部署」</strong></td></tr><tr><td>主题与配色（<code>theme.json</code>、<code>themes/*.json</code>）</td><td>在快捷面板重新选择配色，或重启输入法</td></tr><tr><td>符号分类（<code>symbols/*.txt</code>）</td><td>重新打开键盘符号面板</td></tr></tbody></table></div>
 <hr>
-<h2>只需要记住的 3 条 TOML &amp; TSV 格式铁律</h2>
-<p><code>.toml</code> 方案文件像一张分组清楚的表格，<code>.tsv</code> 词典则是极简制表符清单，只要守住下面 3 条规则就永远不会写错：</p>
-<ol><li><strong>TOML 字符串一律用英文双引号 <code>&quot;&quot;</code>，列表用英文方括号 <code>[]</code></strong>  </li></ol>
-<ul><li>正确：<code>name = &quot;高峰客语&quot;</code>、<code>layouts = [&quot;12key&quot;, &quot;qwerty&quot;, &quot;physic&quot;]</code>  </li><li>错误：<code>name = 高峰客语</code>（漏引号）或 <code>name = “高峰客语”</code>（用了中文引号）</li></ul>
-<ol><li><strong>TSV 词典列与列之间用 Tab 键分隔，音节之间用英文空格分隔</strong>  </li></ol>
-<ul><li>正确：<code>客家话	hak ga fa	900</code>（词条、读音、词频之间是 Tab 键，无需 YAML 文件头）</li></ul>
-<ol><li><strong><code>#</code> 号后面的内容是注释</strong>  </li></ol>
-<ul><li>引擎在 <code>.toml</code> 与 <code>.tsv</code> 中都会自动忽略 <code>#</code> 后面的文字，你可以放心地写中文备忘。</li></ul>
+<h2>TOML 与 TSV 格式规范</h2>
+<ol><li><strong>TOML 字符串用英文双引号 <code>&quot;&quot;</code>，列表用英文方括号 <code>[]</code></strong><ul><li>正确：<code>name = &quot;高峰客语&quot;</code>、<code>layouts = [&quot;12key&quot;, &quot;qwerty&quot;, &quot;physic&quot;]</code></li><li>错误：<code>name = 高峰客语</code> 或 <code>name = “高峰客语”</code></li></ul></li><li><strong>TSV 词典列间用 Tab 分隔，音节间用英文空格分隔</strong><ul><li>正确：<code>客家话	hak ga fa	900</code>（第三列词频可省略）</li></ul></li><li><strong><code>#</code> 开头为注释</strong><ul><li><code>.toml</code> 与 <code>.tsv</code> 均会自动忽略 <code>#</code> 后的注释内容。</li></ul></li></ol>
 </article><article class="page" id="page-schema">
-<h1>零基础方案与词典编写指南（原生 TOML + 极简 TSV）</h1>
-<div class="callout">本文面向<strong>无编程基础</strong>的用户。在 <strong>hkrime-core 原生引擎</strong>中，彻底淘汰了老式 Rime 繁琐的 <code>speller</code>、<code>engine</code>、<code>translator</code>、正则表达式以及带 YAML 文件头的 <code>.dict.yaml</code>——<br>你只需要像填表一样写一份极简的 <strong><code>schemas/&lt;id&gt;.toml</code></strong> 和纯文本 <strong><code>dicts/&lt;词库&gt;.tsv</code></strong>，引擎就能原生编译出高性能词典（<code>build/*.hkdict</code>），开箱支持 12 键 / 9 键 / 26 键 / 外设物理键盘、整句联想、模糊音与自动学习闭环。</div>
+<h1>方案与词典编写指南</h1>
+<p>本指南介绍如何添加词条、编写 <code>schemas/&lt;id&gt;.toml</code> 输入方案与 <code>dicts/*.tsv</code> 词典。</p>
 <hr>
-<h2>一、先搞懂：方案、词典、短语分别管什么？</h2>
-<p>打个比方，输入法就像一家餐厅：</p>
-<ul><li><strong>词典（<code>dicts/*.tsv</code>）</strong> = <strong>菜单库</strong>：极简纯文本，每行记录「词条 + Tab + 读音/编码（+ 可选 Tab + 词频）」，无需任何 YAML 头部。</li><li><strong>方案（<code>schemas/*.toml</code>）</strong> = <strong>点菜规则</strong>：告诉引擎这门语言有哪些声母和韵母、适配 12 键/9 键/26 键/物理键盘中的哪几种、挂哪几本 <code>.tsv</code> 词典和 <code>.klm</code> 语言模型。</li><li><strong>自定义短语（<code>dicts/custom_phrase.tsv</code>）</strong> = <strong>快捷口令</strong>：自己加几个常用词、邮箱或固定句子，一打编码直接置顶出现。</li></ul>
+<h2>一、文件分工</h2>
+<ul><li><strong>词典（<code>dicts/*.tsv</code>）</strong>：纯文本词条表，每行记录 <code>词条&lt;Tab&gt;读音/编码[&lt;Tab&gt;词频]</code>。</li><li><strong>方案（<code>schemas/*.toml</code>）</strong>：声明方案信息、键盘适配、音系/双拼/码表规则及词典与语言模型。</li><li><strong>自定义短语（<code>dicts/custom_phrase.tsv</code>）</strong>：固定短语或快捷编码，匹配时优先置顶。</li></ul>
 <hr>
-<h2>二、最常用需求：怎么给自己加词？（不需要改方案）</h2>
-<h3>方法 A：加少量常用词 / 邮箱 / 地址（推荐，最简单）</h3>
-<p>直接在 App 内打开 <strong>设置 → 输入与按键 → 管理自定义短语</strong> 即可图形化增删改并自动增量部署；也可以手动编辑 <code>/sdcard/hkrime/dicts/custom_phrase.tsv</code>：</p>
-<ol><li>在文件末尾另起一行，按 <strong>「文字」+「Tab 键」+「编码」+「Tab 键」+「权重数字」</strong> 的格式添加：</li></ol>
-<pre data-lang="text"><code>   我的邮箱@example.com	yx	100
-   高峰客家话	gfkh	100</code></pre>
-<ul><li>权重数字越大，排得越靠前（一般写 <code>100</code> 就够了）。</li></ul>
-<ol><li>保存文件 → 打开 <strong>hkrime 设置 → 点击「部署」</strong>，完成！</li></ol>
-<h3>方法 B：批量给方言/拼音词典加字加词</h3>
-<ol><li>打开对应的 <code>.tsv</code> 词典文件，比如客语核心词表 <code>/sdcard/hkrime/dicts/hakka_words.tsv</code> 或普通话词表 <code>/sdcard/hkrime/dicts/cn_dicts/words.tsv</code>。</li><li>拉到文件末尾另起一行添加（<strong>词、读音、词频之间用 Tab 键分隔</strong>，音节之间用<strong>英文空格</strong>分隔；以 <code>#</code> 开头的行自动视为注释）：</li></ol>
-<pre data-lang="text"><code>   食朝	sit zau	500
-   转屋家	zon vuk ga	800</code></pre>
-<ol><li>保存文件 → 打开 <strong>hkrime 设置 → 点击「部署」</strong>，引擎会自动检测文件指纹并重新编译 <code>build/*.hkdict</code>。</li></ol>
-<div class="callout callout-note">如果你只知道词和读音、不知道该填多少词频，<strong>可以省略第三列</strong>（仅写两列 <code>词条&lt;Tab&gt;读音</code>），或统一写 <code>100</code>。若需要给文读/白读等不同读音分别入库，直接多写一行不同读音即可；平时手动拼出并选中的新组合也会通过 <code>userdb/*.hkudb</code> 自动学习并置前。</div>
+<h2>二、添加词条</h2>
+<h3>方法 A：添加常用短语 / 邮箱 / 固定句</h3>
+<p>打开 <strong>设置 → 输入与按键 → 管理自定义短语</strong> 直接增删改并自动生效；也可手动编辑 <code>/sdcard/hkrime/dicts/custom_phrase.tsv</code>，每行按 <code>文字&lt;Tab&gt;编码&lt;Tab&gt;权重</code> 填写：</p>
+<pre data-lang="text"><code>我的邮箱@example.com	yx	100
+高峰客家话	gfkh	100</code></pre>
+<p>权重越大越靠前，保存后在设置中点击 <strong>「部署」</strong>。</p>
+<h3>方法 B：向词典批量加词</h3>
+<p>打开对应 <code>.tsv</code> 词典（如 <code>/sdcard/hkrime/dicts/hakka_words.tsv</code> 或 <code>dicts/cn_dicts/words.tsv</code>），按 <code>词条&lt;Tab&gt;读音[&lt;Tab&gt;词频]</code> 追加：</p>
+<pre data-lang="text"><code>食朝	sit zau	500
+转屋家	zon vuk ga	800</code></pre>
+<p>音节之间用英文空格分隔，词频列可省略。保存后点击 <strong>「部署」</strong>，引擎自动增量重建 <code>build/*.hkdict</code>。</p>
+<div class="callout callout-note">多音读法直接分行写入不同读音即可；日常手动拼出并选中的新词会自动记录到 <code>userdb/*.hkudb</code>。</div>
 <hr>
-<h2>三、认识 hkrime-core 原生 TOML 方案（像填表一样写方案）</h2>
-<p>一个标准方案文件 <code>schemas/&lt;id&gt;.toml</code> 只需要 <strong>3 个区块</strong>：</p>
-<pre data-lang="toml"><code>[schema]        # 1. 方案身份证、底字简繁、范式（phonology / double_pinyin / table）与兼容键盘 layouts
-[phonology]     # 2. 核心范式区块（[phonology] / [double_pinyin] / [table] 三选一）
-[lexicon]       # 3. TSV 词典列表、用户词库、整句开关与 KenLM 语法模型</code></pre>
-<h3>「一语言一方案」设计（强烈推荐）</h3>
-<p>无需把同一种语言拆成「XX 12 键」「XX 26 键」两个方案。只需在 <code>[schema]</code> 的 <code>layouts</code> 中列出该方案支持的全部键盘类型，用户即可在键盘上随时一键切换：</p>
+<h2>三、方案结构（<code>schemas/&lt;id&gt;.toml</code>）</h2>
+<p>每个方案由 <strong>3 个区块</strong>构成：</p>
+<pre data-lang="toml"><code>[schema]        # 方案 ID、名称、底字简繁、范式（phonology / double_pinyin / table）与兼容键盘
+[phonology]     # 核心范式区块（[phonology] / [double_pinyin] / [table] 三选一）
+[lexicon]       # TSV 词典来源、用户词库、整句开关与 KenLM 语法模型</code></pre>
+<h3>一语言一方案与外设物理键盘</h3>
+<p>在 <code>[schema]</code> 的 <code>layouts</code> 中列出支持的全部键盘类型，即可在同一方案内自由切换：</p>
 <pre data-lang="toml"><code>[schema]
 id = &quot;hakka&quot;
 name = &quot;高峰客语&quot;
 script = &quot;hans&quot;
 paradigm = &quot;phonology&quot;
-layouts = [&quot;12key&quot;, &quot;qwerty&quot;, &quot;physic&quot;]   # 首项为默认触屏类型；包含 qwerty/physic 即支持外设物理键盘
-default_layout = &quot;hakka_12key&quot;            # （可选）默认布局 ID</code></pre>
-<div class="callout callout-tip"><strong>外设物理键盘规范（<code>physic</code> 与全 26 键支持）</strong>：<br>- <code>layouts</code> 中包含 <strong><code>physic</code></strong> 或任意 26 键全键盘类型（<code>qwerty</code>、<code>wubi</code>、<code>bopomofo</code>、<code>english</code>）的方案，在连接蓝牙/磁吸键盘时自动进入桌面级外设悬浮候选窗模式；<br>- 仅纯触屏多键方案（如单独声明 <code>[&quot;12key&quot;]</code> / <code>[&quot;9key&quot;]</code> / <code>[&quot;stroke&quot;]</code>）不会接管外设物理键盘。<br><strong>运行时模糊音与纠错</strong>：无需手改方案文件，直接在 <strong>设置 → 语音与纠错</strong> 中勾选声母/韵尾模糊音（如 <code>z/zh</code>、<code>c/ch</code>、<code>s/sh</code>、<code>n/l</code>、<code>in/ing</code> 等）与常见手误纠错，引擎会实时编译规则生效。</div>
+layouts = [&quot;12key&quot;, &quot;qwerty&quot;, &quot;physic&quot;]
+default_layout = &quot;hakka_12key&quot;</code></pre>
+<ul><li><code>layouts</code> 首项为默认触屏键盘类型。</li><li>包含 <code>physic</code> 或任意 26 键类型（<code>qwerty</code>、<code>wubi</code>、<code>bopomofo</code>、<code>english</code>）即支持外设物理键盘。</li><li>模糊音与手误纠错直接在 <strong>设置 → 语音与纠错</strong> 中按需勾选，无需改写方案文件。</li></ul>
 <hr>
-<h2>四、4 套可直接复制套用的完整模板</h2>
-<p>也可以直接用浏览器打开可视化配置工坊 <code>tools/config-studio/index.html</code> → <strong>「输入方案 (TOML)」</strong> 填表一键生成。</p>
-<h3>模板 1：音码 / 方言方案（客语、粤语、闽南语、普通话通用）</h3>
-<p>参考内置 <strong>hakka.toml</strong> 与 <strong>rime_ice.toml</strong>：</p>
+<h2>四、方案与词典模板</h2>
+<p>也可通过可视化配置工坊 <code>tools/config-studio/index.html</code> → <strong>「输入方案 (TOML)」</strong> 填表生成。</p>
+<h3>模板 1：音码 / 方言方案</h3>
+<p>参考 <strong>hakka.toml</strong> 与 <strong>rime_ice.toml</strong>：</p>
 <pre data-lang="toml"><code>[schema]
 id = &quot;my_hakka&quot;
 name = &quot;我的客语&quot;
@@ -279,27 +264,19 @@ layouts = [&quot;12key&quot;, &quot;qwerty&quot;, &quot;physic&quot;]
 default_layout = &quot;hakka_12key&quot;
 
 [phonology]
-# 多字母声母：按整体处理，不会拆成两个单字母（客语 th/nz/ng，普通话 zh/ch/sh）
 multigraph_initials = [&quot;th&quot;, &quot;nz&quot;, &quot;ng&quot;]
-# 仅作声母的单元（不会出现在韵尾）
 initial_only_tokens = [&quot;th&quot;, &quot;nz&quot;, &quot;ng&quot;]
-# 单字母声母
 single_initials = [&quot;b&quot;, &quot;c&quot;, &quot;d&quot;, &quot;f&quot;, &quot;g&quot;, &quot;h&quot;, &quot;j&quot;, &quot;k&quot;, &quot;l&quot;, &quot;m&quot;, &quot;n&quot;, &quot;p&quot;, &quot;q&quot;, &quot;s&quot;, &quot;t&quot;, &quot;v&quot;, &quot;z&quot;]
-# 允许零声母开头的元音
 zero_vowels = [&quot;a&quot;, &quot;e&quot;, &quot;i&quot;, &quot;o&quot;, &quot;u&quot;]
-# 所有元音字母
 vowels = [&quot;a&quot;, &quot;e&quot;, &quot;i&quot;, &quot;o&quot;, &quot;u&quot;]
-# 可独立成音节的鼻音（没有就写 []）
 syllabic_consonants = [&quot;m&quot;, &quot;ng&quot;]
-# 韵尾字母（入声 -p/-t/-k、鼻尾 -m/-n/-ng 等）
 codas = [&quot;m&quot;, &quot;n&quot;, &quot;ng&quot;, &quot;p&quot;, &quot;t&quot;, &quot;k&quot;]
-# 只能出现在词尾的后缀音（如儿化 r，没有就写 []）
 suffix_only = [&quot;r&quot;]
 delimiter = &quot;&#x27;&quot;
 abbrev_mode = &quot;initial&quot;              # &quot;initial&quot; 开启声母简拼，&quot;none&quot; 关闭
-abbrev_include_zero_vowels = false   # 零声母是否参与单字母简拼
+abbrev_include_zero_vowels = false
 ignore_unused_alpha = true
-# display_map = { &quot;v&quot; = &quot;ü&quot; }        # （可选）展示映射，如普通话把 v 显示为 ü
+# display_map = { &quot;v&quot; = &quot;ü&quot; }        # 可选展示映射
 
 [lexicon]
 sources = [
@@ -311,21 +288,20 @@ user_dict = true
 sentence = true
 max_homophones = 24
 grammar_models = [&quot;zh-hans.klm&quot;, &quot;hakka.klm&quot;]
-neural_lang_id = 1                   # 0 = 普通话/通用槽位，1 = 客语/方言槽位</code></pre>
-<hr>
+neural_lang_id = 1                   # 0 = 普通话/通用，1 = 方言/客语</code></pre>
 <h3>模板 2：双拼方案（以小鹤双拼为例）</h3>
-<p>无需写推导正则，用 <code>[double_pinyin]</code> 声明映射表，并通过 <code>base_phonology = &quot;rime_ice&quot;</code> 直接复用雾凇词库与语言模型：</p>
+<p>通过 <code>base_phonology</code> 直接复用已有音码词库与模型：</p>
 <pre data-lang="toml"><code>[schema]
 id = &quot;double_pinyin_flypy&quot;
 name = &quot;小鹤双拼&quot;
 version = &quot;2.0.0&quot;
-description = &quot;原生声明式小鹤双拼方案&quot;
+description = &quot;小鹤双拼方案&quot;
 script = &quot;hans&quot;
 paradigm = &quot;double_pinyin&quot;
 layouts = [&quot;qwerty&quot;, &quot;physic&quot;]
 
 [double_pinyin]
-base_phonology = &quot;rime_ice&quot;          # 直接继承 rime_ice 的词库与模型
+base_phonology = &quot;rime_ice&quot;
 zero_initial_rule = &quot;self&quot;           # 小鹤/自然码填 &quot;self&quot;，微软/搜狗填 &quot;o&quot;
 ignore_unused_alpha = true
 
@@ -378,25 +354,22 @@ user_dict = true
 sentence = true
 max_homophones = 10
 grammar_models = [&quot;zh-hans.klm&quot;]</code></pre>
-<hr>
 <h3>模板 3：形码 / 五笔 / 笔画方案</h3>
-<p>改用 <code>[table]</code> 区块声明字母表、最大码长、自动上屏与补全提示（可在 App 方案详情页实时微调）：</p>
 <pre data-lang="toml"><code>[schema]
 id = &quot;my_wubi&quot;
 name = &quot;我的五笔&quot;
 version = &quot;2.0.0&quot;
-description = &quot;原生声明式形码方案&quot;
+description = &quot;形码方案&quot;
 script = &quot;hans&quot;
 paradigm = &quot;table&quot;
-layouts = [&quot;wubi&quot;, &quot;physic&quot;]         # 笔画方案填 [&quot;stroke&quot;]，并可加 default_layout = &quot;stroke_9key&quot;
+layouts = [&quot;wubi&quot;, &quot;physic&quot;]         # 笔画方案填 [&quot;stroke&quot;]，可加 default_layout = &quot;stroke_9key&quot;
 
 [table]
-alphabet = &quot;abcdefghijklmnopqrstuvwxy&quot;   # 笔画方案填 &quot;hspnz&quot;
+alphabet = &quot;abcdefghijklmnopqrstuvwxy&quot;   # 笔画填 &quot;hspnz&quot;
 max_code_length = 4                      # 0 表示不限码长
-auto_select = true                       # 满码唯一或顶功时是否自动上屏
-completion = true                        # 是否开启编码补全提示
+auto_select = true
+completion = true
 ignore_unused_alpha = true
-# 笔画方案可加上展示映射：
 # display_map = { &quot;h&quot; = &quot;⼀&quot;, &quot;s&quot; = &quot;⼁&quot;, &quot;p&quot; = &quot;⼃&quot;, &quot;n&quot; = &quot;⼂&quot;, &quot;z&quot; = &quot;⼄&quot; }
 
 [lexicon]
@@ -404,53 +377,51 @@ sources = [{ file = &quot;my_wubi.tsv&quot;, tier = &quot;core&quot; }]
 user_dict = true
 sentence = false
 max_homophones = 16</code></pre>
-<hr>
-<h3>模板 4：极简纯文本词典（<code>dicts/my_hakka.tsv</code>）</h3>
-<p>没有任何 YAML 文件头，直接写词条即可（UTF-8 编码，<code>#</code> 开头为注释）：</p>
+<h3>模板 4：TSV 词典文件（<code>dicts/my_hakka.tsv</code>）</h3>
 <pre data-lang="text"><code># 格式：词条&lt;Tab&gt;读音/编码[&lt;Tab&gt;权重]
 你	ngi	1000
 好	ho	1000
 你好	ngi ho	1200
 客家话	hak ga fa	900</code></pre>
 <hr>
-<h2>五、把新方案放进输入法并启用（4 步搞定）</h2>
-<ol><li>把写好的 <code>my_hakka.toml</code> 放进 <code>/sdcard/hkrime/schemas/</code>，把配套 <code>.tsv</code> 词典放进 <code>/sdcard/hkrime/dicts/</code>。</li><li>打开 <strong>hkrime 设置 → 输入方案</strong>（或在键盘快捷面板点「管理方案」）。</li><li>勾选你刚放进去的新方案并保存（App 会自动执行 TOML 规范预检并触发引擎编译 <code>build/*.hkdict</code>）。</li><li>在键盘或快捷面板切换到你的新方案即可开始打字！</li></ol>
+<h2>五、启用新方案</h2>
+<ol><li>将 <code>&lt;id&gt;.toml</code> 放入 <code>/sdcard/hkrime/schemas/</code>，将 <code>.tsv</code> 词典放入 <code>/sdcard/hkrime/dicts/</code>。</li><li>打开 <strong>hkrime 设置 → 输入方案</strong>（或键盘快捷面板「管理方案」）。</li><li>勾选新方案并保存，等待自动校验与部署完成。</li><li>在键盘或快捷面板切换到新方案即可使用。</li></ol>
 <hr>
-<h2>六、新手常见踩坑与排查</h2>
-<div class="table-wrap"><table><thead><tr><th>现象</th><th>常见原因</th><th>解决办法</th></tr></thead><tbody><tr><td>勾选方案时提示「拒绝加载不合规方案」</td><td>缺少 <code>[schema]</code> / <code>[lexicon]</code>，或未在 <code>[phonology]</code> / <code>[double_pinyin]</code> / <code>[table]</code> 中三选一</td><td>对照本文模板或用 <code>tools/config-studio/index.html</code> 实时校验导出</td></tr><tr><td>放进去 <code>.schema.yaml</code> 看不到</td><td>已全面收敛至原生 <code>.toml</code> 方案，不再兼容旧版 <code>.schema.yaml</code></td><td>将方案改写为 <code>schemas/&lt;id&gt;.toml</code>，词典改为极简 <code>dicts/*.tsv</code></td></tr><tr><td>部署后方案列表里找不到新方案</td><td>文件名与 <code>[schema].id</code> 不一致，或后缀不是 <code>.toml</code></td><td>确认 <code>id = &quot;abc&quot;</code> 对应的文件名严格叫 <code>schemas/abc.toml</code></td></tr><tr><td>打字完全不出候选字</td><td><code>[lexicon].sources</code> 里的 <code>.tsv</code> 路径不对，或用了空格代替 Tab</td><td>确认文件在 <code>/sdcard/hkrime/dicts/</code> 下，且词条与读音之间用 <strong>Tab 键</strong>隔开</td></tr><tr><td>多字母声母（如 <code>th</code>、<code>ng</code>）被拆错</td><td>漏写进 <code>[phonology].multigraph_initials</code></td><td>把所有多字母声母统一写进 <code>multigraph_initials = [...]</code></td></tr><tr><td>方案无法解析</td><td>TOML 漏写英文双引号、用了中文引号或数组括号未闭合</td><td>确认所有字符串均用英文双引号 <code>&quot;&quot;</code>，括号成对闭合</td></tr></tbody></table></div>
+<h2>六、常见问题排查</h2>
+<div class="table-wrap"><table><thead><tr><th>现象</th><th>原因</th><th>解决办法</th></tr></thead><tbody><tr><td>勾选提示「拒绝加载不合规方案」</td><td>缺少 <code>[schema]</code> / <code>[lexicon]</code>，或 <code>[phonology]</code> / <code>[double_pinyin]</code> / <code>[table]</code> 未三选一</td><td>按本文模板检查，或用 <code>tools/config-studio/index.html</code> 校验导出</td></tr><tr><td>方案列表找不到新方案</td><td>文件名与 <code>[schema].id</code> 不一致，或后缀不是 <code>.toml</code></td><td>确认 <code>id = &quot;abc&quot;</code> 对应 <code>schemas/abc.toml</code></td></tr><tr><td>打字无候选</td><td><code>[lexicon].sources</code> 路径错误，或列间用了空格而非 Tab</td><td>核对 <code>dicts/</code> 下的路径与 Tab 分隔符</td></tr><tr><td>多字母声母（如 <code>th</code>、<code>ng</code>）被拆分</td><td>未写入 <code>multigraph_initials</code></td><td>在 <code>[phonology]</code> 的 <code>multigraph_initials = [...]</code> 中补全</td></tr><tr><td>方案解析失败</td><td>漏写英文双引号、误用中文引号或括号未闭合</td><td>确认所有字符串均使用英文 <code>&quot;&quot;</code> 且括号成对闭合</td></tr></tbody></table></div>
 </article><article class="page" id="page-theme">
-<h1>零基础主题、配色与符号自定义指南（v6 JSON 规范）</h1>
-<div class="callout">本文面向<strong>无编程基础</strong>的用户。hkrime 采用 <strong>Classic Apple Style</strong> 纯 Canvas 渲染引擎与统一的 <strong>SF Symbols 风格矢量图标</strong>，主题与配色由 App 本地通过<strong>强类型 JSON</strong> 管理，彻底脱离旧版 <code>hakka.trime.yaml</code> 与 Rime 引擎；内置键盘布局则由 App Kotlin DSL 统一维护。</div>
+<h1>主题、配色与符号自定义指南</h1>
+<p>hkrime 使用纯 Canvas 渲染与 JSON 主题配置管理外观尺寸与色板，修改后无需部署引擎。</p>
 <hr>
-<h2>一、主题与面板文件在哪？改完怎么生效？</h2>
-<div class="table-wrap"><table><thead><tr><th>自定义项</th><th>文件路径（均在 <code>/sdcard/hkrime/</code> 下）</th><th>生效方式</th></tr></thead><tbody><tr><td>全局尺寸、默认配色与自定义配色</td><td><code>theme.json</code>（可选）</td><td>切一下配色或重启输入法（<strong>无需部署引擎</strong>）</td></tr><tr><td>独立单套配色文件</td><td><code>themes/&lt;名称&gt;.json</code>（可选，放进去自动识别）</td><td>切一下配色或重启输入法</td></tr><tr><td>符号 / 表情 / 颜文字分类</td><td><code>symbols/&lt;序号&gt;_&lt;分类名&gt;.txt</code></td><td>重新打开符号面板即生效</td></tr></tbody></table></div>
-<div class="callout callout-tip"><strong>零配置开箱即用</strong>：什么文件都不建时，App 内置 <strong>8 套配色</strong>（<code>default</code> 苹果浅色、<code>dark</code> 苹果深色、<code>classic</code> 暖纸护眼、<code>sakura</code> 樱花浅粉、<code>matcha</code> 抹茶青绿、<code>classic_blue</code> 经典白蓝、<code>github</code> GitHub、<code>md3</code> Material 3，浅色方案在系统深色模式下均会自动派生高对比度深色色板），以及 <code>客语 · 十二键</code>（<code>hakka_12key</code>）、<code>26键·标准拼音</code>、<code>9键·标准拼音</code>、<code>五笔·26键</code>、<code>笔画·五笔划</code>、<code>注音·大千键位</code>、<code>英文26键</code>、<code>数字</code> 全部 8 套内置键盘布局。<br><strong>支持注释与尾随逗号</strong>：<code>theme.json</code> 和 <code>themes/*.json</code> 均支持 <code>//</code> 单行注释、<code>/* */</code> 块注释以及末尾多余逗号，手写容错极高！</div>
+<h2>一、配置文件与生效方式</h2>
+<div class="table-wrap"><table><thead><tr><th>自定义项</th><th>路径（位于 <code>/sdcard/hkrime/</code> 下）</th><th>生效方式</th></tr></thead><tbody><tr><td>全局尺寸与配色</td><td><code>theme.json</code></td><td>重新选择配色或重启输入法</td></tr><tr><td>独立配色文件</td><td><code>themes/&lt;名称&gt;.json</code></td><td>重新选择配色或重启输入法</td></tr><tr><td>符号分类词库</td><td><code>symbols/&lt;序号&gt;_&lt;分类名&gt;.txt</code></td><td>重新打开符号面板</td></tr></tbody></table></div>
+<div class="callout callout-tip">内置 <strong>8 套配色</strong>（<code>default</code>、<code>dark</code>、<code>classic</code>、<code>sakura</code>、<code>matcha</code>、<code>classic_blue</code>、<code>github</code>、<code>md3</code>，浅色配色开启跟随深色模式后会自动派生深色色板）及 8 套常用键盘布局，开箱即用。<code>theme.json</code> 与 <code>themes/*.json</code> 均支持 <code>//</code>、<code>/* */</code> 注释及尾随逗号。</div>
 <hr>
-<h2>二、5 分钟上手：调整键盘高度、圆角与字号</h2>
-<p>先看一眼键盘各区域对应的 <code>metrics</code>（尺寸）与 <code>palette</code>（语义色）参数位置：</p>
+<h2>二、调整键盘高度、圆角与字号</h2>
+<p>下图展示了各区域对应的 <code>metrics</code>（尺寸）与 <code>palette</code>（语义色）参数位置：</p>
 <figure class="wiki-figure"><img src="images/keyboard-ui-metrics-palette.png" alt="键盘 UI 尺寸与语义色参数速查图"><figcaption>键盘 UI 尺寸与语义色参数速查图</figcaption></figure>
-<p>在 <code>/sdcard/hkrime/</code> 新建 <code>theme.json</code>（也可直接参考内置模板 <strong>theme.sample.json</strong>），只写你想改的字段即可，其余自动沿用 Classic Apple 默认值：</p>
+<p>在 <code>/sdcard/hkrime/</code> 新建 <code>theme.json</code>（参考 <strong>theme.sample.json</strong>），仅填写需要修改的字段：</p>
 <pre data-lang="json"><code>{
-  // 修改键盘尺寸与圆角（单位：dp / sp）
+  // 键盘尺寸与圆角（单位：dp / sp）
   &quot;metrics&quot;: {
-    &quot;heightPortrait&quot;: 250,   // 竖屏键盘总高度（建议 220~290）
-    &quot;heightLandscape&quot;: 200,  // 横屏键盘总高度（建议 180~230）
+    &quot;heightPortrait&quot;: 250,   // 竖屏总高度（建议 220~290）
+    &quot;heightLandscape&quot;: 200,  // 横屏总高度（建议 180~230）
     &quot;gapX&quot;: 4,               // 按键左右间距
     &quot;gapY&quot;: 7,               // 按键上下间距
-    &quot;cornerRadius&quot;: 7,       // Classic Apple 按键圆角（7 = 经典 iOS，10 = 柔和圆角）
+    &quot;cornerRadius&quot;: 7,       // 按键圆角
     &quot;keyTextSize&quot;: 24,       // 主字符字号
     &quot;longTextSize&quot;: 18,      // 多字标签字号
-    &quot;symbolTextSize&quot;: 10     // 角落长按小提示字号
+    &quot;symbolTextSize&quot;: 10     // 角落长按提示字号
   }
 }</code></pre>
-<div class="callout callout-note"><strong>空格键显示方案名</strong>：可在 <strong>设置 → 输入与按键 → 空格键显示方案名</strong> 随时开关（默认开启，自动缩放字号、过长省略号截断，关闭后为空白极简空格键）。</div>
+<div class="callout callout-note">可在 <strong>设置 → 输入与按键 → 空格键显示方案名</strong> 开关空格键上的方案名显示。</div>
 <hr>
-<h2>三、零门槛做一套自己的配色方案</h2>
-<h3>1. 直接写标准 <code>#RRGGBB</code> 色号（再也不用转 <code>0xff</code>！）</h3>
-<p>网上任意取色器复制出来的 <code>#RRGGBB</code>（或带透明度的 <code>#AARRGGBB</code>）都可以直接填进 JSON：</p>
-<div class="table-wrap"><table><thead><tr><th>颜色</th><th>写法</th><th>说明</th></tr></thead><tbody><tr><td>纯白</td><td><code>#FFFFFF</code></td><td>浅色普通键帽</td></tr><tr><td>Classic Apple 浅灰底板</td><td><code>#D1D5DB</code></td><td>浅色键盘底板</td></tr><tr><td>Classic Apple 深灰底板</td><td><code>#1C1C1E</code></td><td>深色键盘底板</td></tr><tr><td>iOS 系统蓝</td><td><code>#007AFF</code> / <code>#0A84FF</code></td><td>浅/深色回车键与首候选高亮</td></tr></tbody></table></div>
-<h3>2. 只需定义 10 个核心语义色，其余自动派生</h3>
-<p>在 <code>/sdcard/hkrime/theme.json</code> 的 <code>schemes</code> 里加一段，或单独存为 <code>/sdcard/hkrime/themes/ocean.json</code>：</p>
+<h2>三、自定义配色方案</h2>
+<h3>1. 常用 <code>#RRGGBB</code> 色号示例</h3>
+<p>支持标准 <code>#RRGGBB</code> 与带透明度的 <code>#AARRGGBB</code>：</p>
+<div class="table-wrap"><table><thead><tr><th>颜色</th><th>色号</th><th>用途</th></tr></thead><tbody><tr><td>纯白</td><td><code>#FFFFFF</code></td><td>浅色普通键帽</td></tr><tr><td>浅灰底板</td><td><code>#D1D5DB</code></td><td>浅色键盘底板</td></tr><tr><td>深灰底板</td><td><code>#1C1C1E</code></td><td>深色键盘底板</td></tr><tr><td>强调蓝</td><td><code>#007AFF</code> / <code>#0A84FF</code></td><td>浅/深色回车键与首候选高亮</td></tr></tbody></table></div>
+<h3>2. 定义 10 个核心语义色</h3>
+<p>在 <code>/sdcard/hkrime/themes/ocean.json</code> 中写入（或在 <code>theme.json</code> 的 <code>schemes</code> 中追加）：</p>
 <pre data-lang="json"><code>{
   &quot;id&quot;: &quot;ocean&quot;,
   &quot;name&quot;: &quot;海洋浅蓝&quot;,
@@ -459,59 +430,53 @@ max_homophones = 16</code></pre>
   &quot;palette&quot;: {
     &quot;canvas&quot;: &quot;#DCE7F5&quot;,       // 键盘底板背景色
     &quot;bar&quot;: &quot;#EBF2FA&quot;,          // 顶部候选栏 / 工具栏底色
-    &quot;preedit&quot;: &quot;#FFFFFF&quot;,      // 左下角悬浮编码条底色
-    &quot;border&quot;: &quot;#C5D6EC&quot;,       // 极细分割线颜色
+    &quot;preedit&quot;: &quot;#FFFFFF&quot;,      // 悬浮编码条底色
+    &quot;border&quot;: &quot;#C5D6EC&quot;,       // 分割线颜色
     &quot;key&quot;: &quot;#FFFFFF&quot;,          // 普通字符/音素键帽底色
-    &quot;functional&quot;: &quot;#CFDDF0&quot;,   // 功能键（退格/符号/123/标点列）底色
+    &quot;functional&quot;: &quot;#CFDDF0&quot;,   // 功能键底色
     &quot;accent&quot;: &quot;#0066CC&quot;,       // 主强调色（回车键、首位候选、选中态）
-    &quot;accentInk&quot;: &quot;#FFFFFF&quot;,    // 强调键上的文字/图标色
-    &quot;ink&quot;: &quot;#162A42&quot;,          // 主文字与 SF 图标颜色
-    &quot;secondaryInk&quot;: &quot;#5C7596&quot;  // 候选读音注释与长按小字颜色
+    &quot;accentInk&quot;: &quot;#FFFFFF&quot;,    // 强调键文字/图标色
+    &quot;ink&quot;: &quot;#162A42&quot;,          // 主文字与图标色
+    &quot;secondaryInk&quot;: &quot;#5C7596&quot;  // 候选读音注释与长按提示色
   }
 }</code></pre>
-<p>保存后打开输入法快捷面板 → <strong>配色</strong>（或 <strong>设置 → 外观与配色</strong>），就能看到「海洋浅蓝」并一键切换！按键的按压反馈色、1dp 底部键帽立体投影、0.5dp 顶部高光以及展开面板/编辑/符号/剪切板/快捷面板配色都会<strong>全部自动派生同步</strong>。</p>
+<p>保存后在快捷面板 → <strong>配色</strong>（或 <strong>设置 → 外观与配色</strong>）即可切换，按键按压态、投影、高光与所有子面板颜色会自动同步派生。</p>
 <hr>
-<h2>四、内置键盘布局与自定义符号词库</h2>
-<h3>1. 内置键盘布局类型（<code>[schema].layouts</code> 匹配表）</h3>
-<p>在方案的 <code>schemas/*.toml</code> 中通过 <code>[schema]</code> 的 <code>layouts</code> 与 <code>default_layout</code> 声明键盘类型，系统会自动匹配对应的内置布局（严禁跨类型混选）：</p>
-<div class="table-wrap"><table><thead><tr><th><code>layouts</code> 取值</th><th>内置布局 ID</th><th>说明</th></tr></thead><tbody><tr><td><code>12key</code></td><td><code>hakka_12key</code>（旧别名 <code>jiugong_simp</code>）</td><td>12 键多键音码（左侧固定标点/音节推进侧边栏）</td></tr><tr><td><code>9key</code></td><td><code>pinyin_9key</code></td><td>9 键 T9 多键拼音（左侧固定标点/音节推进侧边栏）</td></tr><tr><td><code>qwerty</code></td><td><code>letter</code></td><td>26 键全键盘（全拼、双拼、通用方案默认类型）</td></tr><tr><td><code>wubi</code></td><td><code>wubi_qwerty</code></td><td>五笔 26 键形码键盘</td></tr><tr><td><code>stroke</code></td><td><code>stroke_9key</code></td><td>五笔画键盘（横竖撇捺折 + 通配）</td></tr><tr><td><code>bopomofo</code></td><td><code>bopomofo_kbd</code></td><td>注音大千键位</td></tr><tr><td><code>english</code> / <code>number</code></td><td><code>english</code> / <code>number</code></td><td>内置工具键盘（自动锁定英文/数字直出模式）</td></tr></tbody></table></div>
-<div class="callout callout-tip">需要自定义新键位（如 14 键方言多键或 5 行带数字行 26 键）？请阅读 <a href="#tab-keyboard" onclick="switchTab('keyboard');return false;">自定义键盘布局指南（Kotlin DSL）</a>，并使用可视化配置工坊 <code>tools/config-studio/index.html</code> 拖拽构建并一键导出 Kotlin DSL。</div>
-<h3>2. 自定义符号 / 表情 / 颜文字分类</h3>
-<p>在 <code>/sdcard/hkrime/symbols/</code> 目录新建 <code>&lt;序号&gt;_&lt;分类名&gt;.txt</code>（例如 <code>09_常用短语.txt</code>），每行写一个符号或短语，重新打开键盘符号面板就会自动出现新标签页；也可以在 <strong>设置 → 符号表情</strong> 中管理符号分类。</p>
+<h2>四、内置键盘类型与符号分类</h2>
+<h3>1. 内置键盘布局类型（<code>[schema].layouts</code>）</h3>
+<div class="table-wrap"><table><thead><tr><th><code>layouts</code> 取值</th><th>内置布局 ID</th><th>说明</th></tr></thead><tbody><tr><td><code>12key</code></td><td><code>hakka_12key</code></td><td>12 键多键音码（左侧固定标点/音节推进列）</td></tr><tr><td><code>9key</code></td><td><code>pinyin_9key</code></td><td>9 键多键拼音（左侧固定标点/音节推进列）</td></tr><tr><td><code>qwerty</code></td><td><code>letter</code></td><td>26 键全键盘（全拼、双拼默认）</td></tr><tr><td><code>wubi</code></td><td><code>wubi_qwerty</code></td><td>五笔 26 键形码键盘</td></tr><tr><td><code>stroke</code></td><td><code>stroke_9key</code></td><td>五笔画键盘</td></tr><tr><td><code>bopomofo</code></td><td><code>bopomofo_kbd</code></td><td>注音大千键位</td></tr><tr><td><code>english</code> / <code>number</code></td><td><code>english</code> / <code>number</code></td><td>英文 / 数字工具键盘</td></tr></tbody></table></div>
+<div class="callout callout-tip">如需自定义新键位（如 14 键方言多键或 5 行带数字行 26 键），请查看 <a href="#tab-keyboard" onclick="switchTab('keyboard');return false;">键盘布局指南</a>，或直接使用 <code>tools/config-studio/index.html</code> 可视化拖拽生成。</div>
+<h3>2. 自定义符号分类</h3>
+<p>在 <code>/sdcard/hkrime/symbols/</code> 下新建 <code>&lt;序号&gt;_&lt;分类名&gt;.txt</code>（如 <code>10_常用短语.txt</code>），每行一个符号或短语，重新打开符号面板即自动加载；也可在 <strong>设置 → 符号表情</strong> 中管理。</p>
 <hr>
 <h2>五、常见问题排查</h2>
-<div class="table-wrap"><table><thead><tr><th>现象</th><th>原因</th><th>解决办法</th></tr></thead><tbody><tr><td>改完 <code>theme.json</code> 没变化</td><td>放错目录或 JSON 括号未闭合</td><td>确认路径为 <code>/sdcard/hkrime/theme.json</code>，保存后重选配色或重启输入法</td></tr><tr><td>配色列表里没出现新配色</td><td>色号格式不对或放在 <code>themes/</code> 下但后缀不是 <code>.json</code></td><td>确认色号为 <code>#RRGGBB</code> / <code>#AARRGGBB</code>，文件后缀为 <code>.json</code></td></tr><tr><td>老版本里的 <code>hakka.trime.yaml</code> 改了无效</td><td>v6 已彻底迁移到 JSON 主题与内置 Kotlin DSL 布局</td><td>请改用 <code>/sdcard/hkrime/theme.json</code> 或 <code>/sdcard/hkrime/themes/*.json</code></td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>现象</th><th>原因</th><th>解决办法</th></tr></thead><tbody><tr><td>改完 <code>theme.json</code> 未生效</td><td>路径不对或 JSON 括号未闭合</td><td>确认路径为 <code>/sdcard/hkrime/theme.json</code>，保存后重选配色或重启输入法</td></tr><tr><td>配色列表未出现新配色</td><td>色号格式有误或后缀不是 <code>.json</code></td><td>确认色号为 <code>#RRGGBB</code> / <code>#AARRGGBB</code>，文件位于 <code>themes/*.json</code></td></tr></tbody></table></div>
 </article><article class="page" id="page-keyboard">
-<h1>自定义键盘布局指南（Kotlin DSL 规范）</h1>
-<div class="callout">hkrime 的键盘布局采用<strong>强类型 Kotlin DSL</strong>（<code>KeyboardSpec</code>）在工程内编译声明，单遍直排渲染、零运行时解析开销；外观配色与尺寸则继续由 <code>/sdcard/hkrime/theme.json</code> 管理，两者彻底解耦。<br><strong>不想手写代码？</strong> 可直接用浏览器打开项目自带的可视化配置工坊 <strong><strong><code>tools/config-studio/index.html</code></strong></strong>，切换到 <strong>「键盘构建 (DSL)」</strong> 标签页，通过拖拽按键、调整权重与侧边栏参数，一键导出可直接编译的 Kotlin DSL 与注册代码。</div>
+<h1>自定义键盘布局指南（Kotlin DSL）</h1>
+<p>hkrime 的键盘布局采用强类型 Kotlin DSL（<code>KeyboardSpec</code>）声明，外观配色与尺寸由 <code>/sdcard/hkrime/theme.json</code> 独立控制。</p>
+<div class="callout callout-tip">可用浏览器直接打开项目自带的可视化配置工坊 <strong><strong><code>tools/config-studio/index.html</code></strong></strong>，切换到 <strong>「键盘构建 (DSL)」</strong> 拖拽编辑按键并一键导出 Kotlin DSL 与注册代码。</div>
 <hr>
-<h2>一、快速了解：自定义键盘的 3 个核心文件</h2>
-<p>在 hkrime 中新增或定制一套键盘布局，只需要关注以下 3 处：</p>
-<div class="table-wrap"><table><thead><tr><th>步骤</th><th>文件位置</th><th>作用</th></tr></thead><tbody><tr><td><strong>1. 定义布局 DSL</strong></td><td><code>hkrime/app/src/main/java/com/hazukieq/hkrime/ui/keyboard/BuiltinKeyboardSpecs.kt</code></td><td>用 <code>keyboard(...) { ... }</code> 声明行、按键、权重、音素集与侧边栏，并在 <code>byId()</code> 中注册映射</td></tr><tr><td><strong>2. 注册布局目录</strong></td><td><code>hkrime/app/src/main/java/com/hazukieq/hkrime/ime/keyboard/BuiltinKeyboards.kt</code></td><td>在 <code>typingCatalog</code> 中登记 <code>LayoutInfo(id, name, type)</code>，让设置页与方案自动发现</td></tr><tr><td><strong>3. 方案绑定类型</strong></td><td><code>/sdcard/hkrime/schemas/&lt;你的方案&gt;.toml</code></td><td>在 <code>[schema]</code> 区块声明 <code>layouts</code> 与 <code>default_layout</code>，即可自动匹配该键盘</td></tr></tbody></table></div>
+<h2>一、涉及的 3 个位置</h2>
+<div class="table-wrap"><table><thead><tr><th>步骤</th><th>文件路径</th><th>作用</th></tr></thead><tbody><tr><td><strong>1. 定义布局 DSL</strong></td><td><code>hkrime/app/src/main/java/com/hazukieq/hkrime/ui/keyboard/BuiltinKeyboardSpecs.kt</code></td><td>用 <code>keyboard(...) { ... }</code> 声明行、按键、权重、音素集与侧边栏，并在 <code>byId()</code> 中注册</td></tr><tr><td><strong>2. 注册布局目录</strong></td><td><code>hkrime/app/src/main/java/com/hazukieq/hkrime/ime/keyboard/BuiltinKeyboards.kt</code></td><td>在 <code>typingCatalog</code> 中登记 <code>LayoutInfo(id, name, type)</code></td></tr><tr><td><strong>3. 方案绑定类型</strong></td><td><code>/sdcard/hkrime/schemas/&lt;方案&gt;.toml</code></td><td>在 <code>[schema]</code> 中声明 <code>layouts</code> 与 <code>default_layout</code></td></tr></tbody></table></div>
 <hr>
-<h2>二、可视化构建工作流（推荐：配置工坊）</h2>
-<ol><li>用任意现代浏览器打开 <strong><code>hkrime/tools/config-studio/index.html</code></strong>，点击顶部 <strong>「键盘构建 (DSL)」</strong>。</li><li>在画布上方任选一套内置模板作为起点（客语 12 键 / 9 键拼音 / 26 键拼音 / 五笔 / 五笔画 / 注音 / 英文 / 数字）。</li><li><strong>可视化编辑</strong>：</li></ol>
-<ul><li>从左侧 <strong>组件面板 (Palette)</strong> 点击或直接拖拽按键到任意行；</li><li>在手机等比画布中直接拖拽排序、跨行移动，点击任意键在右侧 <strong>Inspector</strong> 编辑 <code>label</code>、<code>weight</code>、<code>atoms</code>、<code>click</code>、<code>long</code>、<code>composing</code>、<code>hint</code>、<code>role</code>；</li><li>非 26 键布局可在右侧 <strong>布局属性</strong> 中勾选 <strong>「左侧系统保留列（<code>SyllableSidebarSpec</code>）」</strong>，自定义起始行、结束行与宽度占比（<code>10% ~ 24%</code>）。</li></ul>
-<ol><li>画布下方实时输出通过规范校验的 <strong>Kotlin DSL</strong>，点击 <strong>「接入注册代码」</strong> 即可查看对应的 <code>byId</code>、<code>typingCatalog</code> 与 <code>schemas/*.toml</code> 绑定片段，支持一键复制或下载 <code>.kt</code> 文件。</li></ol>
+<h2>二、可视化构建流程（推荐）</h2>
+<ol><li>打开 <code>hkrime/tools/config-studio/index.html</code>，切到 <strong>「键盘构建 (DSL)」</strong>。</li><li>选择任意内置模板作为起点，从左侧组件面板拖拽或点击添加按键。</li><li>点击画布按键在右侧 <strong>Inspector</strong> 编辑 <code>label</code>、<code>weight</code>、<code>atoms</code>、<code>click</code>、<code>long</code>、<code>composing</code>、<code>hint</code>、<code>role</code>；非 26 键可勾选 <strong>「左侧系统保留列（<code>SyllableSidebarSpec</code>）」</strong> 并设置起止行与宽度占比（<code>10% ~ 24%</code>）。</li><li>在下方复制或下载生成的 <strong>KeyboardSpec DSL</strong> 与 <strong>接入注册代码</strong>。</li></ol>
 <hr>
-<h2>三、<code>KeyboardSpec</code> Kotlin DSL 语法速查</h2>
-<p>完整 DSL 定义位于 <code>app/src/main/java/com/hazukieq/hkrime/ui/keyboard/KeyboardSpec.kt</code>。</p>
+<h2>三、<code>KeyboardSpec</code> 语法速查</h2>
+<p>完整定义见 <code>app/src/main/java/com/hazukieq/hkrime/ui/keyboard/KeyboardSpec.kt</code>。</p>
 <h3>1. 顶层 <code>keyboard { ... }</code> 属性</h3>
-<div class="table-wrap"><table><thead><tr><th>属性</th><th>类型</th><th>默认值</th><th>说明</th></tr></thead><tbody><tr><td><code>id</code></td><td><code>String</code></td><td>必填</td><td>键盘唯一标识（小写字母/数字/下划线，禁止覆写 <code>english</code> / <code>number</code>）</td></tr><tr><td><code>name</code></td><td><code>String</code></td><td>必填</td><td>设置页显示的中文名称</td></tr><tr><td><code>type</code></td><td><code>String</code></td><td>必填</td><td>键盘类型：内置常量 <code>TYPE_12KEY</code> / <code>TYPE_9KEY</code> / <code>TYPE_QWERTY</code> / <code>TYPE_WUBI</code> / <code>TYPE_STROKE</code> / <code>TYPE_BOPOMOFO</code> / <code>TYPE_PHYSIC</code>（显式外设物理键盘标识，仅用于方案 <code>layouts</code> 声明），或任意自定义字符串（如 <code>&quot;14key&quot;</code>）</td></tr><tr><td><code>asciiMode</code></td><td><code>Int</code></td><td><code>0</code></td><td><code>0</code> = 中文/Rime 输入态，<code>1</code> = 英文/直出态</td></tr><tr><td><code>resetAsciiMode</code></td><td><code>Boolean</code></td><td><code>true</code></td><td>切回该键盘时是否重置 <code>ascii_mode</code></td></tr><tr><td><code>asciiKeyboard</code></td><td><code>String?</code></td><td><code>&quot;english&quot;</code></td><td>中英切换时对应的英文键盘 ID（<code>asciiMode = 1</code> 时设为 <code>null</code>）</td></tr><tr><td><code>horizontalGap</code></td><td><code>Int?</code></td><td><code>null</code></td><td>覆盖主题的按键左右间距（dp），<code>null</code> 表示跟随 <code>theme.json</code></td></tr><tr><td><code>verticalGap</code></td><td><code>Int?</code></td><td><code>null</code></td><td>覆盖主题的按键上下间距（dp）</td></tr><tr><td><code>roundCorner</code></td><td><code>Float?</code></td><td><code>null</code></td><td>覆盖主题的按键圆角（dp）</td></tr><tr><td><code>syllableSidebar</code></td><td><code>SyllableSidebarSpec?</code></td><td><code>null</code></td><td>左侧系统保留列（空闲显示滚动标点，输入态自动切换为音节/首拼推进列），仅非 26 键生效</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>属性</th><th>类型</th><th>默认值</th><th>说明</th></tr></thead><tbody><tr><td><code>id</code></td><td><code>String</code></td><td>必填</td><td>键盘唯一标识（小写字母/数字/下划线，不可覆盖 <code>english</code> / <code>number</code>）</td></tr><tr><td><code>name</code></td><td><code>String</code></td><td>必填</td><td>设置页显示名称</td></tr><tr><td><code>type</code></td><td><code>String</code></td><td>必填</td><td><code>TYPE_12KEY</code> / <code>TYPE_9KEY</code> / <code>TYPE_QWERTY</code> / <code>TYPE_WUBI</code> / <code>TYPE_STROKE</code> / <code>TYPE_BOPOMOFO</code>，或自定义字符串（如 <code>&quot;14key&quot;</code>）</td></tr><tr><td><code>asciiMode</code></td><td><code>Int</code></td><td><code>0</code></td><td><code>0</code> = 中文/方案输入态，<code>1</code> = 英文直出态</td></tr><tr><td><code>resetAsciiMode</code></td><td><code>Boolean</code></td><td><code>true</code></td><td>切回该键盘时是否重置 <code>ascii_mode</code></td></tr><tr><td><code>asciiKeyboard</code></td><td><code>String?</code></td><td><code>&quot;english&quot;</code></td><td>中英切换对应的英文键盘 ID（<code>asciiMode = 1</code> 时为 <code>null</code>）</td></tr><tr><td><code>horizontalGap</code></td><td><code>Int?</code></td><td><code>null</code></td><td>覆盖主题左右间距（dp），<code>null</code> 跟随 <code>theme.json</code></td></tr><tr><td><code>verticalGap</code></td><td><code>Int?</code></td><td><code>null</code></td><td>覆盖主题上下间距（dp）</td></tr><tr><td><code>roundCorner</code></td><td><code>Float?</code></td><td><code>null</code></td><td>覆盖主题圆角（dp）</td></tr><tr><td><code>syllableSidebar</code></td><td><code>SyllableSidebarSpec?</code></td><td><code>null</code></td><td>左侧系统保留列（空闲显示标点，输入态切换为音节推进列），仅非 26 键生效</td></tr></tbody></table></div>
 <h3>2. 行与按键构建函数（<code>row(heightWeight = 1f) { ... }</code>）</h3>
-<p>同一行内所有按键的 <code>weight</code> 会<strong>自动归一化为 100%</strong>（开启 <code>syllableSidebar</code> 的行则自动按 <code>100% - widthPercent</code> 归一化），无需手算凑整数。</p>
-<div class="table-wrap"><table><thead><tr><th>函数</th><th>默认 <code>KeyRole</code></th><th>典型用途与参数</th></tr></thead><tbody><tr><td><code>atoms(label, atoms, long, weight, role)</code></td><td><code>PRIMARY</code></td><td><strong>多键音素键（推荐）</strong>：<code>atoms</code> 为逗号分隔的音素集合，如 <code>atoms(&quot;abc&quot;, &quot;a,b,c&quot;, long = &quot;2&quot;, weight = 17.5f)</code></td></tr><tr><td><code>key(click, long, composing, hint, weight, role, textSize, sendBindings)</code></td><td><code>PRIMARY</code></td><td>普通字符键、预设键或标点键，如 <code>key(&quot;q&quot;, long = &quot;1&quot;)</code>、<code>key(&quot;t9_2&quot;, long = &quot;2&quot;, weight = 23f)</code></td></tr><tr><td><code>func(click, long, composing, hint, weight, sendBindings)</code></td><td><code>FUNCTIONAL</code></td><td>功能键灰底帽，如 <code>func(&quot;BackSpace&quot;, weight = 15f)</code>、<code>func(&quot;Shift_L&quot;, weight = 13f, sendBindings = false)</code></td></tr><tr><td><code>accent(click, long, composing, weight)</code></td><td><code>ACCENT</code></td><td>主强调动作键（iOS 蓝底白字），如 <code>accent(&quot;Return&quot;, weight = 15f)</code></td></tr><tr><td><code>ghost(click, long, weight)</code></td><td><code>GHOST</code></td><td>透明无底色按键（仅显文字/图标，可点击）</td></tr><tr><td><code>space(weight = 2f)</code></td><td><code>PRIMARY</code></td><td>空格键简写，等价于 <code>key(click = &quot;space&quot;, weight = weight)</code></td></tr><tr><td><code>spacer(weight = 0.5f)</code></td><td><code>SPACER</code></td><td>纯横向留白占位（不绘制、不响应点击，用于 26 键第二行缩进）</td></tr></tbody></table></div>
+<p>同一行内按键的 <code>weight</code> 会自动归一化为 100%（开启 <code>syllableSidebar</code> 的行按 <code>100% - widthPercent</code> 归一化）。</p>
+<div class="table-wrap"><table><thead><tr><th>函数</th><th>默认 <code>KeyRole</code></th><th>用途与参数</th></tr></thead><tbody><tr><td><code>atoms(label, atoms, long, weight, role)</code></td><td><code>PRIMARY</code></td><td>多键音素键：<code>atoms</code> 为逗号分隔音素集，如 <code>atoms(&quot;abc&quot;, &quot;a,b,c&quot;, long = &quot;2&quot;, weight = 17.5f)</code></td></tr><tr><td><code>key(click, long, composing, hint, weight, role, textSize, sendBindings)</code></td><td><code>PRIMARY</code></td><td>普通字符键、预设键或标点键，如 <code>key(&quot;q&quot;, long = &quot;1&quot;)</code></td></tr><tr><td><code>func(click, long, composing, hint, weight, sendBindings)</code></td><td><code>FUNCTIONAL</code></td><td>功能键灰底帽，如 <code>func(&quot;BackSpace&quot;, weight = 15f)</code></td></tr><tr><td><code>accent(click, long, composing, weight)</code></td><td><code>ACCENT</code></td><td>主强调动作键，如 <code>accent(&quot;Return&quot;, weight = 15f)</code></td></tr><tr><td><code>ghost(click, long, weight)</code></td><td><code>GHOST</code></td><td>无底色透明按键（仅显文字/图标，可点击）</td></tr><tr><td><code>space(weight = 2f)</code></td><td><code>PRIMARY</code></td><td>空格键简写</td></tr><tr><td><code>spacer(weight = 0.5f)</code></td><td><code>SPACER</code></td><td>纯横向留白占位（不绘制、不响应点击）</td></tr></tbody></table></div>
 <figure class="wiki-figure"><img src="images/keyboard-key-anatomy-roles.png" alt="键盘按键解剖与 5 种角色示意图"><figcaption>键盘按键解剖与 5 种角色示意图</figcaption></figure>
-<h3>3. 常用内置预设键 ID 速查</h3>
-<p>以下预设键已在 <code>BuiltinKeyboards.registerPresetKeys()</code> 中自动注册，可直接传给 <code>key(...)</code> / <code>func(...)</code> / <code>accent(...)</code>：</p>
-<div class="table-wrap"><table><thead><tr><th>分类</th><th>可用 <code>click</code> / <code>long</code> / <code>composing</code> 标识</th></tr></thead><tbody><tr><td><strong>核心输入</strong></td><td><code>space</code>、<code>BackSpace</code>、<code>Return</code>、<code>Shift_L</code>、<code>Escape</code>（重输）、<code>delimiter</code>（分词 <code>&#x27;</code>）</td></tr><tr><td><strong>键盘与面板切换</strong></td><td><code>Keyboard_symbols</code> / <code>Keyboard_bqrw</code>（符号面板）、<code>Keyboard_emoji</code>、<code>Keyboard_kaomoji</code>、<code>Keyboard_number</code>（123 数字）、<code>Keyboard_en</code> / <code>Keyboard_cn</code> / <code>Keyboard_cn_en</code>（中英切换）、<code>Keyboard_default</code>（返回主键盘）、<code>Keyboard_edit</code>（编辑面板）、<code>Keyboard_clipboard</code>（剪贴板）、<code>Menu</code>（方案菜单）、<code>IME_switch</code>（切换输入法）</td></tr><tr><td><strong>光标与剪贴板</strong></td><td><code>Left</code>、<code>Right</code>、<code>Up</code>、<code>Down</code>、<code>Home</code>、<code>End</code>、<code>select_all</code>、<code>copy</code>、<code>cut</code>、<code>paste</code>、<code>undo</code>、<code>redo</code></td></tr><tr><td><strong>内置多键 / 笔画 / 数字</strong></td><td><code>t9_1</code>..<code>t9_9</code>（T9 9 键）、<code>stroke_h</code> / <code>stroke_s</code> / <code>stroke_p</code> / <code>stroke_n</code> / <code>stroke_z</code> / <code>stroke_wild</code>（五笔画）、<code>num_0</code>..<code>num_9</code>（直出数字）、<code>bopo_*</code>（大千注音）</td></tr><tr><td><strong>组合宏写法</strong></td><td><code>[]{Left}</code>、<code>(){Left}</code>、<code>{}{Left}</code>、<code>【】{Left}</code>（输入成对括号并自动左移光标）</td></tr></tbody></table></div>
+<h3>3. 常用内置预设键 ID</h3>
+<div class="table-wrap"><table><thead><tr><th>分类</th><th>可用标识</th></tr></thead><tbody><tr><td><strong>核心输入</strong></td><td><code>space</code>、<code>BackSpace</code>、<code>Return</code>、<code>Shift_L</code>、<code>Escape</code>、<code>delimiter</code>（分词 <code>&#x27;</code>）</td></tr><tr><td><strong>键盘与面板</strong></td><td><code>Keyboard_symbols</code>、<code>Keyboard_emoji</code>、<code>Keyboard_kaomoji</code>、<code>Keyboard_number</code>、<code>Keyboard_en</code>、<code>Keyboard_cn</code>、<code>Keyboard_default</code>、<code>Keyboard_edit</code>、<code>Keyboard_clipboard</code>、<code>Menu</code>、<code>IME_switch</code></td></tr><tr><td><strong>光标与编辑</strong></td><td><code>Left</code>、<code>Right</code>、<code>Up</code>、<code>Down</code>、<code>Home</code>、<code>End</code>、<code>select_all</code>、<code>copy</code>、<code>cut</code>、<code>paste</code>、<code>undo</code>、<code>redo</code></td></tr><tr><td><strong>多键 / 笔画 / 数字</strong></td><td><code>t9_1</code>..<code>t9_9</code>、<code>stroke_h</code> / <code>stroke_s</code> / <code>stroke_p</code> / <code>stroke_n</code> / <code>stroke_z</code> / <code>stroke_wild</code>、<code>num_0</code>..<code>num_9</code>、<code>bopo_*</code></td></tr><tr><td><strong>成对符号宏</strong></td><td><code>[]{Left}</code>、<code>(){Left}</code>、<code>{}{Left}</code>、<code>【】{Left}</code></td></tr></tbody></table></div>
 <hr>
 <h2>四、完整示例</h2>
-<h3>示例 1：自定义 14 键方言多键键盘（含左侧系统保留侧边栏）</h3>
-<p>适合想在 12 键基础上多拆出 2 个独立音素键、同时保留系统左侧「标点 / 音节推进」侧边栏的方言方案。</p>
-<p><strong>第 1 步</strong>：在 <code>BuiltinKeyboardSpecs.kt</code> 中新增属性并登记到 <code>byId</code>：</p>
-<pre data-lang="kotlin"><code>/** 客语 · 十四键扩展（左侧 14% 保留侧边栏 + 4 行自定义音素网格） */
-val hakka14Key: KeyboardSpec by lazy {
+<h3>示例 1：自定义 14 键方言多键键盘</h3>
+<p><strong>第 1 步</strong>：在 <code>BuiltinKeyboardSpecs.kt</code> 中定义并登记到 <code>byId</code>：</p>
+<pre data-lang="kotlin"><code>val hakka14Key: KeyboardSpec by lazy {
     keyboard(id = &quot;hakka_14key&quot;, name = &quot;客语 · 十四键&quot;, type = &quot;14key&quot;) {
         horizontalGap = 5
         verticalGap = 8
@@ -548,20 +513,16 @@ val hakka14Key: KeyboardSpec by lazy {
         }
     }
 }</code></pre>
-<p>并在同文件底部的 <code>byId(canonicalId: String)</code> 中补充一行：</p>
-<pre data-lang="kotlin"><code>&quot;hakka_14key&quot; -&gt; hakka14Key</code></pre>
-<p><strong>第 2 步</strong>：在 <code>BuiltinKeyboards.kt</code> 的 <code>typingCatalog</code> 中新增一条元数据：</p>
+<p>在 <code>byId(canonicalId: String)</code> 中补充 <code>&quot;hakka_14key&quot; -&gt; hakka14Key</code>。</p>
+<p><strong>第 2 步</strong>：在 <code>BuiltinKeyboards.kt</code> 的 <code>typingCatalog</code> 中登记：</p>
 <pre data-lang="kotlin"><code>KeyboardLayoutResolver.LayoutInfo(&quot;hakka_14key&quot;, &quot;客语 · 十四键&quot;, &quot;14key&quot;),</code></pre>
-<p><strong>第 3 步</strong>：在方案文件 <code>/sdcard/hkrime/schemas/hakka.toml</code> 的 <code>[schema]</code> 区块中声明兼容类型（或设为默认布局）：</p>
+<p><strong>第 3 步</strong>：在 <code>/sdcard/hkrime/schemas/hakka.toml</code> 的 <code>[schema]</code> 中绑定类型：</p>
 <pre data-lang="toml"><code>[schema]
 layouts = [&quot;14key&quot;, &quot;12key&quot;, &quot;qwerty&quot;, &quot;physic&quot;]
 default_layout = &quot;hakka_14key&quot;</code></pre>
-<div class="callout callout-tip"><strong>全方案自动适配多键引擎</strong>：只要按键使用 <code>atoms(...)</code> 声明了多音素集合，hkrime 的通用多键管线（<code>core/multikey/</code>）与 <code>hkrime-core</code> 原生音节图解码器会自动按运行时 <code>token_atoms</code> 适配，无需修改任何 C++ 或多键控制器代码即可开箱获得逐段确认、侧边栏音节推进、长句加速与 DEL 逐级撤回能力！</div>
-<hr>
-<h3>示例 2：带顶部独立数字行的 26 键键盘</h3>
-<p>适合喜欢 5 行全键盘、免切换输入数字的 26 键拼音或双拼用户：</p>
-<pre data-lang="kotlin"><code>/** 26 键 · 五行带数字行 */
-val qwertyWithNumbers: KeyboardSpec by lazy {
+<div class="callout callout-tip">凡是通过 <code>atoms(...)</code> 声明多音素集合的布局，通用多键管线与核心解码器会自动按运行时 <code>token_atoms</code> 适配逐段确认、侧边栏推进与 DEL 逐级撤回，无需修改解码代码。</div>
+<h3>示例 2：带独立数字行的 26 键键盘</h3>
+<pre data-lang="kotlin"><code>val qwertyWithNumbers: KeyboardSpec by lazy {
     keyboard(id = &quot;qwerty_numrow&quot;, name = &quot;26键·带数字行&quot;, type = KeyboardLayoutResolver.TYPE_QWERTY) {
         horizontalGap = 4
         verticalGap = 6
@@ -601,16 +562,15 @@ val qwertyWithNumbers: KeyboardSpec by lazy {
         }
     }
 }</code></pre>
-<p>同样在 <code>BuiltinKeyboardSpecs.byId</code> 注册 <code>&quot;qwerty_numrow&quot; -&gt; qwertyWithNumbers</code>，并在 <code>BuiltinKeyboards.typingCatalog</code> 中登记 <code>LayoutInfo(&quot;qwerty_numrow&quot;, &quot;26键·带数字行&quot;, KeyboardLayoutResolver.TYPE_QWERTY)</code>，编译安装后即可在 <strong>设置 → 键盘布局</strong> 中为任意 26 键方案一键切换！</p>
+<p>同样在 <code>BuiltinKeyboardSpecs.byId</code> 与 <code>BuiltinKeyboards.typingCatalog</code> 注册即可。</p>
 <hr>
-<h2>五、编译与装机验证</h2>
-<p>修改 Kotlin DSL 后，在 <code>hkrime/</code> 目录下重新编译并安装即可立即生效：</p>
+<h2>五、编译与装机</h2>
 <pre data-lang="bash"><code>cd hkrime
 JAVA_HOME=$HOME/openjdk/openjdk17 ./gradlew assembleDebug
 adb install -r app/build/outputs/apk/debug/trime-3.2.7-debug.apk</code></pre>
 <hr>
 <h2>六、常见问题排查</h2>
-<div class="table-wrap"><table><thead><tr><th>现象</th><th>原因</th><th>解决办法</th></tr></thead><tbody><tr><td>设置页布局列表看不到新键盘</td><td>漏掉了 <code>BuiltinKeyboards.typingCatalog</code> 注册，或当前方案的 <code>[schema].layouts</code> 未包含该 <code>type</code></td><td>检查 <code>BuiltinKeyboards.kt</code> 中的 <code>type</code> 与方案 TOML 中的 <code>layouts</code> 是否完全一致（全小写）</td></tr><tr><td>多键按键按下没出音节或报错</td><td>错把多键音素写进 <code>click</code>（如旧式数字 <code>1</code>..<code>9</code>）而不是 <code>atoms</code></td><td>多键音素键必须使用 <code>atoms(&quot;标签&quot;, &quot;a,b,c&quot;)</code> 声明</td></tr><tr><td>左侧系统侧边栏把第一列按键挤变形</td><td>开启 <code>syllableSidebar</code> 后仍在 <code>row</code> 里手动放了左侧标点键</td><td>开启 <code>syllableSidebar</code> 时，<code>startRow..endRow</code> 的 <code>row { ... }</code> 里<strong>不要</strong>再放左侧标点键，系统会自动留出 <code>widthPercent</code> 槽位</td></tr><tr><td>某一行按键看起来太高或太矮</td><td>5 行键盘未适当调小数字行 <code>heightWeight</code></td><td>可通过 <code>row(heightWeight = 0.82f) { ... }</code> 微调单行相对高度</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>现象</th><th>原因</th><th>解决办法</th></tr></thead><tbody><tr><td>设置页看不到新键盘</td><td>未登记到 <code>typingCatalog</code>，或方案 <code>[schema].layouts</code> 未包含该 <code>type</code></td><td>确认 <code>BuiltinKeyboards.kt</code> 的 <code>type</code> 与方案 TOML <code>layouts</code> 一致（全小写）</td></tr><tr><td>多键按下不出音节</td><td>未用 <code>atoms</code> 声明音素集</td><td>多键音素键必须使用 <code>atoms(&quot;标签&quot;, &quot;a,b,c&quot;)</code></td></tr><tr><td>侧边栏挤压第一列按键</td><td>开启 <code>syllableSidebar</code> 后仍在 <code>row</code> 里放了左侧标点键</td><td><code>startRow..endRow</code> 内不要手写左侧标点键，系统会自动预留槽位</td></tr><tr><td>数字行过高</td><td>未调整单行高度权重</td><td>使用 <code>row(heightWeight = 0.82f) { ... }</code> 微调</td></tr></tbody></table></div>
 </article>
 </main>
 <script>

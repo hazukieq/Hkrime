@@ -179,13 +179,21 @@ def md_to_html(md: str) -> str:
             out.append("<ul>" + "".join(items) + "</ul>")
             continue
 
-        # Ordered list
+        # Ordered list (supports indented sub-bullets without resetting numbering)
         if re.match(r"^\d+\.\s+", stripped):
             items = []
             while i < n and re.match(r"^\s*\d+\.\s+", lines[i]):
                 item_text = re.sub(r"^\s*\d+\.\s+", "", lines[i])
-                items.append(f"<li>{format_inline(item_text)}</li>")
                 i += 1
+                sub_items: list[str] = []
+                while i < n and re.match(r"^\s{2,}[-*]\s+", lines[i]):
+                    sub_text = re.sub(r"^\s*[-*]\s+", "", lines[i])
+                    sub_items.append(f"<li>{format_inline(sub_text)}</li>")
+                    i += 1
+                if sub_items:
+                    items.append(f"<li>{format_inline(item_text)}<ul>{''.join(sub_items)}</ul></li>")
+                else:
+                    items.append(f"<li>{format_inline(item_text)}</li>")
             out.append("<ol>" + "".join(items) + "</ol>")
             continue
 
@@ -384,32 +392,27 @@ def build() -> None:
     background: var(--surface);
   }}
   table {{
-    width: max-content;
-    min-width: 100%;
+    width: 100%;
     border-collapse: collapse;
     font-size: 12.5px;
     line-height: 1.5;
   }}
   th, td {{
-    padding: 9px 12px;
+    padding: 8px 10px;
     border-bottom: 1px solid var(--border);
     text-align: left;
     vertical-align: top;
+    word-break: break-word;
+    overflow-wrap: anywhere;
   }}
   th {{
     background: var(--code-bg);
     font-weight: 600;
-    white-space: nowrap;
     color: var(--text);
   }}
-  td {{
-    min-width: 84px;
-    max-width: 240px;
-    word-break: break-word;
-  }}
   td:first-child {{
-    white-space: nowrap;
     font-weight: 500;
+    min-width: 72px;
   }}
   tbody tr:nth-child(even) {{
     background: color-mix(in srgb, var(--code-bg) 45%, transparent);
