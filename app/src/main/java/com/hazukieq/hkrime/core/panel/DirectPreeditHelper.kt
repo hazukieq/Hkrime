@@ -24,12 +24,21 @@ internal object DirectPreeditHelper {
     }
 
     /**
-     * 當 26 鍵（含雙拼）已部分選詞（`consumedEnd > 0`，例如 `rawPreedit = "中华 ren min gong he guo"`
-     * 或雙拼 `rawPreedit = "我 zhong hua"`）時，剝離已轉出的漢字前綴，保留待選音節串。
+     * 當 26 鍵（含雙拼）已部分選詞（如 `rawPreedit = "中华 ren min gong he guo"` 或雙拼
+     * `rawPreedit = "我 zhong hua"`）時，剝離已轉出的漢字前綴，保留待選音節串。
+     * 同時兼容兩種引擎狀態：
+     * - 舊段偏移模式：`consumedEnd > 0`；
+     * - `hkrime-core` 剩餘串模式：`input`/`remaining` 已縮減為剩餘編碼（`consumedEnd == 0`），
+     *   但 `rawPreedit` 仍保留前導已選漢字（如 `"中 hua"`、`"你好 ma"`）。
      */
     fun pendingPreeditTail(local: EngineLocalState): String {
         val clean = local.rawPreedit.trim().replace("\u2038", "")
-        if (clean.isEmpty() || local.consumedEnd <= 0 || local.remaining.isEmpty()) return clean
+        if (clean.isEmpty() || local.remaining.isEmpty()) return clean
+        val hasSelectedPrefix = local.consumedEnd > 0 ||
+            (local.remaining.any { it.lowercaseChar() in 'a'..'z' || it in '0'..'9' } &&
+                normalizeToneBase(clean.first()) !in 'a'..'z' &&
+                clean.first() !in '0'..'9')
+        if (!hasSelectedPrefix) return clean
         // 剝離前導已選漢字，直接定位到第一個待選拉丁字母/數字；
         // 避免雙拼（如 `woihjm` → `我 chang jian`，剩餘原碼首鍵 `i`）越過 `chang` 誤命中 `jian` 中的 `i`。
         val firstAsciiIdx = clean.indexOfFirst { ch ->

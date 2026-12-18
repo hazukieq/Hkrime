@@ -512,12 +512,129 @@ class DirectPanelSnapshotTest {
             CandidateItem("中", "", 1, engineSpan = EngineCandidateSpan(2, 4, "", listOf(0, 2))),
             CandidateItem("重", "", 2, engineSpan = EngineCandidateSpan(2, 4, "", listOf(0, 2))),
         )
-        val snap = DirectPanelSnapshotBuilder.build(local = local, candidatesOverride = candidates)
+        val snap = DirectPanelSnapshotBuilder.build(
+            local = local,
+            candidatesOverride = candidates,
+            pipeline = com.hazukieq.hkrime.core.panel.InputPipeline.DOUBLE_PINYIN,
+        )
         val nav = PanelNavigation()
         nav.submit(snap)
         // 雙拼左列固定「全部」+ 展開後首音節 `zhong`，右格單字組精確過濾 end==4
         assertEquals(listOf("全部", "zhong"), nav.groups.map { it.reading })
         assertEquals(listOf("中", "重"), nav.groups[1].items.map { it.text })
+    }
+
+    @Test
+    fun doublePinyinHkCoreProgressionMatchesQwertyAcrossMultiPartialAndLastSyllable() {
+        // 模擬 hkrime-core 真實輸出（無 nativeOptionsRaw、無 syllableVertices、consumedEnd=0）
+        // 1) 多音節 `vshxrfmn` -> `zhong hua ren min`：與霧淞/客語 26 鍵一致，固定「全部」+「zhong」
+        val step1Local = EngineLocalState(
+            input = "vshxrfmn",
+            consumedEnd = 0,
+            remaining = "vshxrfmn",
+            segmentsKey = "",
+            rawPreedit = "zhong hua ren min",
+        )
+        val step1Cands = listOf(
+            CandidateItem("中华人民", "zhong hua ren min", 0, engineSpan = EngineCandidateSpan(0, 8, "zhong hua ren min"), sourceType = "sentence"),
+            CandidateItem("中华", "zhong hua", 1, engineSpan = EngineCandidateSpan(0, 4, "zhong hua"), sourceType = "phrase"),
+            CandidateItem("中", "zhong", 2, engineSpan = EngineCandidateSpan(0, 2, "zhong"), sourceType = "char"),
+            CandidateItem("重", "zhong", 3, engineSpan = EngineCandidateSpan(0, 2, "zhong"), sourceType = "char"),
+        )
+        val snap1 = DirectPanelSnapshotBuilder.build(
+            local = step1Local,
+            candidatesOverride = step1Cands,
+            pipeline = com.hazukieq.hkrime.core.panel.InputPipeline.DOUBLE_PINYIN,
+        )
+        val nav = PanelNavigation()
+        nav.submit(snap1)
+        assertEquals(listOf("全部", "zhong"), nav.groups.map { it.reading })
+        assertEquals(listOf("中", "重"), nav.groups[1].items.map { it.text })
+
+        // 點左列 `zhong` 切到首音節單字
+        assertTrue(nav.select(1, "zhong", snap1.contextKey))
+        assertEquals(1, nav.activeIndex)
+
+        // 2) 選中「中华」後推進：hkrime-core 剩餘 `rfmn`（consumedEnd=0），rawPreedit 帶前導漢字「中华 ren min」
+        val step2Local = EngineLocalState(
+            input = "rfmn",
+            consumedEnd = 0,
+            remaining = "rfmn",
+            segmentsKey = "",
+            rawPreedit = "中华 ren min",
+        )
+        val step2Cands = listOf(
+            CandidateItem("人民", "ren min", 0, engineSpan = EngineCandidateSpan(0, 4, "ren min"), sourceType = "phrase"),
+            CandidateItem("人", "ren", 1, engineSpan = EngineCandidateSpan(0, 2, "ren"), sourceType = "char"),
+            CandidateItem("任", "ren", 2, engineSpan = EngineCandidateSpan(0, 2, "ren"), sourceType = "char"),
+        )
+        val snap2 = DirectPanelSnapshotBuilder.build(
+            local = step2Local,
+            candidatesOverride = step2Cands,
+            pipeline = com.hazukieq.hkrime.core.panel.InputPipeline.DOUBLE_PINYIN,
+        )
+        nav.submit(snap2)
+        assertEquals(listOf("全部", "ren"), nav.groups.map { it.reading })
+        assertEquals(listOf("人", "任"), nav.groups[1].items.map { it.text })
+        assertEquals(0, nav.activeIndex)
+
+        // 3) 再選「人」後僅餘末段 `mn`（rawPreedit = "中华人 min"）：剝離已選前綴，僅顯示單一「min」
+        val step3Local = EngineLocalState(
+            input = "mn",
+            consumedEnd = 0,
+            remaining = "mn",
+            segmentsKey = "",
+            rawPreedit = "中华人 min",
+        )
+        val step3Cands = listOf(
+            CandidateItem("民", "min", 0, engineSpan = EngineCandidateSpan(0, 2, "min"), sourceType = "char"),
+            CandidateItem("敏", "min", 1, engineSpan = EngineCandidateSpan(0, 2, "min"), sourceType = "char"),
+        )
+        val snap3 = DirectPanelSnapshotBuilder.build(
+            local = step3Local,
+            candidatesOverride = step3Cands,
+            pipeline = com.hazukieq.hkrime.core.panel.InputPipeline.DOUBLE_PINYIN,
+        )
+        nav.submit(snap3)
+        assertEquals(listOf("min"), nav.groups.map { it.reading })
+        assertEquals(listOf("民", "敏"), nav.groups[0].items.map { it.text })
+
+        // 4) 3 鍵奇數輸入 `vsh`（zhong h）：同樣切出「全部」+「zhong」
+        val oddLocal = EngineLocalState(
+            input = "vsh",
+            consumedEnd = 0,
+            remaining = "vsh",
+            segmentsKey = "",
+            rawPreedit = "zhong h",
+        )
+        val oddCands = listOf(
+            CandidateItem("中华", "zhong hua", 0, engineSpan = EngineCandidateSpan(0, 3, "zhong hua"), sourceType = "phrase"),
+            CandidateItem("中", "zhong", 1, engineSpan = EngineCandidateSpan(0, 2, "zhong"), sourceType = "char"),
+        )
+        val oddSnap = DirectPanelSnapshotBuilder.build(
+            local = oddLocal,
+            candidatesOverride = oddCands,
+            pipeline = com.hazukieq.hkrime.core.panel.InputPipeline.DOUBLE_PINYIN,
+        )
+        assertEquals(listOf("全部", "zhong"), oddSnap.groups.map { it.reading })
+        assertEquals(listOf("中"), oddSnap.groups[1].items.map { it.text })
+
+        // 5) 26 鍵全拼在 hkrime-core 部分選詞（consumedEnd=0、rawPreedit="你好 ma"）亦同步剝離已選前綴
+        val qwertyLastLocal = EngineLocalState(
+            input = "ma",
+            consumedEnd = 0,
+            remaining = "ma",
+            segmentsKey = "",
+            rawPreedit = "你好 ma",
+        )
+        val qwertyLastSnap = DirectPanelSnapshotBuilder.build(
+            local = qwertyLastLocal,
+            candidatesOverride = listOf(
+                CandidateItem("吗", "ma", 0, engineSpan = EngineCandidateSpan(0, 2, "ma"), sourceType = "char"),
+            ),
+            pipeline = com.hazukieq.hkrime.core.panel.InputPipeline.PHONETIC_QWERTY,
+        )
+        assertEquals(listOf("ma"), qwertyLastSnap.groups.map { it.reading })
     }
 
     @Test
