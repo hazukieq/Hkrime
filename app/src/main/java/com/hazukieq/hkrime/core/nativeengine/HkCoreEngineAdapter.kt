@@ -371,6 +371,8 @@ internal object HkCoreEngineAdapter {
             val snap = refreshSnapshot(DEFAULT_SNAPSHOT_LIMIT)
             if (snap == null || !snap.isComposing) {
                 clearTokenState()
+            } else if (keycode == '\''.code && tokenHandles.isNotEmpty() && tokenHandles.last() != '\'') {
+                tokenHandles.append('\'')
             } else if (keycode == HkCoreNative.KEY_BACKSPACE &&
                 tokenHandles.isNotEmpty() &&
                 prevConfirmedEnd == 0
@@ -384,6 +386,18 @@ internal object HkCoreEngineAdapter {
     fun simulateKeySequence(seq: String?): Boolean {
         val sess = sessionPtr
         if (sess == 0L || seq.isNullOrEmpty()) return false
+        if (seq == "'" && tokenHandles.isNotEmpty()) {
+            val ok = runCatching { HkCoreNative.sessionKeyEvent(sess, '\''.code, 0) }
+                .getOrDefault(false)
+            if (ok) {
+                pageNo = 0
+                if (tokenHandles.last() != '\'') {
+                    tokenHandles.append('\'')
+                }
+                refreshSnapshot(DEFAULT_SNAPSHOT_LIMIT)
+            }
+            return ok
+        }
         clearTokenState()
         var any = false
         for (ch in seq) {
@@ -420,7 +434,21 @@ internal object HkCoreEngineAdapter {
         var ok = false
         val pushed = ArrayList<Char>(handles.length)
         for (h in handles) {
-            if (h == '\'' || h.isWhitespace()) continue
+            if (h.isWhitespace()) continue
+            if (h == '\'') {
+                if (pushed.isNotEmpty()) {
+                    if (pushed.last() != '\'' &&
+                        HkCoreNative.sessionPushTokens(sess, arrayOf("'"))
+                    ) {
+                        tokenHandles.append('\'')
+                        pushed.add('\'')
+                        ok = true
+                    }
+                } else if (HkCoreNative.sessionKeyEvent(sess, h.code, 0)) {
+                    ok = true
+                }
+                continue
+            }
             val atoms = handleToAtoms[h]
             if (atoms != null) {
                 if (HkCoreNative.sessionPushTokens(sess, atoms.toTypedArray())) {
@@ -446,6 +474,7 @@ internal object HkCoreEngineAdapter {
         if (raw.isEmpty()) return
         var offset = 0
         for (part in raw.split(' ')) {
+            while (offset < pushed.size && pushed[offset] == '\'') offset++
             if (part.length < 2 || offset >= pushed.size) continue
             val kind = part[0]
             val reading = part.substring(1)
@@ -454,6 +483,7 @@ internal object HkCoreEngineAdapter {
             if (spanLen > 0 && offset + spanLen <= pushed.size) {
                 if (HkCoreNative.sessionConfirmSpan(sess, reading, spanLen)) {
                     offset += spanLen
+                    while (offset < pushed.size && pushed[offset] == '\'') offset++
                 } else {
                     break
                 }
@@ -467,6 +497,7 @@ internal object HkCoreEngineAdapter {
         var rPos = 0
         var idx = start
         while (rPos < reading.length && idx < pushed.size) {
+            if (pushed[idx] == '\'') return 0
             val atoms = handleToAtoms[pushed[idx]] ?: return 0
             var bestLen = 0
             for (atom in atoms) {

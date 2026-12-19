@@ -1,0 +1,15 @@
+[provenance]
+dev_dataset_sha256 = "3c6f9b418433a565ac83ad1708f6aa2cd363c0dbf2af4660a1c9cf1a47fac059"
+test_dataset_sha256 = "01f0f40e7697f865474c2c7d74ff8d80898807da77352959ec6b5aaac46b4748"
+optimizer = "coordinate-ascent-4rounds"
+test_mrr = "0.6000"
+test_mrr_delta_vs_baseline = "+0.0100 (95% CI: [-0.0300, +0.0500], p=0.8145)"
+
+[weights]
+lambda_lm = 2.6000
+lambda_usr = 1.0000
+lambda_ch = 1.0500
+gamma_seg = -0.6500
+alpha_dirichlet = 4.0000
+tau_decay_commits = 1500.0000
+lambda_neural = 0.5000
